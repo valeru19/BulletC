@@ -1,0 +1,48 @@
+### Requirements Check
+
+Major requirements from the question and `context/01-phase-rules.md`: types of enemies, covers, waves, and future events live as data; runner, shooter, column, and box keep their current combat; a new type is one data record plus a behavior script only when the behavior is new; a signal bus for kills, hits, cover destruction, and reserve changes, with gameplay and effects kept off each other's methods; a bullet pool whose limit sits in `config.gd` and which recycles the oldest instance when full; `reload_current_scene` on «Заново» resets the run; no autoload; pause, shop, pierce, raw knockback, and cover restore stay; stage 7 adds no juice and no new content.
+
+The proposal meets the bus, the pool limit, the reload rule, the autoload ban, the preload rule, and the "announce after the gameplay write" split. It does not meet the data requirement. The catalog rows are not what the behavior scripts read, and `EVENT_IDS` is a copy of the signal names rather than a row a later event type can occupy. The pool's place in the tree also moves the shop onto the kill frame, which changes the current wave timing.
+
+### Architectural Strengths
+
+- The bus, the pool, and the catalog are scene children or a preloaded const script. `hud.gd` still calls `reload_current_scene`. Nothing with run state is an autoload, so HP, ammo, upgrades, covers, waves, and in-flight bullets die with the scene.
+- Damage, reserve, and `enemy_died` stay on the functions that own them today. The four signals fire after those writes, with the default synchronous `emit`. Stage 7 adds no subscriber, so the bus cannot delay a hit or spawn during `get_tree().paused`.
+- `_popup` stays the direct HUD call. The interrupt in `weapon.gd` can keep showing `-1` while the signal carries the net reserve write.
+- `pool.gd` exposes `setup`, `acquire`, and `release`. Idle bodies are taken first. A full pool recycles live index 0, which is acquire order, so the same rule can later cover casings and decals. `BULLET_POOL_LIMIT` is the only new constant. `launch` clearing `_hit_ids`, `_age`, `_ricochets`, and collision exceptions is the right owner for pierce: every shot already goes through `launch`.
+- `WAVES` is an ordered array of `{id, count}` pairs, so runner-then-shooter order stays stable. `PROCESS_MODE_INHERIT` on the bus, the pool, and bullets leaves the HUD as the only `PROCESS_MODE_ALWAYS` node.
+- The cap of 32 still sits above the current high-water. Upgraded magazine is `MAG_SIZE + MAG_BONUS` (8), plus the one interrupt raw shot, plus `WAVE_3_SHOOTERS` (4) times `BULLET_LIFETIME / SHOOTER_HUNT_INTERVAL` (4), about 25 bodies in flight.
+
+### Weaknesses and Risks
+
+- The row is not on the read path. `enemy_runner.gd` declares `hp` and then, in `_physics_process`, reads `Config.RUNNER_SPEED`, `Config.RELOAD_HUNT_SPEED`, `Config.RUNNER_MELEE_RANGE`, `Config.RUNNER_MELEE_DAMAGE`, and `Config.RUNNER_MELEE_COOLDOWN`. `enemy_shooter.gd` reads `Config.SHOOTER_SPEED`, `Config.SHOOTER_RANGE`, `Config.SHOOTER_FIRE_INTERVAL`, `Config.SHOOTER_HUNT_INTERVAL`, `Config.SHOOTER_TARGET_INTERVAL`, `Config.SHOOTER_DAMAGE`, and `Config.ENEMY_BULLET_SPEED` at the same kind of sites. The wiring section only `set`s row keys and deletes the `_ready` assignments for HP and color. `speed`, `melee_damage`, `range`, `damage`, and the intervals are not properties of those scripts, and the tick never loads them. A later enemy that reuses `enemy_runner.gd` with a different row still moves, hits, and hunts at the runner constants. That is a copied script in practice, which requirement 2 forbids. The requirements section says the scripts read the fields; the wiring section never changes the tick. An implementer following the wiring section ships the dead row.
+- The shooter row includes `hunt_speed`. Shooter hunt only shortens `SHOOTER_HUNT_INTERVAL`. Move speed stays `SHOOTER_SPEED`. The row describes a component the shooter script does not have.
+- `EVENT_IDS` lists the four signal names and is never iterated. Enemy types and wave compositions are records the spawner reads. Event types, as written here, are a second spelling of `event_bus.gd`. A later event type has no record to fill, so the stage that adds it edits the bus script. The phase rules ask for a row slot and forbid designing that content.
+- `reserve_changed(delta, reserve_after)` has one shape for three different writes. `_try_start_reload` subtracts `_pending` with no popup. `_interrupt_with_raw` refunds `_pending` and then spends 1: with an empty magazine, `_pending` is the whole mag, so the net delta is positive, while `_popup(-1)` stays. `spend_reserve` is the shop. A later subscriber that only receives `delta` cannot tell a hold, an interrupt, and a purchase apart without calling the weapon. Requirement 3 bars effects from weapon logic. Leaving the meaning implicit forces that call, or a second debate.
+- On a killing blow, `take_damage` calls `_die` before `_damage_once` emits `entity_hit`. Listeners see `enemy_killed` and `queue_free` before `entity_hit`. The proposal never locks that order.
+- `entity_hit`'s `source` is the attacker for bullets and melee (`player_bullet`, `enemy_bullet`, `runner_melee`) and the victim for covers (`cover`). Cover damage is applied in `_resolve_hit`'s cover branch, which never goes through `_damage_once`, so the only cover hit event is the one from `cover.take_damage`. A subscriber cannot read a single argument the same way for every emit.
+- `release` sets `in_use` and defers a park. Step 3 of `acquire` recycles "live index 0" and appends it. The proposal never says that `release` removes that body from the live array before the deferred park. Child order and the `in_use` flag can disagree, and a full pool then recycles a parked body or the wrong live one.
+- Callers find the pool with `get_first_node_in_group(&"bullet_pool")`. The reusable API is the three methods, and the only handle is a bullet-specific group. A casing pool on the same group becomes the node `get_first_node_in_group` returns. The weapon and the shooter already exist when `main.gd` builds the scene; they can hold the one bullet-pool reference the builder already has.
+- The written peak uses magazine 6 and about 22 bodies. `MAG_BONUS` and the interrupt shot are already in `config.gd`. A later edit that lowers the cap toward that 22 will recycle a live shot in an upgraded wave 3 and drop hits. The constant 32 itself is still above the real peak.
+
+### Improvement Suggestions
+
+- Declare the per-type fields on the two enemy scripts and read those fields in the tick and in the shooter `launch` arguments. Delete the matching `Config.RUNNER_*` and `Config.SHOOTER_*` reads at those sites. Keep layers, masks, `RAW_KNOCKBACK`, `RAW_KNOCK_DECAY`, `RAW_STAGGER_TIME`, and `AMMO_PER_KILL` as `Config` reads inside the shared functions. Knockback stays a weapon rule, which the proposal already treats that way.
+- Remove `hunt_speed` from the shooter row. Keep `hunt_interval`.
+- Replace `EVENT_IDS` with an empty array of event records in `catalog.gd`. Stage 7 does not iterate it and does not add a fifth signal. A later event type appends a record and publishes through the four signals that already exist.
+- Add `reason: StringName` to `reserve_changed`. Use a fixed id for the kill grant, the shop spend, the silent `_pending` hold, and the interrupt net. Keep `_popup(-1)` on the interrupt and keep the silent hold free of a popup. Effects branch on `reason` and do not call the weapon.
+- Lock the killing-blow order in one sentence: `add_reserve`, `enemy_died`, `enemy_killed`, `queue_free`, then `entity_hit` from the bullet that is still inside `_damage_once`.
+- Give `entity_hit` one meaning for the attacker argument on every emit, including the cover branch.
+- Make the live set an array the pool owns. `release` removes the body immediately. `acquire` appends. The deferred park only hides a body that is still out of that array.
+- Add the pool after `wave_manager` in `main._ready`, and parent bullets to it there. Pass that pool into the weapon when the player is built, and into each shooter when it spawns.
+- State the high-water as upgraded mag 8, plus one interrupt shot, plus 16 hunter shots. Leave `BULLET_POOL_LIMIT` at 32.
+
+### Critical Issues
+
+- Requirement 2 is unmet on the current scripts. Until the tick reads the row, stage 7 has a dictionary beside the behavior, and a new enemy type still means editing or copying `enemy_runner.gd`.
+- `main.gd` today appends bullets to the current scene after waves. `wave_manager._physics_process` therefore runs before the hit, and `_open_shop` / `end_game` wait for the next physics frame. The proposal creates the pool before covers, the player, and waves, and parents bullets to that pool. Those bodies then process before `waves`. The last kill decrements `_alive` before the wave tick, and the shop or the victory opens on the kill frame. That is a behavior change in the shop and win paths. The bus has no `_process`, so its own index is free. The pool's index is the bullet order.
+- The reserve signal cannot be implemented from the text alone. One delta covers a silent hold, a positive interrupt net, and a shop spend, while the visible interrupt stays `-1`. Whichever meaning an implementer picks will be re-opened when something subscribes.
+
+### Overall Assessment
+
+The scene-owned bus, the direct gameplay calls, and the single bullet pool are a sound stage 7 split, and 32 is a safe cap. The design is not ready to implement until the catalog fields are the values the enemy tick reads, the pool is placed after the wave manager, and `reserve_changed` names which write it reports.

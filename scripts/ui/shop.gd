@@ -1,0 +1,151 @@
+## Три случайных предложения между волнами. Покупка отказана, только если не хватает патронов или уровень уже максимальный.
+## Цена списывается из запаса винтовки. Увеличение магазина само его не наполняет.
+extends CanvasLayer
+
+const Config := preload("res://scripts/data/config.gd")
+
+var _offer_buttons: Array[Button] = []
+var _offers: Array[StringName] = []
+
+
+func _ready() -> void:
+	add_to_group(&"shop")
+	layer = Config.SHOP_CANVAS_LAYER
+	visible = false
+	_build_ui()
+
+
+func open_shop() -> void:
+	_roll_offers()
+	visible = true
+
+
+func close_shop() -> void:
+	visible = false
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		_refresh()
+
+
+func _build_ui() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -Config.SHOP_PANEL_WIDTH * 0.5
+	panel.offset_right = Config.SHOP_PANEL_WIDTH * 0.5
+	panel.offset_top = -Config.SHOP_PANEL_HEIGHT * 0.5
+	panel.offset_bottom = Config.SHOP_PANEL_HEIGHT * 0.5
+	var style := StyleBoxFlat.new()
+	style.bg_color = Config.SHOP_PANEL_COLOR
+	style.content_margin_left = Config.SHOP_PANEL_PADDING
+	style.content_margin_right = Config.SHOP_PANEL_PADDING
+	style.content_margin_top = Config.SHOP_PANEL_PADDING
+	style.content_margin_bottom = Config.SHOP_PANEL_PADDING
+	panel.add_theme_stylebox_override(&"panel", style)
+	root.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", int(Config.SHOP_ROW_GAP))
+	panel.add_child(box)
+
+	var title := Label.new()
+	title.text = "Магазин"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override(&"font_size", Config.SHOP_TITLE_FONT_SIZE)
+	title.add_theme_color_override(&"font_color", Config.HUD_TEXT_COLOR)
+	box.add_child(title)
+
+	for slot: int in Config.SHOP_OFFER_COUNT:
+		var button := _make_button(box)
+		_offer_buttons.append(button)
+		button.pressed.connect(_buy_slot.bind(slot))
+
+	var next_button := _make_button(box)
+	next_button.text = "Следующая волна"
+	next_button.pressed.connect(_next_wave)
+
+
+func _make_button(parent: Node) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(
+		Config.SHOP_PANEL_WIDTH - Config.SHOP_PANEL_PADDING * 2.0,
+		Config.SHOP_BUTTON_HEIGHT
+	)
+	parent.add_child(button)
+	return button
+
+
+func _roll_offers() -> void:
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	var deck: Array[StringName] = [
+		&"reload", &"cover", &"magazine", &"spread", &"pierce", &"ricochet", &"barrel", &"reload_move"
+	]
+	deck.shuffle()
+	_offers.clear()
+	for offer_id: StringName in deck:
+		if weapon != null and bool(weapon.call("offer_closed", offer_id)):
+			continue
+		_offers.append(offer_id)
+		if _offers.size() >= Config.SHOP_OFFER_COUNT:
+			break
+
+
+func _refresh() -> void:
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon == null:
+		return
+	var reserve: int = int(weapon.get("reserve"))
+	for slot: int in _offer_buttons.size():
+		var button := _offer_buttons[slot]
+		if slot >= _offers.size():
+			button.visible = false
+			continue
+		button.visible = true
+		var offer_id: StringName = _offers[slot]
+		button.text = String(weapon.call("describe_offer", offer_id))
+		button.disabled = bool(weapon.call("offer_closed", offer_id)) or reserve < _offer_cost(offer_id)
+
+
+func _offer_cost(offer_id: StringName) -> int:
+	match offer_id:
+		&"reload":
+			return Config.SHOP_RELOAD_COST
+		&"cover":
+			return Config.SHOP_COVER_COST
+		&"magazine":
+			return Config.SHOP_MAG_COST
+		&"spread":
+			return Config.SHOP_SPREAD_COST
+		&"pierce":
+			return Config.SHOP_PIERCE_COST
+		&"ricochet":
+			return Config.SHOP_RICOCHET_COST
+		&"barrel":
+			return Config.SHOP_BARREL_COST
+		&"reload_move":
+			return Config.SHOP_RELOAD_MOVE_COST
+	return 0
+
+
+func _buy_slot(slot: int) -> void:
+	if slot < 0 or slot >= _offers.size():
+		return
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon != null:
+		weapon.call("try_buy_offer", _offers[slot])
+
+
+func _next_wave() -> void:
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	if waves != null:
+		waves.call("start_next_wave")

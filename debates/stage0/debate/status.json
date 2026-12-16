@@ -1,0 +1,8 @@
+{
+  "status": "complete",
+  "round": 2,
+  "phase": "done",
+  "rounds_completed": 2,
+  "last_verdict": {"verdict": "CONTINUE", "confidence": 0.76, "round": 2, "closed_by": "two-round protocol, defaults applied"},
+  "started_at": "2026-12-15T13:21:00+03:00"
+}

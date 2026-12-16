@@ -1,0 +1,62 @@
+## Три этажа: палитра, свет, любимые шаблоны, опасности и пул врагов.
+## Туман не включается. Ночной двор темнее, пока не щёлкнут рубильник.
+extends RefCounted
+
+const ROWS: Array = [
+	{
+		"mood": "Холодный неон, плиты под напряжением",
+		"wall": Color(0.18, 0.22, 0.28),
+		"ambient": Color(0.45, 0.55, 0.7),
+		"light": Color(0.75, 0.88, 1.0),
+		"energy": 1.15,
+		"sky": Color(0.025, 0.03, 0.045),
+		"templates": [0, 1, 2, 7, 10],
+		"hazards": [&"plate", &"gas", &"belt"],
+		"enemies": [&"runner", &"shooter", &"swarm", &"charger"],
+	},
+	{
+		"mood": "Жар цеха, лужи и лента",
+		"wall": Color(0.28, 0.18, 0.12),
+		"ambient": Color(0.62, 0.42, 0.28),
+		"light": Color(1.0, 0.78, 0.45),
+		"energy": 1.05,
+		"sky": Color(0.04, 0.025, 0.015),
+		"templates": [3, 4, 5, 8, 11],
+		"hazards": [&"fire", &"belt", &"gas"],
+		"enemies": [&"runner", &"shooter", &"swarm", &"charger", &"heavy", &"shield", &"grenadier", &"medic", &"saboteur"],
+	},
+	{
+		"mood": "Ночной двор, сверху падает бетон",
+		"wall": Color(0.1, 0.12, 0.16),
+		"ambient": Color(0.22, 0.28, 0.4),
+		"light": Color(0.55, 0.65, 0.95),
+		"energy": 0.85,
+		"sky": Color(0.015, 0.018, 0.03),
+		"templates": [5, 6, 7, 8, 9],
+		"hazards": [&"debris", &"plate", &"gas"],
+		"enemies": [&"runner", &"shooter", &"swarm", &"charger", &"heavy", &"shield", &"grenadier", &"medic", &"saboteur", &"sapper", &"sniper", &"summoner"],
+	},
+]
+
+
+static func row(index: int) -> Dictionary:
+	return ROWS[clampi(index, 0, ROWS.size() - 1)]
+
+
+static func mood(index: int) -> String:
+	return String(row(index)["mood"])
+
+
+static func templates(index: int) -> Array:
+	return row(index)["templates"]
+
+
+static func hazards(index: int) -> Array:
+	return row(index)["hazards"]
+
+
+static func enemies(index: int) -> Array[StringName]:
+	var copy: Array[StringName] = []
+	for id: StringName in row(index)["enemies"]:
+		copy.append(id)
+	return copy

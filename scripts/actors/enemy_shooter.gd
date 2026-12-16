@@ -1,0 +1,303 @@
+## Стрелок. Ведёт цель по скорости игрока и отступает после попадания.
+## Пока игрок перезаряжается, стреляет чаще. Смерть роняет патроны оружия в руках.
+extends CharacterBody3D
+
+const Config := preload("res://scripts/data/config.gd")
+const RunState := preload("res://scripts/runtime/run_state.gd")
+const Steer := preload("res://scripts/actors/steer.gd")
+const Affix := preload("res://scripts/actors/affix.gd")
+
+var kind: StringName = &"shooter"
+var hp: int = 0
+var speed: float = -1.0
+var color: Color = Color.BLACK
+var fire_range: float = -1.0
+var fire_interval: float = -1.0
+var hunt_interval: float = -1.0
+var shot_damage: int = 0
+var retarget_interval: float = -1.0
+var bullet_pool: Node = null
+var killed_by_ap: bool = false
+var affixes: Array = []
+var _max_hp: int = 1
+var _retreat: float = 0.0
+var _fire_wait: float = 0.0
+var _aim_wait: float = 0.0
+var _aim_point: Vector3 = Vector3.ZERO
+var _stagger: float = 0.0
+var _knock: Vector3 = Vector3.ZERO
+var _base_color: Color = Color.WHITE
+var _material: StandardMaterial3D
+
+
+func _ready() -> void:
+	if fire_interval < 0.0:
+		hp = Config.SHOOTER_HP
+		speed = Config.SHOOTER_SPEED
+		color = Config.SHOOTER_COLOR
+		fire_range = Config.SHOOTER_RANGE
+		fire_interval = Config.SHOOTER_FIRE_INTERVAL
+		hunt_interval = Config.SHOOTER_HUNT_INTERVAL
+		shot_damage = Config.SHOOTER_DAMAGE
+		retarget_interval = Config.SHOOTER_TARGET_INTERVAL
+	_max_hp = hp
+	_fire_wait = fire_interval
+	add_to_group(&"enemies")
+	collision_layer = Config.LAYER_ENEMY
+	collision_mask = Config.MASK_MOVE
+	motion_mode = MOTION_MODE_FLOATING
+	_build_body(color)
+	Affix.dress(self)
+
+
+func _physics_process(delta: float) -> void:
+	if hp <= 0 or not _match_running():
+		return
+	Affix.tick(self, delta)
+	if Affix.holds(self, delta):
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		return
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null:
+		return
+	if _stagger > 0.0:
+		_stagger -= delta
+		velocity = _knock
+		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
+		move_and_slide()
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		_paint(false, true)
+		return
+	var danger: float = _reload_danger()
+	var hunting: bool = danger > 0.0
+	var shot_gap: float = fire_interval + danger * (hunt_interval - fire_interval)
+	var offset: Vector3 = player.global_position - global_position
+	offset.y = 0.0
+	var distance: float = offset.length()
+	var direction: Vector3 = Vector3.FORWARD
+	if distance > Config.AIM_RAY_EPSILON:
+		direction = offset / distance
+	var seen := Steer.sees(self, player.global_position)
+	if distance > fire_range or _retreat > 0.0 or not seen:
+		if _retreat > 0.0:
+			_retreat -= delta
+			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed)
+			_face(direction)
+		else:
+			var goal := player.global_position if seen else Steer.move_target(self, player.global_position)
+			var step := goal - global_position
+			step.y = 0.0
+			if step.length() > Config.AIM_RAY_EPSILON:
+				var step_dir := step / step.length()
+				velocity = Vector3(step_dir.x, 0.0, step_dir.z) * Steer.pace(get_tree(), speed)
+				_face(step_dir)
+			else:
+				velocity = Vector3.ZERO
+			if not seen:
+				var chip: float = shot_gap
+				_fire_wait -= delta
+				if _fire_wait <= 0.0:
+					_fire_wait = chip
+					var cover := _cover_hiding_player(player)
+					if cover != null:
+						var at_cover := cover.global_position - global_position
+						at_cover.y = 0.0
+						if at_cover.length() > Config.AIM_RAY_EPSILON:
+							_shoot(at_cover.normalized())
+	else:
+		velocity = Vector3.ZERO
+		_aim_wait -= delta
+		if _aim_wait <= 0.0:
+			_aim_wait = retarget_interval
+			_aim_point = _pick_aim_point(player)
+		var aim_offset: Vector3 = _aim_point - global_position
+		aim_offset.y = 0.0
+		var aim_direction: Vector3 = direction
+		if aim_offset.length_squared() > Config.AIM_RAY_EPSILON:
+			aim_direction = aim_offset.normalized()
+		_face(aim_direction)
+		var interval: float = shot_gap
+		_fire_wait -= delta
+		if _fire_wait <= 0.0:
+			_fire_wait = interval
+			_shoot(aim_direction)
+	move_and_slide()
+	Steer.unstick(self)
+	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+	_paint(hunting, false)
+
+
+func apply_raw_hit(from_position: Vector3) -> void:
+	var away: Vector3 = global_position - from_position
+	away.y = 0.0
+	if away.length_squared() < Config.AIM_RAY_EPSILON:
+		away = Vector3.FORWARD
+	else:
+		away = away.normalized()
+	_knock = away * Config.RAW_KNOCKBACK
+	_stagger = Config.RAW_STAGGER_TIME
+
+
+func take_damage(amount: int) -> void:
+	if hp <= 0:
+		return
+	amount = Affix.filter(self, amount)
+	if amount <= 0:
+		return
+	hp -= amount
+	_retreat = Config.SHOOTER_RETREAT_TIME
+	if hp <= 0:
+		_die()
+
+
+func _pick_aim_point(player: Node3D) -> Vector3:
+	var cover := _cover_hiding_player(player)
+	if cover != null:
+		return cover.global_position
+	var lead := player.global_position
+	if player is CharacterBody3D:
+		var body := player as CharacterBody3D
+		lead += Vector3(body.velocity.x, 0.0, body.velocity.z) * Config.SHOOTER_LEAD_TIME
+	return lead
+
+
+func _cover_hiding_player(player: Node3D) -> Node3D:
+	var segment: Vector3 = player.global_position - global_position
+	segment.y = 0.0
+	var length_squared: float = segment.length_squared()
+	if length_squared < Config.AIM_RAY_EPSILON:
+		return null
+	var best: Node3D = null
+	var best_distance: float = Config.COVER_HIDE_DISTANCE
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null:
+			continue
+		var from_player: Vector3 = player.global_position - cover.global_position
+		from_player.y = 0.0
+		var player_distance: float = from_player.length()
+		if player_distance > Config.COVER_HIDE_DISTANCE or player_distance >= best_distance:
+			continue
+		var from_shooter: Vector3 = cover.global_position - global_position
+		from_shooter.y = 0.0
+		var along: float = from_shooter.dot(segment) / length_squared
+		if along <= 0.0 or along >= 1.0:
+			continue
+		var closest: Vector3 = global_position + segment * along
+		closest.y = 0.0
+		var cover_flat: Vector3 = cover.global_position
+		cover_flat.y = 0.0
+		if closest.distance_to(cover_flat) > Config.COVER_LINE_TOLERANCE:
+			continue
+		best = cover
+		best_distance = player_distance
+	return best
+
+
+func _shoot(direction: Vector3) -> void:
+	if direction.length_squared() < Config.AIM_RAY_EPSILON:
+		return
+	var forward: Vector3 = direction.normalized()
+	var origin: Vector3 = global_position + forward * Config.MUZZLE_DISTANCE
+	origin.y = Config.BULLET_HEIGHT
+	var scene := get_tree().current_scene
+	if scene == null or bullet_pool == null:
+		return
+	var bullet := bullet_pool.call("acquire") as Node
+	if bullet == null:
+		return
+	bullet.call(
+		"launch",
+		forward,
+		origin,
+		false,
+		shot_damage,
+		false,
+		Config.ENEMY_BULLET_SPEED
+	)
+
+
+func _die() -> void:
+	Affix.on_death(self)
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"drop_kill_ammo"):
+		scene.call("drop_kill_ammo", global_position, self)
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	if waves != null:
+		waves.call("enemy_died")
+	var bus := get_tree().get_first_node_in_group(&"bus")
+	if bus != null:
+		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
+	queue_free()
+
+
+func _face(direction: Vector3) -> void:
+	var aim := global_position + direction
+	aim.y = global_position.y
+	if global_position.distance_squared_to(aim) < Config.AIM_RAY_EPSILON:
+		return
+	look_at(aim, Vector3.UP)
+
+
+func _build_body(color: Color) -> void:
+	var shape_node := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = Config.ENEMY_RADIUS
+	shape.height = Config.ENEMY_HEIGHT
+	shape_node.shape = shape
+	add_child(shape_node)
+
+	_base_color = color
+	var material := StandardMaterial3D.new()
+	_material = material
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
+
+	var mesh_node := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = Config.ENEMY_RADIUS
+	mesh.height = Config.ENEMY_HEIGHT
+	mesh_node.mesh = mesh
+	mesh_node.material_override = material
+	add_child(mesh_node)
+
+	var nose := MeshInstance3D.new()
+	var nose_mesh := BoxMesh.new()
+	nose_mesh.size = Config.ENEMY_NOSE_SIZE
+	nose.mesh = nose_mesh
+	nose.material_override = material
+	nose.position = Vector3(0.0, 0.0, -Config.ENEMY_NOSE_OFFSET)
+	add_child(nose)
+
+
+func _paint(hunting: bool, staggered: bool) -> void:
+	if _material == null:
+		return
+	if staggered:
+		_material.albedo_color = Config.STAGGER_COLOR
+		_material.emission = Config.STAGGER_COLOR
+		_material.emission_energy_multiplier = Config.STAGGER_EMISSION
+		return
+	if hunting:
+		_material.albedo_color = Config.HUNT_COLOR
+		_material.emission = Config.HUNT_COLOR
+		_material.emission_energy_multiplier = Config.HUNT_EMISSION
+		return
+	_material.albedo_color = _base_color
+	_material.emission = _base_color
+	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
+
+
+func _reload_danger() -> float:
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon == null:
+		return 0.0
+	return float(weapon.get("reload_danger"))
+
+
+func _match_running() -> bool:
+	return RunState.is_running(get_tree())

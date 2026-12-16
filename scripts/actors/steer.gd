@@ -1,0 +1,179 @@
+## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
+## где луч дальше проходит, и ближе к цели.
+extends RefCounted
+
+const Config := preload("res://scripts/data/config.gd")
+
+
+static func pace(tree: SceneTree, base: float) -> float:
+	var board := tree.get_first_node_in_group(&"loadout")
+	if board == null:
+		return base
+	return base * float(board.call(&"enemy_speed_mult"))
+
+
+static func sees(body: Node3D, target: Vector3) -> bool:
+	var from := _eye(body)
+	var to := target
+	to.y = Config.ENEMY_EYE_HEIGHT
+	return _cast(body, from, to) < 0.0
+
+
+static func move_target(body: Node3D, goal: Vector3) -> Vector3:
+	var from := body.global_position
+	var flat_goal := goal
+	flat_goal.y = from.y
+	var wish := flat_goal - from
+	wish.y = 0.0
+	if wish.length() < 0.35 or sees(body, flat_goal):
+		return flat_goal
+	var dir := wish.normalized()
+	var origin := _eye(body)
+	var left := Vector3(-dir.z, 0.0, dir.x)
+	var left_open := _cast(body, origin, origin + left * Config.ENEMY_PROBE_DISTANCE)
+	var right_open := _cast(body, origin, origin - left * Config.ENEMY_PROBE_DISTANCE)
+	if left_open < 0.0:
+		left_open = Config.ENEMY_PROBE_DISTANCE
+	if right_open < 0.0:
+		right_open = Config.ENEMY_PROBE_DISTANCE
+	var left_point := from + left * Config.ENEMY_FLANK_STEP
+	var right_point := from - left * Config.ENEMY_FLANK_STEP
+	var pick_left := left_open > right_open + 0.25
+	if absf(left_open - right_open) <= 0.25:
+		pick_left = left_point.distance_squared_to(flat_goal) <= right_point.distance_squared_to(flat_goal)
+	var side := left if pick_left else -left
+	return from + side * Config.ENEMY_FLANK_STEP + dir * 0.6
+
+
+static func _eye(body: Node3D) -> Vector3:
+	var from := body.global_position
+	from.y = Config.ENEMY_EYE_HEIGHT
+	return from
+
+
+static var _probe: SphereShape3D
+static var _core: SphereShape3D
+
+
+static func keep_height(body: CharacterBody3D, height: float) -> void:
+	body.velocity.y = 0.0
+	if absf(body.global_position.y - height) <= 0.04:
+		return
+	body.global_position.y = height
+
+
+static func unstick(body: CharacterBody3D) -> void:
+	_release(body)
+	if float(body.get_meta(&"buried", 0.0)) > 0.0:
+		return
+	var wanted := body.velocity
+	wanted.y = 0.0
+	var moved := body.get_real_velocity()
+	moved.y = 0.0
+	if wanted.length() < 0.6 or moved.length() > wanted.length() * 0.45:
+		return
+	var origin := body.global_position
+	var best := Vector3.ZERO
+	var best_clear := 0.0
+	for step: int in 8:
+		var angle := TAU * float(step) / 8.0
+		var dir := Vector3(cos(angle), 0.0, sin(angle))
+		if dir.dot(wanted) > 0.2:
+			continue
+		var clear := _cast(body, origin, origin + dir * 1.4)
+		if clear < 0.0:
+			clear = 1.4
+		if clear > best_clear:
+			best_clear = clear
+			best = dir
+	if best_clear < 0.45:
+		return
+	body.velocity = best * wanted.length()
+
+
+static func _release(body: CharacterBody3D) -> void:
+	if body.get_world_3d() == null:
+		return
+	if not _buried(body):
+		body.set_meta(&"buried", 0.0)
+		return
+	body.velocity = _push_out(body) * maxf(body.velocity.length(), 1.2)
+	var buried := float(body.get_meta(&"buried", 0.0)) + body.get_physics_process_delta_time()
+	body.set_meta(&"buried", buried)
+	if buried < 2.4:
+		return
+	body.set_meta(&"buried", 0.0)
+	if body.has_method(&"take_damage") and int(body.get("hp")) > 0:
+		body.remove_meta(&"affix")
+		body.set(&"hp", 1)
+		body.call(&"take_damage", 1)
+
+
+static func _core_shape() -> SphereShape3D:
+	if _core == null:
+		_core = SphereShape3D.new()
+		_core.radius = 0.06
+	return _core
+
+
+static func _buried(body: CharacterBody3D) -> bool:
+	var world := body.get_world_3d()
+	if world == null:
+		return false
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = _core_shape()
+	params.transform = Transform3D(Basis.IDENTITY, body.global_position)
+	params.collision_mask = Config.MASK_MOVE
+	params.exclude = [body.get_rid()]
+	return not world.direct_space_state.intersect_shape(params, 1).is_empty()
+
+
+static func _push_out(body: CharacterBody3D) -> Vector3:
+	var world := body.get_world_3d()
+	if world == null:
+		return Vector3.RIGHT
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = _core_shape()
+	params.transform = Transform3D(Basis.IDENTITY, body.global_position)
+	params.collision_mask = Config.MASK_MOVE
+	params.exclude = [body.get_rid()]
+	var push := Vector3.ZERO
+	for hit: Dictionary in world.direct_space_state.intersect_shape(params, 4):
+		var other := hit.get("collider") as Node3D
+		if other == null:
+			continue
+		var away := body.global_position - other.global_position
+		away.y = 0.0
+		if away.length_squared() < 0.01:
+			away = Vector3.RIGHT
+		push += away.normalized()
+	if push.length_squared() < 0.01:
+		return Vector3.RIGHT
+	return push.normalized()
+
+
+static func _probe_shape() -> SphereShape3D:
+	if _probe == null:
+		_probe = SphereShape3D.new()
+		_probe.radius = Config.ENEMY_RADIUS * 0.9
+	return _probe
+
+
+static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
+	var world := body.get_world_3d()
+	if world == null:
+		return -1.0
+	var motion := to - from
+	if motion.length_squared() < 0.0001:
+		return -1.0
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = _probe_shape()
+	params.transform = Transform3D(Basis.IDENTITY, from)
+	params.motion = motion
+	params.collision_mask = Config.MASK_MOVE
+	if body is CollisionObject3D:
+		params.exclude = [(body as CollisionObject3D).get_rid()]
+	var hit := world.direct_space_state.cast_motion(params)
+	if hit.size() < 2 or hit[0] >= 0.98:
+		return -1.0
+	return motion.length() * hit[0]

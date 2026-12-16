@@ -1,0 +1,29 @@
+{
+  "agents": [
+    { "id": "kiss", "name": "Простота", "role": "kiss" },
+    { "id": "arch", "name": "Архитектор", "role": "architect" },
+    { "id": "test", "name": "Проверки", "role": "testing" }
+  ],
+  "judge": {
+    "id": "judge",
+    "name": "Судья",
+    "role": "generalist",
+    "extra_instructions": "Один раунд. Вердикт DONE, если план можно кодить без второго раунда. ТЗ заказчика важнее красоты: отпустить R до порога запускает быструю перезарядку; идущую быструю нельзя превратить в долгую; LIFO; остаток магазина при долгой остаётся; обрыв кликом удаляется."
+  },
+  "convergence": {
+    "max_rounds": 1,
+    "judge_threshold": 0.8,
+    "criteria": "Один раунд. План достаточно конкретен, чтобы писать код."
+  },
+  "clarifications": {
+    "enabled": false,
+    "max_iterations_per_agent": 0
+  },
+  "tools": [
+    {
+      "name": "file_read",
+      "description": "Читай scripts/combat/weapon.gd, scripts/data/config.gd, scripts/data/relics.gd, scripts/runtime/loadout.gd, scripts/runtime/flow.gd и docs/IMPLEMENTED.md."
+    }
+  ],
+  "agents_config": {}
+}

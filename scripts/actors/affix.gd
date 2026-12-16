@@ -1,0 +1,196 @@
+## Аффиксы элиты и поздних волн. Ореол и подпись видны до первого удара.
+## Цифры лежат в config.gd. На боссах аффиксов нет: у них фазы.
+extends RefCounted
+
+const Config := preload("res://scripts/data/config.gd")
+
+const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
+
+
+static func roll(rng: RandomNumberGenerator, kind: StringName, floor_index: int, room: StringName) -> PackedStringArray:
+	if kind == &"swarm" or String(kind).begins_with("boss") or String(kind).begins_with("mini"):
+		return PackedStringArray()
+	var count := 0
+	var elite_room := room == &"elite" or room == &"miniboss" or kind == &"elite"
+	if elite_room:
+		count = 1 if rng.randf() < 0.65 else 2
+	elif floor_index >= 2 and rng.randf() < 0.45:
+		count = 1 if rng.randf() < 0.75 else 2
+	elif floor_index >= 1 and rng.randf() < 0.22:
+		count = 1
+	if count <= 0:
+		return PackedStringArray()
+	var bag: Array[StringName] = ORDER.duplicate()
+	var picked := PackedStringArray()
+	while picked.size() < count and not bag.is_empty():
+		var index := rng.randi() % bag.size()
+		picked.append(String(bag[index]))
+		bag.remove_at(index)
+	return picked
+
+
+static func dress(body: Node3D) -> void:
+	var list: Array = body.get("affixes") if body.get("affixes") != null else []
+	if list.is_empty():
+		return
+	if list.has(&"fast"):
+		body.set("speed", float(body.get("speed")) * Config.AFFIX_FAST)
+		if body.get("hunt_speed") != null:
+			body.set("hunt_speed", float(body.get("hunt_speed")) * Config.AFFIX_FAST)
+	body.set_meta(&"affix", {
+		"plates": 1 if list.has(&"plate") else 0,
+		"regen": 0.0,
+		"blink": 0.0,
+		"max_hp": int(body.get("hp")),
+	})
+	var halo := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = Config.ENEMY_RADIUS + 0.18
+	sphere.height = Config.ENEMY_HEIGHT + 0.2
+	halo.mesh = sphere
+	var material := StandardMaterial3D.new()
+	var tint: Color = _color(StringName(list[0]))
+	material.albedo_color = Color(tint.r, tint.g, tint.b, 0.28)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.emission_enabled = true
+	material.emission = tint
+	halo.material_override = material
+	body.add_child(halo)
+	var label := Label3D.new()
+	label.text = _title(list)
+	label.font_size = 42
+	label.outline_size = 8
+	label.position = Vector3(0.0, Config.ENEMY_HEIGHT * 0.7, 0.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = tint
+	body.add_child(label)
+
+
+static func filter(body: Node, amount: int) -> int:
+	var list: Array = body.get("affixes") if body.get("affixes") != null else []
+	if list.is_empty():
+		return amount
+	if list.has(&"raw") and body.has_meta(&"hit_raw") and bool(body.get_meta(&"hit_raw")) and amount > 1:
+		amount = 1
+	if body.has_meta(&"hit_raw"):
+		body.remove_meta(&"hit_raw")
+	if amount <= 0 or not body.has_meta(&"affix"):
+		return amount
+	var state: Dictionary = body.get_meta(&"affix")
+	if int(state.get("plates", 0)) > 0:
+		state["plates"] = int(state.get("plates", 0)) - 1
+		body.set_meta(&"affix", state)
+		return 0
+	return amount
+
+
+static func tick(body: Node3D, delta: float) -> void:
+	var list: Array = body.get("affixes") if body.get("affixes") != null else []
+	if list.is_empty() or not body.has_meta(&"affix"):
+		return
+	var state: Dictionary = body.get_meta(&"affix")
+	if list.has(&"regen"):
+		state["regen"] = float(state.get("regen", 0.0)) + delta
+		if float(state["regen"]) >= Config.AFFIX_REGEN:
+			state["regen"] = 0.0
+			var hp := int(body.get("hp"))
+			var cap := int(state.get("max_hp", hp))
+			if hp > 0 and hp < cap:
+				body.set("hp", hp + 1)
+	if list.has(&"blink"):
+		_blink(body, state, delta)
+	body.set_meta(&"affix", state)
+
+
+static func holds(body: CharacterBody3D, delta: float) -> bool:
+	if not body.has_meta(&"affix"):
+		return false
+	var state: Dictionary = body.get_meta(&"affix")
+	var left := float(state.get("slide", 0.0))
+	if left <= 0.0:
+		return false
+	var dir: Vector3 = state.get("slide_dir", Vector3.ZERO)
+	dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		state["slide"] = 0.0
+		body.set_meta(&"affix", state)
+		return false
+	body.velocity = dir.normalized() * 8.0
+	body.move_and_slide()
+	state["slide"] = left - delta
+	body.set_meta(&"affix", state)
+	return true
+
+
+static func on_death(body: Node3D) -> void:
+	var list: Array = body.get("affixes") if body.get("affixes") != null else []
+	if not list.has(&"blast"):
+		return
+	list.erase(&"blast")
+	body.set("affixes", list)
+	var effects := body.get_tree().get_first_node_in_group(&"effects")
+	if effects != null:
+		effects.call(&"explode", body.global_position, body, 0.7)
+
+
+static func _blink(body: Node3D, state: Dictionary, delta: float) -> void:
+	var player := body.get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null:
+		return
+	var wind := float(state.get("blink", 0.0))
+	if wind > 0.0:
+		state["blink"] = wind - delta
+		if float(state["blink"]) <= 0.0:
+			var side := (body.global_position - player.global_position).cross(Vector3.UP)
+			if side.length_squared() < 0.01:
+				side = Vector3.RIGHT
+			state["slide"] = 0.28
+			state["slide_dir"] = side.normalized()
+		return
+	if float(state.get("slide", 0.0)) > 0.0:
+		return
+	var flat := player.global_position - body.global_position
+	flat.y = 0.0
+	if flat.length() < 2.4:
+		state["blink"] = Config.AFFIX_BLINK
+
+
+static func _title(list: Array) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for id: Variant in list:
+		parts.append(_name(StringName(id)))
+	return " ".join(parts)
+
+
+static func _name(id: StringName) -> String:
+	match id:
+		&"fast":
+			return "быстрый"
+		&"blast":
+			return "взрыв"
+		&"regen":
+			return "реген"
+		&"plate":
+			return "щит"
+		&"raw":
+			return "сырой"
+		&"blink":
+			return "скачок"
+	return ""
+
+
+static func _color(id: StringName) -> Color:
+	match id:
+		&"fast":
+			return Color(0.95, 0.85, 0.2)
+		&"blast":
+			return Color(0.95, 0.35, 0.12)
+		&"regen":
+			return Color(0.3, 0.9, 0.4)
+		&"plate":
+			return Color(0.35, 0.6, 1.0)
+		&"raw":
+			return Color(0.75, 0.75, 0.8)
+		&"blink":
+			return Color(0.72, 0.35, 0.95)
+	return Color.WHITE

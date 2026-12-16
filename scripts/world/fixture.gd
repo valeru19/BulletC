@@ -1,0 +1,217 @@
+## Рубильник, створ коридора и турель арены.
+extends StaticBody3D
+
+const Config := preload("res://scripts/data/config.gd")
+const RunState := preload("res://scripts/runtime/run_state.gd")
+
+var mode: StringName = &"switch"
+var hp: int = 4
+var _used: bool = false
+var _calm: bool = false
+var _clock: float = 0.0
+var _aiming: bool = false
+var _aim_player: bool = false
+var _aim: Vector3 = Vector3.FORWARD
+var _laser: MeshInstance3D
+
+
+func _ready() -> void:
+	if mode == &"gate":
+		add_to_group(&"gates")
+		collision_layer = Config.LAYER_WORLD
+		collision_mask = 0
+		_box(Vector3(1.55, 1.6, 0.28), Color(0.55, 0.6, 0.7), "проход\nсправа")
+	elif mode == &"turret":
+		add_to_group(&"hazards")
+		add_to_group(&"fixtures")
+		collision_layer = Config.LAYER_COVER
+		collision_mask = 0
+		hp = Config.TURRET_HP
+		_box(Vector3(0.45, 0.7, 0.45), Color(0.35, 0.85, 0.95), "стреляет в тебя\nломай или E")
+	else:
+		add_to_group(&"fixtures")
+		collision_layer = 0
+		collision_mask = 0
+		_box(Vector3(0.35, 0.9, 0.25), Color(0.95, 0.85, 0.2), "E — турель молчит\nи патроны")
+
+
+func _exit_tree() -> void:
+	if _laser != null:
+		_laser.queue_free()
+
+
+func take_damage(amount: int) -> void:
+	if mode != &"turret" or hp <= 0:
+		return
+	hp -= amount
+	if hp <= 0:
+		queue_free()
+
+
+func _physics_process(delta: float) -> void:
+	if not RunState.is_running(get_tree()):
+		return
+	if mode == &"switch":
+		_switch()
+	elif mode == &"turret" and not _calm:
+		_turret(delta)
+
+
+func _switch() -> void:
+	if _used:
+		return
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null:
+		return
+	var offset := global_position - player.global_position
+	offset.y = 0.0
+	if offset.length() > 2.0 or not Input.is_action_just_pressed(&"interact"):
+		return
+	_used = true
+	var label := get_node_or_null("Caption") as Label3D
+	if label != null:
+		label.text = "свет есть"
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"pull_switch"):
+		scene.call(&"pull_switch", global_position)
+
+
+func calm() -> void:
+	_calm = true
+	_aiming = false
+	_aim_player = false
+	_show_laser(false)
+
+
+func _turret(delta: float) -> void:
+	_clock += delta
+	var warn := Config.TURRET_PLAYER_WARN if _aim_player else Config.TURRET_WARN
+	if _aiming:
+		_show_laser(true)
+		if _clock < warn:
+			return
+		_aiming = false
+		_clock = 0.0
+		_show_laser(false)
+		_shoot()
+		return
+	if _clock < Config.TURRET_GAP:
+		return
+	var hostile := _hunts_player()
+	var target := _player_body() if hostile else _nearest_enemy()
+	if target == null:
+		return
+	var aim := target.global_position - global_position
+	aim.y = 0.0
+	if aim.length_squared() < 0.01:
+		return
+	_aim = aim.normalized()
+	_aim_player = hostile
+	_aiming = true
+	_clock = 0.0
+
+
+func _shoot() -> void:
+	var pool := get_tree().get_first_node_in_group(&"weapon")
+	var bullets: Node = null
+	if pool != null:
+		bullets = pool.get("_pool")
+	if bullets == null:
+		var waves := get_tree().get_first_node_in_group(&"waves")
+		if waves != null:
+			bullets = waves.get("_pool")
+	if bullets == null:
+		_splash()
+		return
+	var bullet := bullets.call(&"acquire") as Node
+	if bullet == null:
+		_splash()
+		return
+	var origin := global_position + _aim * 0.5
+	origin.y = Config.BULLET_HEIGHT
+	var harm := Config.TURRET_PLAYER_DAMAGE if _aim_player else Config.TURRET_DAMAGE
+	bullet.call(&"launch", _aim, origin, false, harm, not _aim_player, 26.0)
+
+
+func _splash() -> void:
+	var target := _nearest_enemy()
+	if target != null and _aim.dot((target.global_position - global_position).normalized()) > 0.8:
+		target.call(&"take_damage", Config.TURRET_DAMAGE)
+
+
+func _hunts_player() -> bool:
+	if _calm:
+		return false
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	return flow != null and bool(flow.call(&"fighting"))
+
+
+func _player_body() -> Node3D:
+	return get_tree().get_first_node_in_group(&"player") as Node3D
+
+
+func _nearest_enemy() -> Node3D:
+	var best: Node3D = null
+	var score := 14.0
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Node3D
+		if enemy == null:
+			continue
+		var distance := global_position.distance_to(enemy.global_position)
+		if distance < score:
+			score = distance
+			best = enemy
+	return best
+
+
+func _show_laser(show: bool) -> void:
+	if not show and _laser == null:
+		return
+	if _laser == null:
+		_laser = MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.04, 0.04, 1.0)
+		_laser.mesh = box
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.4, 0.95, 1.0)
+		material.emission_enabled = true
+		material.emission = Color(0.4, 0.95, 1.0)
+		_laser.material_override = material
+		get_tree().current_scene.add_child(_laser)
+	_laser.visible = show
+	if not show:
+		return
+	var from := global_position
+	from.y = 0.8
+	var to := from + _aim * 6.0
+	_laser.global_position = (from + to) * 0.5
+	_laser.look_at(to, Vector3.UP)
+	_laser.scale = Vector3(1.0, 1.0, from.distance_to(to))
+
+
+func _box(size: Vector3, color: Color, caption: String) -> void:
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	shape_node.shape = shape
+	shape_node.position.y = size.y * 0.5
+	add_child(shape_node)
+	var mesh_node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_node.mesh = mesh
+	mesh_node.position.y = size.y * 0.5
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 0.6
+	mesh_node.material_override = material
+	add_child(mesh_node)
+	var label := Label3D.new()
+	label.name = "Caption"
+	label.text = caption
+	label.font_size = 32
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(0.0, size.y + 0.35, 0.0)
+	add_child(label)

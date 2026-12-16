@@ -1,0 +1,43 @@
+{
+  "agents": [
+    { "id": "simple", "name": "Simple Prototype", "role": "kiss" },
+    { "id": "extend", "name": "Extensible Architecture", "role": "architect" },
+    { "id": "critic", "name": "Edge-Case Critic", "role": "testing" }
+  ],
+  "judge": {
+    "id": "judge",
+    "name": "Technical Judge",
+    "role": "generalist",
+    "extra_instructions": "Decision criterion: the simplest Stage 7 design that keeps current combat identical and lets a later enemy or cover be a data row plus at most one behavior script. Reject autoloads that survive scene reload unless you explicitly re-open that decision and specify the reset. Reject stage 8–13 content. If agents disagree, pick the option closer to stage 7 and to context/02-locked-decisions.md. Mark leftover disagreement as disputed. Do not write game code."
+  },
+  "convergence": {
+    "max_rounds": 3,
+    "judge_threshold": 0.8,
+    "criteria": "Converged when the three agents agree on the data file layout, the bus node and its signal names, what is pooled in stage 7 and the recycle rule, and how runner, shooter, and cover are looked up from data. No fundamental regression objection remains. Concrete enough to implement stage 7 without another debate. Ties go to fewer files and closer to the written stage 7 text."
+  },
+  "clarifications": {
+    "enabled": false,
+    "max_iterations_per_agent": 0
+  },
+  "tools": [
+    {
+      "name": "web_search",
+      "description": "Search the web for Godot 4.8 documentation on signals, object pools, and scene reload."
+    },
+    {
+      "name": "file_read",
+      "description": "Read files from the context/ directory or previous round contributions from the debate/ directory."
+    }
+  ],
+  "agents_config": {
+    "extend": {
+      "tool_hints": "Use web_search for Godot 4 custom signals on a Node and for whether an autoload survives reload_current_scene. Do not cite generic microservice architectures."
+    },
+    "critic": {
+      "tool_hints": "Use web_search for Godot 4 process mode while paused, queue_free during a pool recycle, and signal emission order. Attack regression, not test-framework design."
+    },
+    "simple": {
+      "tool_hints": "Use web_search only to confirm a Godot 4 API you rely on. Reject any pattern that is not needed to move the current three entity kinds onto data."
+    }
+  }
+}

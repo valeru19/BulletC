@@ -1,0 +1,367 @@
+## Пуля из пула. Бронебойная пробивает и рикошетит. Сырая останавливается на первом враге.
+## launch() сбрасывает возраст, исключения и пробития, потому что тело используется снова.
+extends CharacterBody3D
+
+const Config := preload("res://scripts/data/config.gd")
+
+var direction: Vector3 = Vector3.FORWARD
+var is_ap: bool = true
+var damage: int = 1
+var from_player: bool = true
+var is_pellet: bool = false
+
+var _age: float = 0.0
+var _speed: float = 0.0
+var _ricochets: int = 0
+var _hit_ids: Array[int] = []
+var _material: StandardMaterial3D
+var _tracer: MeshInstance3D
+var pool: Node = null
+var _spent: bool = false
+var _player_node: Node3D
+var _suppress_left: float = 0.0
+var _exceptions: Array[CollisionObject3D] = []
+
+
+func _ready() -> void:
+	collision_layer = Config.LAYER_PLAYER_BULLET
+	collision_mask = Config.MASK_PLAYER_BULLET
+	motion_mode = MOTION_MODE_FLOATING
+	_speed = Config.BULLET_SPEED
+	_build_body()
+
+
+func launch(
+	travel_direction: Vector3,
+	origin: Vector3,
+	armor_piercing: bool,
+	bullet_damage: int,
+	from_player_bullet: bool = true,
+	bullet_speed: float = -1.0,
+	pellet: bool = false
+) -> void:
+	_spent = false
+	_age = 0.0
+	_ricochets = 0
+	_hit_ids.clear()
+	velocity = Vector3.ZERO
+	_clear_exceptions()
+	_clear_tracer()
+	visible = true
+	_set_shape_enabled(true)
+	direction = travel_direction
+	global_position = origin
+	from_player = from_player_bullet
+	is_pellet = pellet
+	is_ap = armor_piercing and from_player
+	damage = bullet_damage
+	_speed = Config.BULLET_SPEED if bullet_speed < 0.0 else bullet_speed
+	if from_player:
+		collision_layer = Config.LAYER_PLAYER_BULLET
+		collision_mask = Config.MASK_PLAYER_BULLET
+	else:
+		collision_layer = Config.LAYER_ENEMY_BULLET
+		collision_mask = Config.MASK_ENEMY_BULLET
+	var color: Color = Config.ENEMY_BULLET_COLOR
+	if from_player:
+		color = Config.BULLET_COLOR if is_ap else Config.RAW_BULLET_COLOR
+	if _material != null:
+		_material.albedo_color = color
+		_material.emission = color
+	var mesh := get_child(1) as MeshInstance3D
+	if mesh != null:
+		var pellet_scale := 0.45 if is_pellet else 1.0
+		mesh.scale = Vector3(pellet_scale, pellet_scale, pellet_scale)
+	if is_ap:
+		_build_tracer()
+	_face_direction()
+
+
+func _physics_process(delta: float) -> void:
+	if pool != null:
+		pool.call("mark_resolving", self)
+	var release_now: bool = _fly(delta)
+	if pool != null:
+		pool.call("clear_resolving", self)
+	if release_now:
+		_release()
+
+
+func _fly(delta: float) -> bool:
+	_age += delta
+	if _age >= Config.BULLET_LIFETIME:
+		return true
+	var motion: Vector3 = direction * _speed * delta
+	for _step: int in Config.BULLET_HIT_STEPS:
+		if motion.length_squared() < Config.AIM_RAY_EPSILON:
+			break
+		var hit := move_and_collide(motion)
+		if hit == null:
+			break
+		if not _resolve_hit(hit):
+			return _spent
+		if _spent:
+			return true
+		motion = hit.get_remainder()
+	global_position.y = Config.BULLET_HEIGHT
+	_face_direction()
+	if not from_player:
+		_suppress_near_player()
+	return _spent
+
+
+func _resolve_hit(hit: KinematicCollision3D) -> bool:
+	var body := hit.get_collider()
+	if from_player and _is_layer(body, Config.LAYER_ENEMY):
+		_damage_once(body)
+		_except(body)
+		if is_pellet or not is_ap:
+			_spend()
+			return false
+		return true
+	if not from_player and _is_layer(body, Config.LAYER_PLAYER):
+		_damage_once(body)
+		_spend()
+		return false
+	if from_player and _is_layer(body, Config.LAYER_COVER):
+		return _hit_cover(body)
+	if not from_player and _is_layer(body, Config.LAYER_COVER):
+		if body is Node:
+			var cover := body as Node
+			var hp_now: Variant = cover.get(&"hp")
+			if hp_now is int and cover.has_method(&"take_damage"):
+				cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE)
+				var left: Variant = cover.get(&"hp")
+				if left is int and int(left) != int(hp_now):
+					_emit_hit(&"cover", &"enemy_bullet", cover.global_position, Config.COVER_BULLET_DAMAGE)
+		_spend()
+		return false
+	if from_player and is_ap and not is_pellet and _ricochets < _ricochet_limit() and not _spent:
+		_bounce(hit.get_normal())
+		_ricochet_fx(hit.get_position())
+		return false
+	_mark_wall(hit.get_position(), hit.get_normal())
+	_spend()
+	return false
+
+
+func _damage_once(body: Object) -> void:
+	if not body is Node:
+		return
+	var target := body as Node
+	var id: int = target.get_instance_id()
+	if _hit_ids.has(id):
+		return
+	_hit_ids.append(id)
+	if "killed_by_ap" in target:
+		target.set("killed_by_ap", from_player and is_ap)
+	if from_player:
+		target.set_meta(&"hit_raw", not is_ap)
+	var before: int = int(target.get("hp"))
+	if from_player:
+		var board := get_tree().get_first_node_in_group(&"loadout")
+		if board != null:
+			damage = int(board.call(&"tune_damage", damage, _ricochets > 0))
+	if target.has_method(&"absorb_hit"):
+		target.call("absorb_hit", damage, direction, _ricochets, is_ap)
+	elif target.is_in_group(&"player") and not from_player:
+		target.call("take_damage", damage, "пуля врага")
+	else:
+		target.call("take_damage", damage)
+	var after: int = int(target.get("hp"))
+	if from_player and not is_ap and target.has_method(&"apply_raw_hit") and after > 0:
+		target.call("apply_raw_hit", global_position)
+	if from_player and is_ap and _hit_ids.size() >= _pierce_limit():
+		_spend()
+	if after == before:
+		return
+	var victim: StringName = &"player"
+	if not target.is_in_group(&"player"):
+		victim = StringName(target.get("kind"))
+	var source: StringName = &"player_bullet" if from_player else &"enemy_bullet"
+	var place: Vector3 = target.global_position if victim == &"player" else global_position
+	_emit_hit(victim, source, place, damage)
+
+
+func _bounce(normal: Vector3) -> void:
+	direction = direction.bounce(normal)
+	direction.y = 0.0
+	if direction.length_squared() < Config.AIM_RAY_EPSILON:
+		_spend()
+		return
+	direction = direction.normalized()
+	_ricochets += 1
+	global_position += normal * Config.RICOCHET_NUDGE
+	global_position.y = Config.BULLET_HEIGHT
+	_face_direction()
+
+
+func _is_layer(body: Object, layer: int) -> bool:
+	if not body is CollisionObject3D:
+		return false
+	return ((body as CollisionObject3D).collision_layer & layer) != 0
+
+
+func _face_direction() -> void:
+	if direction.length_squared() < Config.AIM_RAY_EPSILON:
+		return
+	var aim := global_position + direction
+	aim.y = global_position.y
+	if global_position.distance_squared_to(aim) < Config.AIM_RAY_EPSILON:
+		return
+	look_at(aim, Vector3.UP)
+
+
+func _build_body() -> void:
+	var shape_node := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = Config.BULLET_RADIUS
+	shape_node.shape = shape
+	add_child(shape_node)
+
+	var mesh_node := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = Config.BULLET_RADIUS
+	mesh.height = Config.BULLET_RADIUS * 2.0
+	mesh_node.mesh = mesh
+	_material = StandardMaterial3D.new()
+	_material.albedo_color = Config.BULLET_COLOR
+	_material.emission_enabled = true
+	_material.emission = Config.BULLET_COLOR
+	_material.emission_energy_multiplier = Config.BULLET_EMISSION_ENERGY
+	mesh_node.material_override = _material
+	add_child(mesh_node)
+
+
+func _build_tracer() -> void:
+	_tracer = MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(Config.TRACER_THICKNESS, Config.TRACER_THICKNESS, Config.TRACER_LENGTH)
+	_tracer.mesh = mesh
+	_tracer.material_override = _material
+	_tracer.position = Vector3(0.0, 0.0, Config.TRACER_LENGTH * 0.5)
+	add_child(_tracer)
+
+
+func _clear_tracer() -> void:
+	if _tracer == null:
+		return
+	_tracer.free()
+	_tracer = null
+
+
+func _except(body: Object) -> void:
+	var collider := body as CollisionObject3D
+	if collider == null:
+		return
+	add_collision_exception_with(collider)
+	if not _exceptions.has(collider):
+		_exceptions.append(collider)
+
+
+func _clear_exceptions() -> void:
+	for collider in _exceptions:
+		if is_instance_valid(collider):
+			remove_collision_exception_with(collider)
+	_exceptions.clear()
+
+
+func _set_shape_enabled(enabled: bool) -> void:
+	for child in get_children():
+		if child is CollisionShape3D:
+			(child as CollisionShape3D).disabled = not enabled
+
+
+func _spend() -> void:
+	_spent = true
+
+
+func _release() -> void:
+	if pool != null:
+		pool.call("release", self)
+		return
+	queue_free()
+
+
+func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: int) -> void:
+	var bus := get_tree().get_first_node_in_group(&"bus")
+	if bus != null:
+		bus.emit_signal(&"entity_hit", victim, source, place, amount)
+
+
+func _hit_cover(body: Object) -> bool:
+	if not body is Node:
+		_spend()
+		return false
+	var cover := body as Node
+	if cover.is_in_group(&"hazards"):
+		if cover.has_method(&"take_damage"):
+			cover.call(&"take_damage", 1)
+		_spend()
+		return false
+	if is_ap and not is_pellet and cover.get(&"ap_pierces") == true:
+		_except(body)
+		return true
+	if is_ap and not is_pellet and _ricochets < _ricochet_limit():
+		var away: Vector3 = global_position - cover.global_position
+		away.y = 0.0
+		if away.length_squared() < Config.AIM_RAY_EPSILON:
+			away = Vector3.FORWARD
+		else:
+			away = away.normalized()
+		_bounce(away)
+		_ricochet_fx(cover.global_position)
+		return false
+	_spend()
+	return false
+
+
+func _pierce_limit() -> int:
+	var bonus := 0
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon != null:
+		bonus = int(weapon.get("pierce_bonus"))
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null:
+		bonus += int(board.call(&"pierce_extra"))
+	return Config.AP_PIERCE_LIMIT + bonus
+
+
+func _ricochet_limit() -> int:
+	var bonus := 0
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon != null:
+		bonus = int(weapon.get("ricochet_bonus"))
+	return Config.AP_MAX_RICOCHETS + bonus
+
+
+func _ricochet_fx(place: Vector3) -> void:
+	var effects := get_tree().get_first_node_in_group(&"effects")
+	if effects != null:
+		effects.call("mark_wall", place, Vector3.UP)
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"ricochet")
+
+
+func _mark_wall(place: Vector3, normal: Vector3) -> void:
+	var effects := get_tree().get_first_node_in_group(&"effects")
+	if effects != null:
+		effects.call("mark_wall", place, normal)
+
+
+func _suppress_near_player() -> void:
+	_suppress_left -= get_physics_process_delta_time()
+	if _suppress_left > 0.0:
+		return
+	if _player_node == null or not is_instance_valid(_player_node):
+		_player_node = get_tree().get_first_node_in_group(&"player") as Node3D
+	if _player_node == null:
+		return
+	if global_position.distance_squared_to(_player_node.global_position) > Config.SUPPRESS_RADIUS * Config.SUPPRESS_RADIUS:
+		return
+	_suppress_left = 0.25
+	_player_node.call("add_aim_shake", Config.SUPPRESS_SHAKE)
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud != null:
+		hud.call("pulse_damage")

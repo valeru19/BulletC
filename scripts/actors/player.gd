@@ -1,0 +1,254 @@
+## Тело игрока. Прицел — луч камеры в пол. На перезарядке ход медленнее.
+## Смена оружия сначала возвращает патрон, уже взятый в перезарядку, и только потом меняет ствол.
+extends CharacterBody3D
+
+const Config := preload("res://scripts/data/config.gd")
+const Steer := preload("res://scripts/actors/steer.gd")
+const RunState := preload("res://scripts/runtime/run_state.gd")
+const WeaponScript := preload("res://scripts/combat/weapon.gd")
+
+var hp: int = 0
+var _aim_shake: float = 0.0
+var _aim_point: Vector3 = Vector3.ZERO
+var _iframe: float = 0.0
+var _dodge: float = 0.0
+
+var _body_material: StandardMaterial3D
+var _gun: MeshInstance3D
+var _gun_mesh: BoxMesh
+var _gun_material: StandardMaterial3D
+var _shown_gun: StringName = &""
+var _step_wait: float = 0.0
+
+
+func _ready() -> void:
+	add_to_group(&"player")
+	hp = Config.PLAYER_MAX_HP
+	collision_layer = Config.LAYER_PLAYER
+	collision_mask = Config.MASK_MOVE
+	motion_mode = MOTION_MODE_FLOATING
+	_build_body()
+	var weapon := Node.new()
+	weapon.name = "Weapon"
+	weapon.set_script(WeaponScript)
+	add_child(weapon)
+
+
+func _process(delta: float) -> void:
+	if not _match_running():
+		return
+	_aim_at_cursor(delta)
+
+
+func _physics_process(delta: float) -> void:
+	if not _match_running():
+		velocity = Vector3.ZERO
+		return
+	var input := Vector3(
+		Input.get_axis(&"move_left", &"move_right"),
+		0.0,
+		Input.get_axis(&"move_forward", &"move_back")
+	)
+	input = input.limit_length(1.0)
+	var speed: float = Config.PLAYER_SPEED
+	var weapon := get_node_or_null("Weapon") as Node
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null:
+		speed *= float(board.call(&"player_speed_mult"))
+	if weapon != null and bool(weapon.call("is_reloading")):
+		speed *= float(weapon.call(&"move_scale"))
+	if _iframe > 0.0:
+		_iframe = maxf(0.0, _iframe - delta)
+	if _dodge > 0.0:
+		_dodge = maxf(0.0, _dodge - delta)
+		speed = Config.DODGE_SPEED
+	var focus_free := get_viewport().gui_get_focus_owner() == null
+	if focus_free and Input.is_action_just_pressed(&"dodge") and board != null and bool(board.call(&"try_dodge")):
+		_dodge = Config.DODGE_IFRAME
+		_iframe = Config.DODGE_IFRAME
+		speed = Config.DODGE_SPEED
+	if weapon != null:
+		if Input.is_action_just_pressed(&"select_rifle"):
+			weapon.call("select_slot", 0)
+		elif Input.is_action_just_pressed(&"select_shotgun"):
+			weapon.call("select_slot", 1)
+		elif Input.is_action_just_pressed(&"switch_weapon"):
+			weapon.call("toggle_weapon")
+		_show_carried_weapon(weapon)
+	if Input.is_action_just_pressed(&"magnet") and _in_fight() and board != null:
+		var aim := _aim_point
+		if aim == Vector3.ZERO:
+			aim = global_position + (-global_transform.basis.z) * 8.0
+		board.call(&"use_gadget", global_position, aim)
+	var move := Vector3(input.x, 0.0, input.z)
+	if _dodge > 0.0 and move.length_squared() < 0.01:
+		move = -global_transform.basis.z
+		move.y = 0.0
+		if move.length_squared() > 0.01:
+			move = move.normalized()
+	velocity = move * speed
+	move_and_slide()
+	if move.length_squared() > 0.04 and RunState.is_running(get_tree()):
+		_step_wait -= delta
+		if _step_wait <= 0.0:
+			_step_wait = 0.38
+			var sound := get_tree().get_first_node_in_group(&"sound")
+			if sound != null:
+				sound.call(&"step")
+	Steer.keep_height(self, Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+	_paint_commitment(weapon != null and bool(weapon.call("is_reloading")))
+
+
+func take_damage(amount: int, source_name: String = "арена") -> void:
+	if hp <= 0 or _iframe > 0.0:
+		return
+	if source_name != "плита" and source_name != "лужа" and source_name != "обломок" and source_name != "лента":
+		var rules := get_tree().get_first_node_in_group(&"flow")
+		if rules != null:
+			amount = maxi(1, int(round(float(amount) * float(rules.call(&"damage_mult")))))
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null and bool(board.call(&"absorb_plate")):
+		return
+	hp -= amount
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud != null:
+		hud.call("pulse_damage")
+	add_aim_shake(Config.SUPPRESS_SHAKE)
+	if hp > 0:
+		return
+	hp = 0
+	var weapon := get_node_or_null("Weapon")
+	if weapon != null:
+		weapon.call(&"abort_arm")
+	var scene := get_tree().current_scene
+	if scene != null:
+		var where := "волна 1"
+		var waves := get_tree().get_first_node_in_group(&"waves")
+		if waves != null:
+			where = "волна %d" % int(waves.get("wave"))
+		scene.call("end_game", false, "Убит: %s, %s" % [source_name, where])
+
+
+func heal(amount: int) -> void:
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	if rules != null and bool(rules.call(&"has_mutator", &"no_heal")):
+		return
+	hp = mini(max_hp(), hp + amount)
+
+
+func max_hp() -> int:
+	var lost := 0
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null:
+		lost = int(board.call(&"max_hp_penalty"))
+	return maxi(1, Config.PLAYER_MAX_HP - lost)
+
+
+func clamp_to_max() -> void:
+	hp = mini(hp, max_hp())
+
+
+func _in_fight() -> bool:
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	return flow != null and bool(flow.call(&"fighting"))
+
+
+func add_aim_shake(amount: float) -> void:
+	_aim_shake = maxf(_aim_shake, amount)
+
+
+func _match_running() -> bool:
+	return RunState.is_running(get_tree())
+
+
+func _aim_at_cursor(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var mouse: Vector2 = get_viewport().get_mouse_position()
+	var origin: Vector3 = camera.project_ray_origin(mouse)
+	var ray: Vector3 = camera.project_ray_normal(mouse)
+	if absf(ray.y) < Config.AIM_RAY_EPSILON:
+		return
+	var flight_time: float = (Config.AIM_PLANE_Y - origin.y) / ray.y
+	if flight_time < 0.0:
+		return
+	var hit: Vector3 = origin + ray * flight_time
+	_aim_point = Vector3(hit.x, 0.0, hit.z)
+	var flat := Vector3(hit.x, global_position.y, hit.z)
+	if _aim_shake > 0.0:
+		flat += Vector3(randf_range(-_aim_shake, _aim_shake), 0.0, randf_range(-_aim_shake, _aim_shake))
+		_aim_shake = move_toward(_aim_shake, 0.0, delta * 2.0)
+	if global_position.distance_squared_to(flat) < Config.AIM_MIN_DISTANCE * Config.AIM_MIN_DISTANCE:
+		return
+	look_at(flat, Vector3.UP)
+
+
+func _paint_commitment(reloading: bool) -> void:
+	if _body_material == null:
+		return
+	var color: Color = Config.PLAYER_RELOAD_COLOR if reloading else Config.PLAYER_COLOR
+	_body_material.albedo_color = color
+	_body_material.emission = color
+
+
+func _build_body() -> void:
+	var shape_node := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = Config.PLAYER_RADIUS
+	shape.height = Config.PLAYER_HEIGHT
+	shape_node.shape = shape
+	add_child(shape_node)
+
+	var material := _cyan_material()
+	_body_material = material
+	var mesh_node := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = Config.PLAYER_RADIUS
+	mesh.height = Config.PLAYER_HEIGHT
+	mesh_node.mesh = mesh
+	mesh_node.material_override = material
+	add_child(mesh_node)
+
+	var nose := MeshInstance3D.new()
+	var nose_mesh := BoxMesh.new()
+	nose_mesh.size = Config.PLAYER_NOSE_SIZE
+	nose.mesh = nose_mesh
+	nose.material_override = material
+	nose.position = Vector3(0.0, 0.0, -Config.PLAYER_NOSE_OFFSET)
+	add_child(nose)
+
+	_gun_mesh = BoxMesh.new()
+	_gun_mesh.size = Vector3(0.08, 0.08, 0.9)
+	_gun_material = StandardMaterial3D.new()
+	_gun_material.albedo_color = Config.RIFLE_COLOR
+	_gun_material.emission_enabled = true
+	_gun_material.emission = Config.RIFLE_COLOR
+	_gun_material.emission_energy_multiplier = Config.PLAYER_EMISSION_ENERGY
+	_gun = MeshInstance3D.new()
+	_gun.mesh = _gun_mesh
+	_gun.material_override = _gun_material
+	_gun.position = Vector3(0.28, 0.2, -0.95)
+	add_child(_gun)
+
+
+func _show_carried_weapon(weapon: Node) -> void:
+	if _gun_mesh == null or _gun_material == null:
+		return
+	var id := StringName(weapon.call(&"active_gun"))
+	if id == _shown_gun:
+		return
+	_shown_gun = id
+	_gun_mesh.size = weapon.call(&"gun_size") as Vector3
+	var color: Color = weapon.call(&"gun_color") as Color
+	_gun_material.albedo_color = color
+	_gun_material.emission = color
+
+
+func _cyan_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Config.PLAYER_COLOR
+	material.emission_enabled = true
+	material.emission = Config.PLAYER_COLOR
+	material.emission_energy_multiplier = Config.PLAYER_EMISSION_ENERGY
+	return material

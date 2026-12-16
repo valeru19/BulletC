@@ -1,0 +1,48 @@
+{
+  "agents": [
+    { "id": "simple", "name": "Simple Prototype", "role": "kiss" },
+    { "id": "extend", "name": "Extensible Architecture", "role": "architect" },
+    { "id": "critic", "name": "Edge-Case Critic", "role": "testing" }
+  ],
+
+  "judge": {
+    "id": "judge",
+    "name": "Technical Judge",
+    "role": "generalist",
+    "extra_instructions": "Decision criterion: the simplest design that lets one person test whether losing a round to an interrupted reload is fun, in 3-4 weeks solo. Reject files, autoloads, and patterns that are not needed for that test. A second weapon, menus, audio, saves, and complex AI are out of scope. The spec already names weapon.gd as the only weapon seam. If agents disagree, pick the option closer to the written spec: code-built arena, one minimal main.tscn, all numbers in config.gd, no hand-written entity scenes. Mark any remaining disagreement as disputed and name the simpler spec-closest default. Do not write game code. Do not violate the hard constraints in problem.md."
+  },
+
+  "convergence": {
+    "max_rounds": 3,
+    "judge_threshold": 0.8,
+    "criteria": "Proposals have converged when the three agents agree on the Stage 0 file list, the config.gd shape (autoload vs class, where runtime upgrades live, how scene reload resets them), the collision bit values and mask table, and code-built world versus extra scenes. No fundamental objection remains. The result is concrete enough to implement Stage 0 without another debate. Preference on ties: fewer files and closer to the written spec."
+  },
+
+  "clarifications": {
+    "enabled": false,
+    "max_iterations_per_agent": 0
+  },
+
+  "tools": [
+    {
+      "name": "web_search",
+      "description": "Search the web for Godot 4 documentation on collision layers, InputMap, autoloads, and scene reload."
+    },
+    {
+      "name": "file_read",
+      "description": "Read files from the context/ directory or previous round contributions from the debate/ directory."
+    }
+  ],
+
+  "agents_config": {
+    "extend": {
+      "tool_hints": "Use web_search for Godot 4 autoload lifetime across reload_current_scene and for collision layer/mask bit layout. Do not cite generic microservice architectures."
+    },
+    "critic": {
+      "tool_hints": "Use web_search for Godot 4 InputMap.add_action duplicate-action errors, physics layer bitmasks, and headless --quit import behavior. Attack edge cases, not test-framework design."
+    },
+    "simple": {
+      "tool_hints": "Use web_search only to confirm a Godot 4 API you rely on. Reject any pattern you cannot justify for a one-gun prototype."
+    }
+  }
+}
