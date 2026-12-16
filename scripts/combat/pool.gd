@@ -43,6 +43,14 @@ func acquire() -> Node:
 	return body
 
 
+func enemy_live() -> int:
+	var count := 0
+	for body: Node in _live:
+		if body != null and body.get(&"from_player") == false:
+			count += 1
+	return count
+
+
 func disarm() -> void:
 	var live: Array[Node] = _live.duplicate()
 	for body: Node in live:

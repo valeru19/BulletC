@@ -13,10 +13,15 @@ static func pace(tree: SceneTree, base: float) -> float:
 
 
 static func sees(body: Node3D, target: Vector3) -> bool:
-	var from := _eye(body)
+	return sees_from(body, body.global_position, target)
+
+
+static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
+	var eye := from
+	eye.y = Config.ENEMY_EYE_HEIGHT
 	var to := target
 	to.y = Config.ENEMY_EYE_HEIGHT
-	return _cast(body, from, to) < 0.0
+	return _cast(body, eye, to) < 0.0
 
 
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:

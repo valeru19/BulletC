@@ -1,4 +1,6 @@
 ## Одна картинка из пула. Летит со своей скоростью и возвращается в пул.
+## "blood"/"gore" (этап 26, 1.3) не живут по таймеру — остаются, пока пул не вытеснит
+## их как самый старый след (см. combat/pool.gd), "gore" коротко падает и оседает.
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")
@@ -7,6 +9,7 @@ var pool: Node = null
 var _life: float = 0.0
 var _kind: StringName = &"spark"
 var _velocity: Vector3 = Vector3.ZERO
+var _settled: bool = false
 var _mesh: MeshInstance3D
 
 
@@ -27,16 +30,33 @@ func launch(kind: StringName, place: Vector3, color: Color, impulse: Vector3, li
 	_kind = kind
 	_life = life
 	_velocity = impulse
+	_settled = false
 	visible = true
 	global_position = place
 	var material := _mesh.material_override as StandardMaterial3D
 	material.albedo_color = color
 	material.emission = color
-	_mesh.scale = Vector3(0.35, 0.35, 0.7) if kind == &"casing" or kind == &"chunk" else Vector3.ONE
+	if kind == &"blood":
+		_mesh.scale = Vector3(2.2, 0.05, 2.2)
+	elif kind == &"gore":
+		_mesh.scale = Vector3(0.4, 0.4, 0.4)
+	else:
+		_mesh.scale = Vector3(0.35, 0.35, 0.7) if kind == &"casing" or kind == &"chunk" else Vector3.ONE
 	_mesh.position = Vector3.ZERO
 
 
 func _physics_process(delta: float) -> void:
+	if _kind == &"blood":
+		return
+	if _kind == &"gore":
+		if not _settled:
+			_velocity.y -= 6.0 * delta
+			global_position += _velocity * delta
+			if global_position.y <= Config.GORE_FLOOR_Y:
+				global_position.y = Config.GORE_FLOOR_Y
+				_velocity = Vector3.ZERO
+				_settled = true
+		return
 	_life -= delta
 	if _kind == &"spark" or _kind == &"chip" or _kind == &"casing" or _kind == &"chunk":
 		_velocity.y -= 6.0 * delta

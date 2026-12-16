@@ -1,5 +1,9 @@
-## One state machine for every slotted gun. R tap starts a fast reload, hold starts a long one.
-## The magazine is a string: left is the bottom, right is the next shot. Fan and launcher stay separate.
+## One state machine for every slotted gun, including the launcher (stage 26). R tap starts
+## a fast reload, hold starts a long one. The magazine is a string: left is the bottom, right
+## is the next shot. Ammo type is fixed per gun (kind field), not by reload method (rule 0.2),
+## except the shotgun which keeps its own pellet-type-by-reload-method rule unchanged.
+## Three class slots: slot_a = light (revolver/smg), slot_b = main (rifle/shotgun/machine_gun),
+## slot_c = heavy (launcher). active_slot in [0,1,2].
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
@@ -21,7 +25,6 @@ var _reload_elapsed: float = 0.0
 var _cooldown: float = 0.0
 var _pending: int = 0
 var _pool: Node = null
-var using_shotgun: bool = false
 var has_shotgun: bool = false
 var shotgun_reserve: int = 0
 var tube: int = 0
@@ -30,16 +33,11 @@ var spread_level: int = 0
 var pierce_bonus: int = 0
 var ricochet_bonus: int = 0
 var reload_move_level: int = 0
-var slot_a: StringName = &"rifle"
-var slot_b: StringName = &""
-var active_slot: int = 0
+var slot_a: StringName = &""
+var slot_b: StringName = &"rifle"
+var slot_c: StringName = &"launcher"
+var active_slot: int = 1
 var _guns: Dictionary = {}
-var _fan_wait: float = 0.0
-var _fan_reload: float = 0.0
-var _fan_mesh: MeshInstance3D
-var _fan_left: float = 0.0
-var _lob_wait: float = 0.0
-var _lob_reload: float = 0.0
 var _arming: bool = false
 var _arm_time: float = 0.0
 var reload_danger: float = 0.0
@@ -49,6 +47,13 @@ var _frozen_step: float = 0.0
 var _reject: float = 0.0
 var _reload_was: bool = false
 var _fire_was: bool = false
+var _fire_edge: bool = false
+var _draw_left: float = 0.0
+var _ready_left: float = 0.0
+var _need_ready: bool = false
+var _queued_shot: bool = false
+var _recoil_yaw: float = 0.0
+var _low_sent: bool = false
 
 
 func _ready() -> void:
@@ -57,20 +62,17 @@ func _ready() -> void:
 	mag_size = Config.MAG_SIZE
 	reload_time = Config.RELOAD_TIME
 	_guns[&"rifle"] = {"rounds": "a".repeat(mag_size), "reserve": Config.START_RESERVE}
+	_guns[&"launcher"] = _blank(&"launcher")
 	_mirror()
-
-
-func _exit_tree() -> void:
-	if _fan_mesh != null:
-		_fan_mesh.queue_free()
-		_fan_mesh = null
 
 
 func _physics_process(delta: float) -> void:
 	if not _match_running() or _shop_open():
 		return
-	_fan_tick(delta)
-	_launcher_tick(delta)
+	_draw_left = maxf(_draw_left - delta, 0.0)
+	if _draw_left <= 0.0:
+		_ready_left = maxf(_ready_left - delta, 0.0)
+	_recoil_yaw = move_toward(_recoil_yaw, 0.0, Config.RECOIL_DECAY * delta)
 	_recover_spread(delta)
 	if _reject > 0.0:
 		_reject = maxf(0.0, _reject - delta)
@@ -89,8 +91,12 @@ func _physics_process(delta: float) -> void:
 				_transition(State.READY)
 		State.READY:
 			_tick_arm(delta, true)
-			if _state == State.READY and _trigger_down():
-				_fire_active()
+			if _state == State.READY:
+				var want := _trigger_down()
+				if _queued_shot and _draw_left <= 0.0 and _ready_left <= 0.0:
+					want = true
+				if want:
+					_fire_active()
 
 
 func is_reloading() -> bool:
@@ -107,6 +113,29 @@ func reject_active() -> bool:
 	return _reject > 0.0
 
 
+func drawing() -> bool:
+	return _draw_left > 0.0
+
+
+func spread_ratio() -> float:
+	var cap := _spread_cap()
+	if cap <= 0.001:
+		return 0.0
+	return clampf(spread / cap, 0.0, 1.0)
+
+
+func turn_rate() -> float:
+	return float(Relics.feel(active_gun()).get("turn", 14.0))
+
+
+func walk_scale() -> float:
+	return float(Relics.feel(active_gun()).get("walk", 1.0))
+
+
+func recoil_yaw() -> float:
+	return _recoil_yaw
+
+
 func move_scale() -> float:
 	if _state != State.RELOADING:
 		return 1.0
@@ -119,16 +148,11 @@ func move_scale() -> float:
 
 
 func chamber() -> String:
-	var id := active_gun()
-	if _tool(id):
-		return ""
-	return _rounds(id)
+	return _rounds(active_gun())
 
 
 func mag_markup() -> String:
 	var id := active_gun()
-	if _tool(id):
-		return ""
 	var text := _rounds(id)
 	var gap := maxi(0, _cap(id) - text.length())
 	return text + ".".repeat(gap)
@@ -142,8 +166,6 @@ func reload_ratio() -> float:
 
 func wants_reload_hint() -> bool:
 	var id := active_gun()
-	if _tool(id):
-		return false
 	return _state == State.READY and not _arming and _rounds(id).length() < _cap(id) and _stock(id) > 0
 
 
@@ -198,6 +220,10 @@ func add_shells(amount: int) -> void:
 	_popup(amount)
 
 
+## Этап 26: формат сейва с "slot_c" — новый (3 класс-слота, slot_a/b/c уже проставлены по
+## классу). Формат со "slot_a"/"slot_b" без "slot_c" — старый (любой ствол в любом слоте,
+## active_slot 0/1) и мигрируется по классу ствола. "sniper" переименовывается в "rifle",
+## "fan" выбрасывается из строки магазина — оба относятся к удалённым механикам этапа 26.
 func apply_run(data: Dictionary) -> void:
 	reload_level = int(data.get("reload_level", 0))
 	mag_level = int(data.get("mag_level", 0))
@@ -210,27 +236,86 @@ func apply_run(data: Dictionary) -> void:
 	ricochet_bonus = int(data.get("ricochet_bonus", 0))
 	reload_move_level = int(data.get("reload_move_level", 0))
 	has_shotgun = bool(data.get("has_shotgun", false))
-	using_shotgun = bool(data.get("using_shotgun", false))
 	tube = int(data.get("tube", 0))
 	shotgun_reserve = int(data.get("shotgun_reserve", 0))
 	_guns.clear()
-	if data.has("slot_a"):
-		slot_a = StringName(String(data.get("slot_a", "rifle")))
-		slot_b = StringName(String(data.get("slot_b", "")))
-		active_slot = int(data.get("active_slot", 0))
-		_read_blob(String(data.get("guns", "")))
+	var guns_text := _migrate_blob(String(data.get("guns", "")))
+	if data.has("slot_c"):
+		slot_a = StringName(String(data.get("slot_a", "")))
+		slot_b = StringName(String(data.get("slot_b", "rifle")))
+		slot_c = StringName(String(data.get("slot_c", "launcher")))
+		active_slot = int(data.get("active_slot", 1))
+		_read_blob(guns_text)
+	elif data.has("slot_a"):
+		var old_a := _migrate_id(StringName(String(data.get("slot_a", "rifle"))))
+		var old_b := _migrate_id(StringName(String(data.get("slot_b", ""))))
+		var old_active: int = int(data.get("active_slot", 0))
+		var old_active_id := old_a if old_active == 0 else old_b
+		slot_a = &""
+		slot_b = &""
+		slot_c = &""
+		_place(old_a)
+		_place(old_b)
+		active_slot = _class_index(old_active_id) if old_active_id != &"" else 1
+		_read_blob(guns_text)
 	elif has_shotgun:
-		slot_a = &"rifle"
+		slot_a = &""
 		slot_b = &"shotgun"
-		active_slot = 1 if using_shotgun else 0
+		slot_c = &"launcher"
+		active_slot = 1
 	if not _guns.has(&"rifle"):
 		var filled: int = int(data.get("mag", mag_size))
 		_guns[&"rifle"] = {"rounds": "a".repeat(maxi(0, filled)), "reserve": int(data.get("reserve", 0))}
 	if has_shotgun and not _guns.has(&"shotgun"):
 		_guns[&"shotgun"] = {"rounds": "a".repeat(maxi(0, tube)), "reserve": shotgun_reserve}
+	if (slot_a == &"launcher" or slot_b == &"launcher" or slot_c == &"launcher") and not _guns.has(&"launcher"):
+		_guns[&"launcher"] = _blank(&"launcher")
 	_drop_special_slots()
 	_mirror()
 	_transition(State.READY)
+	_draw_left = 0.0
+	_ready_left = 0.0
+	_need_ready = false
+	_queued_shot = false
+
+
+func _migrate_blob(text: String) -> String:
+	var fixed := text.replace("sniper:", "rifle:")
+	var kept: PackedStringArray = []
+	for piece: String in fixed.split("|", false):
+		if not piece.begins_with("fan:"):
+			kept.append(piece)
+	return "|".join(kept)
+
+
+func _migrate_id(id: StringName) -> StringName:
+	if id == &"sniper":
+		return &"rifle"
+	if id == &"fan":
+		return &""
+	return id
+
+
+func _place(id: StringName) -> void:
+	if id == &"" or id == &"fan":
+		return
+	match _class_index(id):
+		0:
+			slot_a = id
+		1:
+			slot_b = id
+		2:
+			slot_c = id
+
+
+## Класс ствола: 0 лёгкое (револьвер/ПП), 1 основное (винтовка/дробовик/пулемёт), 2 тяжёлое (гранатомёт).
+func _class_index(id: StringName) -> int:
+	match id:
+		&"revolver", &"smg":
+			return 0
+		&"launcher":
+			return 2
+	return 1
 
 
 func _transition(next: State) -> void:
@@ -250,7 +335,7 @@ func _transition(next: State) -> void:
 			_reload_elapsed = 0.0
 			var sound := get_tree().get_first_node_in_group(&"sound")
 			if sound != null:
-				sound.call(&"reload")
+				sound.call(&"reload_staged", reload_danger >= 0.9)
 		State.COOLDOWN:
 			_reload_elapsed = 0.0
 
@@ -262,7 +347,7 @@ func _tick_arm(delta: float, allow_press: bool = true) -> void:
 	_reload_was = down
 	if allow_press and not _arming and pressed:
 		if _take_count(active_gun(), false) <= 0:
-			_reject = Config.REJECT_FLASH_TIME
+			_deny()
 			return
 		_arming = true
 		_arm_time = 0.0
@@ -282,7 +367,7 @@ func _commit(held_long: bool) -> void:
 	_arming = false
 	_arm_time = 0.0
 	if count <= 0:
-		_reject = Config.REJECT_FLASH_TIME
+		_deny()
 		return
 	_set_stock(id, _stock(id) - count)
 	if id == &"rifle":
@@ -301,12 +386,14 @@ func _feed_step() -> void:
 	var prof := Relics.slot(id)
 	if StringName(prof.get("feed", &"batch")) == &"shell":
 		_set_rounds(id, _rounds(id) + _frozen_letter)
+		_low_sent = false
 		_pending -= 1
 		_reload_elapsed = 0.0
 		if _pending <= 0:
 			_transition(State.READY)
 		return
 	_set_rounds(id, _rounds(id) + _frozen_letter.repeat(_pending))
+	_low_sent = false
 	_pending = 0
 	_transition(State.READY)
 
@@ -315,6 +402,7 @@ func _trigger_down() -> bool:
 	var down := Input.is_action_pressed(&"fire")
 	var pressed := down and not _fire_was
 	_fire_was = down
+	_fire_edge = pressed
 	var prof := Relics.slot(active_gun())
 	if bool(prof.get("hold", false)):
 		return down
@@ -323,29 +411,45 @@ func _trigger_down() -> bool:
 
 func _fire_active() -> void:
 	var id := active_gun()
-	if _tool(id):
+	if _draw_left > 0.0:
 		return
+	if _need_ready:
+		var wait := float(Relics.feel(id).get("ready", 0.0))
+		_need_ready = false
+		if wait > 0.0:
+			_ready_left = wait
+			_queued_shot = true
+			return
+	if _ready_left > 0.0:
+		_queued_shot = true
+		return
+	_queued_shot = false
 	var text := _rounds(id)
 	if text.is_empty():
+		if _fire_edge:
+			_deny()
 		return
 	var ap := text.substr(text.length() - 1, 1) == "a"
 	var fired := false
 	if id == &"shotgun":
 		fired = _fire_pellets(ap)
+	elif id == &"launcher":
+		fired = _fire_grenade()
 	else:
 		var yaw := 0.0
-		if id == &"smg":
+		if id == &"smg" or id == &"machine_gun":
 			yaw = randf_range(-Config.SMG_YAW, Config.SMG_YAW)
-		elif id == &"rifle":
-			yaw = randf_range(-spread, spread)
+		yaw += randf_range(-spread, spread)
 		var prof := Relics.slot(id)
 		var damage := _shot_damage(id, ap, prof)
 		fired = _launch(damage, ap, yaw, float(prof.get("bullet_speed", Config.BULLET_SPEED)), true)
 	if not fired:
 		return
 	_set_rounds(id, text.substr(0, text.length() - 1))
-	if id == &"rifle" or id == &"shotgun":
-		spread = minf(_spread_cap(), spread + Config.SPREAD_STEP)
+	if id != &"launcher":
+		_apply_feel(id)
+	if text.length() <= 2:
+		_warn_low()
 	if _rounds(id).is_empty():
 		_tell_empty()
 	_arm_cooldown(float(Relics.slot(id).get("interval", Config.FIRE_INTERVAL)))
@@ -360,9 +464,7 @@ func _spawn_bullet(is_ap: bool, damage: int, yaw_bias: float = 0.0, announce: bo
 	if forward.length_squared() < Config.AIM_RAY_EPSILON:
 		return false
 	forward = forward.normalized()
-	var yaw: float = yaw_bias
-	if not using_shotgun:
-		yaw += randf_range(-spread, spread)
+	var yaw: float = yaw_bias + randf_range(-spread, spread)
 	forward = forward.rotated(Vector3.UP, yaw)
 	var origin := shooter.global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT
@@ -374,8 +476,13 @@ func _spawn_bullet(is_ap: bool, damage: int, yaw_bias: float = 0.0, announce: bo
 	bullet.call("launch", forward, origin, is_ap, damage, true, -1.0, pellet)
 	if announce:
 		_emit_shot(is_ap, origin, forward)
-	if not using_shotgun:
-		spread = minf(_spread_cap(), spread + Config.SPREAD_STEP)
+	return true
+
+
+## Этап 26: гранатомёт стреляет через общий спуск/R, как любой другой ствол в слоте.
+func _fire_grenade() -> bool:
+	set_meta(&"scoring_gun", &"launcher")
+	_lob(false, true)
 	return true
 
 
@@ -392,15 +499,89 @@ func _fire_pellets(armor_piercing: bool) -> bool:
 
 
 func _recover_spread(delta: float) -> void:
-	var floor_spread := 0.0
+	var row := Relics.feel(active_gun())
 	var body := get_parent() as CharacterBody3D
-	if body != null and Vector2(body.velocity.x, body.velocity.z).length() > 0.2:
-		floor_spread = Config.SPREAD_MOVE
-	spread = move_toward(spread, floor_spread, Config.SPREAD_RECOVER * delta)
+	var moving := body != null and Vector2(body.velocity.x, body.velocity.z).length() > 0.2
+	if moving:
+		spread = minf(_spread_cap(), spread + float(row.get("spread_move", 0.0)) * delta)
+	else:
+		spread = maxf(0.0, spread - float(row.get("spread_recover", Config.SPREAD_RECOVER)) * delta)
 
 
 func _spread_cap() -> float:
-	return Config.SPREAD_MAX * pow(Config.SPREAD_LEVEL_SCALE, spread_level)
+	var cap := float(Relics.feel(active_gun()).get("spread_max", Config.SPREAD_MAX))
+	if active_gun() == &"rifle":
+		cap *= pow(Config.SPREAD_LEVEL_SCALE, spread_level)
+	return maxf(cap, 0.001)
+
+
+func _begin_draw() -> void:
+	var row := Relics.feel(active_gun())
+	_draw_left = float(row.get("draw", 0.0))
+	_ready_left = 0.0
+	_need_ready = float(row.get("ready", 0.0)) > 0.0
+	_queued_shot = false
+	_low_sent = false
+
+
+func _warn_low() -> void:
+	if _low_sent:
+		return
+	_low_sent = true
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"low_mag")
+
+
+func _dry() -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"dry")
+
+
+func _deny() -> void:
+	_reject = Config.REJECT_FLASH_TIME
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"dry")
+
+
+func _apply_feel(id: StringName) -> void:
+	var row := Relics.feel(id)
+	var step := float(row.get("spread_step", 0.0))
+	if step > 0.0:
+		spread = minf(_spread_cap(), spread + step)
+	_recoil_yaw = minf(_recoil_yaw + float(row.get("recoil", 0.0)), Config.RECOIL_CAP)
+	var body := get_parent() as Node
+	if body != null and body.has_method(&"kick_gun"):
+		body.call(&"kick_gun", float(row.get("kick", 0.0)), float(row.get("kick_time", 0.08)))
+	if _rounds(id).length() > 2:
+		_low_sent = false
+
+
+func _punch(id: StringName, direction: Vector3) -> void:
+	var row := Relics.feel(id)
+	var flat := direction
+	flat.y = 0.0
+	if flat.length_squared() < 0.0001:
+		flat = Vector3.FORWARD
+	else:
+		flat = flat.normalized()
+	_recoil_yaw = minf(_recoil_yaw + float(row.get("recoil", 0.0)), Config.RECOIL_CAP)
+	var body := get_parent() as Node
+	if body != null and body.has_method(&"kick_gun"):
+		body.call(&"kick_gun", float(row.get("kick", 0.0)), float(row.get("kick_time", 0.08)))
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	if scene.has_method(&"add_shake"):
+		scene.call(&"add_shake", float(row.get("shake", 0.0)))
+	if scene.has_method(&"add_kick"):
+		scene.call(&"add_kick", -flat, float(row.get("cam", 0.0)))
+	var effects := get_tree().get_first_node_in_group(&"effects")
+	if effects != null and effects.has_method(&"flash_muzzle") and body is Node3D:
+		var place := (body as Node3D).global_position
+		effects.call(&"flash_muzzle", place, Color(1.0, 0.86, 0.45))
 
 
 func _emit_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
@@ -420,39 +601,17 @@ func equip_shotgun() -> void:
 	var loaded := mini(Config.SHOTGUN_START_TUBE, Config.SHOTGUN_RESERVE)
 	_guns[&"shotgun"] = {"rounds": "a".repeat(loaded), "reserve": Config.SHOTGUN_RESERVE - loaded}
 	_mirror()
-	if slot_a != &"shotgun" and slot_b != &"shotgun":
-		slot_b = &"shotgun"
-	var index := 0 if slot_a == &"shotgun" else 1
-	if active_slot != index:
-		select_slot(index)
-	else:
-		using_shotgun = true
+	equip_slot(&"shotgun")
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		board.call(&"note_weapon", &"shotgun")
 
 
-func select_weapon(shotgun: bool) -> bool:
-	if shotgun == using_shotgun:
-		return false
-	if shotgun and not has_shotgun:
-		return false
-	var keep_cooldown: bool = _state == State.COOLDOWN
-	var cooldown_left: float = _cooldown
-	_refund_pending()
-	using_shotgun = shotgun
-	if keep_cooldown:
-		_state = State.COOLDOWN
-		_cooldown = cooldown_left
-		_reload_elapsed = 0.0
-		_pending = 0
-		return true
-	_transition(State.READY)
-	return true
-
-
 func toggle_weapon() -> bool:
-	return select_slot(1 - active_slot)
+	for step: int in [1, 2]:
+		if select_slot((active_slot + step) % 3):
+			return true
+	return false
 
 
 func _refund_pending() -> void:
@@ -599,17 +758,28 @@ func _shop_open() -> bool:
 	return bool(waves.get("shopping"))
 
 
+func _slot_id(index: int) -> StringName:
+	match index:
+		0:
+			return slot_a
+		1:
+			return slot_b
+		2:
+			return slot_c
+	return &""
+
+
 func active_gun() -> StringName:
-	var id := slot_a if active_slot == 0 else slot_b
+	var id := _slot_id(active_slot)
 	if id == &"":
 		return &"rifle"
 	return id
 
 
 func select_slot(index: int) -> bool:
-	if index != 0 and index != 1:
+	if index < 0 or index > 2:
 		return false
-	var id := slot_a if index == 0 else slot_b
+	var id := _slot_id(index)
 	if id == &"" or index == active_slot:
 		return false
 	var keep_cooldown: bool = _state == State.COOLDOWN
@@ -618,22 +788,27 @@ func select_slot(index: int) -> bool:
 	_arm_time = 0.0
 	_refund_pending()
 	active_slot = index
-	using_shotgun = active_gun() == &"shotgun"
 	if keep_cooldown:
 		_state = State.COOLDOWN
 		_cooldown = cooldown_left
 		_reload_elapsed = 0.0
 		_pending = 0
+		_begin_draw()
 		return true
 	_transition(State.READY)
+	_begin_draw()
 	return true
 
 
-func equip_slot(index: int, id: StringName) -> void:
-	if id == &"" or id == &"launcher" or id == &"fan":
+## Единая точка экипировки: слот выбирается по классу ствола (_class_index), не по явному
+## индексу — так подбор, алтарь и награды не могут положить ствол не в тот слот.
+func equip_slot(id: StringName) -> void:
+	if id == &"" or id == &"fan":
 		return
+	var index := _class_index(id)
+	var previous := active_gun()
 	var rules := get_tree().get_first_node_in_group(&"flow")
-	if index == 1 and rules != null and bool(rules.call(&"has_mutator", &"one_gun")):
+	if index != 1 and rules != null and bool(rules.call(&"has_mutator", &"one_gun")):
 		return
 	if id == &"shotgun":
 		has_shotgun = true
@@ -643,52 +818,68 @@ func equip_slot(index: int, id: StringName) -> void:
 			_mirror()
 	elif id != &"rifle":
 		_row(id)
-	if index == 0:
-		slot_a = id
-	else:
-		slot_b = id
+	match index:
+		0:
+			slot_a = id
+		1:
+			slot_b = id
+		2:
+			slot_c = id
 	if active_slot != index:
 		_arming = false
 		_arm_time = 0.0
 		_refund_pending()
 		active_slot = index
-	using_shotgun = active_gun() == &"shotgun"
 	_transition(State.READY)
+	if active_gun() != previous:
+		_begin_draw()
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		board.call(&"note_weapon", id)
 
 
 func clear_slot(index: int) -> void:
-	if index == 0:
-		slot_a = &""
-	else:
-		slot_b = &""
+	match index:
+		0:
+			slot_a = &""
+		1:
+			slot_b = &""
+		2:
+			slot_c = &""
 	if active_slot == index:
-		active_slot = 1 if slot_a == &"" and slot_b != &"" else 0
-	using_shotgun = active_gun() == &"shotgun"
+		active_slot = 1 if slot_b != &"" else (0 if slot_a != &"" else 2)
 
 
 func reset_slots() -> void:
-	slot_a = &"rifle"
-	slot_b = &""
-	active_slot = 0
-	using_shotgun = false
+	slot_a = &""
+	slot_b = &"rifle"
+	slot_c = &"launcher"
+	active_slot = 1
 	_guns.clear()
 	_pending = 0
 	_guns[&"rifle"] = {"rounds": "a".repeat(mag_size), "reserve": Config.START_RESERVE}
+	_guns[&"launcher"] = _blank(&"launcher")
 	_mirror()
 	_transition(State.READY)
 
 
+## Этап 26, поставка 2: обобщённый подбор-замена с земли ещё не заведён. Пока "отдать второй
+## ствол" на алтаре означает заменить тот слот, в который новый ствол и так встанет по классу.
 func has_second() -> bool:
-	return slot_b != &""
+	var count := 0
+	if slot_a != &"":
+		count += 1
+	if slot_b != &"":
+		count += 1
+	if slot_c != &"":
+		count += 1
+	return count > 1
 
 
 func swap_second(id: StringName) -> bool:
-	if slot_b == &"":
+	if id == &"" or not has_second():
 		return false
-	equip_slot(1, id)
+	equip_slot(id)
 	return true
 
 
@@ -699,10 +890,6 @@ func add_gun_ammo(id: StringName, amount: int) -> void:
 	if id == &"shotgun":
 		add_shells(amount)
 		return
-	if _tool(id):
-		var state := _row(id)
-		state["reserve"] = int(state.get("reserve", 0)) + amount
-		return
 	_set_stock(id, _stock(id) + amount)
 
 
@@ -711,9 +898,6 @@ func guns_blob() -> String:
 	for id: Variant in _guns.keys():
 		var key := StringName(String(id))
 		var state: Dictionary = _guns[key]
-		if _tool(key):
-			parts.append("%s:%d:%d" % [String(key), int(state.get("mag", 0)), int(state.get("reserve", 0))])
-			continue
 		var extra := _pending if _state == State.RELOADING and key == active_gun() else 0
 		var rounds := String(state.get("rounds", ""))
 		var shown := "." if rounds.is_empty() else rounds
@@ -745,176 +929,44 @@ func hud_name() -> String:
 
 func hud_ammo() -> String:
 	var id := active_gun()
-	if _tool(id):
-		var state := _row(id)
-		return "%d / %d" % [int(state.get("mag", 0)), int(state.get("reserve", 0))]
 	return "%d / %d" % [_rounds(id).length(), _stock(id)]
 
 
 func hud_other() -> String:
-	var other := slot_b if active_slot == 0 else slot_a
-	if other == &"":
-		return ""
-	var label := "2" if active_slot == 0 else "1"
-	return "%s — %s" % [label, Relics.gun_name(other)]
+	var labels := ["1", "2", "3"]
+	var parts: PackedStringArray = PackedStringArray()
+	for index: int in [0, 1, 2]:
+		if index == active_slot:
+			continue
+		var id := _slot_id(index)
+		if id == &"":
+			continue
+		parts.append("%s — %s" % [labels[index], Relics.gun_name(id)])
+	return "    ".join(parts)
 
 
 func hud_hint() -> String:
 	if wants_reload_hint():
 		return "Нажми R"
-	if slot_b != &"":
-		return "1 и 2 — слоты    F — сменить    Пробел — кувырок"
-	return "Пробел — кувырок    Q в бою — гаджет"
+	return "1/2/3 — слоты    F — сменить    Пробел — кувырок    Q в бою — гаджет"
 
 
+## Страховка на миграции: ничего из удалённых механик (веер, старая снайперка) не осталось
+## в слоте, и активный слот указывает на реально занятый слот.
 func _drop_special_slots() -> void:
-	if slot_a == &"launcher" or slot_a == &"fan":
-		slot_a = &"rifle"
-	if slot_b == &"launcher" or slot_b == &"fan":
+	if slot_a == &"fan" or slot_a == &"sniper" or slot_a == &"launcher" or _class_index(slot_a) != 0:
+		if slot_a != &"":
+			slot_a = &""
+	if slot_b == &"fan":
 		slot_b = &""
-	if active_slot == 1 and slot_b == &"":
-		active_slot = 0
-
-
-func hud_fan_line() -> String:
-	var state := _gun_state(&"fan")
-	if _fan_reload > 0.0:
-		return "3 — веер заряжается. Им сносят зелёный рой"
-	return "3 — веер %d/%d. Конус, сносит зелёный рой" % [int(state.get("mag", 0)), int(state.get("reserve", 0))]
-
-
-func hud_launcher_line() -> String:
-	var state := _gun_state(&"launcher")
-	if _lob_reload > 0.0:
-		return "4 — гранатомёт заряжается"
-	return "4 — гранатомёт %d/%d. Толстые, толпа, ящики" % [int(state.get("mag", 0)), int(state.get("reserve", 0))]
-
-
-func _fan_tick(delta: float) -> void:
-	if _fan_left > 0.0:
-		_fan_left = maxf(0.0, _fan_left - delta)
-		if _fan_left <= 0.0 and _fan_mesh != null:
-			_fan_mesh.queue_free()
-			_fan_mesh = null
-	var state := _gun_state(&"fan")
-	var prof := Relics.gun(&"fan")
-	if _fan_wait > 0.0:
-		_fan_wait = maxf(0.0, _fan_wait - delta)
-	if _fan_reload > 0.0:
-		_fan_reload = maxf(0.0, _fan_reload - delta)
-		if _fan_reload <= 0.0:
-			_fan_fill(state, prof)
-		return
-	if _fan_wait > 0.0 or not Input.is_action_just_pressed(&"fan"):
-		return
-	if int(state.get("mag", 0)) <= 0:
-		if int(state.get("reserve", 0)) > 0:
-			_fan_reload = float(prof.get("reload", 1.0))
-		return
-	state["mag"] = int(state["mag"]) - 1
-	_guns[&"fan"] = state
-	_fan_wait = float(prof.get("interval", 0.32))
-	_fan_blast(int(prof.get("damage", 1)), float(prof.get("range", 5.5)), float(prof.get("dot", 0.34)))
-	if int(state["mag"]) <= 0 and int(state.get("reserve", 0)) > 0:
-		_fan_reload = float(prof.get("reload", 1.0))
-
-
-func _fan_fill(state: Dictionary, prof: Dictionary) -> void:
-	var need := int(prof.get("mag", 1)) - int(state.get("mag", 0))
-	var take := mini(need, int(state.get("reserve", 0)))
-	if take <= 0:
-		return
-	state["mag"] = int(state.get("mag", 0)) + take
-	state["reserve"] = int(state.get("reserve", 0)) - take
-	_guns[&"fan"] = state
-
-
-func _launcher_tick(delta: float) -> void:
-	var state := _gun_state(&"launcher")
-	var prof := Relics.gun(&"launcher")
-	if _lob_wait > 0.0:
-		_lob_wait = maxf(0.0, _lob_wait - delta)
-	if _lob_reload > 0.0:
-		_lob_reload = maxf(0.0, _lob_reload - delta)
-		if _lob_reload <= 0.0:
-			var need := int(prof.get("mag", 1)) - int(state.get("mag", 0))
-			var take := mini(need, int(state.get("reserve", 0)))
-			if take > 0:
-				state["mag"] = int(state.get("mag", 0)) + take
-				state["reserve"] = int(state.get("reserve", 0)) - take
-			_guns[&"launcher"] = state
-		return
-	if _lob_wait > 0.0 or not Input.is_action_just_pressed(&"lob"):
-		return
-	if int(state.get("mag", 0)) <= 0:
-		if int(state.get("reserve", 0)) > 0:
-			_lob_reload = float(prof.get("reload", 1.5))
-		return
-	state["mag"] = int(state["mag"]) - 1
-	_guns[&"launcher"] = state
-	_lob_wait = float(prof.get("interval", 0.5))
-	_lob(false, true)
-	if int(state["mag"]) <= 0 and int(state.get("reserve", 0)) > 0:
-		_lob_reload = float(prof.get("reload", 1.5))
-
-
-func _fan_blast(damage: int, reach: float, dot: float) -> void:
-	var player := get_parent() as Node3D
-	if player == null:
-		return
-	var aim: Vector3 = player.get(&"_aim_point")
-	var dir := aim - player.global_position
-	dir.y = 0.0
-	if dir.length_squared() < 0.01:
-		dir = -player.global_transform.basis.z
-		dir.y = 0.0
-	if dir.length_squared() < 0.01:
-		return
-	dir = dir.normalized()
-	for node in get_tree().get_nodes_in_group(&"enemies"):
-		var enemy := node as Node3D
-		if enemy == null or not enemy.has_method(&"take_damage"):
-			continue
-		var to := enemy.global_position - player.global_position
-		to.y = 0.0
-		var distance := to.length()
-		if distance < 0.05 or distance > reach:
-			continue
-		if dir.dot(to / distance) < dot:
-			continue
-		if enemy.has_method(&"absorb_hit"):
-			enemy.call(&"absorb_hit", damage, dir, 0, false)
-		else:
-			enemy.call(&"take_damage", damage)
-	_fan_show(player.global_position, dir, reach)
-	var speaker := get_tree().get_first_node_in_group(&"sound")
-	if speaker != null:
-		speaker.call(&"shot", &"fan")
-
-
-func _fan_show(origin: Vector3, dir: Vector3, reach: float) -> void:
-	if _fan_mesh != null:
-		_fan_mesh.queue_free()
-	var mesh_node := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(reach * 0.7, 0.12, reach * 0.55)
-	mesh_node.mesh = box
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.45, 0.95, 0.35, 0.35)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.emission_enabled = true
-	material.emission = Color(0.5, 1.0, 0.4)
-	mesh_node.material_override = material
-	var scene := get_tree().current_scene
-	if scene == null:
-		return
-	scene.add_child(mesh_node)
-	var place := origin + dir * reach * 0.28
-	place.y = 0.7
-	mesh_node.global_position = place
-	mesh_node.look_at(place + dir, Vector3.UP)
-	_fan_mesh = mesh_node
-	_fan_left = 0.12
+	if slot_b == &"sniper":
+		slot_b = &"rifle"
+	if slot_c == &"fan" or slot_c == &"sniper" or (slot_c != &"" and slot_c != &"launcher"):
+		slot_c = &""
+	if slot_a == &"" and slot_b == &"" and slot_c == &"":
+		slot_b = &"rifle"
+	if active_slot < 0 or active_slot > 2 or _slot_id(active_slot) == &"":
+		active_slot = 1 if slot_b != &"" else (0 if slot_a != &"" else 2)
 
 
 func mag_cap() -> int:
@@ -939,24 +991,13 @@ func _tell_empty() -> void:
 		board.call(&"on_mag_empty", shooter.global_position)
 
 
-func _tool(id: StringName) -> bool:
-	return id == &"fan" or id == &"launcher"
-
-
 func _row(id: StringName) -> Dictionary:
 	if not _guns.has(id):
 		_guns[id] = _blank(id)
 	return _guns[id]
 
 
-func _gun_state(id: StringName) -> Dictionary:
-	return _row(id)
-
-
 func _blank(id: StringName) -> Dictionary:
-	if _tool(id):
-		var prof := Relics.gun(id)
-		return {"mag": int(prof.get("mag", 1)), "reserve": int(prof.get("reserve", 0))}
 	var letter := "r" if StringName(Relics.slot(id).get("kind", &"ap")) == &"raw" else "a"
 	return {"rounds": letter.repeat(_fresh_count(id)), "reserve": _fresh_stock(id)}
 
@@ -1008,7 +1049,6 @@ func _mirror() -> void:
 		var shells: Dictionary = _guns[&"shotgun"]
 		tube = String(shells.get("rounds", "")).length()
 		shotgun_reserve = int(shells.get("reserve", 0))
-	using_shotgun = active_gun() == &"shotgun"
 
 
 func _cap(id: StringName) -> int:
@@ -1061,10 +1101,6 @@ func _read_blob(blob: String) -> void:
 		if bits.size() != 3:
 			continue
 		var id := StringName(bits[0])
-		if _tool(id):
-			if _digits(bits[1]) and _digits(bits[2]):
-				_guns[id] = {"mag": int(bits[1]), "reserve": int(bits[2])}
-			continue
 		if _digits(bits[2]) and _digits(bits[1]):
 			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2])}
 			continue
@@ -1118,6 +1154,7 @@ func _launch(damage: int, armor_piercing: bool, yaw_bias: float, bullet_speed: f
 	if bullet == null:
 		return false
 	bullet.call(&"launch", forward, origin, armor_piercing, damage, true, bullet_speed)
+	set_meta(&"scoring_gun", active_gun())
 	if announce:
 		_emit_shot(armor_piercing, origin, forward)
 	return true
@@ -1145,6 +1182,9 @@ func _lob(at_feet: bool, tuned: bool = false) -> void:
 	var speaker := get_tree().get_first_node_in_group(&"sound")
 	if speaker != null:
 		speaker.call(&"shot", &"launcher")
+	var lob_dir := aim - from
+	lob_dir.y = 0.0
+	_punch(&"launcher", lob_dir)
 
 
 func _lob_aim(shooter: Node3D, from: Vector3, reach: float) -> Vector3:
@@ -1166,8 +1206,6 @@ func _lob_aim(shooter: Node3D, from: Vector3, reach: float) -> Vector3:
 
 func clamp_reserve(limit: int) -> void:
 	for id: StringName in _guns:
-		if id == &"fan" or id == &"launcher":
-			continue
 		var row: Dictionary = _guns[id]
 		row["reserve"] = mini(int(row.get("reserve", 0)), limit)
 		_guns[id] = row

@@ -6,6 +6,7 @@ const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
+const Squad := preload("res://scripts/actors/squad.gd")
 
 var kind: StringName = &"shooter"
 var hp: int = 0
@@ -22,6 +23,8 @@ var affixes: Array = []
 var _max_hp: int = 1
 var _retreat: float = 0.0
 var _fire_wait: float = 0.0
+var _line: float = 0.0
+var _aim_line: MeshInstance3D
 var _aim_wait: float = 0.0
 var _aim_point: Vector3 = Vector3.ZERO
 var _stagger: float = 0.0
@@ -47,7 +50,9 @@ func _ready() -> void:
 	collision_mask = Config.MASK_MOVE
 	motion_mode = MOTION_MODE_FLOATING
 	_build_body(color)
+	_spawn_cue()
 	Affix.dress(self)
+	Squad.attach(self)
 
 
 func _physics_process(delta: float) -> void:
@@ -73,6 +78,13 @@ func _physics_process(delta: float) -> void:
 	var danger: float = _reload_danger()
 	var hunting: bool = danger > 0.0
 	var shot_gap: float = fire_interval + danger * (hunt_interval - fire_interval)
+	if Squad.bound(self):
+		_posted(delta, player, shot_gap)
+		move_and_slide()
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		_paint(hunting, false)
+		return
 	var offset: Vector3 = player.global_position - global_position
 	offset.y = 0.0
 	var distance: float = offset.length()
@@ -148,8 +160,68 @@ func take_damage(amount: int) -> void:
 		return
 	hp -= amount
 	_retreat = Config.SHOOTER_RETREAT_TIME
+	Squad.told_hit(self)
 	if hp <= 0:
 		_die()
+
+
+func _exit_tree() -> void:
+	Squad.detach(self)
+
+
+func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
+	var dest := Squad.goal(self, player.global_position)
+	var to_post := dest - global_position
+	to_post.y = 0.0
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	var direction := Vector3.FORWARD
+	if offset.length() > Config.AIM_RAY_EPSILON:
+		direction = offset / offset.length()
+	var pace := Steer.pace(get_tree(), speed)
+	if _retreat > 0.0:
+		_retreat -= delta
+		velocity = Vector3(-direction.x, 0.0, -direction.z) * pace
+		_face(direction)
+		return
+	var at_post := to_post.length() <= 1.15
+	if _line <= 0.0 and (not at_post or not Squad.may_shoot(self)):
+		var steered := Steer.move_target(self, dest)
+		var step := steered - global_position
+		step.y = 0.0
+		if step.length() > Config.AIM_RAY_EPSILON:
+			var step_dir := step / step.length()
+			velocity = Vector3(step_dir.x, 0.0, step_dir.z) * pace
+			_face(step_dir)
+		else:
+			velocity = Vector3.ZERO
+		return
+	velocity = Vector3.ZERO
+	_aim_wait -= delta
+	if _aim_wait <= 0.0:
+		_aim_wait = retarget_interval
+		_aim_point = _pick_aim_point(player)
+	var aim_offset: Vector3 = _aim_point - global_position
+	aim_offset.y = 0.0
+	var aim_direction: Vector3 = direction
+	if aim_offset.length_squared() > Config.AIM_RAY_EPSILON:
+		aim_direction = aim_offset.normalized()
+	_face(aim_direction)
+	if _line > 0.0:
+		_line -= delta
+		if _aim_line != null:
+			_aim_line.visible = true
+		if _line <= 0.0:
+			if _aim_line != null:
+				_aim_line.visible = false
+			_shoot(aim_direction)
+			_shoot(aim_direction)
+			_fire_wait = shot_gap
+		return
+	_fire_wait -= delta
+	if _fire_wait <= 0.0:
+		_line = Config.attack_warn(&"shooter_burst")
+		_cue(float(Config.TELEGRAPHS[&"shooter_burst"]["hz"]))
 
 
 func _pick_aim_point(player: Node3D) -> Vector3:
@@ -196,6 +268,16 @@ func _cover_hiding_player(player: Node3D) -> Node3D:
 	return best
 
 
+func _spawn_cue() -> void:
+	_cue(float(Config.SPAWN_HZ.get(kind, 440.0)))
+
+
+func _cue(hz: float) -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"cue", hz)
+
+
 func _shoot(direction: Vector3) -> void:
 	if direction.length_squared() < Config.AIM_RAY_EPSILON:
 		return
@@ -204,6 +286,8 @@ func _shoot(direction: Vector3) -> void:
 	origin.y = Config.BULLET_HEIGHT
 	var scene := get_tree().current_scene
 	if scene == null or bullet_pool == null:
+		return
+	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
 		return
 	var bullet := bullet_pool.call("acquire") as Node
 	if bullet == null:
@@ -217,6 +301,7 @@ func _shoot(direction: Vector3) -> void:
 		false,
 		Config.ENEMY_BULLET_SPEED
 	)
+	Squad.told_shot(self)
 
 
 func _die() -> void:
@@ -267,11 +352,24 @@ func _build_body(color: Color) -> void:
 
 	var nose := MeshInstance3D.new()
 	var nose_mesh := BoxMesh.new()
-	nose_mesh.size = Config.ENEMY_NOSE_SIZE
+	nose_mesh.size = Vector3(0.12, 0.12, 0.72)
 	nose.mesh = nose_mesh
 	nose.material_override = material
-	nose.position = Vector3(0.0, 0.0, -Config.ENEMY_NOSE_OFFSET)
+	nose.position = Vector3(0.0, 0.15, -0.55)
 	add_child(nose)
+	_aim_line = MeshInstance3D.new()
+	var line_mesh := BoxMesh.new()
+	line_mesh.size = Vector3(0.06, 0.06, 6.0)
+	_aim_line.mesh = line_mesh
+	var line_mat := StandardMaterial3D.new()
+	line_mat.albedo_color = Config.TELEGRAPH_LINE
+	line_mat.emission_enabled = true
+	line_mat.emission = Config.TELEGRAPH_LINE
+	line_mat.emission_energy_multiplier = 3.0
+	_aim_line.material_override = line_mat
+	_aim_line.position = Vector3(0.0, 0.2, -3.2)
+	_aim_line.visible = false
+	add_child(_aim_line)
 
 
 func _paint(hunting: bool, staggered: bool) -> void:
@@ -281,15 +379,18 @@ func _paint(hunting: bool, staggered: bool) -> void:
 		_material.albedo_color = Config.STAGGER_COLOR
 		_material.emission = Config.STAGGER_COLOR
 		_material.emission_energy_multiplier = Config.STAGGER_EMISSION
+		Affix.apply_flash(self, _material)
 		return
 	if hunting:
 		_material.albedo_color = Config.HUNT_COLOR
 		_material.emission = Config.HUNT_COLOR
 		_material.emission_energy_multiplier = Config.HUNT_EMISSION
+		Affix.apply_flash(self, _material)
 		return
 	_material.albedo_color = _base_color
 	_material.emission = _base_color
 	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
+	Affix.apply_flash(self, _material)
 
 
 func _reload_danger() -> float:

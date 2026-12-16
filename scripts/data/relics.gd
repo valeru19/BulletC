@@ -68,12 +68,13 @@ const KITS: Array = [
 	{"name": "Очередь", "weapon": &"smg", "relic": &"light_bolt", "blurb": "Пистолет-пулемёт и лёгкий затвор"},
 ]
 
+## Этап 26: веер убран, снайперка слита в "rifle" (см. slot()), револьвер и ПП — всегда слабый
+## патрон (ap=false), пулемёт — новый ствол основного слота, патрон слабый, магазин больше ПП.
 const GUNS: Dictionary = {
 	&"smg": {"name": "Пистолет-пулемёт", "hold": true, "mag": 24, "reserve": 72, "interval": 0.09, "reload": 1.5, "fast": 0.6, "long": 1.5, "style": &"mag", "damage": 1, "bullet_speed": 32.0, "ap": false, "color": Color(0.55, 0.95, 0.55), "size": Vector3(0.07, 0.08, 0.55)},
-	&"revolver": {"name": "Револьвер", "hold": false, "mag": 6, "reserve": 24, "interval": 0.42, "reload": 2.7, "fast": 1.35, "long": 2.7, "style": &"batch", "damage": 3, "bullet_speed": 34.0, "ap": true, "color": Color(0.82, 0.84, 0.9), "size": Vector3(0.1, 0.1, 0.42)},
-	&"sniper": {"name": "Снайперская", "hold": false, "mag": 1, "reserve": 12, "interval": 0.95, "reload": 1.7, "fast": 1.7, "long": 1.7, "style": &"batch", "damage": 8, "bullet_speed": 48.0, "ap": true, "color": Color(0.45, 0.7, 1.0), "size": Vector3(0.06, 0.08, 1.25)},
-	&"launcher": {"name": "Гранатомёт", "hold": false, "mag": 1, "reserve": 8, "interval": 0.5, "reload": 1.5, "style": &"lob", "damage": 12, "bullet_speed": 0.0, "ap": false, "color": Color(0.95, 0.35, 0.15), "size": Vector3(0.16, 0.16, 0.7), "range": 12.0, "radius": 4.8, "cover": 5},
-	&"fan": {"name": "Веер", "hold": false, "mag": 10, "reserve": 40, "interval": 0.32, "reload": 1.0, "style": &"cone", "damage": 1, "bullet_speed": 0.0, "ap": false, "color": Color(0.45, 0.95, 0.35), "size": Vector3(0.22, 0.06, 0.4), "range": 5.5, "dot": 0.34},
+	&"revolver": {"name": "Револьвер", "hold": false, "mag": 6, "reserve": 24, "interval": 0.42, "reload": 1.2, "fast": 0.6, "long": 1.2, "style": &"batch", "damage": 1, "bullet_speed": 34.0, "ap": false, "color": Color(0.82, 0.84, 0.9), "size": Vector3(0.1, 0.1, 0.42)},
+	&"machine_gun": {"name": "Пулемёт", "hold": true, "mag": 40, "reserve": 120, "interval": 0.12, "reload": 2.0, "fast": 1.0, "long": 2.0, "style": &"mag", "damage": 2, "bullet_speed": 32.0, "ap": false, "color": Color(0.3, 0.5, 0.32), "size": Vector3(0.09, 0.1, 0.68)},
+	&"launcher": {"name": "Гранатомёт", "hold": false, "mag": 2, "reserve": 8, "interval": 0.5, "reload": 1.5, "fast": 0.9, "long": 1.5, "style": &"lob", "damage": 12, "bullet_speed": 0.0, "ap": false, "color": Color(0.95, 0.35, 0.15), "size": Vector3(0.16, 0.16, 0.7), "range": 12.0, "radius": 4.8, "cover": 5},
 }
 
 
@@ -88,12 +89,14 @@ static func gun(id: StringName) -> Dictionary:
 	return GUNS.get(id, {})
 
 
-## Slotted guns share one reload profile. Fan and launcher stay on their own keys.
+## Slotted guns share one reload profile. Этап 26, правило 0.2: тип патрона зашит в ствол
+## (поле "kind"), а не в способ перезарядки R. "fast"/"long" — только тайминги, не буквы.
+## У дробовика своё старое правило (мешаный тип по способу перезарядки) остаётся без изменений.
 static func slot(id: StringName) -> Dictionary:
 	if id == &"rifle":
 		return {
 			"feed": &"batch",
-			"kind": &"mixed",
+			"kind": &"ap",
 			"fast": Config.RIFLE_FAST_TIME,
 			"long": Config.RELOAD_TIME,
 			"hold": true,
@@ -115,7 +118,7 @@ static func slot(id: StringName) -> Dictionary:
 			"shop_reload": false,
 		}
 	var row: Dictionary = gun(id)
-	if row.is_empty() or id == &"fan" or id == &"launcher":
+	if row.is_empty():
 		return row
 	var copy := row.duplicate()
 	copy["feed"] = &"batch"
@@ -133,6 +136,45 @@ static func gun_name(id: StringName) -> String:
 		return "Дробовик"
 	var row := gun(id)
 	return String(row.get("name", "Ствол"))
+
+
+static func feel(id: StringName) -> Dictionary:
+	return FEEL.get(id, FEEL[&"rifle"])
+
+
+## Этап 26: "rifle" забирает ощущение старой "sniper" (слияние, см. relics.slot()/GUNS).
+const FEEL := {
+	&"rifle": {
+		"spread_step": 0.0, "spread_move": 0.01, "spread_recover": 0.2, "spread_max": 0.02,
+		"recoil": 0.18, "turn": 6.0, "walk": 0.82, "draw": 0.35, "ready": 0.12,
+		"kick": 0.22, "kick_time": 0.16, "shake": 0.1, "cam": 0.08, "stop": 0.06,
+	},
+	&"smg": {
+		"spread_step": 0.018, "spread_move": 0.045, "spread_recover": 0.11, "spread_max": 0.12,
+		"recoil": 0.015, "turn": 22.0, "walk": 1.0, "draw": 0.08, "ready": 0.0,
+		"kick": 0.04, "kick_time": 0.05, "shake": 0.02, "cam": 0.016, "stop": 0.03,
+	},
+	&"shotgun": {
+		"spread_step": 0.04, "spread_move": 0.02, "spread_recover": 0.05, "spread_max": 0.16,
+		"recoil": 0.12, "turn": 9.0, "walk": 0.88, "draw": 0.28, "ready": 0.08,
+		"kick": 0.16, "kick_time": 0.12, "shake": 0.08, "cam": 0.06, "stop": 0.055,
+	},
+	&"revolver": {
+		"spread_step": 0.008, "spread_move": 0.015, "spread_recover": 0.08, "spread_max": 0.05,
+		"recoil": 0.07, "turn": 12.0, "walk": 0.92, "draw": 0.2, "ready": 0.0,
+		"kick": 0.1, "kick_time": 0.1, "shake": 0.05, "cam": 0.04, "stop": 0.045,
+	},
+	&"machine_gun": {
+		"spread_step": 0.02, "spread_move": 0.05, "spread_recover": 0.09, "spread_max": 0.14,
+		"recoil": 0.05, "turn": 10.0, "walk": 0.86, "draw": 0.3, "ready": 0.0,
+		"kick": 0.05, "kick_time": 0.06, "shake": 0.03, "cam": 0.025, "stop": 0.04,
+	},
+	&"launcher": {
+		"spread_step": 0.0, "spread_move": 0.0, "spread_recover": 0.2, "spread_max": 0.03,
+		"recoil": 0.1, "turn": 8.0, "walk": 0.86, "draw": 0.0, "ready": 0.0,
+		"kick": 0.12, "kick_time": 0.12, "shake": 0.16, "cam": 0.1, "stop": 0.06,
+	},
+}
 
 
 static func rarity_name(rarity: StringName) -> String:

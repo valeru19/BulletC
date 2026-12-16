@@ -9,6 +9,7 @@ var is_ap: bool = true
 var damage: int = 1
 var from_player: bool = true
 var is_pellet: bool = false
+var _gun: StringName = &"rifle"
 
 var _age: float = 0.0
 var _speed: float = 0.0
@@ -53,6 +54,10 @@ func launch(
 	global_position = origin
 	from_player = from_player_bullet
 	is_pellet = pellet
+	if from_player:
+		var weapon := get_tree().get_first_node_in_group(&"weapon")
+		if weapon != null:
+			_gun = StringName(weapon.call(&"active_gun"))
 	is_ap = armor_piercing and from_player
 	damage = bullet_damage
 	_speed = Config.BULLET_SPEED if bullet_speed < 0.0 else bullet_speed
@@ -171,6 +176,7 @@ func _damage_once(body: Object) -> void:
 	var after: int = int(target.get("hp"))
 	if from_player and not is_ap and target.has_method(&"apply_raw_hit") and after > 0:
 		target.call("apply_raw_hit", global_position)
+	_feel_hit(target, before, after)
 	if from_player and is_ap and _hit_ids.size() >= _pierce_limit():
 		_spend()
 	if after == before:
@@ -300,6 +306,7 @@ func _hit_cover(body: Object) -> bool:
 		_spend()
 		return false
 	if is_ap and not is_pellet and cover.get(&"ap_pierces") == true:
+		_surface(cover, false)
 		_except(body)
 		return true
 	if is_ap and not is_pellet and _ricochets < _ricochet_limit():
@@ -311,7 +318,9 @@ func _hit_cover(body: Object) -> bool:
 			away = away.normalized()
 		_bounce(away)
 		_ricochet_fx(cover.global_position)
+		_surface(cover, true)
 		return false
+	_surface(cover, false)
 	_spend()
 	return false
 
@@ -348,6 +357,90 @@ func _mark_wall(place: Vector3, normal: Vector3) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
 		effects.call("mark_wall", place, normal)
+		if effects.has_method(&"impact"):
+			effects.call(&"impact", place, &"concrete")
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null and sound.has_method(&"material"):
+		sound.call(&"material", &"concrete")
+
+
+func _feel_hit(target: Node, before: int, after: int) -> void:
+	if not from_player or target.is_in_group(&"player"):
+		return
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon != null:
+		weapon.set_meta(&"scoring_gun", _gun)
+	if after == before and target.has_method(&"absorb_hit"):
+		_surface_kind(&"block", global_position)
+		return
+	if after == before:
+		return
+	var blocked: bool = target.get_meta(&"blocked", false) == true
+	if blocked:
+		target.remove_meta(&"blocked")
+	target.set_meta(&"flash_until", Time.get_ticks_msec() + int(Config.HIT_FLASH_TIME * 1000.0))
+	target.set_meta(&"flash_strong", is_ap or damage >= 30)
+	_jerk(target)
+	var mark := &"hit"
+	if after <= 0:
+		mark = &"kill"
+	elif is_ap:
+		mark = &"ap"
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud != null and hud.has_method(&"mark_hit"):
+		hud.call(&"mark_hit", mark)
+	if blocked:
+		_surface_kind(&"block", global_position)
+		return
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null and sound.has_method(&"material"):
+		sound.call(&"material", &"enemy")
+
+
+func _jerk(target: Node) -> void:
+	if not ("_knock" in target):
+		return
+	var label := str(target.get("kind"))
+	var heavy := label == "shield" or label == "heavy" or label == "elite" or label.begins_with("boss") or label.begins_with("mini")
+	var scale := Config.JERK_HEAVY if heavy else Config.JERK_LIGHT
+	scale *= clampf(float(damage) / 12.0, 0.45, 2.0)
+	var knock: Vector3 = target.get("_knock")
+	if heavy and knock.length() > Config.JERK_HEAVY * 2.0:
+		knock = knock.normalized() * Config.JERK_HEAVY
+		if "_stagger" in target and float(target.get("_stagger")) > 0.12:
+			target.set("_stagger", 0.08)
+	target.set("_knock", knock + direction * scale)
+	if "_stagger" in target:
+		var bump := 0.03 if heavy else 0.05
+		if float(target.get("_stagger")) < bump:
+			target.set("_stagger", bump)
+
+
+func _surface(cover: Node, bounced: bool) -> void:
+	if cover.is_in_group(&"hazards"):
+		return
+	var kind: StringName = &"concrete"
+	if cover.get("explosive") == true:
+		kind = &"barrel"
+	else:
+		var mat: Variant = cover.get("material_id")
+		if mat is StringName:
+			kind = mat
+	var place := global_position
+	if cover is Node3D:
+		place = (cover as Node3D).global_position
+	_surface_kind(kind, place, not bounced)
+
+
+func _surface_kind(kind: StringName, place: Vector3, voiced: bool = true) -> void:
+	var effects := get_tree().get_first_node_in_group(&"effects")
+	if effects != null and effects.has_method(&"impact"):
+		effects.call(&"impact", place, kind)
+	if not voiced:
+		return
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null and sound.has_method(&"material"):
+		sound.call(&"material", kind)
 
 
 func _suppress_near_player() -> void:

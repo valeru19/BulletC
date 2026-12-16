@@ -79,20 +79,21 @@ func _threat_over(room: StringName, floor_index: int, rng: RandomNumberGenerator
 		return true
 	if room == Layout.ROOM_BOSS or room == Layout.ROOM_MINIBOSS:
 		return false
-	var depth := mini(maxi(floor_index, 0), Config.THREAT_DEPTH_CAP)
-	var budget := Config.THREAT_BASE + depth * Config.THREAT_PER_FLOOR
-	var count := plan.size()
-	if room == Layout.ROOM_ELITE:
-		budget += Config.THREAT_ELITE
-	var share := maxi(3, int(float(budget) / float(maxi(1, count))))
+	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
+	var target := int(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)])
+	var bodies := 0
 	for wave: Variant in plan:
 		var spent := 0
 		for raw: Variant in wave:
 			var id := String(raw).split("@")[0]
 			spent += int(Config.ENEMY_THREAT.get(StringName(id), 1))
-		if spent > share + 2:
-			push_error("волна %d при доле %d, %s этаж %d" % [spent, share, room, floor_index])
+		bodies += (wave as Array).size()
+		if spent > Config.THREAT_BASE + 2:
+			push_error("волна %d толще бюджета %d, %s этаж %d" % [spent, Config.THREAT_BASE, room, floor_index])
 			return true
+	if bodies < target:
+		push_error("комната %s этаж %d набрала %d тел, цель %d" % [room, floor_index, bodies, target])
+		return true
 	return false
 
 

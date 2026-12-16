@@ -1,11 +1,11 @@
-## Щит держит лицо, веер не обходит броню, рой достаёт до пули, турель после calm молчит.
+## Щит держит лицо, рой достаёт до пули, турель после calm молчит.
+## Этап 26: проверка веера убрана вместе с самим оружием (см. docs/PHASE4_TZ.md, 1.1).
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Profile := preload("res://scripts/actors/enemy_profile.gd")
 const Special := preload("res://scripts/actors/enemy_special.gd")
 const Fixture := preload("res://scripts/world/fixture.gd")
-const PlayerScript := preload("res://scripts/actors/player.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -13,7 +13,6 @@ func _process(_delta: float) -> bool:
 	bad += _shield()
 	bad += _heavy()
 	bad += _swarm_height()
-	bad += _fan()
 	bad += _turret()
 	for child in root.get_children():
 		child.free()
@@ -104,35 +103,6 @@ func _swarm_height() -> int:
 		bottom = center - capsule.height * 0.5
 	if bottom > Config.BULLET_HEIGHT or top < Config.BULLET_HEIGHT:
 		push_error("рой не пересекает высоту пули %.2f, стойка %.2f..%.2f" % [Config.BULLET_HEIGHT, bottom, top])
-		return 1
-	return 0
-
-
-func _fan() -> int:
-	var player := CharacterBody3D.new()
-	player.set_script(PlayerScript)
-	root.add_child(player)
-	player.set_physics_process(false)
-	player.set_process(false)
-	player.set(&"_aim_point", Vector3(0.0, 0.0, 8.0))
-	var weapon := player.get_node("Weapon")
-	weapon.set_physics_process(false)
-	var front := _body(Special, &"swarm", Config.SWARM_HP)
-	front.global_position = Vector3(0.0, 0.28, 2.4)
-	var back := _body(Special, &"swarm", Config.SWARM_HP)
-	back.global_position = Vector3(0.0, 0.28, -2.4)
-	var shield := _body(Profile, &"shield", Config.SHIELD_HP)
-	shield.global_position = Vector3(1.2, 0.0, 3.2)
-	shield.look_at(player.global_position, Vector3.UP)
-	weapon.call(&"_fan_blast", 1, 5.5, 0.34)
-	if int(front.get(&"hp")) > 0:
-		push_error("веер не снял рой в конусе")
-		return 1
-	if int(back.get(&"hp")) <= 0:
-		push_error("веер задел рой за спиной")
-		return 1
-	if int(shield.get(&"hp")) != Config.SHIELD_HP:
-		push_error("веер прошёл сквозь щит с лица")
 		return 1
 	return 0
 

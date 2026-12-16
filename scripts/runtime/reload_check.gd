@@ -1,4 +1,4 @@
-## Headless reload: tap, hold, magazine order, save, shotgun shells, sniper.
+## Headless reload: tap, hold, magazine order, save, shotgun shells, launcher.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
@@ -14,8 +14,6 @@ var _fire_down := false
 func _process(_delta: float) -> bool:
 	_bind(&"reload")
 	_bind(&"fire")
-	_bind(&"fan")
-	_bind(&"lob")
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
 	root.add_child(player)
@@ -39,9 +37,8 @@ func _process(_delta: float) -> bool:
 	bad += _switch(weapon)
 	bad += _save(weapon)
 	bad += _shotgun(weapon)
-	bad += _sniper(weapon)
 	bad += _old_save(weapon, pool)
-	bad += _tools(weapon)
+	bad += _launcher(weapon, pool)
 	bad += _relics(weapon)
 	bad += _profiles(weapon)
 	print("RELOAD bad=%d" % bad)
@@ -104,55 +101,66 @@ func _hold(weapon: Node) -> int:
 	return 0
 
 
+## Этап 26: магазин винтовки теперь 2-3 патрона (слияние со старой снайперкой), fast берёт
+## примерно половину ёмкости — числа ниже посчитаны под Config.MAG_SIZE=3, Config.MAG_BONUS=2.
 func _fast_fill(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 12)
 	if _run_fast(weapon) != 0:
 		return 1
-	if int(weapon.get("_pending")) != 3:
-		return _bad("пустая винтовка взяла не 3 сырых")
+	if int(weapon.get("_pending")) != 2:
+		return _bad("пустая винтовка взяла не 2 патрона")
 	_step(weapon, Config.RIFLE_FAST_TIME + 0.05)
-	if String(weapon.call(&"chamber")) != "rrr":
-		return _bad("пустая винтовка не дописала 3 сырых: %s" % String(weapon.call(&"chamber")))
-	if not is_equal_approx(float(weapon.get("_frozen_step")), Config.RIFLE_FAST_TIME) and bool(weapon.call(&"is_reloading")):
-		pass
+	if String(weapon.call(&"chamber")) != "aa":
+		return _bad("пустая винтовка не дописала 2: %s" % String(weapon.call(&"chamber")))
 	_idle(weapon)
-	_load(weapon, &"rifle", "aaaaa", 12)
+	_load(weapon, &"rifle", "aa", 12)
 	_run_fast(weapon)
 	_step(weapon, Config.RIFLE_FAST_TIME + 0.05)
-	if String(weapon.call(&"chamber")) != "aaaaar":
-		return _bad("нехватка 1 взяла не один сырой")
+	if String(weapon.call(&"chamber")) != "aaa":
+		return _bad("нехватка 1 взяла не один патрон: %s" % String(weapon.call(&"chamber")))
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 2)
 	_run_fast(weapon)
 	_step(weapon, Config.RIFLE_FAST_TIME + 0.05)
-	if String(weapon.call(&"chamber")) != "rr":
-		return _bad("запас 2 взял не два сырых")
+	if String(weapon.call(&"chamber")) != "aa":
+		return _bad("запас 2 взял не два патрона")
 	_idle(weapon)
 	weapon.set("mag_level", 1)
 	weapon.set("mag_size", Config.MAG_SIZE + Config.MAG_BONUS)
 	_load(weapon, &"rifle", "", 12)
 	_run_fast(weapon)
-	if int(weapon.get("_pending")) != 4:
-		return _bad("ёмкость 8 взяла не 4 патрона")
+	if int(weapon.get("_pending")) != 3:
+		return _bad("ёмкость 5 взяла не 3 патрона")
 	weapon.set("mag_level", 0)
 	weapon.set("mag_size", Config.MAG_SIZE)
 	return 0
 
 
+## Правило 0.2: тип патрона зашит в ствол, fast и long отличаются только временем/числом,
+## не буквой. У винтовки оба пути всегда дают "a" (бронебойный), в отличие от старого
+## правила fast->raw/long->ap.
 func _order(weapon: Node, pool: Pool) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "aa", 12)
 	_run_fast(weapon)
 	_step(weapon, Config.RIFLE_FAST_TIME + 0.05)
-	if String(weapon.call(&"chamber")) != "aarrr":
-		return _bad("быстрая не дописала сырые справа: %s" % String(weapon.call(&"chamber")))
+	if String(weapon.call(&"chamber")) != "aaa":
+		return _bad("быстрая не дописала патрон: %s" % String(weapon.call(&"chamber")))
 	pool.shots.clear()
 	_press_fire(true)
 	_step(weapon, 0.0)
 	_press_fire(false)
-	if pool.shots.is_empty() or bool(pool.shots[0]):
-		return _bad("первый выстрел после быстрой не сырой")
+	if pool.shots.is_empty() or not bool(pool.shots[0]):
+		return _bad("правило 0.2: выстрел винтовки после быстрой не бронебойный")
+	_idle(weapon)
+	_load(weapon, &"rifle", "", 12)
+	_press_reload(true)
+	_step(weapon, 0.22)
+	_press_reload(false)
+	_step(weapon, Config.RELOAD_TIME + 0.05)
+	if not String(weapon.call(&"chamber")).begins_with("a"):
+		return _bad("правило 0.2: долгая винтовки дала не бронебойный")
 	return 0
 
 
@@ -193,14 +201,14 @@ func _danger(weapon: Node, player: Node3D) -> int:
 func _no_click(weapon: Node, pool: Pool) -> int:
 	if weapon.has_method(&"_interrupt_with_raw") or weapon.has_method(&"can_interrupt"):
 		return _bad("обрыв кликом ещё существует")
-	for id: StringName in [&"rifle", &"shotgun", &"smg", &"revolver"]:
+	for id: StringName in [&"rifle", &"shotgun", &"smg", &"revolver", &"machine_gun", &"launcher"]:
 		_idle(weapon)
 		_arm_gun(weapon, id)
 		_press_reload(true)
 		_step(weapon, 0.0)
 		_press_reload(false)
 		_step(weapon, 0.05)
-		if not bool(weapon.call(&"is_reloading")) and id != &"sniper":
+		if not bool(weapon.call(&"is_reloading")):
 			_step(weapon, 0.3)
 		pool.shots.clear()
 		var before := String(weapon.call(&"chamber"))
@@ -217,7 +225,7 @@ func _no_click(weapon: Node, pool: Pool) -> int:
 
 func _reject(weapon: Node) -> int:
 	_idle(weapon)
-	_load(weapon, &"rifle", "aaaaaa", 4)
+	_load(weapon, &"rifle", "aaa", 4)
 	_press_reload(true)
 	_step(weapon, 0.0)
 	if not bool(weapon.call(&"reject_active")) or bool(weapon.get("_arming")):
@@ -247,7 +255,7 @@ func _ignore(weapon: Node) -> int:
 		return _bad("быстрая стала долгой")
 	_press_reload(false)
 	_idle(weapon)
-	_load(weapon, &"rifle", "aaaaaa", 4)
+	_load(weapon, &"rifle", "aaa", 4)
 	_press_fire(true)
 	_step(weapon, 0.0)
 	_press_fire(false)
@@ -263,7 +271,7 @@ func _ignore(weapon: Node) -> int:
 
 func _death(weapon: Node, player: Node3D) -> int:
 	_idle(weapon)
-	_load(weapon, &"rifle", "aaaaaa", 9)
+	_load(weapon, &"rifle", "aaa", 9)
 	var rounds := String(weapon.call(&"chamber"))
 	var stock := int(weapon.get("reserve"))
 	_press_reload(true)
@@ -278,31 +286,45 @@ func _death(weapon: Node, player: Node3D) -> int:
 	return 0
 
 
+## Этап 26: ствол + дробовик теперь в одном классе (main), не могут держаться вместе — второй
+## ствол для этого теста берём из другого класса (smg/revolver, light), а слоты задаём явно
+## новым (slot_c) форматом, чтобы не зависеть от миграции.
 func _switch(weapon: Node) -> int:
 	_idle(weapon)
-	_load(weapon, &"rifle", "aaaaaa", 9, &"smg")
-	var rifle := "aaaaaa"
-	var smg := String(weapon.call(&"chamber"))
+	weapon.call(&"apply_run", {
+		"slot_a": &"smg",
+		"slot_b": &"rifle",
+		"slot_c": &"launcher",
+		"active_slot": 1,
+		"guns": "rifle:9:aaa|smg:10:aaaa",
+		"mag_level": int(weapon.get("mag_level")),
+		"mag_size": int(weapon.get("mag_size")),
+		"reload_level": int(weapon.get("reload_level")),
+	})
+	var rifle := String(weapon.call(&"chamber"))
 	weapon.call(&"select_slot", 0)
+	var smg := String(weapon.call(&"chamber"))
+	weapon.call(&"select_slot", 1)
 	_press_reload(true)
 	_step(weapon, 0.10)
-	weapon.call(&"select_slot", 1)
+	weapon.call(&"select_slot", 0)
 	_step(weapon, 0.22)
 	if bool(weapon.call(&"is_reloading")) or float(weapon.call(&"hold_ratio")) > 0.0:
 		return _bad("смена ствола перенесла удержание")
-	weapon.call(&"select_slot", 0)
+	if String(weapon.call(&"chamber")) != smg:
+		return _bad("смена ствола изменила ПП")
+	weapon.call(&"select_slot", 1)
 	if String(weapon.call(&"chamber")) != rifle:
 		return _bad("смена во время удержания изменила винтовку")
 	_press_reload(false)
 	_idle(weapon)
-	_load(weapon, &"shotgun", "a", 6, &"rifle")
-	weapon.call(&"select_slot", 0)
+	_load(weapon, &"shotgun", "a", 6, &"revolver")
 	if _run_fast(weapon) != 0:
 		return 1
 	_step(weapon, Config.SHOTGUN_SHELL_TIME * Config.SHOTGUN_FAST_SHELL_SCALE + 0.05)
 	var left := int(weapon.get("_pending"))
-	weapon.call(&"select_slot", 1)
 	weapon.call(&"select_slot", 0)
+	weapon.call(&"select_slot", 1)
 	if String(weapon.call(&"chamber")) != "ar" or int(weapon.get("shotgun_reserve")) != 6 - 2 + left:
 		return _bad("смена после гильзы не вернула остаток, трубка %s запас %s" % [String(weapon.call(&"chamber")), str(int(weapon.get("shotgun_reserve")))])
 	return 0
@@ -310,7 +332,7 @@ func _switch(weapon: Node) -> int:
 
 func _save(weapon: Node) -> int:
 	_idle(weapon)
-	_load(weapon, &"rifle", "aaaaaa", 9)
+	_load(weapon, &"rifle", "aaa", 9)
 	_press_reload(true)
 	_step(weapon, 0.10)
 	var blob := String(weapon.call(&"guns_blob"))
@@ -350,11 +372,9 @@ func _shotgun(weapon: Node) -> int:
 	if int(weapon.get("_pending")) != 1 or String(weapon.call(&"chamber")) != "ar":
 		return _bad("быстрая трубка не оставила вторую гильзу")
 	var stock := int(weapon.get("shotgun_reserve"))
+	if not _has_slot(weapon, &"revolver"):
+		weapon.call(&"equip_slot", &"revolver")
 	weapon.call(&"select_slot", 1)
-	if not _has_slot(weapon, &"rifle"):
-		weapon.call(&"equip_slot", 1, &"rifle")
-	weapon.call(&"select_slot", 1)
-	weapon.call(&"select_slot", 0)
 	if String(weapon.call(&"chamber")) != "ar":
 		return _bad("после смены гильза пропала")
 	if int(weapon.get("shotgun_reserve")) != stock + 1:
@@ -362,40 +382,26 @@ func _shotgun(weapon: Node) -> int:
 	return 0
 
 
-func _sniper(weapon: Node) -> int:
+## Этап 26: старая "снайперка" слилась с винтовкой (rifle), эта проверка теперь покрыта
+## _fast_fill/_order/_reject на rifle. Вместо неё — гранатомёт на общем состоянии R/спуск.
+func _launcher(weapon: Node, pool: Pool) -> int:
 	_idle(weapon)
-	_load(weapon, &"sniper", "", 12)
-	_press_reload(true)
+	_load(weapon, &"launcher", "a", 4)
+	pool.shots.clear()
+	_press_fire(true)
 	_step(weapon, 0.0)
-	_step(weapon, 0.10)
-	if float(weapon.call(&"hold_ratio")) <= 0.0:
-		return _bad("у снайперской нет кольца")
-	if bool(weapon.call(&"is_reloading")):
-		return _bad("снайперская стартовала с нажатия")
-	_press_reload(false)
-	_step(weapon, 0.0)
-	if not bool(weapon.call(&"is_reloading")) or not _near(float(weapon.get("_frozen_step")), 1.7, 0.02):
-		return _bad("короткое нажатие снайперской не дало 1.7 с")
-	if float(weapon.get("reload_danger")) < 0.99 or float(weapon.call(&"move_scale")) > 0.36:
-		return _bad("снайперская не на долгих числах")
+	_press_fire(false)
+	if String(weapon.call(&"chamber")) != "":
+		return _bad("гранатомёт не списал заряд в общем спуске")
 	_idle(weapon)
-	_load(weapon, &"sniper", "", 12)
-	_press_reload(true)
-	_step(weapon, 0.22)
-	if not _near(float(weapon.get("_frozen_step")), 1.7, 0.02):
-		return _bad("удержание снайперской отличается от короткого")
-	_press_reload(true)
-	var elapsed := float(weapon.get("_reload_elapsed"))
-	_step(weapon, 0.2)
-	if float(weapon.get("_reload_elapsed")) + 0.01 < elapsed + 0.2:
-		return _bad("повтор R обнулил снайперскую")
-	_press_reload(false)
-	_idle(weapon)
-	_load(weapon, &"sniper", "a", 12)
-	_press_reload(true)
-	_step(weapon, 0.0)
-	if not bool(weapon.call(&"reject_active")):
-		return _bad("полная снайперская не вспыхнула")
+	_load(weapon, &"launcher", "", 4)
+	if _run_fast(weapon) != 0:
+		return 1
+	if int(weapon.get("_pending")) <= 0:
+		return _bad("пустой гранатомёт не взял заряд из запаса")
+	_step(weapon, 5.0)
+	if String(weapon.call(&"chamber")).is_empty():
+		return _bad("гранатомёт не дозарядился")
 	_press_reload(false)
 	return 0
 
@@ -429,27 +435,6 @@ func _old_save(weapon: Node, pool: Pool) -> int:
 	_step(weapon, 1.0)
 	if not String(weapon.call(&"chamber")).ends_with("r"):
 		return _bad("новая зарядка ПП дописала не сырой")
-	return 0
-
-
-func _tools(weapon: Node) -> int:
-	_idle(weapon)
-	_load(weapon, &"rifle", "aaaaaa", 9)
-	_press_key(&"fan")
-	_step(weapon, 0.05)
-	_release_key(&"fan")
-	if bool(weapon.call(&"is_reloading")):
-		return _bad("веер поставил слот на перезарядку")
-	var blob := String(weapon.call(&"guns_blob"))
-	if blob.contains("fan:") and blob.contains("fan:10:"):
-		pass
-	if blob.contains("a") and blob.split("fan").size() > 1:
-		var fan_piece := ""
-		for piece: String in blob.split("|"):
-			if piece.begins_with("fan:"):
-				fan_piece = piece
-		if fan_piece != "" and not fan_piece.split(":")[2].is_valid_int():
-			return _bad("веер записан строкой патронов")
 	return 0
 
 
@@ -499,15 +484,15 @@ func _profiles(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"revolver", "", 24)
 	_run_fast(weapon)
-	if not _near(float(weapon.get("_frozen_step")), 1.35, 0.02):
-		return _bad("быстрый револьвер не 1.35")
+	if not _near(float(weapon.get("_frozen_step")), 0.6, 0.02):
+		return _bad("быстрый револьвер не 0.6")
 	_press_reload(false)
 	_idle(weapon)
 	_load(weapon, &"revolver", "", 24)
 	_press_reload(true)
 	_step(weapon, 0.22)
-	if not _near(float(weapon.get("_frozen_step")), 2.7, 0.02):
-		return _bad("долгий револьвер не 2.7")
+	if not _near(float(weapon.get("_frozen_step")), 1.2, 0.02):
+		return _bad("долгий револьвер не 1.2")
 	_press_reload(false)
 	return 0
 
@@ -549,7 +534,7 @@ func _load(weapon: Node, id: StringName, rounds: String, stock: int, other: Stri
 
 
 func _has_slot(weapon: Node, id: StringName) -> bool:
-	return weapon.get("slot_a") == id or weapon.get("slot_b") == id
+	return weapon.get("slot_a") == id or weapon.get("slot_b") == id or weapon.get("slot_c") == id
 
 
 func _idle(weapon: Node) -> void:

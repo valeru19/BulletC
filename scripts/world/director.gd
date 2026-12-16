@@ -10,25 +10,27 @@ const Biomes := preload("res://scripts/data/biomes.gd")
 
 static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGenerator) -> Array:
 	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
-	var depth := mini(maxi(floor_index, 0), Config.THREAT_DEPTH_CAP)
 	var pool := _pool(room_type, floor)
 	if room_type == Layout.ROOM_BOSS:
-		var escort := _repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor)
+		var escort := _pair(_repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor), Config.THREAT_BASE, pool, floor)
 		return [escort, ["boss_%d" % floor]]
 	if room_type == Layout.ROOM_MINIBOSS:
 		var packed := _repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor)
-		return [_repair(_with_face(packed, "mini_%d" % floor), floor)]
-	var budget := Config.THREAT_BASE + depth * Config.THREAT_PER_FLOOR
-	var count := 1
-	if room_type == Layout.ROOM_ELITE:
-		budget += Config.THREAT_ELITE
-		count = 2
-	elif floor > 0 and rng.randf() < Config.THREAT_EXTRA_WAVE:
-		count = 2
-	var share := maxi(3, int(float(budget) / float(count)))
+		var faced := _repair(_with_face(packed, "mini_%d" % floor), floor)
+		return [_pair(faced, Config.THREAT_BASE, pool, floor)]
+	## Stage 26, 1.4: many short waves until the floor's body target. Each wave stays
+	## on THREAT_BASE so the live count stays one small pack, not the whole room.
+	var target := int(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)])
 	var waves: Array = []
-	for _wave: int in count:
-		waves.append(_repair(_fill(share, pool, floor, room_type, rng), floor))
+	var bodies := 0
+	var guard := 0
+	while bodies < target and guard < target:
+		guard += 1
+		var wave := _pair(_repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor), Config.THREAT_BASE, pool, floor)
+		if wave.is_empty():
+			break
+		waves.append(wave)
+		bodies += wave.size()
 	return waves
 
 
@@ -131,6 +133,86 @@ static func _repair(kinds: Array, floor_index: int) -> Array:
 		if not replaced and names.size() < cap:
 			out.append("runner")
 	return out
+
+
+## Swap one extra runner for a partner when the wave still has budget and a type slot.
+static func _pair(kinds: Array, budget: int, pool: Array[StringName], floor_index: int) -> Array:
+	var out: Array = kinds.duplicate()
+	var counts: Dictionary = {}
+	var spent := 0
+	for raw: Variant in out:
+		var id := String(raw).split("@")[0]
+		counts[id] = int(counts.get(id, 0)) + 1
+		if id.begins_with("boss_") or id.begins_with("mini_"):
+			continue
+		spent += int(Config.ENEMY_THREAT.get(StringName(id), 1))
+	var cap := Config.WAVE_TYPES_LATE if floor_index >= 2 else Config.WAVE_TYPES_EARLY
+	if _can_swap(counts, spent, budget, cap, pool, &"shield", &"shooter"):
+		spent = _swap_runner(out, counts, spent, &"shield")
+	if _can_swap(counts, spent, budget, cap, pool, &"medic", &"heavy"):
+		spent = _swap_runner(out, counts, spent, &"medic")
+	if _can_swap(counts, spent, budget, cap, pool, &"grenadier", &"runner") and _pressure(counts) >= 2:
+		spent = _swap_runner(out, counts, spent, &"grenadier")
+	if _can_swap(counts, spent, budget, cap, pool, &"shooter", &"shield"):
+		spent = _swap_runner(out, counts, spent, &"shooter")
+	if _can_swap(counts, spent, budget, cap, pool, &"heavy", &"medic"):
+		_swap_runner(out, counts, spent, &"heavy")
+	return out
+
+
+static func _can_swap(counts: Dictionary, spent: int, budget: int, cap: int, pool: Array[StringName], partner: StringName, need: StringName) -> bool:
+	if not pool.has(partner):
+		return false
+	var name := String(partner)
+	if int(counts.get(name, 0)) > 0 or int(counts.get("runner", 0)) < 1:
+		return false
+	if int(counts.get(String(need), 0)) < 1:
+		return false
+	if name == "saboteur" and int(counts.get("sapper", 0)) > 0:
+		return false
+	if name == "sapper" and int(counts.get("saboteur", 0)) > 0:
+		return false
+	if counts.size() >= cap:
+		return false
+	var cost := int(Config.ENEMY_THREAT.get(partner, 1)) - int(Config.ENEMY_THREAT.get(&"runner", 1))
+	if budget - spent < cost:
+		return false
+	if int(Config.ENEMY_CAP.get(partner, 4)) < 1:
+		return false
+	return _melee_after(counts, name) >= 1
+
+
+static func _pressure(counts: Dictionary) -> int:
+	return int(counts.get("runner", 0)) + int(counts.get("charger", 0)) + int(counts.get("swarm", 0))
+
+
+static func _melee_after(counts: Dictionary, partner: String) -> int:
+	var names: Array[String] = ["runner", "charger", "swarm", "heavy", "shield", "elite", "sapper"]
+	var total := 0
+	for id: String in names:
+		total += int(counts.get(id, 0))
+	total -= 1
+	if names.has(partner):
+		total += 1
+	return total
+
+
+static func _swap_runner(out: Array, counts: Dictionary, spent: int, partner: StringName) -> int:
+	var name := String(partner)
+	for index: int in out.size():
+		var id := String(out[index]).split("@")[0]
+		if id != "runner":
+			continue
+		if id.begins_with("boss_") or id.begins_with("mini_"):
+			continue
+		out[index] = name
+		counts["runner"] = int(counts.get("runner", 0)) - 1
+		if int(counts["runner"]) <= 0:
+			counts.erase("runner")
+		counts[name] = int(counts.get(name, 0)) + 1
+		var delta := int(Config.ENEMY_THREAT.get(partner, 1)) - int(Config.ENEMY_THREAT.get(&"runner", 1))
+		return spent + delta
+	return spent
 
 
 static func _with_face(kinds: Array, face: String) -> Array:

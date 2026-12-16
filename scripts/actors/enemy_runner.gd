@@ -6,6 +6,7 @@ const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
+const Squad := preload("res://scripts/actors/squad.gd")
 
 var kind: StringName = &"runner"
 var hp: int = 0
@@ -19,6 +20,7 @@ var killed_by_ap: bool = false
 var affixes: Array = []
 var _max_hp: int = 1
 var _melee_wait: float = 0.0
+var _wind: float = 0.0
 var _stagger: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _base_color: Color = Color.WHITE
@@ -40,7 +42,9 @@ func _ready() -> void:
 	collision_mask = Config.MASK_MOVE
 	motion_mode = MOTION_MODE_FLOATING
 	_build_body(color)
+	_spawn_cue()
 	Affix.dress(self)
+	Squad.attach(self)
 
 
 func _physics_process(delta: float) -> void:
@@ -69,27 +73,45 @@ func _physics_process(delta: float) -> void:
 	player_offset.y = 0.0
 	var distance: float = player_offset.length()
 	var pace: float = Steer.pace(get_tree(), speed + danger * (hunt_speed - speed))
-	if distance > melee_range and distance > Config.AIM_RAY_EPSILON:
-		var goal := Steer.move_target(self, player.global_position)
+	var dest := Squad.goal(self, player.global_position)
+	if _wind > 0.0:
+		_wind -= delta
+		var lunge := player_offset
+		velocity = Vector3.ZERO
+		if lunge.length() > Config.AIM_RAY_EPSILON:
+			var lunge_dir := lunge / lunge.length()
+			velocity = Vector3(lunge_dir.x, 0.0, lunge_dir.z) * pace * 1.45
+			_face(lunge_dir)
+		if _wind <= 0.0 and distance <= melee_range * 1.35:
+			var before: int = int(player.get("hp"))
+			player.call("take_damage", melee_damage, "бегун")
+			if int(player.get("hp")) != before:
+				_emit_hit(&"player", &"runner_melee", player.global_position, melee_damage)
+			_melee_wait = melee_cooldown
+	elif not Squad.may_melee(self) or (distance > melee_range and distance > Config.AIM_RAY_EPSILON):
+		var goal := Steer.move_target(self, dest)
 		var step := goal - global_position
 		step.y = 0.0
 		if step.length() > Config.AIM_RAY_EPSILON:
 			var direction := step / step.length()
 			velocity = Vector3(direction.x, 0.0, direction.z) * pace
 			_face(direction)
+		else:
+			velocity = Vector3.ZERO
 	else:
 		velocity = Vector3.ZERO
 		_melee_wait -= delta
 		if _melee_wait <= 0.0:
-			var before: int = int(player.get("hp"))
-			player.call("take_damage", melee_damage, "бегун")
-			if int(player.get("hp")) != before:
-				_emit_hit(&"player", &"runner_melee", player.global_position, melee_damage)
-			_melee_wait = melee_cooldown
+			_wind = Config.attack_warn(&"runner_dash")
+			_cue(float(Config.TELEGRAPHS[&"runner_dash"]["hz"]))
 	move_and_slide()
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-	_paint(hunting, false)
+	_paint(hunting or _wind > 0.0, false)
+
+
+func _exit_tree() -> void:
+	Squad.detach(self)
 
 
 func apply_raw_hit(from_position: Vector3) -> void:
@@ -167,6 +189,16 @@ func _build_body(color: Color) -> void:
 	add_child(nose)
 
 
+func _spawn_cue() -> void:
+	_cue(float(Config.SPAWN_HZ.get(kind, 180.0)))
+
+
+func _cue(hz: float) -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"cue", hz)
+
+
 func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: int) -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
@@ -186,15 +218,18 @@ func _paint(hunting: bool, staggered: bool) -> void:
 		_material.albedo_color = Config.STAGGER_COLOR
 		_material.emission = Config.STAGGER_COLOR
 		_material.emission_energy_multiplier = Config.STAGGER_EMISSION
+		Affix.apply_flash(self, _material)
 		return
 	if hunting:
 		_material.albedo_color = Config.HUNT_COLOR
 		_material.emission = Config.HUNT_COLOR
 		_material.emission_energy_multiplier = Config.HUNT_EMISSION
+		Affix.apply_flash(self, _material)
 		return
 	_material.albedo_color = _base_color
 	_material.emission = _base_color
 	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
+	Affix.apply_flash(self, _material)
 
 
 func _reload_danger() -> float:

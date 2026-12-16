@@ -2,6 +2,7 @@
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
+const Affix := preload("res://scripts/actors/affix.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
@@ -28,6 +29,7 @@ var _charging: bool = false
 var _sliding: bool = false
 var _slide_dir: Vector3 = Vector3.RIGHT
 var _hurt: bool = false
+var _knock: Vector3 = Vector3.ZERO
 var _laser: MeshInstance3D
 var _material: StandardMaterial3D
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 	collision_mask = Config.MASK_MOVE
 	motion_mode = MOTION_MODE_FLOATING
 	_build_body()
+	_bind_boss()
+	_cue(float(Config.SPAWN_HZ.get(behavior, 85.0)))
 
 
 func take_damage(amount: int) -> void:
@@ -64,6 +68,7 @@ func _physics_process(delta: float) -> void:
 		if _wind <= 0.0:
 			_show_laser(_aim_point(player), false)
 			_resolve(player)
+		_apply_knock(delta)
 		move_and_slide()
 		_lock_y()
 		return
@@ -81,6 +86,7 @@ func _physics_process(delta: float) -> void:
 		if _busy <= 0.0:
 			_charging = false
 			_sliding = false
+		_apply_knock(delta)
 		move_and_slide()
 		_lock_y()
 		return
@@ -92,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	_cool -= delta
 	if _cool <= 0.0:
 		_begin(player)
+	_apply_knock(delta)
 	move_and_slide()
 	_lock_y()
 
@@ -113,33 +120,33 @@ func _begin(player: Node3D) -> void:
 	if behavior == &"stock":
 		if phase <= 1:
 			_attack = &"melee"
-			_wind = Config.BOSS_WIND_MELEE
+			_wind = Config.attack_warn(&"boss_melee")
 		elif phase == 2:
 			_attack = &"charge"
-			_wind = Config.BOSS_WIND_BIG
+			_wind = Config.attack_warn(&"boss_charge")
 		else:
 			_attack = &"slam"
-			_wind = Config.BOSS_WIND_BIG
+			_wind = Config.attack_warn(&"boss_slam")
 	elif behavior == &"weld":
 		if phase <= 1:
 			_attack = &"shot"
-			_wind = 0.5
+			_wind = Config.attack_warn(&"boss_shot")
 		elif phase == 2:
 			_attack = &"lob"
-			_wind = Config.GRENADE_WARN
+			_wind = Config.attack_warn(&"boss_lob")
 		else:
 			_attack = &"portal"
-			_wind = Config.SUMMON_PORTAL
+			_wind = Config.attack_warn(&"boss_portal")
 	else:
 		if phase <= 1:
 			_attack = &"laser"
-			_wind = Config.SNIPER_LASER
+			_wind = Config.attack_warn(&"boss_laser")
 		elif phase == 2:
 			_attack = &"blink"
-			_wind = Config.AFFIX_BLINK
+			_wind = Config.attack_warn(&"boss_blink")
 		else:
 			_attack = &"break"
-			_wind = Config.SNIPER_LASER
+			_wind = Config.attack_warn(&"boss_break")
 	_paint(true)
 
 
@@ -196,6 +203,8 @@ func _slam(player: Node3D) -> void:
 
 func _shoot() -> void:
 	if bullet_pool == null:
+		return
+	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
 		return
 	var bullet := bullet_pool.call(&"acquire") as Node
 	if bullet == null:
@@ -269,7 +278,22 @@ func _show_laser(target: Vector3, show: bool) -> void:
 
 
 func _exit_tree() -> void:
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null and tactics.has_method(&"clear_boss"):
+		tactics.call(&"clear_boss", self)
 	_drop_fx()
+
+
+func _bind_boss() -> void:
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null and tactics.has_method(&"bind_boss"):
+		tactics.call(&"bind_boss", self)
+
+
+func _cue(hz: float) -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"cue", hz)
 
 
 func _drop_fx() -> void:
@@ -327,10 +351,19 @@ func _paint(wind: bool) -> void:
 	var tint := Color(1.0, 0.55, 0.15) if wind else color
 	_material.albedo_color = tint
 	_material.emission = tint
+	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
+	Affix.apply_flash(self, _material)
 
 
 func _face(direction: Vector3) -> void:
 	look_at(global_position + direction, Vector3.UP)
+
+
+func _apply_knock(delta: float) -> void:
+	if _knock.length_squared() < 0.0001:
+		return
+	velocity += _knock
+	_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
 
 
 func _lock_y() -> void:

@@ -5,6 +5,7 @@ const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
+const Squad := preload("res://scripts/actors/squad.gd")
 const ChargeScript := preload("res://scripts/world/charge.gd")
 
 var kind: StringName = &"swarm"
@@ -38,9 +39,11 @@ func _ready() -> void:
 	_max_hp = hp
 	_wait = 0.6
 	collision_layer = Config.LAYER_ENEMY
+	Squad.attach(self)
 	collision_mask = Config.MASK_MOVE
 	motion_mode = MOTION_MODE_FLOATING
 	_build_body()
+	_spawn_cue()
 	Affix.dress(self)
 
 
@@ -51,6 +54,7 @@ func take_damage(amount: int) -> void:
 	if amount <= 0:
 		return
 	hp -= amount
+	Squad.told_hit(self)
 	if hp <= 0:
 		_die()
 
@@ -99,6 +103,22 @@ func _physics_process(delta: float) -> void:
 
 
 func _sniper(delta: float, player: Node3D) -> void:
+	if Squad.bound(self) and _wind <= 0.0:
+		var dest := Squad.goal(self, player.global_position)
+		var to_post := dest - global_position
+		to_post.y = 0.0
+		if to_post.length() > 1.2 or not Squad.may_shoot(self):
+			if to_post.length() > 0.2:
+				var steered := Steer.move_target(self, dest) - global_position
+				steered.y = 0.0
+				if steered.length_squared() > 0.01:
+					velocity = Steer.pace(get_tree(), speed) * steered.normalized()
+					_face(steered)
+				else:
+					velocity = Vector3.ZERO
+			else:
+				velocity = Vector3.ZERO
+			return
 	var offset := _flat(player)
 	var distance := offset.length()
 	_face(offset)
@@ -107,7 +127,8 @@ func _sniper(delta: float, player: Node3D) -> void:
 		_show_laser(player.global_position, true)
 		if _wind <= 0.0:
 			_show_laser(player.global_position, false)
-			_fire(_aim)
+			if Steer.sees(self, player.global_position):
+				_fire(_aim)
 		velocity = Vector3.ZERO
 		return
 	if distance > Config.SNIPER_RANGE:
@@ -119,7 +140,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 		return
 	_wait = 2.2
 	_aim = _dir(offset)
-	_wind = Config.SNIPER_LASER
+	_wind = Config.attack_warn(&"sniper_laser")
 	_show_laser(player.global_position, true)
 
 
@@ -142,25 +163,29 @@ func _charger(delta: float, player: Node3D) -> void:
 			_paint(false)
 		return
 	_face(offset)
-	if offset.length() < 7.0:
+	if offset.length() < 7.0 and Squad.may_melee(self):
 		_aim = _dir(offset)
-		_wind = Config.CHARGER_WIND
+		_wind = Config.attack_warn(&"charger_dash")
 		velocity = Vector3.ZERO
 		return
-	velocity = Steer.pace(get_tree(), speed) * _step(player)
+	var dest := Squad.goal(self, player.global_position)
+	var step := Steer.move_target(self, dest) - global_position
+	step.y = 0.0
+	velocity = Vector3.ZERO if step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * step.normalized()
 
 
 func _swarm(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	_face(offset)
-	if offset.length() <= melee_range:
+	if offset.length() <= melee_range and Squad.may_melee(self):
 		velocity = Vector3.ZERO
 		_wait -= delta
 		if _wait <= 0.0:
 			_wait = melee_cooldown
 			player.call(&"take_damage", melee_damage, "рой")
 		return
-	var step := Steer.move_target(self, player.global_position) - global_position
+	var dest := Squad.goal(self, player.global_position)
+	var step := Steer.move_target(self, dest) - global_position
 	step.y = 0.0
 	velocity = Vector3.ZERO if step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * step.normalized()
 
@@ -168,7 +193,15 @@ func _swarm(delta: float, player: Node3D) -> void:
 func _medic(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	_face(offset)
-	if offset.length() < 6.0:
+	if Squad.bound(self):
+		var dest := Squad.goal(self, player.global_position)
+		var step := Steer.move_target(self, dest) - global_position
+		step.y = 0.0
+		if step.length() > 0.35:
+			velocity = Steer.pace(get_tree(), speed) * step.normalized()
+		else:
+			velocity = Vector3.ZERO
+	elif offset.length() < 6.0:
 		velocity = -_dir(offset) * Steer.pace(get_tree(), speed)
 	else:
 		velocity = Steer.pace(get_tree(), speed) * _step(player) * 0.6
@@ -196,11 +229,17 @@ func _medic(delta: float, player: Node3D) -> void:
 func _summoner(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	_face(offset)
-	velocity = Vector3.ZERO if offset.length() < 8.0 else Steer.pace(get_tree(), speed) * _step(player)
+	if Squad.bound(self):
+		var dest := Squad.goal(self, player.global_position)
+		var step := Steer.move_target(self, dest) - global_position
+		step.y = 0.0
+		velocity = Vector3.ZERO if step.length() < 1.2 else Steer.pace(get_tree(), speed) * step.normalized()
+	else:
+		velocity = Vector3.ZERO if offset.length() < 8.0 else Steer.pace(get_tree(), speed) * _step(player)
 	if _portal_left > 0.0:
 		_portal_left -= delta
 		if _portal != null:
-			_portal.scale = Vector3.ONE * (1.0 - _portal_left / Config.SUMMON_PORTAL)
+			_portal.scale = Vector3.ONE * (1.0 - _portal_left / Config.attack_warn(&"summon_portal"))
 		if _portal_left <= 0.0:
 			_drop_portal()
 		return
@@ -212,28 +251,35 @@ func _summoner(delta: float, player: Node3D) -> void:
 
 
 func _saboteur(delta: float, player: Node3D) -> void:
-	var cover := _free_cover()
-	var goal := player.global_position if cover == null else cover.global_position
-	var offset := goal - global_position
-	offset.y = 0.0
-	_face(offset)
-	if cover != null and offset.length() < 1.5:
+	var cover: Node3D = null
+	if Squad.bound(self):
+		var posted := Squad.cover(self)
+		if posted != null and not posted.has_meta(&"charged"):
+			cover = posted
+	else:
+		cover = _free_cover()
+	var goal := Squad.goal(self, player.global_position if cover == null else cover.global_position)
+	var steered := Steer.move_target(self, goal) - global_position
+	steered.y = 0.0
+	_face(steered if steered.length_squared() > 0.01 else _flat(player))
+	if cover != null and global_position.distance_to(cover.global_position) < 1.5:
 		velocity = Vector3.ZERO
 		_plant(cover.global_position)
 		cover.set_meta(&"charged", true)
 		_wait = 1.4
 		return
-	if offset.length() < 1.3 and cover == null:
+	if steered.length() < 1.3 and cover == null:
 		velocity = Vector3.ZERO
 		_wait -= delta
 		if _wait <= 0.0:
 			_plant(global_position)
 			_wait = 2.0
 		return
-	velocity = Steer.pace(get_tree(), speed) * _dir(offset)
+	velocity = Vector3.ZERO if steered.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * steered.normalized()
 
 
 func _exit_tree() -> void:
+	Squad.detach(self)
 	_drop_fx()
 
 
@@ -264,12 +310,15 @@ func _die() -> void:
 func _fire(direction: Vector3) -> void:
 	if bullet_pool == null or direction.length_squared() < 0.01:
 		return
+	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
+		return
 	var bullet := bullet_pool.call(&"acquire") as Node
 	if bullet == null:
 		return
 	var origin := global_position + direction * 0.6
 	origin.y = Config.BULLET_HEIGHT
 	bullet.call(&"launch", direction, origin, false, Config.SNIPER_DAMAGE, false, 36.0)
+	Squad.told_shot(self)
 
 
 func _show_laser(target: Vector3, show: bool) -> void:
@@ -313,7 +362,7 @@ func _open_portal(at: Vector3) -> void:
 	at.y = 0.4
 	get_tree().current_scene.add_child(_portal)
 	_portal.global_position = at
-	_portal_left = Config.SUMMON_PORTAL
+	_portal_left = Config.attack_warn(&"summon_portal")
 
 
 func _drop_portal() -> void:
@@ -346,7 +395,21 @@ func _heal(target: Node3D) -> void:
 	target.set("hp", mini(cap, hp_now + Config.MEDIC_HEAL))
 
 
+func _below_cap(target: Node) -> bool:
+	var hp_now := int(target.get("hp"))
+	var cap := hp_now
+	if target.has_meta(&"affix"):
+		cap = int(target.get_meta(&"affix").get("max_hp", hp_now))
+	elif "_max_hp" in target:
+		cap = int(target.get("_max_hp"))
+	return hp_now < cap
+
+
 func _wounded(from: Node3D) -> Node3D:
+	if from == self:
+		var mate := Squad.partner(self)
+		if mate != null and mate != self and int(mate.get("hp")) > 0 and _below_cap(mate):
+			return mate
 	var best: Node3D = null
 	var score := 8.0
 	for node in get_tree().get_nodes_in_group(&"enemies"):
@@ -426,6 +489,10 @@ func _build_body() -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(0.55, 1.5, 0.55)
 		mesh_node.mesh = box
+	elif behavior == &"charger":
+		var box := BoxMesh.new()
+		box.size = Vector3(0.9, 0.7, 0.9)
+		mesh_node.mesh = box
 	else:
 		var body_mesh := CapsuleMesh.new()
 		body_mesh.radius = radius
@@ -435,12 +502,31 @@ func _build_body() -> void:
 	add_child(mesh_node)
 
 
+func _spawn_cue() -> void:
+	var tone: StringName = behavior
+	_cue(float(Config.SPAWN_HZ.get(tone, 220.0)))
+
+
+func _cue(hz: float) -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"cue", hz)
+
+
 func _paint(wind: bool) -> void:
 	if _material == null:
 		return
 	var tint := Color(1.0, 0.85, 0.4) if wind else color
+	if behavior == &"summoner" and not wind:
+		var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
+		tint = color.lerp(Color(0.85, 0.7, 1.0), pulse)
 	_material.albedo_color = tint
 	_material.emission = tint
+	var energy := Config.ENEMY_EMISSION_ENERGY
+	if behavior == &"summoner":
+		energy += 0.9
+	_material.emission_energy_multiplier = energy
+	Affix.apply_flash(self, _material)
 
 
 func _flat(player: Node3D) -> Vector3:

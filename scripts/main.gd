@@ -28,6 +28,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 const HazardScript := preload("res://scripts/world/hazard.gd")
 const FixtureScript := preload("res://scripts/world/fixture.gd")
+const TacticsScript := preload("res://scripts/world/tactics.gd")
 
 var _camera: Camera3D
 var _player: Node3D
@@ -38,7 +39,10 @@ var _environment: Environment
 var _light: DirectionalLight3D
 var _shake_scale: float = 1.0
 var _shake: float = 0.0
+var _push: Vector3 = Vector3.ZERO
 var _hit_stop_until: int = 0
+var _slow_until: int = 0
+var _stop_seconds: float = 0.0
 var _glow_until: int = 0
 var _glow_base: float = 0.0
 var _floor_material: StandardMaterial3D
@@ -52,10 +56,15 @@ var _hint: Label
 
 
 func _ready() -> void:
+	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_register_input()
 	_build_bus()
+	var tactics := Node.new()
+	tactics.name = "Tactics"
+	tactics.set_script(TacticsScript)
+	add_child(tactics)
 	var loadout := Node.new()
 	loadout.name = "Loadout"
 	loadout.set_script(LoadoutScript)
@@ -81,6 +90,13 @@ func _ready() -> void:
 	_build_debug_layer()
 	if get_tree().get_nodes_in_group(&"covers").is_empty():
 		present_map()
+
+
+func _on_close() -> void:
+	var sound := get_node_or_null("Sound")
+	if sound != null and sound.has_method(&"shutdown"):
+		sound.call(&"shutdown")
+	get_tree().quit()
 
 
 func is_running() -> bool:
@@ -124,8 +140,12 @@ func _process(delta: float) -> void:
 		return
 	var target: Vector3 = _player.global_position + _camera_offset
 	var blend: float = 1.0 - exp(-Config.CAMERA_FOLLOW_SPEED * delta)
-	if Time.get_ticks_msec() >= _hit_stop_until:
-		Engine.time_scale = _tactical_scale()
+	var now := Time.get_ticks_msec()
+	if now >= _hit_stop_until:
+		if now < _slow_until:
+			Engine.time_scale = Config.BOSS_SLOW_SCALE
+		else:
+			Engine.time_scale = _tactical_scale()
 	if _environment != null and _glow_until > 0 and Time.get_ticks_msec() >= _glow_until:
 		_environment.glow_enabled = true
 		_environment.fog_enabled = false
@@ -135,7 +155,8 @@ func _process(delta: float) -> void:
 	if _shake > 0.0:
 		kick = Vector3(randf_range(-_shake, _shake), 0.0, randf_range(-_shake, _shake))
 		_shake = move_toward(_shake, 0.0, Config.SHAKE_DECAY * delta)
-	_camera.global_position = _camera.global_position.lerp(target + kick, blend)
+	_push = _push.move_toward(Vector3.ZERO, Config.SHAKE_DECAY * 3.0 * delta)
+	_camera.global_position = _camera.global_position.lerp(target + kick + _push, blend)
 	_camera.look_at(_player.global_position, Vector3.UP)
 
 
@@ -144,7 +165,7 @@ func _tactical_scale() -> float:
 	if flow == null or not _running or not bool(flow.call(&"tactical_on")):
 		return 1.0
 	var acting := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back").length() > 0.1
-	acting = acting or Input.is_action_pressed(&"fire") or Input.is_action_pressed(&"reload") or Input.is_action_pressed(&"fan") or Input.is_action_pressed(&"lob")
+	acting = acting or Input.is_action_pressed(&"fire") or Input.is_action_pressed(&"reload")
 	acting = acting or Input.is_action_pressed(&"dodge") or Input.is_action_pressed(&"magnet")
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null and bool(weapon.call(&"is_reloading")):
@@ -159,10 +180,9 @@ func _register_input() -> void:
 	_bind_key(&"move_right", KEY_D)
 	_bind_key(&"reload", KEY_R)
 	_bind_key(&"switch_weapon", KEY_F)
-	_bind_key(&"select_rifle", KEY_1)
-	_bind_key(&"select_shotgun", KEY_2)
-	_bind_key(&"fan", KEY_3)
-	_bind_key(&"lob", KEY_4)
+	_bind_key(&"select_light", KEY_1)
+	_bind_key(&"select_main", KEY_2)
+	_bind_key(&"select_heavy", KEY_3)
 	_bind_key(&"pause", KEY_ESCAPE)
 	_bind_key(&"interact", KEY_E)
 	_bind_key(&"map", KEY_M)
@@ -282,8 +302,29 @@ func add_shake(amount: float) -> void:
 	_shake = maxf(_shake, amount * _shake_scale)
 
 
+func add_kick(direction: Vector3, amount: float) -> void:
+	if _shake_scale <= 0.0 or amount <= 0.0:
+		return
+	var flat := direction
+	flat.y = 0.0
+	if flat.length_squared() < 0.0001:
+		return
+	_push = flat.normalized() * amount * _shake_scale
+
+
+func kick_length() -> float:
+	return _push.length()
+
+
+func stop_seconds() -> float:
+	return _stop_seconds
+
+
 func apply_video(data: Dictionary) -> void:
 	_shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
+	var effects := get_node_or_null("Effects")
+	if effects != null and effects.has_method(&"set_quality"):
+		effects.call(&"set_quality", int(data.get("fx", Config.FX_QUALITY_DEFAULT)))
 	if DisplayServer.get_name() == "headless":
 		return
 	var window_mode := DisplayServer.WINDOW_MODE_WINDOWED
@@ -315,11 +356,22 @@ func bump_glow() -> void:
 	_glow_until = Time.get_ticks_msec() + 180
 
 
-func hit_stop() -> void:
+func hit_stop(seconds: float = Config.HIT_STOP_TIME) -> void:
 	if Time.get_ticks_msec() < _hit_stop_until:
 		return
+	seconds = clampf(seconds, 0.0, Config.HIT_STOP_CAP)
+	_stop_seconds = seconds
 	Engine.time_scale = Config.HIT_STOP_SCALE
-	_hit_stop_until = Time.get_ticks_msec() + int(Config.HIT_STOP_TIME * 1000.0)
+	_hit_stop_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+
+func micro_slow() -> void:
+	var now := Time.get_ticks_msec()
+	var start := maxi(now, _hit_stop_until)
+	_slow_until = start + int(Config.BOSS_SLOW_TIME * 1000.0)
+	if now < _hit_stop_until:
+		return
+	Engine.time_scale = Config.BOSS_SLOW_SCALE
 
 
 func set_blackout(enabled: bool) -> void:
@@ -573,6 +625,9 @@ func _apply_layout(layout: Dictionary) -> void:
 	_free_group(&"hazards")
 	_free_group(&"gates")
 	_free_group(&"fixtures")
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null:
+		tactics.call(&"bind", layout)
 	var biome := int(layout.get("biome", 0))
 	_lights_on = false
 	_apply_look(biome)
@@ -753,7 +808,7 @@ func _give_offer(offer: Dictionary) -> bool:
 	if offer_id == &"gun":
 		if weapon == null:
 			return false
-		weapon.call(&"equip_slot", 1, StringName(offer.get("gun", &"")))
+		weapon.call(&"equip_slot", StringName(offer.get("gun", &"")))
 		return true
 	if offer_id == &"gadget":
 		if board == null:
@@ -900,14 +955,14 @@ func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = f
 
 func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	var held_a := &""
-	var held_b := &""
+	var held: Array[StringName] = []
 	if weapon != null:
-		held_a = StringName(String(weapon.get("slot_a")))
-		held_b = StringName(String(weapon.get("slot_b")))
+		held.append(StringName(String(weapon.get("slot_a"))))
+		held.append(StringName(String(weapon.get("slot_b"))))
+		held.append(StringName(String(weapon.get("slot_c"))))
 	var pool: Array[StringName] = []
-	for id: StringName in [&"smg", &"revolver", &"sniper", &"shotgun", &"rifle"]:
-		if id != held_a and id != held_b:
+	for id: StringName in [&"smg", &"revolver", &"machine_gun", &"shotgun", &"rifle", &"launcher"]:
+		if not held.has(id):
 			pool.append(id)
 	if pool.is_empty():
 		return {}
@@ -917,7 +972,7 @@ func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
 		"gun": pick,
 		"amount": 0,
 		"price": 0,
-		"text": "Ствол: %s. Встаёт во второй слот." % Relics.gun_name(pick),
+		"text": "Ствол: %s. Встаёт в свой слот, прежний в этом слоте пропадает." % Relics.gun_name(pick),
 	}
 
 

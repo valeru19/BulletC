@@ -14,15 +14,16 @@ const RELOAD_LONG_MOVE_MULT: float = 0.35
 const RELOAD_FAST_DANGER: float = 0.3
 const RELOAD_LONG_DANGER: float = 1.0
 const REJECT_FLASH_TIME: float = 0.15
-const RIFLE_FAST_TIME: float = 1.0
+## Этап 26: винтовка — слияние старой "rifle" и старой "sniper" (ТЗ 0.2, фиксированный тип патрона).
+const RIFLE_FAST_TIME: float = 0.9
 const SMG_YAW: float = 0.05
 
 # Оружие
-const MAG_SIZE: int = 6
+const MAG_SIZE: int = 3
 const START_RESERVE: int = 12
-const RELOAD_TIME: float = 2.5
-const FIRE_INTERVAL: float = 0.25
-const AP_DAMAGE: int = 2
+const RELOAD_TIME: float = 2.2
+const FIRE_INTERVAL: float = 0.9
+const AP_DAMAGE: int = 6
 const RAW_DAMAGE: int = 1
 const AP_MAX_RICOCHETS: int = 2
 const BULLET_SPEED: float = 30.0
@@ -139,6 +140,52 @@ const POOL_PARK_POSITION: Vector3 = Vector3(0.0, -100.0, 0.0)
 const ENEMY_RADIUS: float = 0.35
 const ENEMY_HEIGHT: float = 1.4
 const ENEMY_EYE_HEIGHT: float = 0.7
+const TACTICS_TICK: float = 0.4
+const MAX_MELEE_ATTACKERS: int = 3
+const MELEE_RELOAD_EXTRA: int = 2
+const MAX_SHOOTERS_ACTIVE: int = 3
+const RING_RADIUS: float = 4.0
+const MIN_SHOOTER_RANGE: float = 6.0
+const PATHS_PER_TICK: int = 4
+const TACTICS_STUCK: float = 1.5
+const TACTIC_WINDOW: float = 6.0
+const HIDE_DISTANCE: float = 1.8
+const STILL_SPEED: float = 0.4
+const TACTIC_ROLES: Dictionary = {
+	&"runner": &"pressure", &"charger": &"pressure", &"swarm": &"pressure",
+	&"shooter": &"fire", &"sniper": &"fire",
+	&"medic": &"support", &"summoner": &"support",
+	&"heavy": &"tank", &"shield": &"tank", &"elite": &"tank",
+	&"grenadier": &"grenade",
+	&"sapper": &"breaker", &"saboteur": &"breaker",
+}
+const TACTIC_REACT: Dictionary = {
+	&"hide": {
+		&"when": "прячется",
+		&"answer": "гранатомётчики и подрывники бьют укрытие, бегуны заходят с фланга",
+		&"flank": true,
+		&"cover": true,
+	},
+	&"circle": {
+		&"when": "кружит",
+		&"answer": "стрелки перерезают путь упреждением и меняют точки",
+		&"lead": 0.35,
+		&"repost": true,
+	},
+	&"still": {
+		&"when": "стоит",
+		&"answer": "давление сжимает кольцо, снайпер бьёт первым",
+		&"sniper": true,
+		&"pressure": true,
+		&"ring": 0.75,
+	},
+	&"press": {},
+	&"reload": {
+		&"when": "долгая перезарядка",
+		&"answer": "ближних больше, пока перезарядка идёт",
+		&"melee_extra": MELEE_RELOAD_EXTRA,
+	},
+}
 const ENEMY_PROBE_DISTANCE: float = 2.2
 const ENEMY_FLANK_STEP: float = 2.0
 const ENEMY_NOSE_SIZE: Vector3 = Vector3(0.14, 0.14, 0.4)
@@ -202,6 +249,12 @@ const FX_LIFETIME: float = 0.45
 const CASING_LIFETIME: float = 2.5
 const DEBRIS_LIFETIME: float = 4.0
 const DECAL_LIFETIME: float = 8.0
+## Этап 26, 1.3: лужи и расчленение — декор без таймера, живут до конца комнаты, пул с
+## лимитом вытесняет самый старый след, когда лимит исчерпан (см. combat/pool.gd).
+const BLOOD_POOL_LIMIT: int = 40
+const GORE_POOL_LIMIT: int = 24
+const BLOOD_COLOR: Color = Color(0.4, 0.02, 0.03)
+const GORE_FLOOR_Y: float = 0.08
 const MUZZLE_LIGHT_ENERGY: float = 2.4
 const MUZZLE_LIGHT_TIME: float = 0.05
 const SHAKE_SHOT: float = 0.04
@@ -210,6 +263,17 @@ const SHAKE_BLAST: float = 0.28
 const SHAKE_DECAY: float = 1.4
 const HIT_STOP_SCALE: float = 0.2
 const HIT_STOP_TIME: float = 0.045
+const HIT_STOP_CAP: float = 0.07
+const HIT_FLASH_TIME: float = 0.06
+const RECOIL_DECAY: float = 0.7
+const RECOIL_CAP: float = 0.4
+const BOSS_SLOW_SCALE: float = 0.82
+const BOSS_SLOW_TIME: float = 0.04
+const SPARK_CAP_MID: int = 12
+const SPARK_CAP_HIGH: int = 24
+const PITCH_WOBBLE: float = 0.04
+const JERK_LIGHT: float = 1.6
+const JERK_HEAVY: float = 0.4
 const VIGNETTE_ALPHA: float = 0.45
 const SUPPRESS_RADIUS: float = 1.4
 const SUPPRESS_SHAKE: float = 0.08
@@ -242,7 +306,72 @@ const GRENADE_INTERVAL: float = 3.2
 const SAPPER_HP: int = 3
 const SAPPER_SPEED: float = 4.2
 const SAPPER_BLAST_RANGE: float = 1.6
-const TELEGRAPH_TIME: float = 0.35
+const TELEGRAPH_TIME: float = 0.40
+const TELEGRAPH_MIN: float = 0.4
+const TELEGRAPH_FLOOR: Color = Color(1.0, 0.12, 0.08)
+const TELEGRAPH_LINE: Color = Color(1.0, 0.45, 0.08)
+const TELEGRAPH_FLASH: Color = Color(1.0, 1.0, 1.0)
+const ENEMY_BULLET_CAP: int = 12
+const HEAVY_STOMP_RADIUS: float = 2.2
+const EDGE_ARROW_COUNT: int = 5
+const EDGE_ARROW_MARGIN: float = 28.0
+const TELEGRAPHS: Dictionary = {
+	&"runner_dash": {"warn": 0.45, "visual": &"flash", "token": &"melee", "hz": 180.0},
+	&"shooter_burst": {"warn": 0.45, "visual": &"line", "token": &"shot", "hz": 440.0},
+	&"heavy_stomp": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 95.0},
+	&"shield_bash": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 260.0},
+	&"elite_bash": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 310.0},
+	&"grenade_lob": {"warn": 0.45, "visual": &"floor", "token": &"shot", "hz": 120.0},
+	&"sapper_blast": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 150.0},
+	&"swarm_bite": {"warn": 0.0, "visual": &"none", "token": &"melee", "hz": 700.0, "exempt": true},
+	&"charger_dash": {"warn": 0.55, "visual": &"flash", "token": &"melee", "hz": 230.0},
+	&"sniper_laser": {"warn": 1.0, "visual": &"line", "token": &"shot", "hz": 760.0},
+	&"summon_portal": {"warn": 1.0, "visual": &"floor", "token": &"", "hz": 360.0},
+	&"saboteur_fuse": {"warn": 1.2, "visual": &"floor", "token": &"", "hz": 170.0},
+	&"boss_melee": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 85.0},
+	&"boss_charge": {"warn": 0.85, "visual": &"flash", "token": &"", "hz": 90.0},
+	&"boss_slam": {"warn": 0.85, "visual": &"floor", "token": &"", "hz": 80.0},
+	&"boss_shot": {"warn": 0.50, "visual": &"line", "token": &"", "hz": 200.0},
+	&"boss_lob": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 190.0},
+	&"boss_portal": {"warn": 1.0, "visual": &"floor", "token": &"", "hz": 330.0},
+	&"boss_laser": {"warn": 1.0, "visual": &"line", "token": &"", "hz": 800.0},
+	&"boss_blink": {"warn": 0.70, "visual": &"flash", "token": &"", "hz": 540.0},
+	&"boss_break": {"warn": 1.0, "visual": &"line", "token": &"", "hz": 640.0},
+}
+const ATTACKS_FOR: Dictionary = {
+	&"runner": [&"runner_dash"],
+	&"shooter": [&"shooter_burst"],
+	&"heavy": [&"heavy_stomp"],
+	&"shield": [&"shield_bash"],
+	&"elite": [&"elite_bash"],
+	&"grenadier": [&"grenade_lob"],
+	&"sapper": [&"sapper_blast"],
+	&"swarm": [&"swarm_bite"],
+	&"charger": [&"charger_dash"],
+	&"sniper": [&"sniper_laser"],
+	&"medic": [],
+	&"summoner": [&"summon_portal"],
+	&"saboteur": [&"saboteur_fuse"],
+	&"stock": [&"boss_melee", &"boss_charge", &"boss_slam"],
+	&"weld": [&"boss_shot", &"boss_lob", &"boss_portal"],
+	&"watch": [&"boss_laser", &"boss_blink", &"boss_break"],
+}
+const SPAWN_HZ: Dictionary = {
+	&"runner": 180.0, &"shooter": 440.0, &"heavy": 95.0, &"shield": 260.0,
+	&"elite": 310.0, &"grenadier": 120.0, &"sapper": 150.0, &"medic": 520.0,
+	&"saboteur": 170.0, &"swarm": 700.0, &"charger": 230.0, &"sniper": 760.0,
+	&"summoner": 360.0, &"stock": 85.0, &"weld": 190.0, &"watch": 800.0,
+}
+
+
+static func attack_warn(key: StringName) -> float:
+	var row: Dictionary = TELEGRAPHS[key]
+	return float(row["warn"])
+
+
+static func attack_exempt(key: StringName) -> bool:
+	var row: Dictionary = TELEGRAPHS[key]
+	return row.get("exempt", false) == true
 const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_LEAD_TIME: float = 0.35
 const SHOOTER_RETREAT_TIME: float = 1.4
@@ -304,6 +433,9 @@ const GADGET_MINE_LIFE: float = 14.0
 const GADGET_TURRET_LIFE: float = 8.0
 const ALTAR_HP_COST: int = 20
 const OFFER_PANEL_WIDTH: float = 280.0
+## Stage 26, 1.4: bodies per combat/elite room, summed across waves, not alive at once.
+## One wave is still THREAT_BASE, and the next wave waits until the room is empty.
+const ROOM_BODIES: Array[int] = [25, 50, 90]
 const THREAT_BASE: int = 6
 const THREAT_PER_FLOOR: int = 3
 const THREAT_ELITE: int = 4

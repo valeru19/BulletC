@@ -179,6 +179,18 @@ static func _name(id: StringName) -> String:
 	return ""
 
 
+static func apply_flash(body: Node, material: StandardMaterial3D) -> void:
+	if body == null or material == null:
+		return
+	if Time.get_ticks_msec() >= int(body.get_meta(&"flash_until", 0)):
+		return
+	var strong: bool = body.get_meta(&"flash_strong", false) == true
+	material.albedo_color = Color.WHITE
+	material.emission_enabled = true
+	material.emission = Color.WHITE
+	material.emission_energy_multiplier = 2.6 if strong else 1.3
+
+
 static func _color(id: StringName) -> Color:
 	match id:
 		&"fast":

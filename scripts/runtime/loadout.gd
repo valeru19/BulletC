@@ -49,7 +49,7 @@ func prepare_kits(rng: RandomNumberGenerator) -> void:
 	choices = Relics.KITS.duplicate(true)
 	var extra: Array[StringName] = []
 	for id: StringName in _known_weapons():
-		if id != &"rifle" and id != &"shotgun" and id != &"smg" and id != &"launcher" and id != &"fan":
+		if id != &"rifle" and id != &"shotgun" and id != &"smg":
 			extra.append(id)
 	if extra.is_empty():
 		return
@@ -72,8 +72,10 @@ func apply_kit(index: int) -> void:
 	var kit: Dictionary = choices[index]
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
-		weapon.call("equip_slot", 0, StringName(kit["weapon"]))
+		weapon.call("clear_slot", 0)
 		weapon.call("clear_slot", 1)
+		weapon.call("clear_slot", 2)
+		weapon.call("equip_slot", StringName(kit["weapon"]))
 	add_relic(StringName(kit["relic"]))
 	_remember_weapon(StringName(kit["weapon"]))
 	kit_chosen = true
@@ -290,7 +292,7 @@ func offer_relic(rng: RandomNumberGenerator, cursed_only: bool) -> Dictionary:
 func altar_rows(rng: RandomNumberGenerator, has_second: bool) -> Array:
 	var gift := offer_relic(rng, false)
 	var curse := offer_relic(rng, true)
-	var guns: Array[StringName] = [&"smg", &"revolver", &"sniper", &"rifle", &"shotgun"]
+	var guns: Array[StringName] = [&"smg", &"revolver", &"machine_gun", &"rifle", &"shotgun", &"launcher"]
 	var gun: StringName = guns[rng.randi() % guns.size()]
 	var rows: Array = []
 	if gift.is_empty():

@@ -10,6 +10,7 @@ var _ammo: Label
 var _cells: HBoxContainer
 var _cell_key: String = ""
 var _ring: HoldRing
+var _cross: Crosshair
 var _holster: Label
 var _hint: Label
 var _info: Label
@@ -27,6 +28,8 @@ var _chroma_left: float = 0.0
 var _event: Label
 var _boss_bar: ProgressBar
 var _boss_label: Label
+var _arrows: Array[Label] = []
+var _tactics: Node
 
 
 func _ready() -> void:
@@ -90,12 +93,15 @@ func _ready() -> void:
 	box.add_child(_holster)
 	_ring = HoldRing.new()
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ring.set_anchors_preset(Control.PRESET_CENTER)
-	_ring.offset_left = -22.0
-	_ring.offset_top = -22.0
-	_ring.offset_right = 22.0
-	_ring.offset_bottom = 22.0
+	_ring.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_ring.size = Vector2(44, 44)
 	root.add_child(_ring)
+	_cross = Crosshair.new()
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cross.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_cross.size = Vector2(64, 64)
+	_cross.custom_minimum_size = Vector2(64, 64)
+	root.add_child(_cross)
 	box.add_child(_bar)
 	box.add_child(_hint)
 	box.add_child(_info)
@@ -144,7 +150,67 @@ func _process(delta: float) -> void:
 		_tick_popups(delta)
 		_ease_vignette(delta)
 		_ease_chroma(delta)
+	_follow_cursor()
+	if _cross != null and _cross.marker > 0.0:
+		_cross.marker = maxf(0.0, _cross.marker - delta)
+		if _cross.marker <= 0.0:
+			_cross.marker_rank = 0
+		_cross.queue_redraw()
 	_refresh()
+	_edge_arrows()
+
+
+func _edge_arrows() -> void:
+	if _arrows.is_empty():
+		var root := get_child(0) as Control
+		if root == null:
+			return
+		for _index: int in Config.EDGE_ARROW_COUNT:
+			var arrow := Label.new()
+			arrow.text = ">"
+			arrow.add_theme_font_size_override(&"font_size", 28)
+			arrow.add_theme_color_override(&"font_color", Config.TELEGRAPH_LINE)
+			arrow.visible = false
+			arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			root.add_child(arrow)
+			_arrows.append(arrow)
+	if _tactics == null or not is_instance_valid(_tactics):
+		_tactics = get_tree().get_first_node_in_group(&"tactics")
+	if _tactics == null:
+		for arrow: Label in _arrows:
+			arrow.visible = false
+		return
+	var marks: Array = []
+	marks.append_array(_tactics.call(&"marked", &"sniper"))
+	marks.append_array(_tactics.call(&"marked", &"grenadier"))
+	var boss: Variant = _tactics.call(&"boss_body")
+	if boss is Node3D:
+		marks.append(boss)
+	var camera := get_viewport().get_camera_3d()
+	var size := get_viewport().get_visible_rect().size
+	var used := 0
+	for body: Variant in marks:
+		if used >= _arrows.size() or camera == null or not (body is Node3D):
+			break
+		var node := body as Node3D
+		var screen := camera.unproject_position(node.global_position)
+		var behind := camera.is_position_behind(node.global_position)
+		var inside := not behind and screen.x >= 0.0 and screen.y >= 0.0 and screen.x <= size.x and screen.y <= size.y
+		var arrow := _arrows[used]
+		used += 1
+		if inside:
+			arrow.visible = false
+			continue
+		var point := screen
+		if behind:
+			point = size - screen
+		var margin := Config.EDGE_ARROW_MARGIN
+		point.x = clampf(point.x, margin, size.x - margin)
+		point.y = clampf(point.y, margin, size.y - margin)
+		arrow.position = point
+		arrow.visible = true
+	for index: int in range(used, _arrows.size()):
+		_arrows[index].visible = false
 
 
 func pulse_damage() -> void:
@@ -234,7 +300,13 @@ func _refresh() -> void:
 		if _ring != null:
 			_ring.ratio = float(weapon.call(&"hold_ratio"))
 			_ring.queue_redraw()
-		var hint := "%s    %s    %s" % [String(weapon.call(&"hud_fan_line")), String(weapon.call(&"hud_launcher_line")), String(weapon.call(&"hud_hint"))]
+		if _cross != null:
+			_cross.spread = float(weapon.call(&"spread_ratio"))
+			_cross.drawing = bool(weapon.call(&"drawing"))
+			_cross.queue_redraw()
+		var hint := String(weapon.call(&"hud_hint"))
+		if bool(weapon.call(&"drawing")):
+			hint = "Достаю    " + hint
 		var board := _first_in_group(&"loadout")
 		if board != null and String(board.get("gadget")) != "":
 			hint += "    Q — %s" % _gadget_name(StringName(String(board.get("gadget"))))
@@ -405,6 +477,35 @@ func _dim_overlay(parent: Node) -> Control:
 	return overlay
 
 
+func mark_hit(kind: StringName) -> void:
+	if _cross == null:
+		return
+	var rank := 1
+	if kind == &"ap":
+		rank = 2
+	elif kind == &"kill":
+		rank = 3
+	if _cross.marker > 0.0 and rank < _cross.marker_rank:
+		return
+	_cross.marker = 0.12
+	_cross.marker_rank = rank
+	if kind == &"kill":
+		_cross.marker_color = Color(1.0, 0.25, 0.22)
+	elif kind == &"ap":
+		_cross.marker_color = Color(1.0, 0.82, 0.25)
+	else:
+		_cross.marker_color = Color.WHITE
+	_cross.queue_redraw()
+
+
+func _follow_cursor() -> void:
+	var mouse := get_viewport().get_mouse_position()
+	if _ring != null:
+		_ring.position = mouse - Vector2(22, 22)
+	if _cross != null:
+		_cross.position = mouse - _cross.size * 0.5
+
+
 func _on_restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -453,3 +554,25 @@ class HoldRing extends Control:
 		if ratio <= 0.0:
 			return
 		draw_arc(size * 0.5, 16.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 28, Color(0.95, 0.78, 0.28), 3.0)
+
+
+class Crosshair extends Control:
+	var spread: float = 0.0
+	var drawing: bool = false
+	var marker: float = 0.0
+	var marker_rank: int = 0
+	var marker_color: Color = Color.WHITE
+
+	func _draw() -> void:
+		var center := size * 0.5
+		var gap := 5.0 + spread * 16.0
+		var ink := Color(0.25, 1.0, 0.86, 0.92)
+		draw_line(center + Vector2(-gap - 8.0, 0.0), center + Vector2(-gap, 0.0), ink, 2.0)
+		draw_line(center + Vector2(gap, 0.0), center + Vector2(gap + 8.0, 0.0), ink, 2.0)
+		draw_line(center + Vector2(0.0, -gap - 8.0), center + Vector2(0.0, -gap), ink, 2.0)
+		draw_line(center + Vector2(0.0, gap), center + Vector2(0.0, gap + 8.0), ink, 2.0)
+		draw_arc(center, 3.0 + spread * 12.0, 0.0, TAU, 24, ink, 1.2)
+		if drawing:
+			draw_arc(center, 18.0, -PI * 0.5, PI, 20, Color(0.95, 0.95, 0.95, 0.85), 2.0)
+		if marker > 0.0:
+			draw_circle(center, 4.0, marker_color)

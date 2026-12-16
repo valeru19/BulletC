@@ -29,26 +29,40 @@ func _ready() -> void:
 		_build_box()
 		position.y = Config.COVER_BOX_SIZE.y * 0.5
 	_refresh()
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null:
+		set_meta(&"tactics", tactics)
+		tactics.call(&"register_cover", self)
+
+
+func _exit_tree() -> void:
+	if not has_meta(&"tactics"):
+		return
+	var tactics: Variant = get_meta(&"tactics")
+	if tactics != null and is_instance_valid(tactics):
+		tactics.call(&"unregister_cover", self)
 
 
 func take_damage(amount: int) -> void:
 	if hp <= 0:
 		return
 	hp -= amount
+	var tone: StringName = &"barrel" if explosive else material_id
 	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null:
-		sound.call(&"cover")
+	if sound != null and sound.has_method(&"material"):
+		sound.call(&"material", tone)
+	var effects := get_tree().get_first_node_in_group(&"effects")
+	if effects != null and effects.has_method(&"impact"):
+		effects.call(&"impact", global_position, tone)
 	if hp <= 0:
 		var place: Vector3 = global_position
 		if explosive:
 			explosive = false
-			var effects := get_tree().get_first_node_in_group(&"effects")
 			if effects != null:
 				effects.call("explode", place, self)
 		_emit(&"cover_destroyed", [place])
 		queue_free()
 		return
-	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
 		effects.call("mark_wall", global_position, Vector3.UP)
 	_refresh()

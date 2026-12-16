@@ -8,7 +8,7 @@ var life: float = 0.0
 
 func _ready() -> void:
 	add_to_group(&"charges")
-	life = Config.SABOTEUR_FUSE
+	life = Config.attack_warn(&"saboteur_fuse")
 	var mesh_node := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.22

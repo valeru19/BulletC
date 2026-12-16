@@ -18,6 +18,8 @@ var _gun: MeshInstance3D
 var _gun_mesh: BoxMesh
 var _gun_material: StandardMaterial3D
 var _shown_gun: StringName = &""
+var _gun_rest: Vector3 = Vector3.ZERO
+var _gun_tween: Tween
 var _step_wait: float = 0.0
 
 
@@ -55,8 +57,10 @@ func _physics_process(delta: float) -> void:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		speed *= float(board.call(&"player_speed_mult"))
-	if weapon != null and bool(weapon.call("is_reloading")):
-		speed *= float(weapon.call(&"move_scale"))
+	if weapon != null:
+		speed *= float(weapon.call(&"walk_scale"))
+		if bool(weapon.call("is_reloading")):
+			speed *= float(weapon.call(&"move_scale"))
 	if _iframe > 0.0:
 		_iframe = maxf(0.0, _iframe - delta)
 	if _dodge > 0.0:
@@ -68,10 +72,12 @@ func _physics_process(delta: float) -> void:
 		_iframe = Config.DODGE_IFRAME
 		speed = Config.DODGE_SPEED
 	if weapon != null:
-		if Input.is_action_just_pressed(&"select_rifle"):
+		if Input.is_action_just_pressed(&"select_light"):
 			weapon.call("select_slot", 0)
-		elif Input.is_action_just_pressed(&"select_shotgun"):
+		elif Input.is_action_just_pressed(&"select_main"):
 			weapon.call("select_slot", 1)
+		elif Input.is_action_just_pressed(&"select_heavy"):
+			weapon.call("select_slot", 2)
 		elif Input.is_action_just_pressed(&"switch_weapon"):
 			weapon.call("toggle_weapon")
 		_show_carried_weapon(weapon)
@@ -181,7 +187,15 @@ func _aim_at_cursor(delta: float) -> void:
 		_aim_shake = move_toward(_aim_shake, 0.0, delta * 2.0)
 	if global_position.distance_squared_to(flat) < Config.AIM_MIN_DISTANCE * Config.AIM_MIN_DISTANCE:
 		return
+	var rate := 22.0
+	var kick := 0.0
+	var weapon := get_node_or_null("Weapon") as Node
+	if weapon != null and weapon.has_method(&"turn_rate"):
+		rate = float(weapon.call(&"turn_rate"))
+		kick = float(weapon.call(&"recoil_yaw"))
+	var before := rotation.y
 	look_at(flat, Vector3.UP)
+	rotation.y = rotate_toward(before, rotation.y + kick, rate * delta)
 
 
 func _paint_commitment(reloading: bool) -> void:
@@ -229,7 +243,19 @@ func _build_body() -> void:
 	_gun.mesh = _gun_mesh
 	_gun.material_override = _gun_material
 	_gun.position = Vector3(0.28, 0.2, -0.95)
+	_gun_rest = _gun.position
 	add_child(_gun)
+
+
+func kick_gun(distance: float, time: float) -> void:
+	if _gun == null or distance <= 0.0:
+		return
+	if _gun_tween != null:
+		_gun_tween.kill()
+	_gun.position = _gun_rest
+	_gun_tween = create_tween()
+	_gun_tween.tween_property(_gun, "position", _gun_rest + Vector3(0.0, 0.0, distance), maxf(time * 0.35, 0.01))
+	_gun_tween.tween_property(_gun, "position", _gun_rest, maxf(time * 0.65, 0.01))
 
 
 func _show_carried_weapon(weapon: Node) -> void:

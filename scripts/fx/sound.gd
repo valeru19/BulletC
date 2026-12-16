@@ -1,5 +1,7 @@
-## Процедурный звук без файлов. Выстрелы, удары и фон пишутся в генератор.
+## Процедурный звук без файлов. Выстрелы, удары и фон играются короткими семплами.
 extends Node
+
+const Config := preload("res://scripts/data/config.gd")
 
 const TONES: Dictionary = {
 	&"rifle": {"freq": 180.0, "noise": 0.62, "seconds": 0.08, "gain": 0.55},
@@ -18,40 +20,59 @@ var ui_gain: float = 0.6
 var _sfx: AudioStreamPlayer
 var _ui: AudioStreamPlayer
 var _bed: AudioStreamPlayer
-var _sfx_pb: AudioStreamGeneratorPlayback
-var _ui_pb: AudioStreamGeneratorPlayback
-var _bed_pb: AudioStreamGeneratorPlayback
 var _sfx_queue: PackedVector2Array = PackedVector2Array()
 var _ui_queue: PackedVector2Array = PackedVector2Array()
 var _sfx_at: int = 0
 var _ui_at: int = 0
-var _phase: float = 0.0
+var _step_left: float = 0.0
+var _bed_fighting: bool = false
+var _bed_started: bool = false
 const RATE: int = 22050
-
-
-func _exit_tree() -> void:
-	_sfx_pb = null
-	_ui_pb = null
-	_bed_pb = null
-	if _sfx != null:
-		_sfx.stop()
-	if _ui != null:
-		_ui.stop()
-	if _bed != null:
-		_bed.stop()
 
 
 func _ready() -> void:
 	add_to_group(&"sound")
+	tree_exiting.connect(_silence)
 	_sfx = _make_player()
 	_ui = _make_player()
 	_bed = _make_player()
-	_sfx.play()
-	_ui.play()
-	_bed.play()
-	_sfx_pb = _sfx.get_stream_playback() as AudioStreamGeneratorPlayback
-	_ui_pb = _ui.get_stream_playback() as AudioStreamGeneratorPlayback
-	_bed_pb = _bed.get_stream_playback() as AudioStreamGeneratorPlayback
+
+
+func _exit_tree() -> void:
+	_silence()
+
+
+func shutdown() -> void:
+	_silence()
+	_release(_sfx)
+	_release(_ui)
+	_release(_bed)
+	_sfx = null
+	_ui = null
+	_bed = null
+
+
+func _silence() -> void:
+	set_process(false)
+	_bed_started = false
+	_drop_playback(_sfx)
+	_drop_playback(_ui)
+	_drop_playback(_bed)
+
+
+func _drop_playback(player: AudioStreamPlayer) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	player.stop()
+	player.stream = null
+
+
+func _release(player: AudioStreamPlayer) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	_drop_playback(player)
+	if player.get_parent() != null:
+		player.free()
 
 
 func apply(data: Dictionary) -> void:
@@ -60,42 +81,119 @@ func apply(data: Dictionary) -> void:
 	ui_gain = clampf(float(data.get("ui", 0.6)), 0.0, 1.0)
 
 
+func cue(hz: float) -> void:
+	_mix(_wave(hz, 0.07, 0.2, 0.28 * master * sfx))
+
+
 func shot(gun: StringName) -> void:
 	var row: Dictionary = TONES.get(gun, TONES[&"rifle"])
-	_sfx_queue = _wave(float(row["freq"]), float(row["seconds"]), float(row["noise"]), float(row["gain"]) * master * sfx)
-	_sfx_at = 0
+	var wobble := 1.0 + randf_range(-Config.PITCH_WOBBLE, Config.PITCH_WOBBLE)
+	var freq := float(row["freq"]) * wobble
+	var gain := float(row["gain"]) * master * sfx
+	var seconds := float(row["seconds"])
+	var noise := float(row["noise"])
+	_mix(_wave(freq * 2.4, 0.012, 0.05, gain * 0.45))
+	_mix(_wave(freq, seconds, noise, gain))
+	_mix(_wave(freq * 0.45, seconds * 1.4, 0.35, gain * 0.28))
 
 
 func reload() -> void:
-	_sfx_queue = _clicks(2, 980.0, 0.22 * master * sfx)
-	_sfx_at = 0
+	reload_staged(false)
+
+
+func reload_staged(long_mode: bool) -> void:
+	var gain := 0.24 * master * sfx
+	var clip := PackedVector2Array()
+	if long_mode:
+		clip.append_array(_wave(180.0, 0.045, 0.2, gain))
+		clip.append_array(_gap(0.05))
+		clip.append_array(_wave(260.0, 0.04, 0.12, gain))
+		clip.append_array(_gap(0.06))
+		clip.append_array(_wave(420.0, 0.03, 0.08, gain * 0.8))
+	else:
+		clip.append_array(_wave(720.0, 0.016, 0.08, gain))
+		clip.append_array(_gap(0.03))
+		clip.append_array(_wave(980.0, 0.014, 0.05, gain * 0.85))
+	_mix(clip)
+
+
+func _gap(seconds: float) -> PackedVector2Array:
+	var data := PackedVector2Array()
+	data.resize(maxi(1, int(float(RATE) * seconds)))
+	data.fill(Vector2.ZERO)
+	return data
+
+
+func kill() -> void:
+	_mix(_wave(96.0, 0.09, 0.45, 0.34 * master * sfx))
+
+
+func dry() -> void:
+	_mix(_wave(1460.0, 0.014, 0.0, 0.18 * master * sfx))
+
+
+func low_mag() -> void:
+	_ui_queue = _wave(980.0, 0.045, 0.0, 0.2 * master * ui_gain)
+	_ui_at = 0
+
+
+func material(kind: StringName) -> void:
+	var gain := 0.28 * master * sfx
+	match kind:
+		&"metal", &"block":
+			_mix(_wave(1680.0, 0.05, 0.08, gain))
+		&"wood":
+			_mix(_wave(320.0, 0.04, 0.55, gain))
+		&"barrel":
+			_mix(_wave(110.0, 0.06, 0.7, gain * 1.1))
+		&"enemy":
+			_mix(_wave(240.0, 0.04, 0.8, gain))
+		_:
+			_mix(_wave(210.0, 0.05, 0.45, gain * 0.9))
 
 
 func hit() -> void:
-	_sfx_queue = _wave(240.0, 0.04, 0.8, 0.28 * master * sfx)
-	_sfx_at = 0
+	material(&"enemy")
 
 
 func ricochet() -> void:
-	_sfx_queue = _wave(1480.0, 0.06, 0.15, 0.32 * master * sfx)
-	_sfx_at = 0
+	_mix(_wave(1480.0, 0.06, 0.15, 0.32 * master * sfx))
 
 
 func explode() -> void:
-	_sfx_queue = _wave(64.0, 0.26, 0.82, 0.6 * master * sfx)
-	_sfx_at = 0
+	_mix(_wave(64.0, 0.26, 0.82, 0.6 * master * sfx))
 
 
 func step() -> void:
-	if _sfx_at < _sfx_queue.size():
+	if _step_left > 0.0:
 		return
-	_sfx_queue = _wave(120.0, 0.03, 0.95, 0.12 * master * sfx)
-	_sfx_at = 0
+	_step_left = 0.03
+	_mix(_wave(120.0, 0.03, 0.95, 0.12 * master * sfx))
 
 
 func cover() -> void:
-	_sfx_queue = _wave(210.0, 0.05, 0.4, 0.3 * master * sfx)
-	_sfx_at = 0
+	material(&"concrete")
+
+
+func _mix(extra: PackedVector2Array) -> void:
+	if extra.is_empty():
+		return
+	var start := _sfx_at
+	var need := start + extra.size()
+	if _sfx_queue.size() < need:
+		_sfx_queue.resize(need)
+	for index: int in extra.size():
+		var sample: Vector2 = _sfx_queue[start + index] + extra[index]
+		sample.x = clampf(sample.x, -1.0, 1.0)
+		sample.y = clampf(sample.y, -1.0, 1.0)
+		_sfx_queue[start + index] = sample
+	if _sfx_queue.size() <= RATE:
+		return
+	var drop := mini(_sfx_at, _sfx_queue.size() - RATE)
+	if drop <= 0:
+		return
+	_sfx_queue = _sfx_queue.slice(drop)
+	_sfx_at -= drop
 
 
 func ui() -> void:
@@ -103,51 +201,77 @@ func ui() -> void:
 	_ui_at = 0
 
 
-func _process(_delta: float) -> void:
-	_feed(_sfx_pb, _sfx_queue, _sfx_at, true)
-	_feed(_ui_pb, _ui_queue, _ui_at, false)
+func _process(delta: float) -> void:
+	_step_left = maxf(0.0, _step_left - delta)
+	_flush(_sfx, _sfx_queue)
+	_sfx_queue = PackedVector2Array()
+	_sfx_at = 0
+	_flush(_ui, _ui_queue)
+	_ui_queue = PackedVector2Array()
+	_ui_at = 0
 	_drone()
 
 
-func _feed(playback: AudioStreamGeneratorPlayback, queue: PackedVector2Array, at: int, sfx_bus: bool) -> void:
-	if playback == null:
+func _flush(player: AudioStreamPlayer, data: PackedVector2Array) -> void:
+	if DisplayServer.get_name() == "headless":
 		return
-	var room := mini(playback.get_frames_available(), 512)
-	var cursor := at
-	while room > 0 and cursor < queue.size():
-		playback.push_frame(queue[cursor])
-		cursor += 1
-		room -= 1
-	if sfx_bus:
-		_sfx_at = cursor
-	else:
-		_ui_at = cursor
+	if player == null or not is_instance_valid(player) or data.is_empty():
+		return
+	player.stream = _wav(data, false)
+	player.play()
 
 
 func _drone() -> void:
-	if _bed_pb == null:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _bed == null or not is_instance_valid(_bed):
 		return
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var fighting := flow != null and bool(flow.call(&"fighting"))
+	if _bed_started and _bed.playing and _bed_fighting == fighting:
+		return
+	_bed_started = true
+	_bed_fighting = fighting
 	var freq := 74.0 if fighting else 52.0
 	var gain := master * sfx * (0.07 if fighting else 0.035)
-	var room := mini(_bed_pb.get_frames_available(), 512)
+	var count := maxi(8, int(round(float(RATE) / freq)))
+	var data := PackedVector2Array()
+	data.resize(count)
+	var phase := 0.0
 	var step := TAU * freq / float(RATE)
-	while room > 0:
-		_phase += step
-		var sample := sin(_phase) * gain
+	for index: int in count:
+		phase += step
+		var sample := sin(phase) * gain
 		if fighting:
-			sample += sin(_phase * 2.0) * gain * 0.35
-		_bed_pb.push_frame(Vector2(sample, sample))
-		room -= 1
+			sample += sin(phase * 2.0) * gain * 0.35
+		data[index] = Vector2(sample, sample)
+	_bed.stream = _wav(data, true)
+	_bed.play()
+
+
+func _wav(data: PackedVector2Array, looped: bool) -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = true
+	if looped:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = data.size()
+	var bytes := PackedByteArray()
+	bytes.resize(data.size() * 4)
+	for index: int in data.size():
+		var sample: Vector2 = data[index]
+		bytes.encode_s16(index * 4, int(clampf(sample.x, -1.0, 1.0) * 32767.0))
+		bytes.encode_s16(index * 4 + 2, int(clampf(sample.y, -1.0, 1.0) * 32767.0))
+	wav.data = bytes
+	return wav
 
 
 func _make_player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
-	var stream := AudioStreamGenerator.new()
-	stream.mix_rate = RATE
-	stream.buffer_length = 0.25
-	player.stream = stream
+	player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE
+	player.max_polyphony = 12
 	player.volume_db = 0.0
 	add_child(player)
 	return player

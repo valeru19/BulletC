@@ -26,6 +26,9 @@ func _init() -> void:
 						bad += 1
 				if room == &"miniboss" and not String(plan[0][0]).begins_with("mini_"):
 					bad += 1
+				if room == &"combat" or room == &"elite":
+					if not _room_size(plan, floor_index):
+						bad += 1
 				for wave: Variant in plan:
 					waves += 1
 					if not _ok(wave, floor_index):
@@ -37,6 +40,20 @@ func _init() -> void:
 		return
 	print("DIRECTOR_EXIT 0")
 	quit(0)
+
+
+## Stage 26, 1.4: combat and elite rooms hit the floor body target, and no single
+## wave is thick enough to put the whole room on screen at once.
+func _room_size(plan: Array, floor_index: int) -> bool:
+	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
+	var target := int(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)])
+	var bodies := 0
+	for wave: Variant in plan:
+		var pack := wave as Array
+		if pack.size() > Config.THREAT_BASE + 4:
+			return false
+		bodies += pack.size()
+	return bodies >= target and bodies <= target + Config.THREAT_BASE + 2
 
 
 func _ok(wave: Variant, floor_index: int) -> bool:
