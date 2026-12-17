@@ -2,7 +2,6 @@ extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Modes := preload("res://scripts/data/modes.gd")
-const Streams := preload("res://scripts/runtime/streams.gd")
 
 var _host: Node
 
@@ -15,7 +14,6 @@ func open(host: Node) -> void:
 	var user := float(host.call(&"user_scale"))
 	var section_px := UiTheme.font_px(view.y, user, "section")
 	var body_px := UiTheme.font_px(view.y, user, "body")
-	var cap_px := UiTheme.font_px(view.y, user, "caption")
 	var height := UiTheme.button_h(view.y, user)
 	var band := UiTheme.content_width(view, user)
 	var center := CenterContainer.new()
@@ -23,14 +21,14 @@ func open(host: Node) -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 20)
+	row.add_theme_constant_override(&"separation", UiTheme.gap)
 	row.custom_minimum_size = Vector2(band, 0)
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	center.add_child(row)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(band * 0.32, 0)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	left.add_theme_constant_override(&"separation", 8)
+	left.add_theme_constant_override(&"separation", UiTheme.gap)
 	row.add_child(left)
 	var heading := UiTheme.label("ПЕРЕЗАРЯДКА", section_px)
 	left.add_child(heading)
@@ -55,11 +53,11 @@ func open(host: Node) -> void:
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	right.add_theme_constant_override(&"separation", 10)
+	right.add_theme_constant_override(&"separation", UiTheme.gap)
 	row.add_child(right)
-	right.add_child(_card("Последний забег", _last_line(), body_px, cap_px))
-	right.add_child(_card("Ежедневный сид", _daily_line(), body_px, cap_px))
-	right.add_child(_card("Лучший рекорд", _best_line(), body_px, cap_px))
+	right.add_child(_card("Последний забег — %s" % _last_line(), body_px))
+	right.add_child(_card("Ежедневный сид — %s" % _daily_line(), body_px))
+	right.add_child(_card("Лучший рекорд — %s" % _best_line(), body_px))
 
 
 func _menu_button(parent: Node, text: String, page: StringName, height: float) -> void:
@@ -83,27 +81,23 @@ func _go(page: StringName) -> void:
 	_host.call(&"go", page)
 
 
-func _card(title: String, body: String, body_px: int, cap_px: int) -> PanelContainer:
+func _card(text: String, body_px: int) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	UiTheme.panel(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", UiTheme.gap)
-	panel.add_child(box)
-	box.add_child(UiTheme.label(title, body_px, UiTheme.CYAN))
-	box.add_child(UiTheme.label(body, cap_px, UiTheme.MUTED))
+	panel.add_child(UiTheme.label(text, body_px))
 	return panel
 
 
 func _last_line() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
-		return "Пока не было законченного забега."
+		return "ещё не было"
 	var line := String(cfg.get_value("board", "line0", ""))
 	if line == "":
-		return "Пока не было законченного забега."
-	return line
+		return "ещё не было"
+	return _short_board(line)
 
 
 func _daily_line() -> String:
@@ -114,8 +108,8 @@ func _daily_line() -> String:
 	if cfg.load("user://records.cfg") == OK:
 		var key := "daily|%d" % int(Time.get_unix_time_from_system() / 86400)
 		best = int(cfg.get_value("best", key, 0))
-	var score := "рекорда ещё нет" if best <= 0 else "лучший счёт %d" % best
-	return "%s, сид %d. %s." % [stamp, Streams.daily_seed(), score]
+	var score := "нет счёта" if best <= 0 else "счёт %d" % best
+	return "%s, %s" % [stamp, score]
 
 
 func _best_line() -> String:
@@ -132,5 +126,21 @@ func _best_line() -> String:
 				best = score
 				label = "%s, %s" % [String(row["name"]), String(diff["name"])]
 	if best <= 0:
-		return "Сыграйте забег, и здесь появится счёт."
-	return "%s — %d" % [label, best]
+		return "пока нет"
+	return "%s, %d" % [label, best]
+
+
+func _short_board(line: String) -> String:
+	var floor_n := ""
+	var score := ""
+	var parts := line.split(" ", false)
+	for index: int in parts.size():
+		if parts[index] == "этаж" and index + 1 < parts.size():
+			floor_n = parts[index + 1]
+		elif parts[index] == "очки" and index + 1 < parts.size():
+			score = parts[index + 1]
+	if floor_n == "":
+		return "есть запись"
+	if score == "":
+		return "этаж %s" % floor_n
+	return "этаж %s, очки %s" % [floor_n, score]

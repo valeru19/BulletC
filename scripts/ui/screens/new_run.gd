@@ -24,20 +24,17 @@ func open(host: Node) -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var band := UiTheme.content_width(view, user)
-	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(band, 0)
-	row.add_theme_constant_override(&"separation", 16)
-	center.add_child(row)
 	var main := VBoxContainer.new()
-	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.custom_minimum_size = Vector2(band, 0)
+	main.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	main.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	main.add_theme_constant_override(&"separation", 8)
-	row.add_child(main)
+	main.add_theme_constant_override(&"separation", UiTheme.gap)
+	center.add_child(main)
 	main.add_child(UiTheme.label("Новый забег", section_px))
 	main.add_child(_stepper(step, cap_px))
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override(&"separation", 6)
+	body.add_theme_constant_override(&"separation", UiTheme.gap)
 	main.add_child(body)
 	if step <= 0:
 		_step_rules(body, body_px, cap_px, height)
@@ -45,8 +42,9 @@ func open(host: Node) -> void:
 		_step_mutators(body, body_px, cap_px, height)
 	else:
 		_step_start(body, body_px, cap_px, height)
+	main.add_child(_summary(body_px))
 	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override(&"separation", 8)
+	actions.add_theme_constant_override(&"separation", UiTheme.gap)
 	main.add_child(actions)
 	var back := UiTheme.button("Назад", "Esc", "ghost", height)
 	back.set_meta(&"nav_focus", &"back")
@@ -57,7 +55,6 @@ func open(host: Node) -> void:
 	forward.set_meta(&"nav_focus", &"next")
 	forward.pressed.connect(_forward)
 	actions.add_child(forward)
-	row.add_child(_summary(section_px, body_px))
 
 
 func _stepper(step: int, size: int) -> HBoxContainer:
@@ -178,34 +175,33 @@ func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 		body.add_child(locked)
 
 
-func _summary(section_px: int, cap_px: int) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(240, 0)
-	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	UiTheme.panel(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 6)
-	panel.add_child(box)
-	box.add_child(UiTheme.label("Итог", section_px))
-	box.add_child(UiTheme.label("Режим: %s" % Modes.mode_name(StringName(_host.get(&"mode"))), cap_px))
-	box.add_child(UiTheme.label("Сложность: %s" % Modes.difficulty_name(StringName(_host.get(&"difficulty"))), cap_px))
+func _summary(body_px: int) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override(&"h_separation", UiTheme.gap)
+	grid.add_theme_constant_override(&"v_separation", UiTheme.gap)
 	var seed := String(_host.get(&"seed_text")).strip_edges()
-	box.add_child(UiTheme.label("Сид: %s" % ("случайный" if seed == "" else seed), cap_px))
-	box.add_child(UiTheme.label("Ствол: %s" % Relics.gun_name(StringName(_host.get(&"start_gun"))), cap_px))
-	var names: PackedStringArray = []
-	var picked: Array = _host.get(&"mutators")
-	for id: Variant in picked:
-		for row: Dictionary in Modes.MUTATORS:
-			if row["id"] == StringName(String(id)):
-				names.append(String(row["name"]))
-	var list := "нет" if names.is_empty() else ", ".join(names)
-	box.add_child(UiTheme.label("Мутаторы: %s" % list, cap_px))
-	box.add_child(UiTheme.label("Бонус: %d" % _bonus(), cap_px, UiTheme.AMBER))
+	var kit := "без набора"
 	var kits := _kits()
 	var index := int(_host.get(&"kit_index"))
 	if index >= 0 and index < kits.size():
-		box.add_child(UiTheme.label("Набор: %s" % _kit_line(kits[index], true), cap_px))
-	return panel
+		kit = String(kits[index].get("name", "Набор"))
+	var facts: PackedStringArray = [
+		Modes.mode_name(StringName(_host.get(&"mode"))),
+		Modes.difficulty_name(StringName(_host.get(&"difficulty"))),
+		"сид %s" % ("случайный" if seed == "" else seed),
+		Relics.gun_name(StringName(_host.get(&"start_gun"))),
+		kit,
+		"бонус %d" % _bonus(),
+	]
+	for text: String in facts:
+		var cell := PanelContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiTheme.panel(cell)
+		cell.add_child(UiTheme.label(text, body_px))
+		grid.add_child(cell)
+	return grid
 
 
 func _kits() -> Array:
