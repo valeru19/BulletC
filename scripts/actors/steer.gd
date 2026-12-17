@@ -86,9 +86,53 @@ static var _core: SphereShape3D
 
 static func keep_height(body: CharacterBody3D, height: float) -> void:
 	body.velocity.y = 0.0
+	_stay_inside(body)
 	if absf(body.global_position.y - height) <= 0.04:
 		return
 	body.global_position.y = height
+
+
+static func inside(at: Vector3, pad: float) -> Vector3:
+	var limit := Config.ARENA_HALF_EXTENT - pad
+	return Vector3(clampf(at.x, -limit, limit), at.y, clampf(at.z, -limit, limit))
+
+
+static func muster(origin: Vector3, offset: Vector3, pad: float) -> Vector3:
+	var wanted := origin + offset
+	var spot := inside(wanted, pad)
+	if spot.distance_squared_to(wanted) <= 0.04:
+		return spot
+	var inward := Vector3(-origin.x, 0.0, -origin.z)
+	if inward.length_squared() < 0.25:
+		inward = -offset
+	if inward.length_squared() < 0.01:
+		inward = Vector3.FORWARD
+	return inside(origin + inward.normalized() * maxf(offset.length(), 1.2), pad)
+
+
+static func _stay_inside(body: CharacterBody3D) -> void:
+	var pad := Config.ENEMY_RADIUS
+	var shape_node := body.get_child(0) as CollisionShape3D
+	if shape_node != null and shape_node.shape is CapsuleShape3D:
+		pad = (shape_node.shape as CapsuleShape3D).radius
+	elif shape_node != null and shape_node.shape is SphereShape3D:
+		pad = (shape_node.shape as SphereShape3D).radius
+	var pos := body.global_position
+	var held := inside(pos, pad + 0.08)
+	if is_equal_approx(held.x, pos.x) and is_equal_approx(held.z, pos.z):
+		return
+	if not is_equal_approx(held.x, pos.x):
+		body.velocity.x = 0.0
+	if not is_equal_approx(held.z, pos.z):
+		body.velocity.z = 0.0
+	if "_knock" in body:
+		var knock: Vector3 = body.get(&"_knock")
+		if not is_equal_approx(held.x, pos.x):
+			knock.x = 0.0
+		if not is_equal_approx(held.z, pos.z):
+			knock.z = 0.0
+		body.set(&"_knock", knock)
+	body.global_position = Vector3(held.x, pos.y, held.z)
 
 
 static func unstick(body: CharacterBody3D) -> void:

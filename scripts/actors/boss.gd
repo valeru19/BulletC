@@ -257,7 +257,7 @@ func _resolve(player: Node3D) -> void:
 		&"portal":
 			var waves := get_tree().get_first_node_in_group(&"waves")
 			if waves != null:
-				var at := global_position + _aim * 2.4
+				var at := Steer.muster(global_position, _aim * 2.4, Config.ENEMY_RADIUS + 1.1)
 				at.y = 0.4
 				waves.call(&"spawn_extra", "swarm", at)
 		&"laser":
@@ -319,7 +319,7 @@ func _drop(pack: PackedStringArray, fierce: bool) -> void:
 	var count := pack.size()
 	for index: int in count:
 		var angle := TAU * float(index) / float(maxi(count, 1))
-		var spot := global_position + Vector3(sin(angle), 0.0, cos(angle)) * 2.6
+		var spot := Steer.muster(global_position, Vector3(sin(angle), 0.0, cos(angle)) * 2.6, Config.ENEMY_RADIUS + 1.1)
 		spot.y = 0.4
 		var body := waves.call(&"spawn_extra", String(pack[index]), spot) as Node
 		if fierce:

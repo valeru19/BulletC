@@ -14,14 +14,15 @@ func open(host: Node) -> void:
 	var section_px := UiTheme.font_px(view.y, user, "section")
 	var body_px := UiTheme.font_px(view.y, user, "body")
 	var height := UiTheme.button_h(view.y, user)
-	var wide := minf(340.0, maxf(220.0, view.x * 0.28))
+	var wide := minf(420.0, maxf(280.0, view.x * 0.34))
+	var confirm_wide := minf(560.0, maxf(wide, view.x * 0.46))
 	var page := StringName(host.get(&"page"))
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	if page == &"confirm":
-		center.add_child(_confirm(section_px, body_px, height, wide))
+		center.add_child(_confirm(section_px, body_px, height, confirm_wide))
 		return
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", UiTheme.gap)

@@ -50,7 +50,7 @@ const RUNNER_MELEE_COOLDOWN: float = 1.0
 const SHOOTER_HP: int = 30
 const SHOOTER_SPEED: float = 2.0
 const SHOOTER_RANGE: float = 12.0
-const SHOOTER_FIRE_INTERVAL: float = 1.5
+const SHOOTER_FIRE_INTERVAL: float = 0.75
 const SHOOTER_DAMAGE: int = 6
 const ENEMY_BULLET_SPEED: float = 14.0
 const AMMO_PER_KILL: int = 2
@@ -466,7 +466,7 @@ static func ammo_mean(kind: StringName) -> int:
 	return int(round(float(span.x + span.y) * 0.5))
 const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_LEAD_TIME: float = 0.35
-const SHOOTER_RETREAT_TIME: float = 1.4
+const SHOOTER_RETREAT_TIME: float = 0.45
 
 const SHOTGUN_TUBE: int = 6
 const SHOTGUN_RESERVE: int = 36
@@ -702,6 +702,7 @@ const HARD_DAMAGE: float = 1.25
 const FLOOR_HP: Array[float] = [1.0, 1.3, 1.7]
 const FLOOR_DAMAGE: Array[float] = [1.0, 1.15, 1.3]
 const ELITE_HP: int = 80
+const ELITE_FLOOR1_HP: int = 48
 const ELITE_ARMOR: float = 0.2
 const ARMOR_CAP: float = 0.8
 const AP_ARMOR_IGNORE: float = 0.7

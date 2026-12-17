@@ -358,8 +358,15 @@ func _hit_cover(body: Object) -> bool:
 			cover.call(&"take_damage", 1)
 		_spend()
 		return false
-	if is_ap and not is_pellet and cover.get(&"ap_pierces") == true:
-		_surface(cover, false)
+	var pierces: bool = cover.get(&"ap_pierces") == true
+	var pierced: bool = is_ap and not is_pellet and pierces
+	var chipped := _chip_cover(cover)
+	if not is_instance_valid(cover):
+		_spend()
+		return false
+	if pierced:
+		if not chipped:
+			_surface(cover, false)
 		_except(body)
 		return true
 	if is_ap and not is_pellet and _ricochets < _ricochet_limit():
@@ -371,11 +378,30 @@ func _hit_cover(body: Object) -> bool:
 			away = away.normalized()
 		_bounce(away)
 		_ricochet_fx(cover.global_position)
-		_surface(cover, true)
+		if not chipped:
+			_surface(cover, true)
 		return false
-	_surface(cover, false)
+	if not chipped:
+		_surface(cover, false)
 	_spend()
 	return false
+
+
+func _chip_cover(cover: Node) -> bool:
+	if not cover.has_method(&"take_damage"):
+		return false
+	var hp_now: Variant = cover.get(&"hp")
+	if not hp_now is int:
+		return false
+	cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE)
+	if is_instance_valid(cover):
+		var left: Variant = cover.get(&"hp")
+		if left is int and int(left) != int(hp_now):
+			var place := global_position
+			if cover is Node3D:
+				place = (cover as Node3D).global_position
+			_emit_hit(&"cover", &"player_bullet", place, Config.COVER_BULLET_DAMAGE)
+	return true
 
 
 func _pierce_limit() -> int:

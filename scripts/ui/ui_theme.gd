@@ -78,8 +78,9 @@ static func glass() -> StyleBoxFlat:
 static func label(text: String, size: int, color: Color = TEXT) -> Label:
 	var node := Label.new()
 	node.text = text
-	node.clip_text = true
-	node.autowrap_mode = TextServer.AUTOWRAP_OFF
+	node.clip_text = false
+	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	node.add_theme_font_size_override(&"font_size", size)
 	node.add_theme_color_override(&"font_color", color)
 	return node
@@ -89,7 +90,8 @@ static func button(text: String, key: String, kind: String, height: float) -> Bu
 	var node := Button.new()
 	node.text = text
 	node.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	node.clip_text = true
+	node.clip_text = false
+	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	node.focus_mode = Control.FOCUS_ALL
 	node.custom_minimum_size = Vector2(0, height)
 	node.size_flags_horizontal = Control.SIZE_EXPAND_FILL

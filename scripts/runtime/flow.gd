@@ -586,6 +586,8 @@ func hp_mult() -> float:
 func hp_mult_for(kind: String) -> float:
 	if kind.begins_with("boss") or kind.begins_with("mini"):
 		return hard_hp_mult()
+	if kind == "elite" and floor_index <= 0:
+		return float(Config.ELITE_FLOOR1_HP) / float(maxi(1, Config.ELITE_HP)) * hard_hp_mult()
 	return hp_mult()
 
 

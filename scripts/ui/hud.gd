@@ -8,7 +8,7 @@ const Text := preload("res://scripts/data/text_ru.gd")
 
 var _weapon_name: Label
 var _ammo: Label
-var _cells: HBoxContainer
+var _cells: GridContainer
 var _cell_key: String = ""
 var _ring: HoldRing
 var _cross: Crosshair
@@ -53,6 +53,8 @@ var _hint_close: Button
 var _hint_px: int = 14
 var _status_label: Label
 var _hp_bar: HpBar
+var _armor_bar: PlateBar
+var _loadout: Node
 var _hp_label: Label
 var _dodge: HoldRing
 var _melee_bar: ProgressBar
@@ -384,7 +386,7 @@ static func measure(view: Vector2, user_scale: float, hint_state: int, weapon_ri
 	var banner_w := minf(view.x * 0.60, view.x - margin - banner_left)
 	banner_w = maxf(80.0, banner_w)
 	var banner := Rect2(banner_left, margin, banner_w, float(font) * 2.8 + 16.0)
-	var weapon_h := float(ammo) * 1.8 + float(font) * 14.2 + 72.0
+	var weapon_h := float(ammo) * 1.8 + float(font) * 16.6 + 108.0
 	var vitals_h := float(font) * 5.4 + 78.0
 	var hint_font := maxi(12, font - 4)
 	var hints_h := (float(hint_font) + 4.0) * 8.0 + 30.0
@@ -495,12 +497,16 @@ func _build_weapon(panel: Panel) -> void:
 	_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_tabular(_ammo)
 	box.add_child(_ammo)
-	_cells = HBoxContainer.new()
+	_cells = GridContainer.new()
 	_cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cells.add_theme_constant_override(&"separation", 3)
+	_cells.add_theme_constant_override(&"h_separation", 3)
+	_cells.add_theme_constant_override(&"v_separation", 3)
+	_cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(_cells)
 	_ammo_title = _make_label(Config.UI_TEXT_PX)
 	_ammo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_ammo_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ammo_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ammo_title.text = "Вид патрона: клик, X, колесо"
 	box.add_child(_ammo_title)
 	for pool: String in ["fmj", "ap", "fire"]:
@@ -525,6 +531,8 @@ func _build_weapon(panel: Panel) -> void:
 	types.add_child(_special_label)
 	_wheel_label = _make_label(Config.UI_TEXT_PX)
 	_wheel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_wheel_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wheel_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(_wheel_label)
 	_mode_label = _make_label(Config.UI_TEXT_PX)
 	_mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -565,6 +573,10 @@ func _build_vitals(panel: Panel) -> void:
 	_hp_bar.custom_minimum_size = Vector2(0, 14)
 	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_hp_bar)
+	_armor_bar = PlateBar.new()
+	_armor_bar.custom_minimum_size = Vector2(0, 8)
+	_armor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_armor_bar)
 	var dodge_row := HBoxContainer.new()
 	dodge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(dodge_row)
@@ -1025,6 +1037,15 @@ func _tick_vitals() -> void:
 		_hp_bar.flash = _hp_flash
 		_hp_bar.blink = 0.5 + 0.5 * sin(_pulse * 8.0)
 		_hp_bar.queue_redraw()
+	if _armor_bar != null:
+		if _loadout == null or not is_instance_valid(_loadout):
+			_loadout = get_tree().get_first_node_in_group(&"loadout")
+		var plates := 0
+		if _loadout != null:
+			plates = int(_loadout.get(&"plates"))
+		_armor_bar.filled = plates
+		_armor_bar.slots = Config.PLATE_CAP
+		_armor_bar.queue_redraw()
 
 
 func _fade_weapon(weapon: Node, delta: float) -> void:
@@ -1141,7 +1162,7 @@ func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int,
 	_type_label.visible = false
 	_special_label.visible = false
 	_weapon_panel.add_theme_stylebox_override(&"panel", _flat(ink, 1.0))
-	var cap := maxi(1, int(weapon.call(&"mag_cap")))
+	var cap := maxi(1, int(weapon.call(&"active_cap")))
 	_paint_mag(mag, cap, ink)
 	_paint_picks(gun, picked, stock, ap, fire)
 	_wheel_label.visible = true
@@ -1184,21 +1205,38 @@ func _paint_slots(weapon: Node, active: int) -> void:
 
 
 func _paint_mag(filled: int, cap: int, ink: Color) -> void:
-	var ticks := mini(16, maxi(1, cap))
-	var key := "%d/%d/%s" % [filled, ticks, ink.to_html()]
+	var count := maxi(1, cap)
+	var loaded := clampi(filled, 0, count)
+	var width := _cells.size.x if _cells != null else 0.0
+	if width < 24.0 and _weapon_panel != null:
+		width = maxf(24.0, _weapon_panel.size.x - 28.0)
+	var key := "%d/%d/%d/%s" % [loaded, count, int(width), ink.to_html()]
 	if _cells == null or key == _cell_key:
 		return
 	_cell_key = key
 	for child: Node in _cells.get_children():
 		child.free()
-	var hot := 0
-	if cap > 0:
-		hot = int(round(float(filled) / float(cap) * float(ticks)))
-	for index: int in ticks:
+	var gap := 3.0
+	var min_w := 6.0
+	var max_w := 14.0
+	var cols := count
+	var cell_w := max_w
+	var rows := 1
+	while rows < count:
+		var span := width - gap * float(maxi(0, cols - 1))
+		var w := span / float(maxi(1, cols))
+		if w >= min_w or cols <= 1:
+			cell_w = minf(max_w, maxf(min_w, w))
+			break
+		rows += 1
+		cols = int(ceil(float(count) / float(rows)))
+	_cells.columns = maxi(1, cols)
+	var cell_h := maxf(8.0, float(_font_px) * 0.55)
+	for index: int in count:
 		var cell := ColorRect.new()
-		cell.custom_minimum_size = Vector2(maxi(6, int(float(_ammo_px) * 0.28)), maxi(10, int(float(_font_px) * 0.7)))
+		cell.custom_minimum_size = Vector2(cell_w, cell_h)
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.color = ink if index < hot else Config.HUD_BAR_BG_COLOR
+		cell.color = ink if index < loaded else Config.HUD_BAR_BG_COLOR
 		_cells.add_child(cell)
 
 
@@ -1439,6 +1477,23 @@ class Crosshair extends Control:
 			draw_arc(center, 18.0, -PI * 0.5, PI, 20, Color(0.95, 0.95, 0.95, 0.85), 2.0)
 		if marker > 0.0:
 			draw_circle(center, 4.0, marker_color)
+
+
+class PlateBar extends Control:
+	var filled: int = 0
+	var slots: int = 3
+
+	func _draw() -> void:
+		var count := maxi(1, slots)
+		var gap := 3.0
+		var width := (size.x - gap * float(count - 1)) / float(count)
+		if width <= 0.0:
+			return
+		for index: int in count:
+			var ink := Color(0.16, 0.18, 0.22)
+			if index < filled:
+				ink = Color(0.55, 0.78, 0.95)
+			draw_rect(Rect2(float(index) * (width + gap), 0.0, width, size.y), ink)
 
 
 class HpBar extends Control:

@@ -5,6 +5,7 @@ extends Node
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
+const Steer := preload("res://scripts/actors/steer.gd")
 
 var wave: int = 1
 var shopping: bool = false
@@ -383,26 +384,18 @@ func _spawn_flank(kind: String) -> void:
 
 
 func _corral() -> void:
-	var scene := get_tree().current_scene
-	if scene == null:
-		return
-	var layout: Variant = scene.get(&"_layout")
-	if not (layout is Dictionary):
-		return
-	var radius := float(int(layout.get("radius", 6))) * Config.GRID_STEP + 2.0
+	var pad := Config.ENEMY_RADIUS + 1.1
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		var body := node as Node3D
 		if body == null:
 			continue
-		var flat := Vector2(body.global_position.x, body.global_position.z)
-		if flat.length() <= radius:
+		var held := Steer.inside(body.global_position, pad)
+		if held.distance_squared_to(body.global_position) <= 0.01:
 			continue
-		var inward := Vector3.ZERO if flat.length_squared() < 0.01 else Vector3(-flat.normalized().x, 0.0, -flat.normalized().y)
+		body.global_position = held
 		var actor := body as CharacterBody3D
 		if actor != null:
-			actor.velocity = inward * maxf(actor.velocity.length(), 3.0)
-		else:
-			body.global_position += inward * 0.35
+			actor.velocity = Vector3.ZERO
 
 
 func _compose(index: int) -> Array[String]:
@@ -467,17 +460,18 @@ func _spawn(kind: String, at: Variant = null) -> Node:
 		body.set("shot_damage", int(row["shot_damage"]))
 		body.set("retarget_interval", float(row["retarget_interval"]))
 		body.set("bullet_pool", _pool)
+	var pad := Config.ENEMY_RADIUS + 1.1
+	var spot := _edge_position()
 	if at is Vector3:
-		body.position = at
+		spot = at
 	elif _room_mode and not _points.is_empty():
-		body.position = _points[_point_cursor % _points.size()]
+		spot = _points[_point_cursor % _points.size()]
 		_point_cursor += 1
-	else:
-		body.position = _edge_position()
 	var parent := get_parent()
 	if parent == null:
 		return null
 	parent.add_child(body)
+	body.global_position = Steer.inside(spot, pad)
 	_mark_courier(body, base)
 	if _pool != null:
 		# Считаются раньше пуль, чтобы убийство в этом кадре ещё не открыло магазин.

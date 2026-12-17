@@ -130,7 +130,8 @@ func _step_mutators(body: VBoxContainer, body_px: int, _cap_px: int, height: flo
 		card.button_pressed = on
 		card.focus_mode = Control.FOCUS_ALL
 		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		card.clip_text = true
+		card.clip_text = false
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.custom_minimum_size = Vector2(0, height)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.text = "%s   +%d" % [String(row["name"]), int(row["bonus"])]

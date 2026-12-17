@@ -107,6 +107,7 @@ func _physics_process(delta: float) -> void:
 	if distance > fire_range or _retreat > 0.0 or not seen:
 		if _retreat > 0.0:
 			_retreat -= delta
+			_fire_wait = maxf(0.0, _fire_wait - delta)
 			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed)
 			_face(direction)
 		else:
@@ -196,6 +197,7 @@ func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
 	var pace := Steer.pace(get_tree(), speed)
 	if _retreat > 0.0:
 		_retreat -= delta
+		_fire_wait = maxf(0.0, _fire_wait - delta)
 		velocity = Vector3(-direction.x, 0.0, -direction.z) * pace
 		_face(direction)
 		return

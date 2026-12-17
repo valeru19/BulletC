@@ -22,6 +22,9 @@ static func roll(rng: RandomNumberGenerator, kind: StringName, floor_index: int,
 	if count <= 0:
 		return PackedStringArray()
 	var bag: Array[StringName] = ORDER.duplicate()
+	# На первом этаже бронебойных ещё нет: метка «сырой» режет обычную пулю до 1.
+	if floor_index <= 0:
+		bag.erase(&"raw")
 	var picked := PackedStringArray()
 	while picked.size() < count and not bag.is_empty():
 		var index := rng.randi() % bag.size()

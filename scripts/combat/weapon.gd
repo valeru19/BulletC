@@ -1556,6 +1556,13 @@ func _write_slot(index: int, id: StringName) -> void:
 			slot_c = id
 
 
+func active_cap() -> int:
+	var id := active_gun()
+	if id == &"":
+		return maxi(1, mag_size)
+	return maxi(1, _cap(id))
+
+
 func mag_cap() -> int:
 	var bonus := 0
 	var board := get_tree().get_first_node_in_group(&"loadout")

@@ -458,7 +458,8 @@ func _drop_portal() -> void:
 	if waves != null:
 		at.y = 0.35
 		for index: int in Config.SUMMON_COUNT:
-			var spot := at + Vector3(float(index) - 1.0, 0.0, 0.6)
+			var spot := Steer.muster(at, Vector3(float(index) - 1.0, 0.0, 0.6), Config.ENEMY_RADIUS + 1.1)
+			spot.y = 0.35
 			waves.call(&"spawn_extra", "runner", spot)
 
 

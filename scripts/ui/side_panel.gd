@@ -81,10 +81,14 @@ func _pick(index: int) -> void:
 	var scene := get_tree().current_scene
 	if scene == null or not bool(scene.call(&"apply_offer", _rows[index])):
 		return
-	if source != null and source.has_method(&"refresh_rows"):
+	call_deferred(&"_after_pick")
+
+
+func _after_pick() -> void:
+	if source != null and is_instance_valid(source) and source.has_method(&"refresh_rows"):
 		source.call(&"refresh_rows")
 		return
-	if source != null and bool(source.get("once")):
+	if source != null and is_instance_valid(source) and bool(source.get("once")):
 		var who := source
 		source = null
 		who.queue_free()

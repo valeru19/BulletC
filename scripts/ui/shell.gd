@@ -68,6 +68,8 @@ func _ready() -> void:
 	UiTheme.tag(_crumb_box)
 	_root.add_child(_crumb_box)
 	_crumb = UiTheme.label("", 16, UiTheme.MUTED)
+	_crumb.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_crumb.clip_text = true
 	_crumb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_crumb.remove_meta(&"nav_item")
 	_crumb_box.add_child(_crumb)
@@ -81,6 +83,8 @@ func _ready() -> void:
 	UiTheme.tag(_hint_box)
 	_root.add_child(_hint_box)
 	_hints = UiTheme.label("", 16, UiTheme.DIM)
+	_hints.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_hints.clip_text = true
 	_hints.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hints.remove_meta(&"nav_item")
 	_hint_box.add_child(_hints)
