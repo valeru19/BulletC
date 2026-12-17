@@ -11,6 +11,10 @@ var life: float = 0.0
 var gun_id: StringName = &""
 var rounds: String = ""
 var ammo_kind: StringName = &"ap"
+var ap_count: int = 0
+var fire_count: int = 0
+var _held: bool = false
+var _passed: bool = false
 
 
 func _ready() -> void:
@@ -84,17 +88,32 @@ func _physics_process(delta: float) -> void:
 		if pull.length() > 0.2:
 			global_position += pull.normalized() * Config.MAGNET_SPEED * delta
 			global_position.y = 0.4
-	if global_position.distance_to(player.global_position) > Config.PICKUP_RANGE:
-		return
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if global_position.distance_to(player.global_position) > Config.PICKUP_RANGE:
+		if weapon != null and (_held or _passed):
+			weapon.call(&"close_offer")
+		_held = false
+		_passed = false
+		return
+	if weapon != null and bool(weapon.call(&"offer_waiting")) and not _held:
+		return
+	if _held and weapon != null:
+		if bool(weapon.call(&"offer_waiting")):
+			return
+		if bool(weapon.call(&"offer_took")):
+			queue_free()
+			return
+		_held = false
+		_passed = true
+		return
 	if kind == &"gun" and gun_id != &"" and weapon != null:
-		var dropped: Dictionary = weapon.call(&"take_floor_gun", gun_id, rounds, amount)
-		if not dropped.is_empty():
-			var scene := get_tree().current_scene
-			if scene != null and scene.has_method(&"spawn_floor_gun"):
-				var spot := global_position + Vector3(2.2, 0.0, 0.0)
-				scene.call(&"spawn_floor_gun", StringName(String(dropped["id"])), spot, String(dropped["rounds"]), int(dropped["reserve"]))
-		queue_free()
+		var answer := String(weapon.call(&"try_take_gun", gun_id, rounds, amount, ap_count, fire_count, 0))
+		if answer == "taken":
+			queue_free()
+		elif answer == "wait":
+			_held = true
+		else:
+			_passed = true
 		return
 	if kind == &"box" and gun_id != &"" and weapon != null:
 		weapon.call(&"add_special", gun_id, ammo_kind, amount)
@@ -106,7 +125,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if kind == &"shotgun":
 		if weapon != null:
-			weapon.call("equip_shotgun")
+			var answer := String(weapon.call(&"equip_shotgun"))
+			if answer == "wait":
+				_held = true
+				return
+			if answer != "taken":
+				_passed = true
+				return
 	elif kind == &"heal":
 		player.call("heal", amount)
 	elif kind == &"shell":

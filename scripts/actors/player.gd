@@ -123,6 +123,7 @@ func _punch() -> void:
 	if _melee_left > 0.0 or hp <= 0:
 		return
 	_melee_left = Config.PLAYER_MELEE_WAIT
+	swing_gun()
 	var facing := -global_transform.basis.z
 	facing.y = 0.0
 	if facing.length_squared() < 0.01:
@@ -307,9 +308,32 @@ func kick_gun(distance: float, time: float) -> void:
 	if _gun_tween != null:
 		_gun_tween.kill()
 	_gun.position = _gun_rest
+	_gun.rotation = Vector3.ZERO
 	_gun_tween = create_tween()
 	_gun_tween.tween_property(_gun, "position", _gun_rest + Vector3(0.0, 0.0, distance), maxf(time * 0.35, 0.01))
 	_gun_tween.tween_property(_gun, "position", _gun_rest, maxf(time * 0.65, 0.01))
+
+
+## Замах стволом, который сейчас в руках: назад-вверх, потом удар вперёд.
+func swing_gun() -> void:
+	if _gun == null:
+		return
+	if _gun_tween != null:
+		_gun_tween.kill()
+	_gun.position = _gun_rest
+	_gun.rotation = Vector3.ZERO
+	var cock := Config.PLAYER_MELEE_WAIT * 0.16
+	var strike := Config.PLAYER_MELEE_WAIT * 0.28
+	var back := Config.PLAYER_MELEE_WAIT * 0.32
+	var raised := _gun_rest + Vector3(-0.22, 0.42, 0.35)
+	var hit := _gun_rest + Vector3(0.18, -0.08, -0.62)
+	_gun_tween = create_tween()
+	_gun_tween.tween_property(_gun, "position", raised, cock)
+	_gun_tween.parallel().tween_property(_gun, "rotation", Vector3(-0.9, 0.35, 0.55), cock)
+	_gun_tween.tween_property(_gun, "position", hit, strike)
+	_gun_tween.parallel().tween_property(_gun, "rotation", Vector3(0.95, -0.2, -0.4), strike)
+	_gun_tween.tween_property(_gun, "position", _gun_rest, back)
+	_gun_tween.parallel().tween_property(_gun, "rotation", Vector3.ZERO, back)
 
 
 func _show_carried_weapon(weapon: Node) -> void:

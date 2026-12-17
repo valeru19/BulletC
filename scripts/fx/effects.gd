@@ -372,8 +372,11 @@ func _note_blast(enemy: Node) -> void:
 
 
 func _ignite_blast(enemy: Node, source: Node) -> void:
-	if source != null and bool(source.get(&"incendiary")) and int(enemy.get(&"hp")) > 0:
-		Harm.ignite(enemy)
+	if source == null or int(enemy.get(&"hp")) <= 0:
+		return
+	if source.get(&"incendiary") != true:
+		return
+	Harm.ignite(enemy)
 
 
 func _near(body: Node3D, place: Vector3, radius: float) -> bool:

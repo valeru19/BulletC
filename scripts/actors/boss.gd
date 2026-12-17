@@ -23,7 +23,7 @@ var phase: int = 1
 var _max_hp: int = 36
 var _wind: float = 0.0
 var _busy: float = 0.0
-var _cool: float = 0.8
+var _cool: float = 0.0
 var _attack: StringName = &""
 var _aim: Vector3 = Vector3.FORWARD
 var _charging: bool = false
@@ -122,7 +122,7 @@ func _physics_process(delta: float) -> void:
 			if _volley_tick <= 0.0:
 				_volley_tick = 0.1
 				_volley -= 1
-				_shoot()
+				_strike(player, Config.BOSS_SHOT)
 		else:
 			_sidestep()
 		if _busy <= 0.0:
@@ -227,12 +227,13 @@ func _resolve(player: Node3D) -> void:
 	_cool = 0.85 if phase < 3 else 0.55
 	match _attack:
 		&"melee":
-			if global_position.distance_to(player.global_position) < 2.4:
-				player.call(&"take_damage", Config.BOSS_MELEE, title, false)
+			_strike(player, Config.BOSS_MELEE)
 		&"charge":
 			_charging = true
 			_busy = Config.BOSS_CHARGE_TIME
 			_cool = 1.1
+			_hurt = true
+			_strike(player, Config.BOSS_CHARGE)
 		&"slam":
 			_slam(player)
 		&"shot":
@@ -246,6 +247,7 @@ func _resolve(player: Node3D) -> void:
 			if _rubble != null and is_instance_valid(_rubble) and _rubble.has_method(&"take_damage"):
 				_rubble.call(&"take_damage", 99)
 			_rubble = null
+			_strike(player, Config.BOSS_SLAM)
 		&"portal":
 			var waves := get_tree().get_first_node_in_group(&"waves")
 			if waves != null:
@@ -256,8 +258,7 @@ func _resolve(player: Node3D) -> void:
 			_volley = 3
 			_volley_tick = 0.0
 			_busy = 0.45
-			if _along_aim(player):
-				player.call(&"take_damage", Config.BOSS_SHOT, title, false)
+			_strike(player, Config.BOSS_SHOT)
 		&"break":
 			_mortar(player)
 			_break_column()
@@ -318,9 +319,14 @@ func _mortar(player: Node3D) -> void:
 		_lob(spot)
 
 
+func _strike(player: Node, amount: int) -> void:
+	if player == null or amount <= 0 or not player.has_method(&"take_damage"):
+		return
+	player.call(&"take_damage", amount, title, false)
+
+
 func _slam(player: Node3D) -> void:
-	if global_position.distance_to(player.global_position) <= Config.BOSS_SLAM_RADIUS:
-		player.call(&"take_damage", Config.BOSS_SLAM, title, false)
+	_strike(player, Config.BOSS_SLAM)
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		var cover := node as Node3D
 		if cover == null:
@@ -331,7 +337,7 @@ func _slam(player: Node3D) -> void:
 			cover.call(&"take_damage", 99)
 
 
-func _shoot() -> void:
+func _shoot(harm: int = -1) -> void:
 	if bullet_pool == null:
 		return
 	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
@@ -341,7 +347,8 @@ func _shoot() -> void:
 		return
 	var origin := global_position + _aim * 0.8
 	origin.y = Config.BULLET_HEIGHT
-	bullet.call(&"launch", _aim, origin, false, Config.BOSS_SHOT, false, 28.0)
+	var damage := Config.BOSS_SHOT if harm < 0 else harm
+	bullet.call(&"launch", _aim, origin, false, damage, false, 28.0)
 
 
 func _lob(target: Vector3) -> void:

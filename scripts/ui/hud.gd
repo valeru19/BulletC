@@ -286,6 +286,7 @@ func _refresh() -> void:
 		_ammo.text = String(weapon.call(&"hud_ammo"))
 		if player != null:
 			_ammo.text += "    Гранаты %d" % int(player.get(&"grenades"))
+		_ammo.text += "    Скрап %d" % int(weapon.get(&"scrap"))
 		var other := String(weapon.call(&"hud_other"))
 		_holster.visible = other != ""
 		_holster.text = other

@@ -43,9 +43,14 @@ func _ready() -> void:
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.add_theme_color_override(&"font_color", Config.UI_AMBER)
 	box.add_child(_title)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 320)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override(&"separation", 6)
-	box.add_child(_list)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_list)
 
 
 func show_rows(title: String, rows: Array, who: Node) -> void:
@@ -75,6 +80,9 @@ func _pick(index: int) -> void:
 		return
 	var scene := get_tree().current_scene
 	if scene == null or not bool(scene.call(&"apply_offer", _rows[index])):
+		return
+	if source != null and source.has_method(&"refresh_rows"):
+		source.call(&"refresh_rows")
 		return
 	if source != null and bool(source.get("once")):
 		var who := source

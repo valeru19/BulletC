@@ -20,6 +20,7 @@ func _process(_delta: float) -> bool:
 	bad += _phase()
 	bad += _weld()
 	bad += _rubble()
+	bad += _hit()
 	print("BOSS bad=%d" % bad)
 	if bad > 0:
 		push_error("карточки боссов разошлись")
@@ -87,6 +88,27 @@ func _rubble() -> int:
 	boss.call(&"_begin", player)
 	if StringName(boss.get(&"_attack")) != &"rubble":
 		return _bad("громила не бросил обломок в укрытие")
+	_clear()
+	return 0
+
+
+func _hit() -> int:
+	var player := _player(Vector3(0.0, 0.0, 8.0))
+	var boss := _boss(&"stock", Vector3.ZERO)
+	boss.call(&"_begin", player)
+	var wind := float(boss.get(&"_wind"))
+	boss._physics_process(wind + 0.05)
+	if int(player.get(&"hp")) >= Config.PLAYER_MAX_HP:
+		return _bad("таран после замаха не снял здоровье")
+	_clear()
+	player = _player(Vector3(0.0, 0.0, 8.0))
+	boss = _boss(&"weld", Vector3.ZERO)
+	boss.call(&"_begin", player)
+	wind = float(boss.get(&"_wind"))
+	boss._physics_process(wind + 0.05)
+	boss._physics_process(0.1)
+	if int(player.get(&"hp")) >= Config.PLAYER_MAX_HP:
+		return _bad("шквал без пула пуль не снял здоровье")
 	_clear()
 	return 0
 

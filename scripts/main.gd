@@ -428,13 +428,15 @@ func _drop_kind(source: Node) -> StringName:
 	return StringName(raw)
 
 
-func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int) -> void:
+func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int, ap_n: int = 0, fire_n: int = 0) -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
 	pickup.set("kind", &"gun")
 	pickup.set("gun_id", id)
 	pickup.set("rounds", loaded)
 	pickup.set("amount", stock)
+	pickup.set("ap_count", ap_n)
+	pickup.set("fire_count", fire_n)
 	pickup.position = place
 	add_child(pickup)
 
@@ -797,6 +799,11 @@ func _cleared_hint() -> String:
 
 
 func apply_offer(offer: Dictionary) -> bool:
+	var offer_id := StringName(offer.get("id", &""))
+	if offer_id == &"sell_ammo" or offer_id == &"sell_special" or offer_id == &"sell_gun":
+		return _sell_offer(offer)
+	if offer_id == &"gun" or offer_id == &"shotgun":
+		return _buy_gun(offer)
 	if not _can_give(offer):
 		return false
 	var price := int(offer.get("price", 0))
@@ -809,6 +816,46 @@ func apply_offer(offer: Dictionary) -> bool:
 		if rules != null:
 			rules.call(&"mark_reward")
 	return given
+
+
+func _sell_offer(offer: Dictionary) -> bool:
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon == null:
+		return false
+	var offer_id := StringName(offer.get("id", &""))
+	if offer_id == &"sell_ammo":
+		return int(weapon.call(&"sell_bundle")) > 0
+	if offer_id == &"sell_special":
+		return int(weapon.call(&"sell_special")) > 0
+	if offer_id == &"sell_gun":
+		return int(weapon.call(&"sell_slot", int(offer.get("slot", -1)))) > 0
+	return false
+
+
+func _buy_gun(offer: Dictionary) -> bool:
+	if not _can_give(offer):
+		return false
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon == null:
+		return false
+	var offer_id := StringName(offer.get("id", &""))
+	var gun := &"shotgun" if offer_id == &"shotgun" else StringName(offer.get("gun", &""))
+	var letters := ""
+	var stock := -1
+	if gun == &"shotgun":
+		var loaded := mini(Config.SHOTGUN_START_TUBE, Config.SHOTGUN_RESERVE)
+		letters = "a".repeat(loaded)
+		stock = Config.SHOTGUN_RESERVE - loaded
+	else:
+		letters = String(weapon.call(&"partial_rounds", gun))
+		stock = int(weapon.call(&"partial_stock", gun))
+	var answer := String(weapon.call(&"try_take_gun", gun, letters, stock, 0, 0, int(offer.get("price", 0))))
+	if answer != "taken":
+		return false
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	if rules != null:
+		rules.call(&"mark_reward")
+	return true
 
 
 func _can_give(offer: Dictionary) -> bool:
