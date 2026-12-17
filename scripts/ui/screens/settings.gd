@@ -40,14 +40,10 @@ func open(host: Node) -> void:
 			button.set_meta(&"nav_focus", &"back")
 		button.pressed.connect(_tab.bind(index))
 		tabs.add_child(button)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.set_meta(&"nav_scroll", true)
-	box.add_child(scroll)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override(&"separation", 8)
-	scroll.add_child(rows)
+	rows.add_theme_constant_override(&"separation", 6)
+	box.add_child(rows)
 	if tab == 0:
 		_video(rows, body_px, cap_px)
 	elif tab == 1:
@@ -56,8 +52,6 @@ func open(host: Node) -> void:
 		_interface(rows, body_px, cap_px)
 	else:
 		_game(rows, body_px, cap_px)
-	var need := rows.get_combined_minimum_size().y
-	scroll.custom_minimum_size = Vector2(0, minf(need, view.y * 0.45))
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override(&"separation", 8)
 	box.add_child(actions)
@@ -74,24 +68,8 @@ func _video(rows: VBoxContainer, body_px: int, _cap_px: int) -> void:
 	_switch(rows, "Полный экран", bool(data.get("fullscreen", true)), "fullscreen")
 	_switch(rows, "V-Sync", bool(data.get("vsync", true)), "vsync")
 	_switch(rows, "Счётчик FPS", bool(data.get("fps", false)), "fps")
-	rows.add_child(UiTheme.label("Эффекты", body_px))
-	var fx := OptionButton.new()
-	fx.add_item("Низкие", 0)
-	fx.add_item("Средние", 1)
-	fx.add_item("Высокие", 2)
-	fx.selected = clampi(int(data.get("fx", 1)), 0, 2)
-	fx.item_selected.connect(_fx)
-	UiTheme.tag(fx)
-	rows.add_child(fx)
-	rows.add_child(UiTheme.label("Жестокость", body_px))
-	var gore := OptionButton.new()
-	gore.add_item("Выкл", 0)
-	gore.add_item("Кровь", 1)
-	gore.add_item("Кровь и куски", 2)
-	gore.selected = clampi(int(data.get("gore", 1)), 0, 2)
-	gore.item_selected.connect(_gore)
-	UiTheme.tag(gore)
-	rows.add_child(gore)
+	_choice(rows, "Эффекты", body_px, _fx_button(data))
+	_choice(rows, "Жестокость", body_px, _gore_button(data))
 
 
 func _sound(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
@@ -104,16 +82,61 @@ func _sound(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 func _interface(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_slider(rows, "Масштаб", "ui_scale", float(data.get("ui_scale", 1.0)), body_px, cap_px, false)
-	rows.add_child(UiTheme.label("Угол панели оружия", body_px))
+	_choice(rows, "Угол панели оружия", body_px, _side_button(data))
+	_slider(rows, "Прозрачность панели", "panel_alpha", float(data.get("panel_alpha", 0.7)), body_px, cap_px, true)
+	_choice(rows, "Подсказки", body_px, _hints_button(data))
+
+
+func _game(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
+	var data: Dictionary = _host.get(&"settings")
+	_slider(rows, "Сила тряски", "shake", float(data.get("shake", 1.0)), body_px, cap_px, true)
+
+
+func _choice(rows: VBoxContainer, title: String, body_px: int, picker: OptionButton) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_child(row)
+	var caption := UiTheme.label(title, body_px)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(caption)
+	picker.add_theme_font_size_override(&"font_size", body_px)
+	picker.custom_minimum_size = Vector2(160, float(body_px + UiTheme.frame * 2))
+	row.add_child(picker)
+
+
+func _fx_button(data: Dictionary) -> OptionButton:
+	var fx := OptionButton.new()
+	fx.add_item("Низкие", 0)
+	fx.add_item("Средние", 1)
+	fx.add_item("Высокие", 2)
+	fx.selected = clampi(int(data.get("fx", 1)), 0, 2)
+	fx.item_selected.connect(_fx)
+	UiTheme.tag(fx)
+	return fx
+
+
+func _gore_button(data: Dictionary) -> OptionButton:
+	var gore := OptionButton.new()
+	gore.add_item("Выкл", 0)
+	gore.add_item("Кровь", 1)
+	gore.add_item("Кровь и куски", 2)
+	gore.selected = clampi(int(data.get("gore", 1)), 0, 2)
+	gore.item_selected.connect(_gore)
+	UiTheme.tag(gore)
+	return gore
+
+
+func _side_button(data: Dictionary) -> OptionButton:
 	var side := OptionButton.new()
 	side.add_item("Справа", 0)
 	side.add_item("Слева", 1)
 	side.selected = 1 if String(data.get("weapon_side", "right")) == "left" else 0
 	side.item_selected.connect(_side)
 	UiTheme.tag(side)
-	rows.add_child(side)
-	_slider(rows, "Прозрачность панели", "panel_alpha", float(data.get("panel_alpha", 0.7)), body_px, cap_px, true)
-	rows.add_child(UiTheme.label("Подсказки", body_px))
+	return side
+
+
+func _hints_button(data: Dictionary) -> OptionButton:
 	var hints := OptionButton.new()
 	hints.add_item("Первые комнаты", 0)
 	hints.add_item("Всегда", 1)
@@ -122,19 +145,14 @@ func _interface(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	hints.selected = 1 if mode == "on" else 2 if mode == "off" else 0
 	hints.item_selected.connect(_hints)
 	UiTheme.tag(hints)
-	rows.add_child(hints)
-
-
-func _game(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
-	var data: Dictionary = _host.get(&"settings")
-	_slider(rows, "Сила тряски", "shake", float(data.get("shake", 1.0)), body_px, cap_px, true)
+	return hints
 
 
 func _switch(rows: VBoxContainer, title: String, on: bool, key: String) -> void:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_child(row)
-	var caption := UiTheme.label(title, 18)
+	var caption := UiTheme.label(title, UiTheme.text_px)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(caption)
 	var box := CheckButton.new()

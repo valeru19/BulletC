@@ -40,41 +40,65 @@ func open(host: Node) -> void:
 			button.set_meta(&"nav_focus", &"back")
 		button.pressed.connect(_tab.bind(index))
 		tabs.add_child(button)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.set_meta(&"nav_scroll", true)
-	box.add_child(scroll)
+	var cols := 3 if view.x >= 1400 else 2
+	var rows := maxi(4, int(view.y * 0.45 / maxf(height, 30.0)))
+	var page_size := cols * rows
+	var entries := _entries(tab)
+	var pages := maxi(1, int(ceil(float(entries.size()) / float(page_size))))
+	var page := clampi(int(host.get(&"codex_page")), 0, pages - 1)
 	var grid := GridContainer.new()
-	grid.columns = 3 if view.x >= 1280 else 2
+	grid.columns = cols
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override(&"h_separation", 8)
-	grid.add_theme_constant_override(&"v_separation", 8)
-	scroll.add_child(grid)
-	if tab == 0:
-		_enemies(grid, cap_px)
-	elif tab == 1:
-		_guns(grid, cap_px)
-	else:
-		_items(grid, cap_px)
-	var need := grid.get_combined_minimum_size().y
-	scroll.custom_minimum_size = Vector2(0, minf(maxf(need, 80.0), view.y * 0.5))
+	grid.add_theme_constant_override(&"h_separation", 6)
+	grid.add_theme_constant_override(&"v_separation", 4)
+	box.add_child(grid)
+	var start := page * page_size
+	var stop := mini(start + page_size, entries.size())
+	for index: int in range(start, stop):
+		var entry: Dictionary = entries[index]
+		grid.add_child(UiTheme.label(String(entry["text"]), cap_px, entry["color"]))
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override(&"separation", 6)
+	box.add_child(actions)
+	if pages > 1 and page > 0:
+		var prev := UiTheme.button("Назад по списку", "", "ghost", height)
+		prev.pressed.connect(_page.bind(page - 1))
+		actions.add_child(prev)
+	if pages > 1:
+		actions.add_child(UiTheme.label("%d / %d" % [page + 1, pages], cap_px, UiTheme.MUTED))
+	if pages > 1 and page + 1 < pages:
+		var next := UiTheme.button("Дальше по списку", "", "ghost", height)
+		next.pressed.connect(_page.bind(page + 1))
+		actions.add_child(next)
 	var back := UiTheme.button("Назад", "Esc", "primary", height)
 	back.pressed.connect(_back)
-	box.add_child(back)
+	actions.add_child(back)
 
 
-func _enemies(grid: GridContainer, cap_px: int) -> void:
+func _entries(tab: int) -> Array:
+	if tab == 0:
+		return _enemies()
+	if tab == 1:
+		return _guns()
+	return _items()
+
+
+func _enemies() -> Array:
+	var list: Array = []
 	var known := _found("enemies")
 	var keys: Array = Modes.ENEMY_NAMES.keys()
 	for key: Variant in keys:
 		var id := StringName(String(key))
 		var open := known.has(id)
 		var title := Modes.enemy_name(id) if open else "???"
-		var line := "Уже встречался" if open else "Встретьте в бою"
-		grid.add_child(_card(title, line, cap_px, open))
+		var line := "уже был" if open else "ещё не встречался"
+		var ink := UiTheme.TEXT if open else UiTheme.DIM
+		list.append({"text": "%s — %s" % [title, line], "color": ink})
+	return list
 
 
-func _guns(grid: GridContainer, cap_px: int) -> void:
+func _guns() -> Array:
+	var list: Array = []
 	var known := _found("weapons")
 	var ids: Array[StringName] = [&"rifle"]
 	var keys: Array = Relics.GUNS.keys()
@@ -85,11 +109,14 @@ func _guns(grid: GridContainer, cap_px: int) -> void:
 	for id: StringName in ids:
 		var open := known.has(id)
 		var title := Relics.gun_name(id) if open else "???"
-		var line := "Ствол в кодексе" if open else "Подберите ствол"
-		grid.add_child(_card(title, line, cap_px, open))
+		var line := "есть в кодексе" if open else "подберите ствол"
+		var ink := UiTheme.TEXT if open else UiTheme.DIM
+		list.append({"text": "%s — %s" % [title, line], "color": ink})
+	return list
 
 
-func _items(grid: GridContainer, cap_px: int) -> void:
+func _items() -> Array:
+	var list: Array = []
 	var known := _found("relics")
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	for row: Dictionary in Relics.ITEMS:
@@ -97,26 +124,11 @@ func _items(grid: GridContainer, cap_px: int) -> void:
 		var unlocked := board == null or bool(board.call(&"relic_open", id))
 		var seen := known.has(id)
 		var title := "???"
-		var line := "Найдите в забеге"
-		if not unlocked:
-			line = String(_lock_line(id))
-		elif seen:
+		if unlocked and seen:
 			title = String(row.get("name", id))
-			line = String(row.get("text", ""))
-		grid.add_child(_card(title, line, cap_px, seen and unlocked))
-
-
-func _card(title: String, line: String, cap_px: int, open: bool) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	UiTheme.panel(panel)
-	var box := VBoxContainer.new()
-	panel.add_child(box)
-	var ink := UiTheme.TEXT if open else UiTheme.DIM
-	box.add_child(UiTheme.label(title, cap_px, ink))
-	box.add_child(UiTheme.label(line, cap_px, UiTheme.MUTED))
-	return panel
+		var ink := UiTheme.TEXT if seen and unlocked else UiTheme.DIM
+		list.append({"text": title, "color": ink})
+	return list
 
 
 func _found(section_key: String) -> Array[StringName]:
@@ -132,15 +144,14 @@ func _found(section_key: String) -> Array[StringName]:
 	return list
 
 
-func _lock_line(id: StringName) -> String:
-	for row: Dictionary in Modes.LOCKS:
-		if row["id"] == id:
-			return String(row["line"])
-	return "Найдите в забеге"
-
-
 func _tab(index: int) -> void:
 	_host.set(&"codex_tab", index)
+	_host.set(&"codex_page", 0)
+	_host.call(&"refresh")
+
+
+func _page(index: int) -> void:
+	_host.set(&"codex_page", index)
 	_host.call(&"refresh")
 
 

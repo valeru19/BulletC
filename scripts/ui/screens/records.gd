@@ -53,11 +53,7 @@ func open(host: Node) -> void:
 					cell.custom_minimum_size = Vector2(110, 0)
 					line.add_child(cell)
 	if not any:
-		box.add_child(UiTheme.label("Рекордов ещё нет. Дойдите до конца забега — здесь появятся счёт, этаж и строка забега. Время и дата в сейве рекорда не пишутся.", cap_px, UiTheme.MUTED))
-	else:
-		box.add_child(UiTheme.label("Время и дата в сейве рекорда не пишутся, поэтому в этих столбцах прочерк.", cap_px, UiTheme.DIM))
-	var recent := UiTheme.label(_recent(cfg, loaded), cap_px, UiTheme.MUTED)
-	box.add_child(recent)
+		box.add_child(UiTheme.label("Рекордов ещё нет. Дойдите до конца забега.", cap_px, UiTheme.MUTED))
 	var back := UiTheme.button("Назад", "Esc", "primary", height)
 	back.set_meta(&"nav_focus", &"back")
 	back.pressed.connect(_back)
@@ -74,19 +70,6 @@ func _floor_from(cfg: ConfigFile, mode_name: String) -> String:
 				if tail.size() > 0:
 					return tail[0]
 	return "—"
-
-
-func _recent(cfg: ConfigFile, loaded: bool) -> String:
-	if not loaded:
-		return ""
-	var lines: PackedStringArray = []
-	for index: int in 8:
-		var line := String(cfg.get_value("board", "line%d" % index, ""))
-		if line != "":
-			lines.append(line)
-	if lines.is_empty():
-		return ""
-	return "Последние забеги\n" + "\n".join(lines)
 
 
 func _back() -> void:

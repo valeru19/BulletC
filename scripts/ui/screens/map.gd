@@ -48,7 +48,7 @@ func _build_kit() -> void:
 		var kit: Dictionary = kits[index]
 		var gun := Relics.gun_name(StringName(kit.get("weapon", &"revolver")))
 		var relic := String(Relics.item(StringName(kit.get("relic", &""))).get("name", "предмет"))
-		var button := UiTheme.button("%s\n%s и %s" % [String(kit.get("name", "Набор")), gun, relic], "", "normal", height + 10.0)
+		var button := UiTheme.button("%s — %s, %s" % [String(kit.get("name", "Набор")), gun, relic], "", "normal", height)
 		if index == 0:
 			button.set_meta(&"nav_focus", &"room")
 		button.pressed.connect(_pick.bind(index))
@@ -89,7 +89,7 @@ func _build_map() -> void:
 	info.add_child(UiTheme.label(mood, cap_px, UiTheme.MUTED))
 	info.add_child(UiTheme.label(progress, cap_px))
 	info.add_child(UiTheme.label(_vitals(), cap_px))
-	info.add_child(UiTheme.label("Бой, элита, лавка, сундук, алтарь, событие, привал, мини-босс, босс.", cap_px, UiTheme.DIM))
+	info.add_child(UiTheme.label("Бой, лавка, сундук, босс.", cap_px, UiTheme.DIM))
 	if flow != null and int(flow.get(&"node_id")) >= 0:
 		var back := UiTheme.button("Назад в комнату", "", "normal", UiTheme.button_h(view.y, user))
 		back.pressed.connect(_back_room)
@@ -182,15 +182,12 @@ class Graph extends Control:
 			var hidden := bool(node.get("hidden", false)) and not bool(flow.call(&"seen", index))
 			var title := "?" if hidden else Layout.room_title(StringName(node.get("type", &"combat")), false)
 			button.text = title
+			button.clip_text = true
 			button.pressed.connect(_travel.bind(index))
 			button.mouse_entered.connect(_hover.bind(index))
 			button.focus_entered.connect(_hover.bind(index))
 			if index == 0:
 				button.set_meta(&"nav_focus", &"room")
-			var icon := Icon.new()
-			icon.kind = "unknown" if hidden else String(node.get("type", &"combat"))
-			icon.position = Vector2(6, 6)
-			button.add_child(icon)
 			add_child(button)
 			_buttons.append(button)
 		_place()
@@ -230,22 +227,21 @@ class Graph extends Control:
 		for layer: int in order:
 			rows = maxi(rows, (layers[layer] as Array).size())
 		var col_w := size.x / float(cols)
-		var row_h := maxf(48.0, (size.y - 40.0) / float(rows))
-		var node_w := clampf(col_w - 16.0, 72.0, 150.0)
-		var node_h := clampf(row_h - 12.0, 44.0, 84.0)
+		var row_h := size.y / float(rows)
+		var node_w := maxf(4.0, col_w - 12.0)
+		var node_h := maxf(4.0, row_h - 10.0)
 		for layer_index: int in order.size():
 			var layer: int = order[layer_index]
 			var members: Array = layers[layer]
 			for row_index: int in members.size():
 				var room: int = int(members[row_index])
 				var button := _buttons[room]
-				var boss := String(nodes[room].get("type", "")) == "boss"
-				var w := node_w * (1.15 if boss else 1.0)
-				var h := node_h * (1.15 if boss else 1.0)
+				var w := minf(node_w, 160.0)
+				var h := minf(node_h, 64.0)
 				button.custom_minimum_size = Vector2(w, h)
 				button.size = Vector2(w, h)
-				var x := col_w * (float(layer_index) + 0.5) - w * 0.5
-				var y := row_h * (float(row_index) + 0.5) - h * 0.5
+				var x := clampf(col_w * (float(layer_index) + 0.5) - w * 0.5, 0.0, maxf(0.0, size.x - w))
+				var y := clampf(row_h * (float(row_index) + 0.5) - h * 0.5, 0.0, maxf(0.0, size.y - h))
 				button.position = Vector2(x, y)
 				_paint_room(button, room, nodes[room])
 		_link(order, layers)

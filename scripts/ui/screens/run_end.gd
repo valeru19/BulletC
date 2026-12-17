@@ -13,7 +13,6 @@ func open(host: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var view: Vector2 = host.call(&"view_size")
 	var user := float(host.call(&"user_scale"))
-	var title_px := UiTheme.font_px(view.y, user, "title")
 	var body_px := UiTheme.font_px(view.y, user, "body")
 	var cap_px := UiTheme.font_px(view.y, user, "caption")
 	var height := UiTheme.button_h(view.y, user)
@@ -23,22 +22,18 @@ func open(host: Node) -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.set_meta(&"nav_scroll", true)
-	scroll.custom_minimum_size = Vector2(minf(880, UiTheme.content_width(view, user)), minf(view.y * 0.72, 640))
-	center.add_child(scroll)
 	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(minf(720, UiTheme.content_width(view, user)), 0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UiTheme.panel(panel)
-	scroll.add_child(panel)
+	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override(&"separation", 8)
 	panel.add_child(box)
 	var heading := "Победа" if won else "Поражение"
 	var ink := Color("7dffb3") if won else UiTheme.DANGER
-	box.add_child(UiTheme.label(heading, title_px, ink))
+	box.add_child(UiTheme.label(heading, body_px, ink))
 	var reason := "—"
 	if flow != null:
 		reason = String(flow.get(&"reason"))
@@ -51,12 +46,12 @@ func open(host: Node) -> void:
 	grid.add_theme_constant_override(&"v_separation", 8)
 	box.add_child(grid)
 	if flow != null:
-		grid.add_child(_stat("Этаж", str(int(flow.get(&"floor_index")) + 1), cap_px))
-		grid.add_child(_stat("Комнаты", _rooms(flow), cap_px))
-		grid.add_child(_stat("Убийства", str(int(flow.get(&"kills"))), cap_px))
-		grid.add_child(_stat("Время", _clock(flow), cap_px))
-		grid.add_child(_stat("Точность", _accuracy(flow), cap_px))
-		grid.add_child(_stat("Ствол", _gun(), cap_px))
+		grid.add_child(UiTheme.label("Этаж %s" % str(int(flow.get(&"floor_index")) + 1), cap_px))
+		grid.add_child(UiTheme.label("Комнаты %s" % _rooms(flow), cap_px))
+		grid.add_child(UiTheme.label("Убийства %s" % str(int(flow.get(&"kills"))), cap_px))
+		grid.add_child(UiTheme.label("Время %s" % _clock(flow), cap_px))
+		grid.add_child(UiTheme.label("Точность %s" % _accuracy(flow), cap_px))
+		grid.add_child(UiTheme.label("Ствол %s" % _gun(), cap_px))
 	box.add_child(UiTheme.label("Реликвии", body_px, UiTheme.CYAN))
 	box.add_child(UiTheme.label(_relics(), cap_px, UiTheme.MUTED))
 	var seed_row := HBoxContainer.new()
@@ -67,25 +62,16 @@ func open(host: Node) -> void:
 	var copy := UiTheme.button("Скопировать", "", "normal", height * 0.75)
 	copy.pressed.connect(_copy)
 	seed_row.add_child(copy)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override(&"separation", 8)
+	box.add_child(buttons)
 	var again := UiTheme.button("Новый забег", "Enter", "primary", height)
 	again.set_meta(&"nav_focus", &"again")
 	again.pressed.connect(_again)
-	box.add_child(again)
+	buttons.add_child(again)
 	var menu := UiTheme.button("В меню", "", "normal", height)
 	menu.pressed.connect(_menu)
-	box.add_child(menu)
-
-
-func _stat(title: String, value: String, cap_px: int) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	UiTheme.panel(panel)
-	var box := VBoxContainer.new()
-	panel.add_child(box)
-	box.add_child(UiTheme.label(title, cap_px, UiTheme.CYAN))
-	box.add_child(UiTheme.label(value, cap_px))
-	return panel
+	buttons.add_child(menu)
 
 
 func _rooms(flow: Node) -> String:

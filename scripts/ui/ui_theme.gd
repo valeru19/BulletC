@@ -15,24 +15,35 @@ const MUTED := Color("b7c2ce")
 const DIM := Color("8e9bab")
 const LINE := Color(0.16, 0.2, 0.26, 1.0)
 
+static var text_px: int = 16
+static var frame: int = 12
+static var gap: int = 8
+
+
+static func bind(view_h: float, user: float) -> void:
+	text_px = font_px(view_h, user, "body")
+	frame = maxi(8, int(round(float(text_px) * 0.75)))
+	gap = maxi(6, int(round(float(text_px) * 0.5)))
+
 
 static func scale_of(view_h: float, user: float) -> float:
 	return maxf(0.55, view_h / 1080.0) * clampf(user, 0.8, 1.5)
 
 
 static func font_px(view_h: float, user: float, role: String) -> int:
-	var base := 20
+	var base := 16
 	if role == "title":
-		base = 48
+		base = 22
 	elif role == "section":
-		base = 28
+		base = 20
 	elif role == "caption":
-		base = 16
+		base = 14
 	return maxi(12, int(round(float(base) * scale_of(view_h, user))))
 
 
 static func button_h(view_h: float, user: float) -> float:
-	return maxf(36.0, 56.0 * scale_of(view_h, user))
+	bind(view_h, user)
+	return float(text_px + frame * 2)
 
 
 static func margin(view: Vector2) -> float:
@@ -59,18 +70,18 @@ static func glass() -> StyleBoxFlat:
 	style.bg_color = GLASS
 	style.border_color = Color(CYAN.r, CYAN.g, CYAN.b, 0.35)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(16)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(frame)
 	return style
 
 
 static func label(text: String, size: int, color: Color = TEXT) -> Label:
 	var node := Label.new()
 	node.text = text
-	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	node.clip_text = true
+	node.autowrap_mode = TextServer.AUTOWRAP_OFF
 	node.add_theme_font_size_override(&"font_size", size)
 	node.add_theme_color_override(&"font_color", color)
-	tag(node)
 	return node
 
 
@@ -83,24 +94,13 @@ static func button(text: String, key: String, kind: String, height: float) -> Bu
 	node.custom_minimum_size = Vector2(0, height)
 	node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tag(node)
-	paint_button(node, kind, key != "")
+	paint_button(node, kind, false)
 	if key != "":
-		var cap := Label.new()
-		cap.text = key
-		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cap.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-		cap.offset_left = -88.0
-		cap.offset_right = -10.0
-		cap.offset_top = -12.0
-		cap.offset_bottom = 12.0
-		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cap.add_theme_font_size_override(&"font_size", maxi(12, int(height * 0.28)))
-		cap.add_theme_color_override(&"font_color", CYAN if kind != "primary" else AMBER_INK)
-		node.add_child(cap)
+		node.tooltip_text = key
 	return node
 
 
-static func paint_button(node: Button, kind: String, padded: bool) -> void:
+static func paint_button(node: Button, kind: String, _padded: bool) -> void:
 	var fill := LINE
 	var ink := TEXT
 	var border := Color(CYAN.r, CYAN.g, CYAN.b, 0.45)
@@ -114,7 +114,7 @@ static func paint_button(node: Button, kind: String, padded: bool) -> void:
 		border = DANGER
 	elif kind == "ghost":
 		fill = Color(0.08, 0.1, 0.13, 0.4)
-	var left := 28.0 if padded else 14.0
+	var left := float(frame)
 	node.add_theme_stylebox_override(&"normal", _box(fill, border, 1, left))
 	node.add_theme_stylebox_override(&"hover", _box(fill.lightened(0.08), CYAN, 2, left))
 	node.add_theme_stylebox_override(&"pressed", _box(fill.darkened(0.12), border, 2, left))
@@ -123,7 +123,7 @@ static func paint_button(node: Button, kind: String, padded: bool) -> void:
 	for key: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 		node.add_theme_color_override(key, ink)
 	node.add_theme_color_override(&"font_disabled_color", DIM)
-	node.add_theme_font_size_override(&"font_size", maxi(12, int(node.custom_minimum_size.y * 0.36)))
+	node.add_theme_font_size_override(&"font_size", text_px)
 
 
 static func paint_switch(box: CheckButton) -> void:
@@ -137,7 +137,7 @@ static func paint_switch(box: CheckButton) -> void:
 	box.add_theme_color_override(&"font_color", ink)
 	box.add_theme_color_override(&"font_hover_color", ink)
 	box.add_theme_color_override(&"font_focus_color", ink)
-	box.custom_minimum_size = Vector2(64, 32)
+	box.custom_minimum_size = Vector2(float(text_px * 4), float(text_px + frame * 2))
 	tag(box)
 
 
@@ -171,9 +171,9 @@ static func _box(fill: Color, border: Color, thickness: int, left: float) -> Sty
 	style.set_border_width_all(thickness)
 	style.set_corner_radius_all(6)
 	style.content_margin_left = left
-	style.content_margin_right = 96.0 if left > 20.0 else 12.0
-	style.content_margin_top = 6.0
-	style.content_margin_bottom = 6.0
+	style.content_margin_right = left
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
 	return style
 
 

@@ -35,24 +35,16 @@ func open(host: Node) -> void:
 	row.add_child(main)
 	main.add_child(UiTheme.label("Новый забег", section_px))
 	main.add_child(_stepper(step, cap_px))
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.set_meta(&"nav_scroll", true)
-	var cap := maxf(120.0, view.y * 0.8 - height * 3.0)
-	main.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override(&"separation", 8)
-	scroll.add_child(body)
+	body.add_theme_constant_override(&"separation", 6)
+	main.add_child(body)
 	if step <= 0:
 		_step_rules(body, body_px, cap_px, height)
 	elif step == 1:
 		_step_mutators(body, body_px, cap_px, height)
 	else:
 		_step_start(body, body_px, cap_px, height)
-	var need := body.get_combined_minimum_size().y
-	scroll.custom_minimum_size = Vector2(0, minf(need, cap))
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override(&"separation", 8)
 	main.add_child(actions)
@@ -65,7 +57,7 @@ func open(host: Node) -> void:
 	forward.set_meta(&"nav_focus", &"next")
 	forward.pressed.connect(_forward)
 	actions.add_child(forward)
-	row.add_child(_summary(section_px, cap_px))
+	row.add_child(_summary(section_px, body_px))
 
 
 func _stepper(step: int, size: int) -> HBoxContainer:
@@ -81,13 +73,19 @@ func _stepper(step: int, size: int) -> HBoxContainer:
 func _step_rules(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
 	body.add_child(UiTheme.label("Режим", body_px, UiTheme.CYAN))
 	var mode := StringName(_host.get(&"mode"))
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override(&"separation", 6)
+	body.add_child(mode_row)
+	var blurb := ""
 	for row: Dictionary in Modes.MODES:
 		var id := StringName(row["id"])
+		if id == mode:
+			blurb = String(row["blurb"])
 		var kind := "primary" if id == mode else "normal"
 		var button := UiTheme.button(String(row["name"]), "", kind, height)
 		button.pressed.connect(_mode.bind(id))
-		body.add_child(button)
-		body.add_child(UiTheme.label(String(row["blurb"]), cap_px, UiTheme.MUTED))
+		mode_row.add_child(button)
+	body.add_child(UiTheme.label(blurb, cap_px, UiTheme.MUTED))
 	body.add_child(UiTheme.label("Сложность", body_px, UiTheme.CYAN))
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override(&"separation", 8)
@@ -118,7 +116,7 @@ func _step_rules(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 	seed_row.add_child(daily)
 
 
-func _step_mutators(body: VBoxContainer, body_px: int, cap_px: int, _height: float) -> void:
+func _step_mutators(body: VBoxContainer, body_px: int, _cap_px: int, height: float) -> void:
 	body.add_child(UiTheme.label("Бонус к счёту: %d" % _bonus(), body_px, UiTheme.AMBER))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -135,10 +133,11 @@ func _step_mutators(body: VBoxContainer, body_px: int, cap_px: int, _height: flo
 		card.button_pressed = on
 		card.focus_mode = Control.FOCUS_ALL
 		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.custom_minimum_size = Vector2(0, 72)
+		card.clip_text = true
+		card.custom_minimum_size = Vector2(0, height)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.text = "%s\n%s\n+%d к счёту" % [String(row["name"]), String(row["line"]), int(row["bonus"])]
+		card.text = "%s   +%d" % [String(row["name"]), int(row["bonus"])]
+		card.tooltip_text = String(row["line"])
 		UiTheme.tag(card)
 		UiTheme.paint_button(card, "primary" if on else "normal", false)
 		card.toggled.connect(_mutator.bind(id))
@@ -168,17 +167,13 @@ func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 			kind = "primary"
 		elif open:
 			kind = "normal"
-		var button := UiTheme.button(_kit_line(kit, open), "", kind, height + 8.0)
+		var button := UiTheme.button(_kit_line(kit, open), "", kind, height)
 		button.disabled = not open
 		if open:
 			button.pressed.connect(_kit.bind(index))
-		var mark := UiTheme.Mark.new()
-		mark.gun = StringName(kit.get("weapon", &"revolver"))
-		mark.position = Vector2(8, 8)
-		button.add_child(mark)
 		body.add_child(button)
 	if not _codex_ready():
-		var locked := UiTheme.button("Из кодекса\n???\nСначала откройте другой ствол", "", "ghost", height + 8.0)
+		var locked := UiTheme.button("Из кодекса — ???", "", "ghost", height)
 		locked.disabled = true
 		body.add_child(locked)
 
@@ -231,10 +226,10 @@ func _kit_open(kit: Dictionary) -> bool:
 
 func _kit_line(kit: Dictionary, open: bool) -> String:
 	if not open:
-		return "%s\n???\n%s" % [String(kit.get("name", "Набор")), "Предмет ещё закрыт"]
+		return "%s — закрыт" % String(kit.get("name", "Набор"))
 	var gun := Relics.gun_name(StringName(kit.get("weapon", &"revolver")))
 	var relic := String(Relics.item(StringName(kit.get("relic", &""))).get("name", "предмет"))
-	return "%s\n%s и %s" % [String(kit.get("name", "Набор")), gun, relic]
+	return "%s — %s, %s" % [String(kit.get("name", "Набор")), gun, relic]
 
 
 func _codex_ready() -> bool:

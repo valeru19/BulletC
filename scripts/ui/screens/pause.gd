@@ -1,7 +1,6 @@
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const Nav := preload("res://scripts/ui/nav.gd")
 
 var _host: Node
 
@@ -13,27 +12,28 @@ func open(host: Node) -> void:
 	var view: Vector2 = host.call(&"view_size")
 	var user := float(host.call(&"user_scale"))
 	var section_px := UiTheme.font_px(view.y, user, "section")
-	var cap_px := UiTheme.font_px(view.y, user, "caption")
+	var body_px := UiTheme.font_px(view.y, user, "body")
 	var height := UiTheme.button_h(view.y, user)
+	var wide := minf(340.0, maxf(220.0, view.x * 0.28))
 	var page := StringName(host.get(&"page"))
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	if page == &"confirm":
-		center.add_child(_confirm(section_px, cap_px, height))
+		center.add_child(_confirm(section_px, body_px, height, wide))
 		return
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 12)
+	row.add_theme_constant_override(&"separation", UiTheme.gap)
 	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center.add_child(row)
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(minf(420, view.x * 0.4), 0)
+	card.custom_minimum_size = Vector2(wide, 0)
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	UiTheme.panel(card)
 	row.add_child(card)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 8)
+	box.add_theme_constant_override(&"separation", UiTheme.gap)
 	card.add_child(box)
 	box.add_child(UiTheme.label("Пауза", section_px))
 	var resume := UiTheme.button("Продолжить", "Esc", "primary", height)
@@ -49,18 +49,18 @@ func open(host: Node) -> void:
 	var give := UiTheme.button("Сдаться и выйти", "", "danger", height)
 	give.pressed.connect(_ask)
 	box.add_child(give)
-	row.add_child(_summary(section_px, cap_px))
+	row.add_child(_summary(section_px, body_px, wide))
 
 
-func _confirm(section_px: int, cap_px: int, height: float) -> PanelContainer:
+func _confirm(section_px: int, body_px: int, height: float, wide: float) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(360, 0)
+	card.custom_minimum_size = Vector2(wide, 0)
 	UiTheme.panel(card)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 8)
+	box.add_theme_constant_override(&"separation", UiTheme.gap)
 	card.add_child(box)
 	box.add_child(UiTheme.label("Сдаться?", section_px, UiTheme.DANGER))
-	box.add_child(UiTheme.label("Забег сотрётся. Сохранение продолжения тоже.", cap_px, UiTheme.MUTED))
+	box.add_child(UiTheme.label("Забег сотрётся. Сохранение продолжения тоже.", body_px, UiTheme.MUTED))
 	var yes := UiTheme.button("Да", "", "danger", height)
 	yes.pressed.connect(_surrender)
 	box.add_child(yes)
@@ -71,25 +71,22 @@ func _confirm(section_px: int, cap_px: int, height: float) -> PanelContainer:
 	return card
 
 
-func _summary(section_px: int, cap_px: int) -> PanelContainer:
+func _summary(section_px: int, body_px: int, wide: float) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(220, 0)
+	card.custom_minimum_size = Vector2(wide, 0)
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	UiTheme.panel(card)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 4)
+	box.add_theme_constant_override(&"separation", UiTheme.gap)
 	card.add_child(box)
 	box.add_child(UiTheme.label("Забег", section_px))
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
-		box.add_child(UiTheme.label("Нет данных", cap_px, UiTheme.MUTED))
+		box.add_child(UiTheme.label("Нет данных", body_px, UiTheme.MUTED))
 		return card
-	var floor_n := int(flow.get(&"floor_index")) + 1
-	box.add_child(UiTheme.label(str(flow.call(&"floor_title")), cap_px))
-	box.add_child(UiTheme.label("Этаж %d" % floor_n, cap_px))
-	box.add_child(UiTheme.label("Убийства %d" % int(flow.get(&"kills")), cap_px))
-	box.add_child(UiTheme.label("Время %s" % _clock(flow), cap_px))
-	box.add_child(UiTheme.label(Nav.hints(&"pause"), cap_px, UiTheme.DIM))
+	box.add_child(UiTheme.label(str(flow.call(&"floor_title")), body_px))
+	box.add_child(UiTheme.label("Убийства %d" % int(flow.get(&"kills")), body_px))
+	box.add_child(UiTheme.label("Время %s" % _clock(flow), body_px))
 	return card
 
 

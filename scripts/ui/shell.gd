@@ -20,6 +20,7 @@ var page: StringName = &"menu"
 var step: int = 0
 var settings_tab: int = 0
 var codex_tab: int = 0
+var codex_page: int = 0
 var settings: Dictionary = {}
 var mode: StringName = &"run"
 var start_gun: StringName = &"revolver"
@@ -71,6 +72,7 @@ func _ready() -> void:
 	_crumb.remove_meta(&"nav_item")
 	_crumb_box.add_child(_crumb)
 	_stage = Control.new()
+	_stage.clip_contents = true
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_stage)
 	_hint_box = Control.new()
@@ -366,6 +368,7 @@ func _apply_refresh() -> void:
 func _rebuild() -> void:
 	if _stage == null:
 		return
+	UiTheme.bind(_view.y, user_scale())
 	_show()
 	_place()
 	_crumb.text = Nav.crumbs(page, step)
@@ -373,22 +376,12 @@ func _rebuild() -> void:
 	for child in _stage.get_children():
 		_stage.remove_child(child)
 		child.free()
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.set_meta(&"nav_scroll", true)
-	_stage.add_child(scroll)
 	var script := _script_for(page)
 	var screen := Control.new()
 	screen.set_script(script)
-	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(screen)
+	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_stage.add_child(screen)
 	screen.call(&"open", self)
-	var need_h := 40.0
-	for child in screen.get_children():
-		if child is Control:
-			need_h = maxf(need_h, (child as Control).get_combined_minimum_size().y)
-	screen.custom_minimum_size = Vector2(_stage.size.x, need_h)
 	UiTheme.chain(_stage)
 	_play_fade()
 	call_deferred(&"_focus")
@@ -449,7 +442,7 @@ func _place() -> void:
 	_root.position = Vector2.ZERO
 	_root.size = _view
 	var pad := UiTheme.margin(_view)
-	var cap := float(UiTheme.font_px(_view.y, user_scale(), "caption")) * 2.0 + 8.0
+	var cap := float(UiTheme.font_px(_view.y, user_scale(), "caption")) + 6.0
 	_backdrop.position = Vector2.ZERO
 	_backdrop.size = _view
 	_dim.position = Vector2.ZERO
@@ -561,18 +554,5 @@ func _copy_rules(flow: Node) -> void:
 class Backdrop extends Control:
 	const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
-	func _process(_delta: float) -> void:
-		queue_redraw()
-
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
-		var shift := float(Time.get_ticks_msec() % 4000) / 4000.0 * 48.0
-		var step := 48.0
-		var x := -step + shift
-		while x < size.x:
-			draw_line(Vector2(x, 0), Vector2(x - 20.0, size.y), Color(UiTheme.CYAN.r, UiTheme.CYAN.g, UiTheme.CYAN.b, 0.08), 1.0)
-			x += step
-		var y := -step + shift * 0.35
-		while y < size.y:
-			draw_line(Vector2(0, y), Vector2(size.x, y), Color(UiTheme.CYAN.r, UiTheme.CYAN.g, UiTheme.CYAN.b, 0.05), 1.0)
-			y += step

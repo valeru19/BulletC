@@ -13,7 +13,7 @@ func open(host: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var view: Vector2 = host.call(&"view_size")
 	var user := float(host.call(&"user_scale"))
-	var title_px := UiTheme.font_px(view.y, user, "title")
+	var section_px := UiTheme.font_px(view.y, user, "section")
 	var body_px := UiTheme.font_px(view.y, user, "body")
 	var cap_px := UiTheme.font_px(view.y, user, "caption")
 	var height := UiTheme.button_h(view.y, user)
@@ -32,7 +32,7 @@ func open(host: Node) -> void:
 	left.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	left.add_theme_constant_override(&"separation", 8)
 	row.add_child(left)
-	var heading := UiTheme.label("ПЕРЕЗАРЯДКА", title_px)
+	var heading := UiTheme.label("ПЕРЕЗАРЯДКА", section_px)
 	left.add_child(heading)
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var saved := flow != null and bool(flow.call(&"has_run_file"))
@@ -52,8 +52,6 @@ func open(host: Node) -> void:
 	var quit := UiTheme.button("Выход", "", "danger", height)
 	quit.pressed.connect(_go.bind(&"quit"))
 	left.add_child(quit)
-	var version := UiTheme.label("Godot 4.8", cap_px, UiTheme.DIM)
-	left.add_child(version)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -91,7 +89,7 @@ func _card(title: String, body: String, body_px: int, cap_px: int) -> PanelConta
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	UiTheme.panel(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 4)
+	box.add_theme_constant_override(&"separation", UiTheme.gap)
 	panel.add_child(box)
 	box.add_child(UiTheme.label(title, body_px, UiTheme.CYAN))
 	box.add_child(UiTheme.label(body, cap_px, UiTheme.MUTED))
