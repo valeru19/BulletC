@@ -26,6 +26,18 @@ var _step_wait: float = 0.0
 var _melee_left: float = 0.0
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed(&"wheel_ammo") or event.is_echo():
+		return
+	var step := 1
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP:
+		step = -1
+	var weapon := get_node_or_null("Weapon")
+	if weapon != null and weapon.has_method(&"cycle_wheel"):
+		weapon.call(&"cycle_wheel", step)
+		get_viewport().set_input_as_handled()
+
+
 func _ready() -> void:
 	add_to_group(&"player")
 	hp = Config.PLAYER_MAX_HP
@@ -87,8 +99,6 @@ func _physics_process(delta: float) -> void:
 			weapon.call("toggle_weapon")
 		elif InputMap.has_action(&"fire_mode") and Input.is_action_just_pressed(&"fire_mode"):
 			weapon.call(&"toggle_fire_mode")
-		elif InputMap.has_action(&"wheel_ammo") and Input.is_action_just_pressed(&"wheel_ammo"):
-			weapon.call(&"cycle_wheel")
 	if focus_free and InputMap.has_action(&"melee") and Input.is_action_just_pressed(&"melee"):
 		_punch()
 	if focus_free and InputMap.has_action(&"throw") and Input.is_action_just_pressed(&"throw"):

@@ -1,4 +1,4 @@
-## Headless ammo wheel: tap stays FMJ, hold spends the selected special, fire ignites.
+## Headless ammo wheel: the pick is what R loads, an empty special falls back to FMJ.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
@@ -24,6 +24,7 @@ func _process(_delta: float) -> bool:
 	weapon.set_physics_process(false)
 	var bad := 0
 	bad += _tap_fmj(weapon)
+	bad += _cycle(weapon)
 	bad += _hold_ap(weapon)
 	bad += _hold_fire(weapon)
 	bad += _empty_special(weapon)
@@ -47,15 +48,39 @@ func _process(_delta: float) -> bool:
 func _tap_fmj(weapon: Node) -> int:
 	_load(weapon, &"rifle", "", 40)
 	weapon.call(&"add_special", &"rifle", &"ap", 12)
-	weapon.set(&"wheel", &"ap")
+	weapon.set(&"wheel", &"fmj")
 	if _run_fast(weapon) != 0:
 		return 1
 	if String(weapon.get("_frozen_letter")) != "r":
-		return _bad("короткое R взяло не обычный патрон")
+		return _bad("обычный выбор взял не обычный патрон")
 	if int(weapon.call(&"special_stock", &"rifle", &"ap")) != 12:
-		return _bad("короткое R списало бронебойные")
-	if int(weapon.get("reserve")) >= 40:
-		return _bad("короткое R не списало обычный запас")
+		return _bad("обычный выбор списал бронебойные")
+	_idle(weapon)
+	_load(weapon, &"rifle", "", 40)
+	weapon.call(&"add_special", &"rifle", &"ap", 12)
+	weapon.call(&"select_wheel", &"ap")
+	if _run_fast(weapon) != 0:
+		return 1
+	if String(weapon.get("_frozen_letter")) != "a":
+		return _bad("короткое R не зарядило выбранные бронебойные")
+	if int(weapon.get("reserve")) != 40:
+		return _bad("выбор бронебойных списал обычный запас")
+	if int(weapon.call(&"special_stock", &"rifle", &"ap")) >= 12:
+		return _bad("выбор бронебойных не списал их запас")
+	return 0
+
+
+func _cycle(weapon: Node) -> int:
+	weapon.set(&"wheel", &"fmj")
+	weapon.call(&"cycle_wheel", 1)
+	if StringName(weapon.get(&"wheel")) != &"ap":
+		return _bad("колесо вниз не перешло к бронебойным")
+	weapon.call(&"cycle_wheel", 1)
+	if StringName(weapon.get(&"wheel")) != &"fire":
+		return _bad("колесо вниз не перешло к зажигательным")
+	weapon.call(&"cycle_wheel", -1)
+	if StringName(weapon.get(&"wheel")) != &"ap":
+		return _bad("колесо вверх не вернуло бронебойные")
 	return 0
 
 

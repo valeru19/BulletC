@@ -7,10 +7,16 @@ extends Object
 const PLAYER_MAX_HP: int = 100
 const PLAYER_SPEED: float = 6.0
 const RELOAD_HOLD_THRESHOLD: float = 0.22
-const RELOAD_FAST_FRACTION: float = 0.5
+const RELOAD_FAST_FRACTION: float = 1.0 / 3.0
 const RELOAD_FAST_MOVE_MULT: float = 0.8
 const RELOAD_LONG_MOVE_MULT: float = 0.55
 const RELOAD_FAST_DANGER: float = 0.3
+
+
+static func fast_rounds(cap: int) -> int:
+	return maxi(1, (cap + 2) / 3)
+
+
 const RELOAD_LONG_DANGER: float = 1.0
 const REJECT_FLASH_TIME: float = 0.15
 ## Этап 33: id "rifle" — штурмовая винтовка. Одиночный режим — поле single у профиля.

@@ -239,14 +239,19 @@ func _bind_mouse(action: StringName, button: MouseButton) -> void:
 
 
 func _bind_wheel() -> void:
-	if InputMap.has_action(&"wheel_ammo"):
-		return
-	InputMap.add_action(&"wheel_ammo")
-	for button: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		var event := InputEventMouseButton.new()
-		event.button_index = button
-		event.pressed = true
-		InputMap.action_add_event(&"wheel_ammo", event)
+	if not InputMap.has_action(&"wheel_ammo"):
+		InputMap.add_action(&"wheel_ammo")
+		for button: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var event := InputEventMouseButton.new()
+			event.button_index = button
+			event.pressed = true
+			InputMap.action_add_event(&"wheel_ammo", event)
+	for event: InputEvent in InputMap.action_get_events(&"wheel_ammo"):
+		if event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_X:
+			return
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_X
+	InputMap.action_add_event(&"wheel_ammo", key)
 
 
 func _build_arena() -> void:
@@ -484,6 +489,10 @@ func drop_special_box(place: Vector3) -> void:
 		return
 	var id := StringName(weapon.call(&"active_gun"))
 	var pool := StringName(weapon.call(&"wheel_name"))
+	if pool != &"ap" and pool != &"fire":
+		var ap := int(weapon.call(&"special_stock", id, &"ap"))
+		var fire := int(weapon.call(&"special_stock", id, &"fire"))
+		pool = &"fire" if ap > fire else &"ap"
 	if id == &"launcher" and pool == &"ap":
 		pool = &"fire"
 	var key := "ap_box" if pool == &"ap" else "fire_box"

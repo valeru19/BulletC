@@ -139,14 +139,14 @@ static func hint_groups() -> Array:
 		{"title": "Движение и бой", "rows": [
 			{"keys": _move_keys(), "text": "Ход"},
 			{"keys": key_name(&"fire"), "text": "Огонь"},
-			{"keys": key_name(&"reload"), "text": "Перезарядка"},
+			{"keys": key_name(&"reload"), "text": "Треть, удержание — весь"},
 			{"keys": key_name(&"melee"), "text": "Удар стволом"},
 			{"keys": key_name(&"fire_mode"), "text": "Режим огня"},
 		]},
 		{"title": "Оружие", "rows": [
 			{"keys": _slot_keys(), "text": "Слоты"},
 			{"keys": key_name(&"switch_weapon"), "text": "Сменить"},
-			{"keys": key_name(&"wheel_ammo"), "text": "Тип патрона"},
+			{"keys": "X · клик · колесо", "text": "Вид патрона"},
 		]},
 		{"title": "Снаряжение", "rows": [
 			{"keys": key_name(&"dodge"), "text": "Кувырок"},

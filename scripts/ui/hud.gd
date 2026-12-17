@@ -62,7 +62,9 @@ var _mag_label: Label
 var _type_label: Label
 var _special_label: Label
 var _mode_label: Label
+var _ammo_title: Label
 var _wheel_label: Label
+var _ammo_picks: Array[Button] = []
 var _slot_row: HBoxContainer
 var _gun_mark: GunMark
 var _banners: Array[Dictionary] = []
@@ -382,7 +384,7 @@ static func measure(view: Vector2, user_scale: float, hint_state: int, weapon_ri
 	var banner_w := minf(view.x * 0.60, view.x - margin - banner_left)
 	banner_w = maxf(80.0, banner_w)
 	var banner := Rect2(banner_left, margin, banner_w, float(font) * 2.8 + 16.0)
-	var weapon_h := float(ammo) * 1.8 + float(font) * 9.5 + 56.0
+	var weapon_h := float(ammo) * 1.8 + float(font) * 14.2 + 72.0
 	var vitals_h := float(font) * 5.4 + 78.0
 	var hint_font := maxi(12, font - 4)
 	var hints_h := (float(hint_font) + 4.0) * 8.0 + 30.0
@@ -497,6 +499,20 @@ func _build_weapon(panel: Panel) -> void:
 	_cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cells.add_theme_constant_override(&"separation", 3)
 	box.add_child(_cells)
+	_ammo_title = _make_label(Config.UI_TEXT_PX)
+	_ammo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_ammo_title.text = "Вид патрона: клик, X, колесо"
+	box.add_child(_ammo_title)
+	for pool: String in ["fmj", "ap", "fire"]:
+		var pick := Button.new()
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.flat = false
+		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		pick.mouse_filter = Control.MOUSE_FILTER_STOP
+		pick.set_meta(&"hud_press", true)
+		pick.pressed.connect(_pick_ammo.bind(StringName(pool)))
+		box.add_child(pick)
+		_ammo_picks.append(pick)
 	var types := HBoxContainer.new()
 	types.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(types)
@@ -1085,7 +1101,10 @@ func _refresh_text() -> void:
 		if int(_flow.get(&"state")) == int(_flow.State.ROOM) and room != _seen_room:
 			_seen_room = room
 			show_event(Biomes.mood(int(_flow.call(&"current_biome"))))
-	var sign := "%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d" % [String(gun), mag, stock, ap, fire, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state()]
+	var chosen := ""
+	if weapon != null:
+		chosen = String(weapon.get(&"wheel"))
+	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d" % [String(gun), chosen, mag, stock, ap, fire, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state()]
 	if sign == _signature:
 		_show_boss_bar()
 		return
@@ -1117,18 +1136,16 @@ func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int,
 	_ammo.text = "%d / %d" % [mag, stock]
 	var rejected: bool = weapon.call(&"reject_active") == true
 	_ammo.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if rejected or mag == 0 else Config.HUD_TEXT_COLOR)
-	var ink := _type_ink(gun, StringName(weapon.get(&"wheel")), ap, fire)
-	_type_label.text = _type_name(gun, StringName(weapon.get(&"wheel")), ap, fire)
-	_type_label.add_theme_color_override(&"font_color", ink)
-	_special_label.text = "ББ %d   Огонь %d" % [ap, fire]
+	var picked := StringName(weapon.get(&"wheel"))
+	var ink := _type_ink(gun, picked, ap, fire)
+	_type_label.visible = false
+	_special_label.visible = false
 	_weapon_panel.add_theme_stylebox_override(&"panel", _flat(ink, 1.0))
 	var cap := maxi(1, int(weapon.call(&"mag_cap")))
 	_paint_mag(mag, cap, ink)
-	var show_wheel := _rooms() <= 2 or float(weapon.get(&"wheel_hint")) > 0.0
-	_wheel_label.visible = show_wheel
-	if show_wheel:
-		var wheel_key := Text.key_name(&"wheel_ammo")
-		_wheel_label.text = "%s — тип патрона" % (wheel_key if wheel_key != "" else "Колесо")
+	_paint_picks(gun, picked, stock, ap, fire)
+	_wheel_label.visible = true
+	_wheel_label.text = _ammo_hint(gun, picked, ap, fire)
 	var rifle := gun == &"rifle"
 	_mode_label.visible = rifle
 	if rifle:
@@ -1257,7 +1274,7 @@ func _capsule(text: String) -> PanelContainer:
 
 
 func _apply_fonts() -> void:
-	var labels: Array[Label] = [_weapon_name, _type_label, _special_label, _wheel_label, _mode_label, _status_label, _hp_label, _grenade_label, _scrap_label, _hint_chip, _boss_label]
+	var labels: Array[Label] = [_weapon_name, _ammo_title, _type_label, _special_label, _wheel_label, _mode_label, _status_label, _hp_label, _grenade_label, _scrap_label, _hint_chip, _boss_label]
 	for label: Label in labels:
 		if label != null:
 			label.add_theme_font_size_override(&"font_size", _font_px)
@@ -1278,6 +1295,62 @@ func _class_of(id: StringName) -> String:
 	if id == &"shotgun":
 		return "shotgun"
 	return String(id)
+
+
+func _pick_ammo(pool: StringName) -> void:
+	if _weapon != null and is_instance_valid(_weapon) and _weapon.has_method(&"select_wheel"):
+		_weapon.call(&"select_wheel", pool)
+	_signature = ""
+
+
+func _paint_picks(id: StringName, picked: StringName, stock: int, ap: int, fire: int) -> void:
+	var names: PackedStringArray = ["Обычные", "Бронебойные", "Поджог"]
+	var pools: Array[StringName] = [&"fmj", &"ap", &"fire"]
+	var counts: Array[int] = [stock, ap, fire]
+	for index: int in _ammo_picks.size():
+		var button := _ammo_picks[index]
+		var pool := pools[index]
+		var blocked := id == &"launcher" and pool == &"ap"
+		var selected := pool == picked
+		var mark := "▶ " if selected else "○ "
+		if blocked:
+			button.text = "%s%s  нет" % [mark, names[index]]
+		else:
+			button.text = "%s%s  %d" % [mark, names[index], counts[index]]
+		button.add_theme_font_size_override(&"font_size", maxi(12, _font_px - 2))
+		var ink := Color(0.62, 0.64, 0.68)
+		if selected:
+			ink = _type_ink(id, pool, 1, 1)
+		button.add_theme_color_override(&"font_color", ink)
+		button.add_theme_color_override(&"font_hover_color", ink)
+		button.add_theme_color_override(&"font_pressed_color", ink)
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color(ink.r, ink.g, ink.b, 0.28) if selected else Color(0.08, 0.09, 0.12, 0.9)
+		plate.border_color = ink
+		plate.set_border_width_all(2 if selected else 1)
+		plate.set_corner_radius_all(4)
+		plate.content_margin_left = 6.0
+		plate.content_margin_right = 6.0
+		plate.content_margin_top = 1.0
+		plate.content_margin_bottom = 1.0
+		button.add_theme_stylebox_override(&"normal", plate)
+		button.add_theme_stylebox_override(&"hover", plate)
+		button.add_theme_stylebox_override(&"pressed", plate)
+		button.add_theme_stylebox_override(&"focus", plate)
+
+
+func _ammo_hint(id: StringName, picked: StringName, ap: int, fire: int) -> String:
+	if id != &"launcher" and picked == &"ap" and ap <= 0:
+		return "Бронебойных нет — R возьмёт обычные"
+	if picked == &"fire" and fire <= 0:
+		return "Зажигательных нет — R возьмёт обычные"
+	if id == &"launcher" and picked == &"ap":
+		return "У гранатомёта нет бронебойных"
+	if picked == &"ap":
+		return "Бронебойные бьют сквозь щит. Клик, X, колесо."
+	if picked == &"fire":
+		return "Поджог жжёт. Клик, X или колесо — другой вид."
+	return "Обычные. Клик по строке, X или колесо — другой вид."
 
 
 func _type_name(id: StringName, wheel: StringName, ap: int, fire: int) -> String:

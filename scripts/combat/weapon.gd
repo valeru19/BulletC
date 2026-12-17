@@ -1,7 +1,7 @@
-## One state machine for every slotted gun, including the launcher (stage 26). R tap loads
-## FMJ. Hold loads the wheel's special (AP or incendiary) when that stock is above zero,
-## otherwise a full FMJ magazine. The magazine is a string: left is the bottom, right is
-## the next shot. Letters: r FMJ, a AP, f incendiary. The launcher has no AP.
+## One state machine for every slotted gun, including the launcher (stage 26). The wheel
+## picks FMJ, AP, or incendiary. R loads that pick; an empty special falls back to FMJ.
+## Tap is the short reload, hold is the long one. The magazine is a string: left is the
+## bottom, right is the next shot. Letters: r FMJ, a AP, f incendiary. The launcher has no AP.
 ## Three slots, any gun in any free one. A full belt asks which gun to replace.
 ## active_slot in [0,1,2]. A new run starts on the revolver.
 extends Node
@@ -57,7 +57,7 @@ var reload_danger: float = 0.0
 var _move_mult: float = 1.0
 var _frozen_letter: String = "r"
 var _frozen_pool: StringName = &"fmj"
-var wheel: StringName = &"ap"
+var wheel: StringName = &"fmj"
 var wheel_hint: float = 0.0
 var fire_single: bool = false
 var _spool: float = 0.0
@@ -1458,9 +1458,6 @@ func hud_name() -> String:
 func hud_ammo() -> String:
 	var id := active_gun()
 	return "%d / %d" % [_rounds(id).length(), _stock(id)]
-
-	var mark := "ББ" if wheel == &"ap" else "Огонь"
-	return "%d / %d    %s    ББ %d    Огонь %d" % [_rounds(id).length(), _stock(id), mark, _side(id, &"ap"), _side(id, &"fire")]
 func hud_other() -> String:
 	var labels := ["1", "2", "3"]
 	var parts: PackedStringArray = PackedStringArray()
@@ -1477,15 +1474,28 @@ func hud_other() -> String:
 func hud_hint() -> String:
 	if wants_reload_hint():
 		return "Нажми R"
-	var line := "V — рукопашный удар впереди    G — граната    1/2/3 — слоты    F — сменить    Колесо — ББ/огонь    Пробел — кувырок"
+	var line := "V — рукопашный удар впереди    G — граната    1/2/3 — слоты    F — сменить    X, клик или колесо — вид патрона, R — зарядить    Пробел — кувырок"
 	if active_gun() == &"rifle":
 		var mode := "одиночный" if fire_single else "очередь"
 		line += "    B — %s" % mode
 	return line
 ## Страховка на миграции: ничего из удалённых механик (веер, старая снайперка) не осталось
 ## в слоте, и активный слот указывает на реально занятый слот.
-func cycle_wheel() -> void:
-	wheel = &"fire" if wheel == &"ap" else &"ap"
+func cycle_wheel(step: int = 1) -> void:
+	var order: Array[StringName] = [&"fmj", &"ap", &"fire"]
+	var index := order.find(wheel)
+	if index < 0:
+		index = 0
+	var shift := 1 if step >= 0 else -1
+	wheel = order[posmod(index + shift, order.size())]
+	wheel_hint = 2.0
+
+
+func select_wheel(pool: StringName) -> void:
+	if pool != &"fmj" and pool != &"ap" and pool != &"fire":
+		return
+	wheel = pool
+	wheel_hint = 2.0
 
 
 func wheel_name() -> StringName:
@@ -1653,13 +1663,11 @@ func _take_count(id: StringName, long_mode: bool) -> int:
 	if long_mode or _cap(id) <= 1:
 		return mini(room, stock)
 	var listed := int(Relics.slot(id).get("fast_count", 0))
-	var ceiling := listed if listed > 0 else int(ceil(float(_cap(id)) * Config.RELOAD_FAST_FRACTION))
+	var ceiling := listed if listed > 0 else Config.fast_rounds(_cap(id))
 	return mini(ceiling, mini(room, stock))
 
 
-func _feed_pool(id: StringName, long_mode: bool) -> StringName:
-	if not long_mode:
-		return &"fmj"
+func _feed_pool(id: StringName, _long_mode: bool) -> StringName:
 	if wheel == &"fire" and _side(id, &"fire") > 0:
 		return &"fire"
 	if wheel == &"ap" and id != &"launcher" and _side(id, &"ap") > 0:

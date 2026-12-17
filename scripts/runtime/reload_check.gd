@@ -101,9 +101,9 @@ func _hold(weapon: Node) -> int:
 	return 0
 
 
-## Быстрая берёт половину ёмкости, но не больше запаса. Магазин штурмовой — Config.MAG_SIZE.
+## Быстрая берёт треть ёмкости, но не больше запаса. Магазин штурмовой — Config.MAG_SIZE.
 func _fast_fill(weapon: Node) -> int:
-	var half := int(ceil(float(Config.MAG_SIZE) * Config.RELOAD_FAST_FRACTION))
+	var half := Config.fast_rounds(Config.MAG_SIZE)
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 12)
 	if _run_fast(weapon) != 0:
@@ -131,7 +131,7 @@ func _fast_fill(weapon: Node) -> int:
 	weapon.set("mag_size", Config.MAG_SIZE + Config.MAG_BONUS)
 	_load(weapon, &"rifle", "", 40)
 	_run_fast(weapon)
-	var bigger := int(ceil(float(Config.MAG_SIZE + Config.MAG_BONUS) * Config.RELOAD_FAST_FRACTION))
+	var bigger := Config.fast_rounds(Config.MAG_SIZE + Config.MAG_BONUS)
 	if int(weapon.get("_pending")) != bigger:
 		return _bad("ёмкость с бонусом взяла не %d патронов" % bigger)
 	weapon.set("mag_level", 0)
@@ -370,15 +370,16 @@ func _shotgun(weapon: Node) -> int:
 	if _run_fast(weapon) != 0:
 		return 1
 	_step(weapon, Config.SHOTGUN_SHELL_TIME * Config.SHOTGUN_FAST_SHELL_SCALE + 0.05)
-	if int(weapon.get("_pending")) != 2 or String(weapon.call(&"chamber")) != "ar":
-		return _bad("быстрая трубка не оставила вторую гильзу")
+	var left := Config.fast_rounds(Config.SHOTGUN_TUBE) - 1
+	if int(weapon.get("_pending")) != left or String(weapon.call(&"chamber")) != "ar":
+		return _bad("быстрая трубка не оставила остаток гильзы")
 	var stock := int(weapon.get("shotgun_reserve"))
 	if not _has_slot(weapon, &"revolver"):
 		weapon.call(&"equip_slot", &"revolver")
 	weapon.call(&"select_slot", 1)
 	if String(weapon.call(&"chamber")) != "ar":
 		return _bad("после смены гильза пропала")
-	if int(weapon.get("shotgun_reserve")) != stock + 2:
+	if int(weapon.get("shotgun_reserve")) != stock + left:
 		return _bad("остаток гильзы не вернулся в запас")
 	return 0
 
@@ -447,7 +448,7 @@ func _relics(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 20)
 	_run_fast(weapon)
-	if int(weapon.get("_pending")) != int(ceil(float(Config.MAG_SIZE + 2) * 0.5)):
+	if int(weapon.get("_pending")) != Config.fast_rounds(Config.MAG_SIZE + 2):
 		board.free()
 		return _bad("бонус магазина не поднял быструю долю")
 	if float(weapon.get("_frozen_step")) > Config.RIFLE_FAST_TIME * 0.81:
@@ -457,7 +458,7 @@ func _relics(weapon: Node) -> int:
 	_load(weapon, &"shotgun", "", 8)
 	var before := int(weapon.call(&"chamber").length()) if false else 0
 	_run_fast(weapon)
-	if int(weapon.get("_pending")) != 3:
+	if int(weapon.get("_pending")) != Config.fast_rounds(Config.SHOTGUN_TUBE):
 		board.free()
 		return _bad("бонус магазина растянул трубку")
 	board.free()
