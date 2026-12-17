@@ -1,4 +1,5 @@
 ## Режимы, сложность и мутаторы. Постоянных бонусов к урону героя нет.
+## Док: docs/IMPLEMENTED.md › Навигация; docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
 extends RefCounted
 
 const MODES: Array = [

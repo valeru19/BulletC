@@ -1,5 +1,6 @@
 ## Состояние забега: реликвии, синергии, гаджет и стартовый набор.
 ## Узел сцены, не автозагрузка. Цифры предметов лежат в data/relics.gd.
+## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки; docs/IMPLEMENTED.md › Прокачка
 extends Node
 
 const Config = preload("res://scripts/data/config.gd")

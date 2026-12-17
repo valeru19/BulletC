@@ -1,3 +1,5 @@
+## Оболочка меню. Рисует экран и помнит Esc. Бой и flow не меняет.
+## Док: docs/IMPLEMENTED.md › Навигация
 extends CanvasLayer
 
 ## Тонкий маршрутизатор меню. Экраны лежат в scripts/ui/screens.

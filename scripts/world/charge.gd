@@ -1,4 +1,5 @@
 ## Заряд саботажника. Мигает весь запал, потом рвёт ближайшее укрытие.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

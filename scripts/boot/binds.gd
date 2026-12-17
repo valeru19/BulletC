@@ -1,0 +1,57 @@
+## Клавиши забега. Повторный запуск не добавляет действие, которое уже есть.
+## Док: docs/IMPLEMENTED.md › Навигация
+extends RefCounted
+
+static func register() -> void:
+	_bind_key(&"move_forward", KEY_W)
+	_bind_key(&"move_back", KEY_S)
+	_bind_key(&"move_left", KEY_A)
+	_bind_key(&"move_right", KEY_D)
+	_bind_key(&"reload", KEY_R)
+	_bind_key(&"switch_weapon", KEY_F)
+	_bind_key(&"fire_mode", KEY_B)
+	_bind_key(&"select_light", KEY_1)
+	_bind_key(&"select_main", KEY_2)
+	_bind_key(&"select_heavy", KEY_3)
+	_bind_key(&"pause", KEY_ESCAPE)
+	_bind_key(&"interact", KEY_E)
+	_bind_key(&"map", KEY_M)
+	_bind_key(&"magnet", KEY_Q)
+	_bind_key(&"melee", KEY_V)
+	_bind_key(&"throw", KEY_G)
+	_bind_key(&"dodge", KEY_SPACE)
+	_bind_key(&"hints", KEY_H)
+	_bind_mouse(&"fire", MOUSE_BUTTON_LEFT)
+	_bind_wheel()
+
+static func _bind_key(action: StringName, key: Key) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	InputMap.action_add_event(action, event)
+
+static func _bind_mouse(action: StringName, button: MouseButton) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	InputMap.action_add_event(action, event)
+
+static func _bind_wheel() -> void:
+	if not InputMap.has_action(&"wheel_ammo"):
+		InputMap.add_action(&"wheel_ammo")
+		for button: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var event := InputEventMouseButton.new()
+			event.button_index = button
+			event.pressed = true
+			InputMap.action_add_event(&"wheel_ammo", event)
+	for event: InputEvent in InputMap.action_get_events(&"wheel_ammo"):
+		if event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_X:
+			return
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_X
+	InputMap.action_add_event(&"wheel_ammo", key)

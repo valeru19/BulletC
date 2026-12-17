@@ -1,4 +1,5 @@
 ## Все строки интерфейса и подписей. Сокращение режет только целые слова.
+## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")

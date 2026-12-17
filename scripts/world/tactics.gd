@@ -1,34 +1,7 @@
 ## Roles, tokens, and grid paths. One walk every 0.4 s, at most four paths.
 ## Bosses stay out. A shot still needs a clear line of sight.
-extends Node
-
-const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
-
-var paths_built: int = 0
-
-var _grid: AStarGrid2D
-var _shift: int = 0
-var _bodies: Array = []
-var _boss: Node = null
-var _covers: Array = []
-var _known: Dictionary = {}
-var _rated: Dictionary = {}
-var _wish: Dictionary = {}
-var _melee: Dictionary = {}
-var _shots: Dictionary = {}
-var _paths: Dictionary = {}
-var _stamps: Dictionary = {}
-var _post_dirty: Dictionary = {}
-var _favored: Dictionary = {}
-var _samples: Array = []
-var _player: Node3D
-var _danger_override: float = -1.0
-var _mode: StringName = &"press"
-var _clock: float = 0.0
-var _spin: float = 0.0
-var _cursor: int = 0
-
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и комнаты
+extends "res://scripts/world/tactics_grid.gd"
 
 func _ready() -> void:
 	add_to_group(&"tactics")
@@ -36,14 +9,12 @@ func _ready() -> void:
 	if bus != null:
 		bus.connect(&"cover_destroyed", Callable(self, &"_on_cover_destroyed"))
 
-
 func _process(delta: float) -> void:
 	_clock += delta
 	if _clock < Config.TACTICS_TICK:
 		return
 	_clock = 0.0
 	step()
-
 
 func bind(layout: Dictionary) -> void:
 	_paths.clear()
@@ -68,14 +39,11 @@ func bind(layout: Dictionary) -> void:
 			_solid(_stored(raw))
 	_grid.update()
 
-
 func set_player(body: Node3D) -> void:
 	_player = body
 
-
 func set_danger(value: float) -> void:
 	_danger_override = value
-
 
 func register_body(body: Node) -> void:
 	if body == null or _bodies.has(body):
@@ -86,21 +54,17 @@ func register_body(body: Node) -> void:
 	_bodies.append(body)
 	_known[body.get_instance_id()] = true
 
-
 func bind_boss(body: Node) -> void:
 	_boss = body
-
 
 func clear_boss(body: Node) -> void:
 	if _boss == body:
 		_boss = null
 
-
 func boss_body() -> Node:
 	if _boss != null and not is_instance_valid(_boss):
 		_boss = null
 	return _boss
-
 
 func marked(kind: StringName) -> Array:
 	var found: Array = []
@@ -111,7 +75,6 @@ func marked(kind: StringName) -> Array:
 		if node != null and str(node.get(&"kind")) == str(kind):
 			found.append(node)
 	return found
-
 
 func unregister_body(body: Node) -> void:
 	if body == null:
@@ -128,7 +91,6 @@ func unregister_body(body: Node) -> void:
 	_post_dirty.erase(id)
 	_favored.erase(id)
 
-
 func register_cover(cover: Node3D) -> void:
 	if cover == null or _covers.has(cover):
 		return
@@ -140,7 +102,6 @@ func register_cover(cover: Node3D) -> void:
 		_grid.set_point_solid(cell, true)
 		_grid.update()
 
-
 func unregister_cover(cover: Node) -> void:
 	if cover == null:
 		return
@@ -151,7 +112,6 @@ func unregister_cover(cover: Node) -> void:
 
 var last_tick_ms: float = 0.0
 var last_paths: int = 0
-
 
 func step() -> void:
 	var started := Time.get_ticks_usec()
@@ -216,7 +176,6 @@ func step() -> void:
 	last_paths = paths_built - paths_before
 	last_tick_ms = float(Time.get_ticks_usec() - started) / 1000.0
 
-
 func goal(body: Node) -> Variant:
 	var id: int = body.get_instance_id()
 	if not _wish.has(id):
@@ -230,7 +189,6 @@ func goal(body: Node) -> Variant:
 		return wish
 	return _waypoint(body as Node3D, found)
 
-
 func allow_melee(body: Node) -> bool:
 	var id: int = body.get_instance_id()
 	if not _known.has(id) or not _rated.has(id):
@@ -239,7 +197,6 @@ func allow_melee(body: Node) -> bool:
 	if role != &"pressure" and role != &"tank":
 		return false
 	return _melee.has(id)
-
 
 func allow_shot(body: Node) -> bool:
 	var id: int = body.get_instance_id()
@@ -257,7 +214,6 @@ func allow_shot(body: Node) -> bool:
 		return _grenade_sees(body, player.global_position)
 	return Steer.sees(body as Node3D, player.global_position)
 
-
 func strike(body: Node) -> Variant:
 	var player := _player_node()
 	if player == null:
@@ -270,13 +226,11 @@ func strike(body: Node) -> Variant:
 		return cover.global_position
 	return null
 
-
 func focus_cover(_body: Node) -> Node:
 	var player := _player_node()
 	if player == null:
 		return null
 	return _nearest_cover(player.global_position)
-
 
 func partner(body: Node) -> Node:
 	if _kind(body) != &"medic":
@@ -286,16 +240,13 @@ func partner(body: Node) -> Node:
 		return heavy
 	return _nearest_of(body, &"elite")
 
-
 func note_shot(body: Node) -> void:
 	if _role(body) != &"fire":
 		return
 	_post_dirty[body.get_instance_id()] = true
 
-
 func note_hit(body: Node) -> void:
 	note_shot(body)
-
 
 func path_of(body: Node) -> PackedVector2Array:
 	var found: PackedVector2Array = _paths.get(body.get_instance_id(), PackedVector2Array())
@@ -304,14 +255,11 @@ func path_of(body: Node) -> PackedVector2Array:
 		raw.append(Vector2(point.x - float(_shift), point.y - float(_shift)))
 	return raw
 
-
 func path_stamp(body: Node) -> int:
 	return int(_stamps.get(body.get_instance_id(), 0))
 
-
 func repath(body: Node) -> void:
 	_build_path(body)
-
 
 func block_at(place: Vector3) -> void:
 	if _grid == null:
@@ -322,7 +270,6 @@ func block_at(place: Vector3) -> void:
 	_grid.set_point_solid(cell, true)
 	_grid.update()
 
-
 func cover_gone(place: Vector3) -> void:
 	if _grid == null:
 		return
@@ -332,10 +279,8 @@ func cover_gone(place: Vector3) -> void:
 	_grid.set_point_solid(cell, false)
 	_grid.update()
 
-
 func _on_cover_destroyed(place: Vector3) -> void:
 	cover_gone(place)
-
 
 func _observe() -> void:
 	var player := _player_node()
@@ -354,7 +299,6 @@ func _observe() -> void:
 	while _samples.size() > 0 and int(_samples[0]["t"]) < cutoff:
 		_samples.pop_front()
 	_mode = _mode_from_samples()
-
 
 func _mode_from_samples() -> StringName:
 	if _samples.size() < 8:
@@ -380,7 +324,6 @@ func _mode_from_samples() -> StringName:
 		return &"circle"
 	return &"press"
 
-
 func _mark_pairs() -> void:
 	for body: Variant in _bodies:
 		if not _alive(body) or _kind(body) != &"grenadier":
@@ -390,7 +333,6 @@ func _mark_pairs() -> void:
 			mate = _nearest_of(body, &"charger")
 		if mate != null:
 			_favored[mate.get_instance_id()] = true
-
 
 func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node) -> Vector3:
 	var role := _role(body)
@@ -420,7 +362,6 @@ func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node)
 			return cover.global_position
 		return origin
 	return origin
-
 
 func _fire_post(body: Node, origin: Vector3, player: Node) -> Vector3:
 	var id: int = body.get_instance_id()
@@ -454,7 +395,6 @@ func _fire_post(body: Node, origin: Vector3, player: Node) -> Vector3:
 			return post
 	return origin + dir * Config.MIN_SHOOTER_RANGE
 
-
 func _post_near_cover(origin: Vector3, dir: Vector3, cover: Node3D, blend: bool) -> Vector3:
 	var post := origin + dir * Config.MIN_SHOOTER_RANGE
 	if cover == null or not blend:
@@ -469,11 +409,9 @@ func _post_near_cover(origin: Vector3, dir: Vector3, cover: Node3D, blend: bool)
 		return origin + away.normalized() * Config.MIN_SHOOTER_RANGE
 	return origin + away
 
-
 func _flag(key: StringName) -> bool:
 	var value: Variant = _react(key, false)
 	return value == true
-
 
 func _amount(key: StringName) -> float:
 	var value: Variant = _react(key, 0.0)
@@ -483,11 +421,9 @@ func _amount(key: StringName) -> float:
 		return 0.0
 	return float(value)
 
-
 func _react(key: StringName, fallback: Variant) -> Variant:
 	var row: Dictionary = Config.TACTIC_REACT.get(_mode, {})
 	return row.get(key, fallback)
-
 
 func _grenade_post(origin: Vector3) -> Vector3:
 	var cover := _nearest_cover(origin)
@@ -499,7 +435,6 @@ func _grenade_post(origin: Vector3) -> Vector3:
 		away = Vector3.FORWARD
 	var side := Vector3(-away.z, 0.0, away.x).normalized()
 	return cover.global_position + side * 3.0
-
 
 func _support_post(body: Node, origin: Vector3) -> Vector3:
 	var spot := (body as Node3D).global_position
@@ -528,7 +463,6 @@ func _support_post(body: Node, origin: Vector3) -> Vector3:
 		rear = Vector3.BACK
 	return origin + rear.normalized() * 8.0
 
-
 func _apply_pairs(origin: Vector3) -> void:
 	var used: Dictionary = {}
 	for body: Variant in _bodies:
@@ -553,119 +487,6 @@ func _apply_pairs(origin: Vector3) -> void:
 		_wish[body.get_instance_id()] = shield_goal
 		_wish[shooter.get_instance_id()] = shooter_goal
 
-
-func _refresh_paths() -> void:
-	var pending: Array = []
-	for body: Variant in _bodies:
-		if not _alive(body):
-			continue
-		var id: int = body.get_instance_id()
-		if not _wish.has(id):
-			continue
-		var wish: Vector3 = _wish[id]
-		if _line_open((body as Node3D).global_position, wish):
-			continue
-		pending.append(body)
-	if pending.is_empty():
-		return
-	var start := _cursor % pending.size()
-	_cursor += 1
-	var built := 0
-	for index: int in pending.size():
-		if built >= Config.PATHS_PER_TICK:
-			break
-		var body: Node = pending[(start + index) % pending.size()]
-		var id: int = body.get_instance_id()
-		var age := int(_stamps.get(id, 0))
-		if age > 0 and (id + _cursor) % 3 != 0 and _paths.has(id):
-			continue
-		_build_path(body)
-		built += 1
-
-
-func _build_path(body: Node) -> void:
-	paths_built += 1
-	var id: int = body.get_instance_id()
-	_stamps[id] = int(_stamps.get(id, 0)) + 1
-	if _grid == null or not _wish.has(id):
-		return
-	var wish: Vector3 = _wish[id]
-	var start := _nearest_open(_cell((body as Node3D).global_position))
-	var finish := _nearest_open(_cell(wish))
-	if not _inside(start) or not _inside(finish):
-		return
-	if _grid.is_point_solid(start) or _grid.is_point_solid(finish):
-		return
-	_paths[id] = _grid.get_id_path(start, finish)
-
-
-func _nearest_open(cell: Vector2i) -> Vector2i:
-	if _inside(cell) and not _grid.is_point_solid(cell):
-		return cell
-	var best := cell
-	var best_score := 99
-	for dz: int in range(-4, 5):
-		for dx: int in range(-4, 5):
-			var next := Vector2i(cell.x + dx, cell.y + dz)
-			if not _inside(next) or _grid.is_point_solid(next):
-				continue
-			var score := absi(dx) + absi(dz)
-			if score < best_score:
-				best_score = score
-				best = next
-	return best
-
-
-func _waypoint(body: Node3D, path: PackedVector2Array) -> Vector3:
-	var here := _cell(body.global_position)
-	var index := 0
-	for i: int in path.size():
-		if Vector2i(path[i]) == here:
-			index = i
-	var next := mini(index + 1, path.size() - 1)
-	var point := _world(Vector2i(path[next]))
-	if body.global_position.distance_to(point) < 0.45 and next + 1 < path.size():
-		point = _world(Vector2i(path[next + 1]))
-	return point
-
-
-func _line_open(from: Vector3, to: Vector3) -> bool:
-	if _grid == null:
-		return true
-	var cells := _segment(_cell(from), _cell(to))
-	for cell: Vector2i in cells:
-		if not _inside(cell):
-			return false
-		if cell == cells[0] or cell == cells[cells.size() - 1]:
-			continue
-		if _grid.is_point_solid(cell):
-			return false
-	return true
-
-
-func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	var x := a.x
-	var z := a.y
-	var dx := absi(b.x - a.x)
-	var dz := absi(b.y - a.y)
-	var sx := 1 if a.x < b.x else -1
-	var sz := 1 if a.y < b.y else -1
-	var err := dx - dz
-	for _step: int in dx + dz + 1:
-		cells.append(Vector2i(x, z))
-		if x == b.x and z == b.y:
-			break
-		var doubled := err * 2
-		if doubled > -dz:
-			err -= dz
-			x += sx
-		if doubled < dx:
-			err += dx
-			z += sz
-	return cells
-
-
 func _by_distance(list: Array, origin: Vector3, snipers_first: bool) -> Array:
 	var ranked: Array = []
 	for body: Variant in list:
@@ -682,10 +503,8 @@ func _by_distance(list: Array, origin: Vector3, snipers_first: bool) -> Array:
 		ordered.append(row["n"])
 	return ordered
 
-
 func _nearest_of(from: Node, kind: StringName) -> Node:
 	return _nearest_free(from, kind, {})
-
 
 func _nearest_free(from: Node, kind: StringName, used: Dictionary) -> Node:
 	var best: Node = null
@@ -703,7 +522,6 @@ func _nearest_free(from: Node, kind: StringName, used: Dictionary) -> Node:
 			best_d = dist
 			best = body
 	return best
-
 
 func _nearest_cover(origin: Vector3) -> Node3D:
 	var best: Node3D = null
@@ -723,17 +541,14 @@ func _nearest_cover(origin: Vector3) -> Node3D:
 			best = node
 	return best
 
-
 func _sees(body: Node, origin: Vector3) -> bool:
 	return Steer.sees(body as Node3D, origin)
-
 
 func _grenade_sees(body: Node, origin: Vector3) -> bool:
 	var cover := _nearest_cover(origin)
 	if cover != null and Steer.sees(body as Node3D, cover.global_position):
 		return true
 	return _sees(body, origin)
-
 
 func _token_cap(melee: bool) -> int:
 	var row: Array = Config.MELEE_TOKENS if melee else Config.SHOT_TOKENS
@@ -748,7 +563,6 @@ func _token_cap(melee: bool) -> int:
 			if raw is int or raw is float:
 				floor = clampi(int(raw), 0, row.size() - 1)
 	return int(row[floor])
-
 
 func _danger() -> float:
 	if _danger_override >= 0.0:
@@ -766,7 +580,6 @@ func _danger() -> float:
 		return 0.0
 	return float(value)
 
-
 func _player_node() -> Node3D:
 	if _player != null and is_instance_valid(_player):
 		return _player
@@ -775,7 +588,6 @@ func _player_node() -> Node3D:
 		return null
 	_player = tree.get_first_node_in_group(&"player") as Node3D
 	return _player
-
 
 func _prune() -> void:
 	var kept: Array = []
@@ -791,43 +603,11 @@ func _prune() -> void:
 			covers.append(cover)
 	_covers = covers
 
-
-func _alive(body: Node) -> bool:
-	if body == null or not is_instance_valid(body):
-		return false
-	var value = body.get("hp")
-	if value == null:
-		value = body.get_meta(&"hp", 1)
-	return int(value) > 0
-
-
 func _kind(body: Node) -> StringName:
 	var value = body.get("kind")
 	if value != null:
 		return StringName(value)
 	return StringName(body.get_meta(&"kind", &"runner"))
 
-
 func _role(body: Node) -> StringName:
 	return StringName(Config.TACTIC_ROLES.get(_kind(body), &"pressure"))
-
-
-func _solid(cell: Vector2i) -> void:
-	if _grid != null and _inside(cell):
-		_grid.set_point_solid(cell, true)
-
-
-func _inside(cell: Vector2i) -> bool:
-	return _grid != null and _grid.region.has_point(cell)
-
-
-func _cell(world: Vector3) -> Vector2i:
-	return _stored(Vector2i(int(round(world.x / Config.GRID_STEP)), int(round(world.z / Config.GRID_STEP))))
-
-
-func _stored(raw: Vector2i) -> Vector2i:
-	return Vector2i(raw.x + _shift, raw.y + _shift)
-
-
-func _world(cell: Vector2i) -> Vector3:
-	return Vector3(float(cell.x - _shift) * Config.GRID_STEP, 0.0, float(cell.y - _shift) * Config.GRID_STEP)

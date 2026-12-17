@@ -1,5 +1,6 @@
 ## Строки врагов, укрытий, волн и событий. Скрипт поведения лежит в строке.
 ## Менеджер волн копирует поля на тело до add_child, чтобы _ready их уже видел.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/BALANCE.md › Чем какая цель берётся
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")

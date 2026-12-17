@@ -1,4 +1,5 @@
 ## Cached tactics handle. Missing coordinator keeps the old chase.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и комнаты
 extends RefCounted
 
 

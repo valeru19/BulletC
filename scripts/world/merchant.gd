@@ -1,5 +1,6 @@
 ## Торговец в комнате. Панель сбоку, арена не встаёт на паузу.
 ## На последнем этаже вместо него табличка.
+## Док: docs/BALANCE.md › Деньги и модель склада
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

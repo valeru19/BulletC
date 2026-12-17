@@ -1,4 +1,5 @@
 ## Брошенная граната. Летит по дуге GRENADE_TIME, затем просит эффекты взорваться.
+## Док: docs/DESIGN_BIBLE.md › 5. Оружие › Гранатомёт
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

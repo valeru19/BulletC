@@ -1,3 +1,5 @@
+## Новый забег в три шага: правила, мутаторы, набор.
+## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")

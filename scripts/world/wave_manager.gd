@@ -1,5 +1,6 @@
 ## Спавнит волну из каталога. В забеге по карте одна стычка на боевую комнату,
 ## точки берёт у генератора. Старый магазин между волнами остаётся для arm().
+## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и комнаты
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")

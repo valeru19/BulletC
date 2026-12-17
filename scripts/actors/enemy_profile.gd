@@ -1,5 +1,6 @@
 ## Тяжёлый, щит, гранатомётчик, подрывник и элита. Поведение задаёт строка каталога.
 ## У бегуна и стрелка свои скрипты, чтобы общий _die не выдал патроны дважды.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")

@@ -1,5 +1,6 @@
 ## Бегун в ближний бой. Пока игрок перезаряжается, бежит быстрее его шага.
 ## Сырой удар отбрасывает и оглушает. Смерть роняет патроны оружия, которое в руках.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")

@@ -1,4 +1,5 @@
 ## Опасность биома. Сначала предупреждает, потом бьёт и игрока, и врагов.
+## Док: docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
 extends StaticBody3D
 
 const Config := preload("res://scripts/data/config.gd")

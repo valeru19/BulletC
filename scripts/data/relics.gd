@@ -1,5 +1,6 @@
 ## Реликвии, синергии и профили новых стволов. Эффект — короткое имя,
 ## которое читает узел забега. Цифры силы лежат здесь, не в логике боя.
+## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 3. Потолки прокачки
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")

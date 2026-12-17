@@ -1,5 +1,6 @@
 ## Бюджет угрозы. Ранние волны не шире трёх типов, у каждого вида свой потолок.
 ## Снайпер не остаётся без ближнего боя, медик не выходит один.
+## Док: docs/DESIGN_BIBLE.md › 7. Масштаб
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")

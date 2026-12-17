@@ -1,5 +1,6 @@
 ## Укрытие. Пули игрока крошат его так же, как чужие. Бронебойные проходят дерево
 ## и отскакивают от бетона и металла. Бочка взрывается, когда прочность кончилась.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/DESIGN_BIBLE.md › 4. Патроны
 extends StaticBody3D
 
 const Config := preload("res://scripts/data/config.gd")

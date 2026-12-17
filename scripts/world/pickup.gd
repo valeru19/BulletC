@@ -1,5 +1,6 @@
 ## Предмет на земле. Золотая коробка кормит запас винтовки, оранжевая — дробовик,
 ## жёлтая планка берёт дробовик в руки, зелёная лечит. kind задаётся до add_child.
+## Док: docs/DESIGN_BIBLE.md › 4. Патроны
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

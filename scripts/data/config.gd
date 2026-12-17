@@ -1,5 +1,6 @@
 ## Здесь лежат все числа игры.
 ## Скрипты подключают файл через preload. На холодном запуске class_name Config ещё не в кэше.
+## Док: docs/BALANCE.md › Баланс по коду; docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
 class_name Config
 extends Object
 

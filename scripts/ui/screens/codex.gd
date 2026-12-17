@@ -1,3 +1,5 @@
+## Кодекс: враги, оружие, предметы, страницами без прокрутки.
+## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")

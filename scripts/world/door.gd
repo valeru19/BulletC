@@ -1,5 +1,6 @@
 ## Дверь в соседнюю комнату. Та же связь, что и ребро карты.
 ## Близкий шаг или E переносят в выбранный узел.
+## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

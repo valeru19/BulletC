@@ -1,5 +1,6 @@
 ## Аффиксы элиты и поздних волн. Ореол и подпись видны до первого удара.
 ## Цифры лежат в config.gd. На боссах аффиксов нет: у них фазы.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/AUDIT_COMBAT.md › 4. Враги
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")

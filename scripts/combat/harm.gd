@@ -1,4 +1,5 @@
 ## Armor, plates, shield, falloff and relic caps. Numbers live in config.gd.
+## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь; docs/DESIGN_BIBLE.md › 3. Потолки прокачки
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")

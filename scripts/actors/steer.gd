@@ -1,5 +1,6 @@
 ## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
 ## где луч дальше проходит, и ближе к цели.
+## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной комнате
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")

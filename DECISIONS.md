@@ -32,13 +32,16 @@
 
 Слои, автозагрузка и числа забега не пересматривались. Скрипты разложены по ролям, сцена по-прежнему одна.
 
-- `scripts/main.gd` — сборка сцены.
+- `scripts/main.gd` — сборка сцены. Клавиши — `scripts/boot/binds.gd`.
 - `scripts/data/` — `config.gd`, `catalog.gd`.
 - `scripts/combat/` — оружие, пуля, пул.
 - `scripts/actors/` — игрок, бегун, стрелок, остальные враги.
-- `scripts/world/` — укрытия, волны, подбор, граната.
-- `scripts/ui/` — HUD и магазин.
+- `scripts/world/` — укрытия, волны, подбор, граната, карта этажа.
+- `scripts/ui/` — HUD и магазин. Экраны меню — `scripts/ui/screens/`.
 - `scripts/fx/` — вспышки и обломки.
-- `scripts/runtime/` — шина и `run_state.gd`.
+- `scripts/runtime/` — шина, состояние забега, сейв. Проверок здесь нет.
+- `scripts/checks/` — headless-прогоны. В игру не входят.
+
+В каждой из этих папок лежит `README.md`: что делает каждый файл.
 
 `run_state.gd` — единственная проверка «забег ещё идёт». Её тоже подключают через `preload`, без `class_name`.

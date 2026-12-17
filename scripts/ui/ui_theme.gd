@@ -1,4 +1,5 @@
 ## Общие цвета и стили меню. Бой этот файл не читает.
+## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")

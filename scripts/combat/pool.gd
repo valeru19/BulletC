@@ -1,5 +1,6 @@
 ## Сначала свободные тела, потом рост до предела, потом самое старое живое.
 ## Тело, чей удар ещё считается, не перерабатывается. Тогда acquire() возвращает null.
+## Док: docs/IMPLEMENTED.md › Оружие
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")

@@ -1,0 +1,320 @@
+## Удары босса: луч, таран, миномёт, свита. Фазы считает boss.gd.
+## Док: docs/DESIGN_BIBLE.md › 8. Боссы
+extends CharacterBody3D
+
+const Config := preload("res://scripts/data/config.gd")
+const Affix := preload("res://scripts/actors/affix.gd")
+const RunState := preload("res://scripts/runtime/run_state.gd")
+const Steer := preload("res://scripts/actors/steer.gd")
+const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
+
+var kind: StringName = &"boss_0"
+var behavior: StringName = &"stock"
+var title: String = "Громила"
+var hp: int = 36
+var speed: float = 2.4
+var color: Color = Color.WHITE
+var phases: int = 3
+var bullet_pool: Node = null
+var killed_by_ap: bool = false
+var affixes: Array = []
+
+var phase: int = 1
+var _max_hp: int = 36
+var _wind: float = 0.0
+var _busy: float = 0.0
+var _cool: float = 0.0
+var _attack: StringName = &""
+var _aim: Vector3 = Vector3.FORWARD
+var _charging: bool = false
+var _sliding: bool = false
+var _slide_dir: Vector3 = Vector3.RIGHT
+var _hurt: bool = false
+var _stun: float = 0.0
+var _alt: bool = false
+var _called_phase: int = 1
+var _escort: float = 0.0
+var _threw: bool = false
+var _rubble: Node = null
+var _volley: int = 0
+var _volley_tick: float = 0.0
+var _knock: Vector3 = Vector3.ZERO
+var _laser: MeshInstance3D
+var _material: StandardMaterial3D
+
+func _arm(body: Node) -> void:
+	if body == null:
+		return
+	_scale_int(body, &"melee_damage")
+	_scale_int(body, &"shot_damage")
+	_scale_float(body, &"speed", Config.STOCK_ADD_PACE, 0.1)
+	_scale_float(body, &"melee_cooldown", Config.STOCK_ADD_WAIT, 0.35)
+	_scale_float(body, &"fire_interval", Config.STOCK_ADD_WAIT, 0.35)
+	var gap: Variant = body.get(&"fire_interval")
+	if typeof(gap) == TYPE_FLOAT or typeof(gap) == TYPE_INT:
+		body.set(&"_fire_wait", float(gap))
+
+func _scale_int(body: Node, key: StringName) -> void:
+	var value: Variant = body.get(key)
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return
+	var amount := int(value)
+	if amount <= 0:
+		return
+	body.set(key, maxi(1, int(round(float(amount) * Config.STOCK_ADD_HARM))))
+
+func _scale_float(body: Node, key: StringName, mult: float, floor: float) -> void:
+	var value: Variant = body.get(key)
+	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+		return
+	var amount := float(value)
+	if amount <= 0.0:
+		return
+	body.set(key, maxf(floor, amount * mult))
+
+func _player_cover(player: Node3D) -> Node:
+	var best: Node = null
+	var score := 4.0
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null:
+			continue
+		var distance := player.global_position.distance_to(cover.global_position)
+		if distance < score:
+			score = distance
+			best = cover
+	return best
+
+func _mortar(player: Node3D) -> void:
+	for index: int in 5:
+		var angle := float(index) / 5.0 * TAU
+		var spot := player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * 2.2
+		_lob(spot)
+
+func _strike(player: Node, amount: int) -> void:
+	if player == null or amount <= 0 or not player.has_method(&"take_damage"):
+		return
+	player.call(&"take_damage", amount, title, false)
+
+func _flat_distance(player: Node3D) -> float:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	return offset.length()
+
+func _near(player: Node3D, place: Vector3, reach: float) -> bool:
+	var offset := player.global_position - place
+	offset.y = 0.0
+	return offset.length() <= reach
+
+func _in_arc(player: Node3D, reach: float, min_dot: float) -> bool:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	if offset.length() > reach:
+		return false
+	if offset.length_squared() < 0.04:
+		return true
+	return _aim.dot(offset.normalized()) >= min_dot
+
+func _on_beam(player: Node3D) -> bool:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	var along := offset.dot(_aim)
+	if along < 0.4 or along > Config.BOSS_BEAM_LENGTH:
+		return false
+	return (offset - _aim * along).length() <= Config.BOSS_BEAM_WIDTH
+
+func _slam(player: Node3D) -> void:
+	if _flat_distance(player) <= Config.BOSS_SLAM_HIT:
+		_strike(player, Config.BOSS_SLAM)
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null:
+			continue
+		if global_position.distance_to(cover.global_position) > Config.BOSS_SLAM_RADIUS:
+			continue
+		if cover.has_method(&"take_damage"):
+			cover.call(&"take_damage", 99)
+
+func _shoot(harm: int = -1) -> void:
+	if bullet_pool == null:
+		return
+	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
+		return
+	var bullet := bullet_pool.call(&"acquire") as Node
+	if bullet == null:
+		return
+	var origin := global_position + _aim * 0.8
+	origin.y = Config.BULLET_HEIGHT
+	var damage := Config.BOSS_SHOT if harm < 0 else harm
+	bullet.call(&"launch", _aim, origin, false, damage, false, 28.0)
+
+func _lob(target: Vector3) -> void:
+	var shell := Node3D.new()
+	shell.set_script(GrenadeScript)
+	var host := get_tree().current_scene
+	if host == null:
+		host = get_parent()
+	host.add_child(shell)
+	shell.call(&"launch", global_position + Vector3(0.0, 1.2, 0.0), target)
+
+func _break_touched() -> void:
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null or not cover.has_method(&"take_damage"):
+			continue
+		if global_position.distance_to(cover.global_position) > 1.7:
+			continue
+		cover.call(&"take_damage", 99)
+
+func _hit_wall() -> bool:
+	for index: int in get_slide_collision_count():
+		var hit := get_slide_collision(index)
+		var other := hit.get_collider()
+		if not other is CollisionObject3D:
+			continue
+		var layer := (other as CollisionObject3D).collision_layer
+		if (layer & Config.LAYER_WORLD) == 0 or (layer & Config.LAYER_COVER) != 0:
+			continue
+		if absf(hit.get_normal().y) < 0.45:
+			return true
+	return false
+
+func _break_column() -> void:
+	var best: Node = null
+	var score := 8.0
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null or not bool(cover.get("is_column")):
+			continue
+		var distance := global_position.distance_to(cover.global_position)
+		if distance < score:
+			score = distance
+			best = cover
+	if best != null:
+		best.call(&"take_damage", 99)
+
+func _along_aim(player: Node3D) -> bool:
+	var to_player := player.global_position - global_position
+	to_player.y = 0.0
+	if to_player.length_squared() < 0.01:
+		return true
+	return _aim.dot(to_player.normalized()) > 0.82 and to_player.length() < 16.0
+
+func _aim_point(player: Node3D) -> Vector3:
+	return global_position + _aim * 8.0 if _attack == &"laser" or _attack == &"break" else player.global_position
+
+func _show_laser(target: Vector3, show: bool) -> void:
+	var laser_attack := _attack == &"laser" or _attack == &"break" or _attack == &"charge" or _attack == &"slam"
+	if not laser_attack and show:
+		return
+	if _laser == null:
+		_laser = MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.08, 0.08, 1.0)
+		_laser.mesh = box
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(1.0, 0.45, 0.1)
+		material.emission_enabled = true
+		material.emission = Color(1.0, 0.35, 0.1)
+		_laser.material_override = material
+		var host := get_tree().current_scene
+		if host == null:
+			host = get_parent()
+		host.add_child(_laser)
+	_laser.visible = show
+	if not show:
+		return
+	var from := global_position
+	from.y = 1.0
+	var to := target
+	to.y = 1.0
+	var length := maxf(from.distance_to(to), 0.4)
+	_laser.global_position = (from + to) * 0.5
+	if from.distance_squared_to(to) > 0.05:
+		_laser.look_at(to, Vector3.UP)
+	_laser.scale = Vector3(1.0, 1.0, length)
+
+func _exit_tree() -> void:
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null and tactics.has_method(&"clear_boss"):
+		tactics.call(&"clear_boss", self)
+	_drop_fx()
+
+func _bind_boss() -> void:
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null and tactics.has_method(&"bind_boss"):
+		tactics.call(&"bind_boss", self)
+
+func _cue(hz: float) -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"cue", hz)
+
+func _drop_fx() -> void:
+	if _laser != null:
+		_laser.queue_free()
+		_laser = null
+
+func _die() -> void:
+	_drop_fx()
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"drop_kill_ammo"):
+		scene.call(&"drop_kill_ammo", global_position, self)
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	if waves != null:
+		waves.call(&"enemy_died")
+	var bus := get_tree().get_first_node_in_group(&"bus")
+	if bus != null:
+		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
+	queue_free()
+
+func _build_body() -> void:
+	var scale := 1.35 if phases < 3 else 1.7
+	var shape_node := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = Config.ENEMY_RADIUS * scale
+	shape.height = Config.ENEMY_HEIGHT * scale
+	shape_node.shape = shape
+	add_child(shape_node)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	_material = material
+	var mesh_node := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = shape.radius
+	mesh.height = shape.height
+	mesh_node.mesh = mesh
+	mesh_node.material_override = material
+	add_child(mesh_node)
+
+func _paint(wind: bool) -> void:
+	if _material == null:
+		return
+	var tint := Color(1.0, 0.55, 0.15) if wind else color
+	_material.albedo_color = tint
+	_material.emission = tint
+	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
+	Affix.apply_flash(self, _material)
+
+func _face(direction: Vector3) -> void:
+	look_at(global_position + direction, Vector3.UP)
+
+func _apply_knock(delta: float) -> void:
+	if _knock.length_squared() < 0.0001:
+		return
+	velocity += _knock
+	_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
+
+func _lock_y() -> void:
+	Steer.unstick(self)
+	# The capsule is taller than a regular enemy. Locking to the shared
+	# eye height buried the body in the floor, so move_and_slide never
+	# closed to melee range.
+	var stand := Config.ENEMY_HEIGHT * 0.5
+	var shape_node := get_child(0) as CollisionShape3D
+	if shape_node != null and shape_node.shape is CapsuleShape3D:
+		stand = (shape_node.shape as CapsuleShape3D).height * 0.5
+	Steer.keep_height(self, stand)

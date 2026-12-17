@@ -1,5 +1,6 @@
 ## Узкая панель справа. Не ставит игру на паузу и не закрывает арену.
 ## Награда и привал сгорают после выбора. Лавка остаётся, пока стоишь рядом.
+## Док: docs/IMPLEMENTED.md › Прокачка; docs/BALANCE.md › Деньги и модель склада
 extends CanvasLayer
 
 const Config := preload("res://scripts/data/config.gd")

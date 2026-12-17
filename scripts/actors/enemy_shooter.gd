@@ -1,5 +1,6 @@
 ## Стрелок. Ведёт цель по скорости игрока и отступает после попадания.
 ## Пока игрок перезаряжается, стреляет чаще. Смерть роняет патроны оружия в руках.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")

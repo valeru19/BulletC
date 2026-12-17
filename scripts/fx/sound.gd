@@ -1,4 +1,5 @@
 ## Процедурный звук без файлов. Выстрелы, удары и фон играются короткими семплами.
+## Док: docs/IMPLEMENTED.md › Эффекты
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")

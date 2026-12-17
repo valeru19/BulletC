@@ -51,10 +51,10 @@ godot --headless --path . --quit
 
 ## Проверка
 
-Каждый файл `scripts/runtime/*_check.gd` — отдельный прогон. Он печатает `ИМЯ bad=N` и `ИМЯ_EXIT 0`, затем сам завершается. Флаг `--quit-after` таким скриптам не передают: он обрывает многокадровые проверки раньше времени.
+Каждый файл `scripts/checks/*_check.gd` — отдельный прогон. Он печатает `ИМЯ bad=N` и `ИМЯ_EXIT 0`, затем сам завершается. Флаг `--quit-after` таким скриптам не передают: он обрывает многокадровые проверки раньше времени. Что стережёт каждый файл — в `scripts/checks/README.md`.
 
 ```
-godot --headless --path . --script res://scripts/runtime/ammo_check.gd
+godot --headless --path . --script res://scripts/checks/ammo_check.gd
 ```
 
 Так же запускаются `armor_check`, `balance_check`, `boss_check`, `brute_check`, `caps_check`, `director_check`, `drop_check`, `enemy_check`, `feel_check`, `fight_check`, `gore_check`, `hazard_check`, `horde_check`, `kit_check`, `mode_check`, `pressure_check`, `relic_check`, `reload_check`, `room_check`, `sim_check`, `streams_check`, `tactics_check`, `telegraph_check`, `weapon_check`, `arena_check`.
@@ -62,12 +62,22 @@ godot --headless --path . --script res://scripts/runtime/ammo_check.gd
 `peak_check` гоняют отдельно, не вместе с остальными: он мерит кадр и рядом с другими процессами Godot врёт.
 
 ```
-godot --headless --path . --script res://scripts/runtime/peak_check.gd
+godot --headless --path . --script res://scripts/checks/peak_check.gd
 ```
 
 `calc_sheet.gd` печатает бумажное время убийства. Расхождение с полосами баланса ожидаемо, пока здоровье врагов не сведено.
 
 У `feel_check` и `reload_check` на выходе остаются старые предупреждения ObjectDB. На код выхода это не влияет.
+
+## Комментарии
+
+Карта кода — `README.md` в каждой папке `scripts/`. Там написано, какой файл за какой объект отвечает и какую соседнюю часть открывать дальше.
+
+Шапка файла — две-четыре строки `##`. Первая говорит, чем объект владеет. Последняя начинается с `Док:` и называет документ и раздел. Путь от корня репозитория, например `docs/DESIGN_BIBLE.md › 5. Оружие`.
+
+У функции комментарий — одна строка над ней, и только когда из имени не виден договор: почему кнопку нельзя удалить внутри её сигнала, почему свита появляется внутрь арены. Тело функции комментарий не пересказывает.
+
+Числа в комментарий не копируются. Они живут в `scripts/data/config.gd`, карточки — в `docs/DESIGN_BIBLE.md`, текущий срез — в `docs/BALANCE.md`. Файлы `scripts/checks/` в игру не входят.
 
 ## Документы
 

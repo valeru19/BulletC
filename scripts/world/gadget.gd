@@ -1,4 +1,5 @@
 ## Мина ждёт шаг, турель коротко стреляет ближайшему. Один скрипт на оба гаджета.
+## Док: docs/IMPLEMENTED.md › Прокачка
 extends Node3D
 
 const Config = preload("res://scripts/data/config.gd")
