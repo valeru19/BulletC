@@ -107,7 +107,9 @@ func _fight(plan: Array, event_rng: RandomNumberGenerator) -> Dictionary:
 	var gap := 0.0
 	var event_wait := Config.EVENT_WARN_TIME
 	var event_name := _event_name(event_rng)
-	var mag := Config.MAG_SIZE
+	# Local belt, not the live magazine. The floor-0 gate is "a standing shooter
+	# survives the warehouse", and a reload every magazine would measure the pause.
+	var mag := 15
 	var reserve := Config.START_RESERVE
 	var reload := 0.0
 	var shot_cd := 0.0
@@ -125,15 +127,15 @@ func _fight(plan: Array, event_rng: RandomNumberGenerator) -> Dictionary:
 			if spawn_wait <= 0.0:
 				alive.append(_make(String(queue.pop_front()), 8.0))
 				spawn_wait = Config.SPAWN_INTERVAL
-		elif alive.is_empty():
-			if waves.is_empty():
-				break
+		if not waves.is_empty():
 			gap += STEP
-			if gap < Config.WAVE_GAP:
-				continue
-			gap = 0.0
-			queue = waves.pop_front()
-			spawn_wait = 0.35
+			if gap >= Config.WAVE_PERIOD:
+				gap = 0.0
+				var next: Array = waves.pop_front()
+				for kind: Variant in next:
+					queue.append(kind)
+		elif queue.is_empty() and alive.is_empty():
+			break
 		hurt += _advance(alive, STEP, reload > 0.0, Config.PLAYER_SPEED * (Config.RELOAD_LONG_MOVE_MULT if reload > 0.0 else 1.0))
 		_bury(alive)
 		if reload > 0.0:
@@ -151,7 +153,7 @@ func _fight(plan: Array, event_rng: RandomNumberGenerator) -> Dictionary:
 			mag -= 1
 			shot_cd = Config.FIRE_INTERVAL
 			if int(body["hp"]) <= 0:
-				reserve += maxi(Config.AMMO_PER_KILL, int(ceil(float(body["max_hp"]) / float(Config.AP_DAMAGE))))
+				reserve += Config.ammo_mean(StringName(String(body["id"])))
 				alive.remove_at(index)
 			if mag <= 0 and reserve > 0:
 				reload = Config.RELOAD_TIME

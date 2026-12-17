@@ -1,9 +1,9 @@
-## One state machine for every slotted gun, including the launcher (stage 26). R tap starts
-## a fast reload, hold starts a long one. The magazine is a string: left is the bottom, right
-## is the next shot. Ammo type is fixed per gun (kind field), not by reload method (rule 0.2),
-## except the shotgun which keeps its own pellet-type-by-reload-method rule unchanged.
-## Three class slots: slot_a = light (revolver/smg), slot_b = main (rifle/shotgun/machine_gun),
-## slot_c = heavy (launcher). active_slot in [0,1,2].
+## One state machine for every slotted gun, including the launcher (stage 26). R tap loads
+## FMJ. Hold loads the wheel's special (AP or incendiary) when that stock is above zero,
+## otherwise a full FMJ magazine. The magazine is a string: left is the bottom, right is
+## the next shot. Letters: r FMJ, a AP, f incendiary. The launcher has no AP.
+## Three class slots: slot_a = light (revolver/smg), slot_b = main (rifle/shotgun/dmr/sniper),
+## slot_c = heavy (machine_gun/launcher). active_slot in [0,1,2]. A new run starts on the revolver.
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
@@ -15,6 +15,7 @@ enum State { READY, RELOADING, COOLDOWN }
 
 var mag: int = 0
 var reserve: int = 0
+var scrap: int = 0
 var mag_size: int = 0
 var reload_time: float = 0.0
 var reload_level: int = 0
@@ -42,7 +43,11 @@ var _arming: bool = false
 var _arm_time: float = 0.0
 var reload_danger: float = 0.0
 var _move_mult: float = 1.0
-var _frozen_letter: String = "a"
+var _frozen_letter: String = "r"
+var _frozen_pool: StringName = &"fmj"
+var wheel: StringName = &"ap"
+var fire_single: bool = false
+var _spool: float = 0.0
 var _frozen_step: float = 0.0
 var _reject: float = 0.0
 var _reload_was: bool = false
@@ -71,6 +76,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_draw_left = maxf(_draw_left - delta, 0.0)
 	if _draw_left <= 0.0:
+		if not Input.is_action_pressed(&"fire"):
+			_spool = 0.0
 		_ready_left = maxf(_ready_left - delta, 0.0)
 	_recoil_yaw = move_toward(_recoil_yaw, 0.0, Config.RECOIL_DECAY * delta)
 	_recover_spread(delta)
@@ -181,12 +188,19 @@ func set_pool(pool: Node) -> void:
 
 
 func spend_reserve(amount: int) -> bool:
-	if _stock(&"rifle") < amount:
+	if scrap < amount:
 		return false
-	_set_stock(&"rifle", _stock(&"rifle") - amount)
+	scrap -= amount
 	_announce_reserve(-amount, &"shop")
 	_popup(-amount)
 	return true
+
+
+func add_scrap(amount: int) -> void:
+	if amount <= 0:
+		return
+	scrap += amount
+	_popup(amount)
 
 
 func try_buy_faster_reload() -> bool:
@@ -235,6 +249,10 @@ func apply_run(data: Dictionary) -> void:
 	pierce_bonus = int(data.get("pierce_bonus", 0))
 	ricochet_bonus = int(data.get("ricochet_bonus", 0))
 	reload_move_level = int(data.get("reload_move_level", 0))
+	if data.has("scrap"):
+		scrap = int(data.get("scrap", 0))
+	else:
+		scrap = int(data.get("reserve", Config.SCRAP_START))
 	has_shotgun = bool(data.get("has_shotgun", false))
 	tube = int(data.get("tube", 0))
 	shotgun_reserve = int(data.get("shotgun_reserve", 0))
@@ -263,7 +281,7 @@ func apply_run(data: Dictionary) -> void:
 		slot_b = &"shotgun"
 		slot_c = &"launcher"
 		active_slot = 1
-	if not _guns.has(&"rifle"):
+	if not _guns.has(&"rifle") and (slot_b == &"rifle" or not data.has("guns")):
 		var filled: int = int(data.get("mag", mag_size))
 		_guns[&"rifle"] = {"rounds": "a".repeat(maxi(0, filled)), "reserve": int(data.get("reserve", 0))}
 	if has_shotgun and not _guns.has(&"shotgun"):
@@ -308,13 +326,16 @@ func _place(id: StringName) -> void:
 			slot_c = id
 
 
-## Класс ствола: 0 лёгкое (револьвер/ПП), 1 основное (винтовка/дробовик/пулемёт), 2 тяжёлое (гранатомёт).
+## Класс ствола: 0 лёгкое (револьвер/ПП), 1 основное (штурмовая/дробовик/марксман/снайперская),
+## 2 тяжёлое (пулемёт/гранатомёт).
 func _class_index(id: StringName) -> int:
 	match id:
 		&"revolver", &"smg":
 			return 0
-		&"launcher":
+		&"machine_gun", &"launcher":
 			return 2
+		&"rifle", &"shotgun", &"dmr", &"sniper":
+			return 1
 	return 1
 
 
@@ -348,6 +369,8 @@ func _tick_arm(delta: float, allow_press: bool = true) -> void:
 	if allow_press and not _arming and pressed:
 		if _take_count(active_gun(), false) <= 0:
 			_deny()
+		var id := active_gun()
+		if _take_count(id, false) <= 0 and _take_count(id, true) <= 0:
 			return
 		_arming = true
 		_arm_time = 0.0
@@ -363,19 +386,23 @@ func _tick_arm(delta: float, allow_press: bool = true) -> void:
 func _commit(held_long: bool) -> void:
 	var id := active_gun()
 	var long_mode := held_long or _cap(id) <= 1
+	var pool := _feed_pool(id, long_mode)
 	var count := _take_count(id, long_mode)
 	_arming = false
 	_arm_time = 0.0
 	if count <= 0:
 		_deny()
 		return
-	_set_stock(id, _stock(id) - count)
-	if id == &"rifle":
-		_announce_reserve(-count, &"reload_hold")
+	if pool == &"fmj":
+		_set_stock(id, _stock(id) - count)
+		if id == &"rifle":
+			_announce_reserve(-count, &"reload_hold")
+	else:
+		_set_side(id, pool, _side(id, pool) - count)
 	_pending = count
-	_frozen_letter = _letter(id, long_mode)
+	_frozen_pool = pool
+	_frozen_letter = _mark(pool)
 	_frozen_step = _step_time(id, long_mode)
-	_move_mult = Config.RELOAD_LONG_MOVE_MULT if long_mode else Config.RELOAD_FAST_MOVE_MULT
 	reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
 	_transition(State.RELOADING)
 	reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
@@ -406,6 +433,10 @@ func _trigger_down() -> bool:
 	var prof := Relics.slot(active_gun())
 	if bool(prof.get("hold", false)):
 		return down
+	if active_gun() == &"rifle" and fire_single:
+		return pressed
+	if bool(prof.get("hold", false)):
+		return down
 	return pressed
 
 
@@ -429,10 +460,13 @@ func _fire_active() -> void:
 		if _fire_edge:
 			_deny()
 		return
-	var ap := text.substr(text.length() - 1, 1) == "a"
+	var letter := text.substr(text.length() - 1, 1)
+	set_meta(&"round_letter", letter)
+	set_meta(&"lob_fire", letter == "f")
+	var ap := letter == "a"
 	var fired := false
 	if id == &"shotgun":
-		fired = _fire_pellets(ap)
+		fired = _fire_pellets(letter)
 	elif id == &"launcher":
 		fired = _fire_grenade()
 	else:
@@ -441,7 +475,7 @@ func _fire_active() -> void:
 			yaw = randf_range(-Config.SMG_YAW, Config.SMG_YAW)
 		yaw += randf_range(-spread, spread)
 		var prof := Relics.slot(id)
-		var damage := _shot_damage(id, ap, prof)
+		var damage := _shot_damage(id, letter, prof)
 		fired = _launch(damage, ap, yaw, float(prof.get("bullet_speed", Config.BULLET_SPEED)), true)
 	if not fired:
 		return
@@ -452,9 +486,10 @@ func _fire_active() -> void:
 		_warn_low()
 	if _rounds(id).is_empty():
 		_tell_empty()
-	_arm_cooldown(float(Relics.slot(id).get("interval", Config.FIRE_INTERVAL)))
-
-
+	var gap := shot_gap()
+	if id == &"machine_gun":
+		_spool += gap
+	_arm_cooldown(gap)
 func _spawn_bullet(is_ap: bool, damage: int, yaw_bias: float = 0.0, announce: bool = true, pellet: bool = false) -> bool:
 	var shooter := get_parent() as Node3D
 	if shooter == null:
@@ -486,14 +521,34 @@ func _fire_grenade() -> bool:
 	return true
 
 
-func _fire_pellets(armor_piercing: bool) -> bool:
-	var pellet_damage: int = Config.SHOTGUN_AP_DAMAGE if armor_piercing else Config.SHOTGUN_RAW_DAMAGE
-	var count: int = Config.SHOTGUN_PELLETS
+func shot_gap() -> float:
+	var id := active_gun()
+	var prof := Relics.slot(id)
+	if id == &"rifle" and fire_single:
+		return float(prof.get("single", Config.RIFLE_SINGLE_INTERVAL))
+	if id == &"machine_gun":
+		var warm := float(prof.get("spool", 0.4))
+		if _spool < warm:
+			return float(prof.get("spool_interval", 0.14))
+		return float(prof.get("interval", 0.09))
+	return float(prof.get("interval", Config.FIRE_INTERVAL))
+
+
+func toggle_fire_mode() -> void:
+	if active_gun() != &"rifle":
+		return
+	fire_single = not fire_single
+
+
+func _fire_pellets(letter: String) -> bool:
+	var pack := _pellet_pack(letter)
+	var count := pack.x
+	var pellet_damage := pack.y
 	var fired := false
 	for index: int in count:
 		var along: float = 0.5 if count <= 1 else float(index) / float(count - 1)
 		var yaw: float = lerpf(-Config.SHOTGUN_SPREAD, Config.SHOTGUN_SPREAD, along)
-		if _spawn_bullet(armor_piercing, pellet_damage, yaw, not fired, true):
+		if _spawn_bullet(letter == "a", pellet_damage, yaw, not fired, true):
 			fired = true
 	return fired
 
@@ -618,9 +673,12 @@ func _refund_pending() -> void:
 	if _pending <= 0:
 		return
 	var id := active_gun()
-	_set_stock(id, _stock(id) + _pending)
-	if id == &"rifle":
-		_announce_reserve(_pending, &"reload_hold")
+	if _frozen_pool == &"ap" or _frozen_pool == &"fire":
+		_set_side(id, _frozen_pool, _side(id, _frozen_pool) + _pending)
+	else:
+		_set_stock(id, _stock(id) + _pending)
+		if id == &"rifle":
+			_announce_reserve(_pending, &"reload_hold")
 	_pending = 0
 
 
@@ -772,7 +830,7 @@ func _slot_id(index: int) -> StringName:
 func active_gun() -> StringName:
 	var id := _slot_id(active_slot)
 	if id == &"":
-		return &"rifle"
+		return &"revolver"
 	return id
 
 
@@ -851,16 +909,81 @@ func clear_slot(index: int) -> void:
 
 
 func reset_slots() -> void:
-	slot_a = &""
-	slot_b = &"rifle"
-	slot_c = &"launcher"
-	active_slot = 1
+	slot_a = &"revolver"
+	slot_b = &""
+	slot_c = &""
+	active_slot = 0
 	_guns.clear()
 	_pending = 0
-	_guns[&"rifle"] = {"rounds": "a".repeat(mag_size), "reserve": Config.START_RESERVE}
-	_guns[&"launcher"] = _blank(&"launcher")
+	fire_single = false
+	_spool = 0.0
+	scrap = Config.SCRAP_START
+	_guns[&"revolver"] = _blank(&"revolver")
 	_mirror()
 	_transition(State.READY)
+
+
+## Режим с выбором стартового ствола кладёт его вместо револьвера, остальные слоты пустые.
+func apply_start(id: StringName) -> void:
+	if id == &"" or id == &"revolver" or id == &"fan":
+		return
+	slot_a = &""
+	slot_b = &""
+	slot_c = &""
+	_guns.clear()
+	_pending = 0
+	var index := _class_index(id)
+	match index:
+		0:
+			slot_a = id
+		1:
+			slot_b = id
+		2:
+			slot_c = id
+	active_slot = index
+	_guns[id] = _blank(id)
+	scrap = Config.SCRAP_START
+	_mirror()
+	_transition(State.READY)
+
+
+func carrying(id: StringName) -> bool:
+	return slot_a == id or slot_b == id or slot_c == id
+
+
+func missing_gun() -> StringName:
+	var order: Array[StringName] = [&"smg", &"rifle", &"shotgun", &"dmr", &"sniper", &"machine_gun", &"launcher"]
+	for id: StringName in order:
+		if not carrying(id):
+			return id
+	return &""
+
+
+func partial_rounds(id: StringName) -> String:
+	var count := maxi(1, int(_cap(id) / 2))
+	return _letter(id, false).repeat(count)
+
+
+func partial_stock(id: StringName) -> int:
+	return maxi(1, int(_fresh_stock(id) / 2))
+
+
+## Подбор ствола с пола: ствол занимает свой класс и отдаёт прежнего жильца слота.
+func take_floor_gun(id: StringName, rounds: String, stock: int) -> Dictionary:
+	if id == &"" or id == &"fan":
+		return {}
+	var index := _class_index(id)
+	var previous := _slot_id(index)
+	var dropped: Dictionary = {}
+	if previous != &"" and previous != id:
+		dropped = {"id": String(previous), "rounds": _rounds(previous), "reserve": _stock(previous)}
+	var letters := rounds
+	if letters.is_empty() or letters == ".":
+		letters = partial_rounds(id)
+	_guns[id] = {"rounds": letters, "reserve": stock}
+	_mirror()
+	equip_slot(id)
+	return dropped
 
 
 ## Этап 26, поставка 2: обобщённый подбор-замена с земли ещё не заведён. Пока "отдать второй
@@ -901,7 +1024,7 @@ func guns_blob() -> String:
 		var extra := _pending if _state == State.RELOADING and key == active_gun() else 0
 		var rounds := String(state.get("rounds", ""))
 		var shown := "." if rounds.is_empty() else rounds
-		parts.append("%s:%d:%s" % [String(key), int(state.get("reserve", 0)) + extra, shown])
+		parts.append("%s:%d:%s:%d:%d" % [String(key), int(state.get("reserve", 0)) + extra, shown, int(state.get("ap", 0)), int(state.get("fire", 0))])
 	return "|".join(parts)
 
 
@@ -931,7 +1054,8 @@ func hud_ammo() -> String:
 	var id := active_gun()
 	return "%d / %d" % [_rounds(id).length(), _stock(id)]
 
-
+	var mark := "ББ" if wheel == &"ap" else "Огонь"
+	return "%d / %d    %s    ББ %d    Огонь %d" % [_rounds(id).length(), _stock(id), mark, _side(id, &"ap"), _side(id, &"fire")]
 func hud_other() -> String:
 	var labels := ["1", "2", "3"]
 	var parts: PackedStringArray = PackedStringArray()
@@ -948,25 +1072,73 @@ func hud_other() -> String:
 func hud_hint() -> String:
 	if wants_reload_hint():
 		return "Нажми R"
-	return "1/2/3 — слоты    F — сменить    Пробел — кувырок    Q в бою — гаджет"
-
-
+	var line := "V — рукопашный удар впереди    G — граната    1/2/3 — слоты    F — сменить    Колесо — ББ/огонь    Пробел — кувырок"
+	if active_gun() == &"rifle":
+		var mode := "одиночный" if fire_single else "очередь"
+		line += "    B — %s" % mode
+	return line
 ## Страховка на миграции: ничего из удалённых механик (веер, старая снайперка) не осталось
 ## в слоте, и активный слот указывает на реально занятый слот.
+func cycle_wheel() -> void:
+	wheel = &"fire" if wheel == &"ap" else &"ap"
+
+
+func wheel_name() -> StringName:
+	return wheel
+
+
+func add_special(id: StringName, pool: StringName, amount: int) -> void:
+	if amount <= 0 or not _guns.has(id):
+		return
+	if pool != &"ap" and pool != &"fire":
+		return
+	if id == &"launcher" and pool == &"ap":
+		return
+	_set_side(id, pool, _side(id, pool) + amount)
+
+
+func special_stock(id: StringName, pool: StringName) -> int:
+	return _side(id, pool)
+
+
+func preview_shell(letter: String) -> Vector2i:
+	if active_gun() == &"shotgun":
+		return _pellet_pack(letter)
+	return Vector2i(1, _shot_damage(active_gun(), letter, Relics.slot(active_gun())))
+
+
+## Слот держит только ствол своего класса. Чужой класс переезжает, если целевой слот пуст.
+## Пулемёт из старого основного слота уходит в тяжёлый и не вытесняет уже лежащий гранатомёт.
 func _drop_special_slots() -> void:
-	if slot_a == &"fan" or slot_a == &"sniper" or slot_a == &"launcher" or _class_index(slot_a) != 0:
-		if slot_a != &"":
-			slot_a = &""
-	if slot_b == &"fan":
-		slot_b = &""
-	if slot_b == &"sniper":
-		slot_b = &"rifle"
-	if slot_c == &"fan" or slot_c == &"sniper" or (slot_c != &"" and slot_c != &"launcher"):
-		slot_c = &""
+	var parked: Array[StringName] = []
+	for index: int in [0, 1, 2]:
+		var id := _slot_id(index)
+		if id == &"" or id == &"fan":
+			_write_slot(index, &"")
+			continue
+		if _class_index(id) != index:
+			_write_slot(index, &"")
+			parked.append(id)
+		else:
+			_write_slot(index, id)
+	for id: StringName in parked:
+		var index := _class_index(id)
+		if _slot_id(index) == &"":
+			_write_slot(index, id)
 	if slot_a == &"" and slot_b == &"" and slot_c == &"":
-		slot_b = &"rifle"
+		slot_a = &"revolver"
 	if active_slot < 0 or active_slot > 2 or _slot_id(active_slot) == &"":
-		active_slot = 1 if slot_b != &"" else (0 if slot_a != &"" else 2)
+		active_slot = 0 if slot_a != &"" else (1 if slot_b != &"" else 2)
+
+
+func _write_slot(index: int, id: StringName) -> void:
+	match index:
+		0:
+			slot_a = id
+		1:
+			slot_b = id
+		2:
+			slot_c = id
 
 
 func mag_cap() -> int:
@@ -998,8 +1170,7 @@ func _row(id: StringName) -> Dictionary:
 
 
 func _blank(id: StringName) -> Dictionary:
-	var letter := "r" if StringName(Relics.slot(id).get("kind", &"ap")) == &"raw" else "a"
-	return {"rounds": letter.repeat(_fresh_count(id)), "reserve": _fresh_stock(id)}
+	return {"rounds": "r".repeat(_fresh_count(id)), "reserve": _fresh_stock(id), "ap": 0, "fire": 0}
 
 
 func _fresh_count(id: StringName) -> int:
@@ -1042,9 +1213,13 @@ func _set_stock(id: StringName, amount: int) -> void:
 
 
 func _mirror() -> void:
-	var rifle := _row(&"rifle")
-	mag = String(rifle.get("rounds", "")).length()
-	reserve = int(rifle.get("reserve", 0))
+	if _guns.has(&"rifle"):
+		var rifle: Dictionary = _guns[&"rifle"]
+		mag = String(rifle.get("rounds", "")).length()
+		reserve = int(rifle.get("reserve", 0))
+	else:
+		mag = 0
+		reserve = 0
 	if _guns.has(&"shotgun"):
 		var shells: Dictionary = _guns[&"shotgun"]
 		tube = String(shells.get("rounds", "")).length()
@@ -1063,24 +1238,49 @@ func _cap(id: StringName) -> int:
 
 func _take_count(id: StringName, long_mode: bool) -> int:
 	var room := _cap(id) - _rounds(id).length()
-	var stock := _stock(id)
+	var pool := _feed_pool(id, long_mode)
+	var stock := _stock(id) if pool == &"fmj" else _side(id, pool)
 	if room <= 0 or stock <= 0:
 		return 0
 	if long_mode or _cap(id) <= 1:
 		return mini(room, stock)
-	var ceiling := int(ceil(float(_cap(id)) * Config.RELOAD_FAST_FRACTION))
+	var listed := int(Relics.slot(id).get("fast_count", 0))
+	var ceiling := listed if listed > 0 else int(ceil(float(_cap(id)) * Config.RELOAD_FAST_FRACTION))
 	return mini(ceiling, mini(room, stock))
 
 
-func _letter(id: StringName, long_mode: bool) -> String:
-	var kind := StringName(Relics.slot(id).get("kind", &"ap"))
-	if kind == &"raw":
-		return "r"
-	if kind == &"ap":
+func _feed_pool(id: StringName, long_mode: bool) -> StringName:
+	if not long_mode:
+		return &"fmj"
+	if wheel == &"fire" and _side(id, &"fire") > 0:
+		return &"fire"
+	if wheel == &"ap" and id != &"launcher" and _side(id, &"ap") > 0:
+		return &"ap"
+	return &"fmj"
+
+
+func _mark(pool: StringName) -> String:
+	if pool == &"ap":
 		return "a"
-	return "a" if long_mode else "r"
+	if pool == &"fire":
+		return "f"
+	return "r"
 
 
+func _letter(id: StringName, long_mode: bool) -> String:
+	return _mark(_feed_pool(id, long_mode))
+
+
+func _side(id: StringName, pool: StringName) -> int:
+	var key := "fire" if pool == &"fire" else "ap"
+	return int(_row(id).get(key, 0))
+
+
+func _set_side(id: StringName, pool: StringName, amount: int) -> void:
+	var row := _row(id)
+	var key := "fire" if pool == &"fire" else "ap"
+	row[key] = maxi(0, amount)
+	_guns[id] = row
 func _step_time(id: StringName, long_mode: bool) -> float:
 	var prof := Relics.slot(id)
 	var duration := float(prof.get("long", 1.0)) if long_mode or _cap(id) <= 1 else float(prof.get("fast", 1.0))
@@ -1089,26 +1289,41 @@ func _step_time(id: StringName, long_mode: bool) -> float:
 	return _paced(duration)
 
 
-func _shot_damage(id: StringName, ap: bool, prof: Dictionary) -> int:
+func _shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
+	if letter == "a":
+		return int(prof.get("ap_damage", prof.get("damage", 1)))
+	if letter == "f":
+		return int(prof.get("fire_damage", prof.get("damage", 1)))
 	if id == &"rifle":
-		return Config.AP_DAMAGE if ap else Config.RAW_DAMAGE
+		return int(prof.get("damage", Config.AP_DAMAGE))
 	return int(prof.get("damage", 1))
 
 
+func _pellet_pack(letter: String) -> Vector2i:
+	if letter == "a":
+		return Vector2i(Config.SHOTGUN_AP_PELLETS, Config.SHOTGUN_AP_DAMAGE)
+	if letter == "f":
+		return Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_FIRE_DAMAGE)
+	return Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_RAW_DAMAGE)
 func _read_blob(blob: String) -> void:
 	for piece: String in blob.split("|", false):
 		var bits := piece.split(":")
-		if bits.size() != 3:
+		if bits.size() < 3:
 			continue
 		var id := StringName(bits[0])
-		if _digits(bits[2]) and _digits(bits[1]):
-			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2])}
+		var ap := 0
+		var fire := 0
+		if bits.size() >= 5 and _digits(bits[3]) and _digits(bits[4]):
+			ap = int(bits[3])
+			fire = int(bits[4])
+		if bits.size() == 3 and _digits(bits[2]) and _digits(bits[1]):
+			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": 0, "fire": 0}
 			continue
 		var letters := _letters(bits[2])
 		if letters.is_empty() and bits[2] != "." and _digits(bits[1]) and _digits(bits[2]):
-			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2])}
+			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": ap, "fire": fire}
 			continue
-		_guns[id] = {"rounds": letters, "reserve": int(bits[1]) if _digits(bits[1]) else 0}
+		_guns[id] = {"rounds": letters, "reserve": int(bits[1]) if _digits(bits[1]) else 0, "ap": ap, "fire": fire}
 
 
 func _digits(text: String) -> bool:
@@ -1127,7 +1342,7 @@ func _letters(text: String) -> String:
 	var out := ""
 	for index: int in text.length():
 		var ch := text.substr(index, 1)
-		if ch == "a" or ch == "r":
+		if ch == "a" or ch == "r" or ch == "f":
 			out += ch
 	return out
 
@@ -1177,6 +1392,7 @@ func _lob(at_feet: bool, tuned: bool = false) -> void:
 		shell.call(&"launch", origin, aim, int(prof.get("damage", 12)), float(prof.get("radius", 4.8)), int(prof.get("cover", 5)))
 	else:
 		shell.call(&"launch", origin, aim)
+	shell.set(&"incendiary", bool(get_meta(&"lob_fire", false)))
 	if not tuned:
 		return
 	var speaker := get_tree().get_first_node_in_group(&"sound")

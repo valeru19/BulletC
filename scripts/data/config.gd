@@ -6,7 +6,6 @@ extends Object
 # Игрок
 const PLAYER_MAX_HP: int = 100
 const PLAYER_SPEED: float = 6.0
-const RELOAD_MOVE_SPEED_MULT: float = 0.5
 const RELOAD_HOLD_THRESHOLD: float = 0.22
 const RELOAD_FAST_FRACTION: float = 0.5
 const RELOAD_FAST_MOVE_MULT: float = 0.8
@@ -14,32 +13,59 @@ const RELOAD_LONG_MOVE_MULT: float = 0.35
 const RELOAD_FAST_DANGER: float = 0.3
 const RELOAD_LONG_DANGER: float = 1.0
 const REJECT_FLASH_TIME: float = 0.15
-## Этап 26: винтовка — слияние старой "rifle" и старой "sniper" (ТЗ 0.2, фиксированный тип патрона).
-const RIFLE_FAST_TIME: float = 0.9
+## Этап 33: id "rifle" — штурмовая винтовка. Одиночный режим — поле single у профиля.
+const RIFLE_FAST_TIME: float = 1.0
+const RIFLE_SINGLE_INTERVAL: float = 0.30
 const SMG_YAW: float = 0.05
 
 # Оружие
-const MAG_SIZE: int = 3
-const START_RESERVE: int = 12
+const MAG_SIZE: int = 30
+const START_RESERVE: int = 120
 const RELOAD_TIME: float = 2.2
-const FIRE_INTERVAL: float = 0.9
-const AP_DAMAGE: int = 6
-const RAW_DAMAGE: int = 1
+const FIRE_INTERVAL: float = 0.12
+## Урон обычного патрона штурмовой. Бронебойный (9) лежит в профиле и включится на этапе 34.
+const AP_DAMAGE: int = 11
+const RAW_DAMAGE: int = 6
+const SCRAP_START: int = 8
+const SCRAP_PER_KILL: int = 2
 const AP_MAX_RICOCHETS: int = 2
 const BULLET_SPEED: float = 30.0
 
 # Враги
-const RUNNER_HP: int = 2
+const RUNNER_HP: int = 30
 const RUNNER_SPEED: float = 3.5
 const RUNNER_MELEE_DAMAGE: int = 12
 const RUNNER_MELEE_COOLDOWN: float = 1.0
-const SHOOTER_HP: int = 2
+const SHOOTER_HP: int = 30
 const SHOOTER_SPEED: float = 2.0
 const SHOOTER_RANGE: float = 12.0
 const SHOOTER_FIRE_INTERVAL: float = 1.5
-const SHOOTER_DAMAGE: int = 8
+const SHOOTER_DAMAGE: int = 6
 const ENEMY_BULLET_SPEED: float = 14.0
 const AMMO_PER_KILL: int = 2
+## Сколько обычных патронов (или гильз) падает с трупа. Диапазон включительный.
+const AMMO_DROP: Dictionary = {
+	&"swarm": Vector2i(4, 7),
+	&"runner": Vector2i(8, 12),
+	&"shooter": Vector2i(14, 22),
+	&"charger": Vector2i(9, 15),
+	&"grenadier": Vector2i(11, 17),
+	&"medic": Vector2i(6, 10),
+	&"saboteur": Vector2i(7, 11),
+	&"sapper": Vector2i(10, 16),
+	&"sniper": Vector2i(5, 8),
+	&"summoner": Vector2i(8, 13),
+	&"heavy": Vector2i(23, 32),
+	&"shield": Vector2i(12, 18),
+	&"elite": Vector2i(24, 36),
+	&"mini_0": Vector2i(30, 44),
+	&"mini_1": Vector2i(32, 46),
+	&"mini_2": Vector2i(34, 48),
+	&"boss_0": Vector2i(40, 56),
+	&"boss_1": Vector2i(48, 64),
+	&"boss_2": Vector2i(56, 76),
+	&"courier": Vector2i(18, 28),
+}
 const RELOAD_HUNT_SPEED: float = 5.5
 const SHOOTER_HUNT_INTERVAL: float = 0.75
 const RAW_KNOCKBACK: float = 9.0
@@ -142,6 +168,8 @@ const ENEMY_HEIGHT: float = 1.4
 const ENEMY_EYE_HEIGHT: float = 0.7
 const TACTICS_TICK: float = 0.4
 const MAX_MELEE_ATTACKERS: int = 3
+const MELEE_TOKENS: Array = [3, 5, 8]
+const SHOT_TOKENS: Array = [3, 5, 7]
 const MELEE_RELOAD_EXTRA: int = 2
 const MAX_SHOOTERS_ACTIVE: int = 3
 const RING_RADIUS: float = 4.0
@@ -288,14 +316,18 @@ const METAL_HP: int = 5
 const WOOD_HP: int = 2
 const BARREL_HP: int = 1
 const BLAST_RADIUS: float = 3.2
-const BLAST_DAMAGE: int = 8
+const BLAST_DAMAGE: int = 40
 const BLAST_PLAYER_DAMAGE: int = 18
 const BARREL_CHAIN_RADIUS: float = 3.4
 
-const HEAVY_HP: int = 10
+const HEAVY_HP: int = 272
 const HEAVY_SPEED: float = 1.8
+const HEAVY_ARMOR: float = 0.6
+const HEAVY_PLATE_FRONT: int = 100
+const HEAVY_PLATE_SIDE: int = 60
 const HEAVY_RAW_DAMAGE: int = 1
-const SHIELD_HP: int = 6
+const SHIELD_HP: int = 50
+const SHIELD_POOL: int = 48
 const SHIELD_SPEED: float = 2.2
 const SHIELD_BLOCK_DOT: float = 0.35
 const SHIELD_BLOCK_HITS: int = 4
@@ -303,7 +335,7 @@ const SHIELD_OPEN_TIME: float = 1.4
 const GRENADE_TIME: float = 1.1
 const GRENADE_WARN: float = 0.45
 const GRENADE_INTERVAL: float = 3.2
-const SAPPER_HP: int = 3
+const SAPPER_HP: int = 45
 const SAPPER_SPEED: float = 4.2
 const SAPPER_BLAST_RANGE: float = 1.6
 const TELEGRAPH_TIME: float = 0.40
@@ -326,8 +358,8 @@ const TELEGRAPHS: Dictionary = {
 	&"swarm_bite": {"warn": 0.0, "visual": &"none", "token": &"melee", "hz": 700.0, "exempt": true},
 	&"charger_dash": {"warn": 0.55, "visual": &"flash", "token": &"melee", "hz": 230.0},
 	&"sniper_laser": {"warn": 1.0, "visual": &"line", "token": &"shot", "hz": 760.0},
-	&"summon_portal": {"warn": 1.0, "visual": &"floor", "token": &"", "hz": 360.0},
-	&"saboteur_fuse": {"warn": 1.2, "visual": &"floor", "token": &"", "hz": 170.0},
+	&"summon_portal": {"warn": 1.5, "visual": &"floor", "token": &"", "hz": 360.0},
+	&"saboteur_fuse": {"warn": 3.0, "visual": &"floor", "token": &"", "hz": 170.0},
 	&"boss_melee": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 85.0},
 	&"boss_charge": {"warn": 0.85, "visual": &"flash", "token": &"", "hz": 90.0},
 	&"boss_slam": {"warn": 0.85, "visual": &"floor", "token": &"", "hz": 80.0},
@@ -372,20 +404,45 @@ static func attack_warn(key: StringName) -> float:
 static func attack_exempt(key: StringName) -> bool:
 	var row: Dictionary = TELEGRAPHS[key]
 	return row.get("exempt", false) == true
+
+
+static func ammo_span(kind: StringName) -> Vector2i:
+	var raw: Variant = AMMO_DROP.get(kind, Vector2i(8, 12))
+	return raw as Vector2i
+
+
+static func roll_ammo(kind: StringName) -> int:
+	var span := ammo_span(kind)
+	return randi_range(span.x, span.y)
+
+
+static func ammo_mean(kind: StringName) -> int:
+	var span := ammo_span(kind)
+	return int(round(float(span.x + span.y) * 0.5))
 const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_LEAD_TIME: float = 0.35
 const SHOOTER_RETREAT_TIME: float = 1.4
 
-const SHOTGUN_TUBE: int = 4
-const SHOTGUN_RESERVE: int = 8
-const SHOTGUN_SHELL_TIME: float = 0.7
-const SHOTGUN_FAST_SHELL_SCALE: float = 0.5
-const SHOTGUN_FIRE_INTERVAL: float = 0.55
+const SHOTGUN_TUBE: int = 6
+const SHOTGUN_RESERVE: int = 36
+const SHOTGUN_SHELL_TIME: float = 0.6
+const SHOTGUN_FAST_SHELL_SCALE: float = 0.583333
+const SHOTGUN_FIRE_INTERVAL: float = 0.75
 const SHOTGUN_START_TUBE: int = 2
-const SHOTGUN_PELLETS: int = 5
-const SHOTGUN_SPREAD: float = 0.12
-const SHOTGUN_AP_DAMAGE: int = 2
-const SHOTGUN_RAW_DAMAGE: int = 1
+const SHOTGUN_PELLETS: int = 8
+const SHOTGUN_AP_PELLETS: int = 6
+const SHOTGUN_SPREAD: float = 0.13
+const SHOTGUN_AP_DAMAGE: int = 8
+const SHOTGUN_RAW_DAMAGE: int = 7
+const SHOTGUN_FIRE_DAMAGE: int = 5
+const SHOOTER_MAG: int = 20
+const SHOOTER_RELOAD: float = 2.2
+const SHOOTER_RELOAD_VULN: float = 1.25
+const DROP_BOX_KILL: float = 0.08
+const DROP_BOX_RELOAD: float = 0.20
+const DROP_BOX_HIT: float = 0.10
+const DROP_BOX_BLAST: float = 0.20
+const AMMO_BOX_CAP: int = 8
 const PICKUP_RANGE: float = 1.4
 const RIFLE_COLOR: Color = Color(0.78, 0.86, 0.95)
 const SHOTGUN_COLOR: Color = Color(0.95, 0.82, 0.28)
@@ -433,15 +490,17 @@ const GADGET_MINE_LIFE: float = 14.0
 const GADGET_TURRET_LIFE: float = 8.0
 const ALTAR_HP_COST: int = 20
 const OFFER_PANEL_WIDTH: float = 280.0
-## Stage 26, 1.4: bodies per combat/elite room, summed across waves, not alive at once.
-## One wave is still THREAT_BASE, and the next wave waits until the room is empty.
+## Bodies per combat room, summed across waves. A wave is still THREAT_BASE.
+## The next wave starts on WAVE_PERIOD even if the previous one is alive.
 const ROOM_BODIES: Array[int] = [25, 50, 90]
 const THREAT_BASE: int = 6
-const THREAT_PER_FLOOR: int = 3
 const THREAT_ELITE: int = 4
 const THREAT_BOSS: int = 8
 const THREAT_EXTRA_WAVE: float = 0.35
 const WAVE_GAP: float = 0.55
+const WAVE_PERIOD: float = 8.0
+## Only the swarm ignores the player past this distance. Other roles use line of sight.
+const SWARM_NOTICE: float = 12.0
 const ENEMY_THREAT: Dictionary = {
 	&"runner": 1,
 	&"shooter": 2,
@@ -464,40 +523,56 @@ const ENEMY_CAP: Dictionary = {
 }
 const WAVE_TYPES_EARLY: int = 3
 const WAVE_TYPES_LATE: int = 4
-const SNIPER_HP: int = 3
+const SNIPER_HP: int = 45
 const SNIPER_SPEED: float = 2.2
-const SNIPER_RANGE: float = 14.0
-const SNIPER_DAMAGE: int = 10
+const SNIPER_RANGE: float = 28.0
+const SNIPER_MAG: int = 5
+const SNIPER_RELOAD: float = 3.0
+const SNIPER_DAMAGE: int = 28
 const SNIPER_LASER: float = 1.0
-const CHARGER_HP: int = 4
+const CHARGER_HP: int = 30
 const CHARGER_SPEED: float = 3.2
 const CHARGER_DASH: float = 14.0
 const CHARGER_WIND: float = 0.55
 const CHARGER_HIT: int = 12
-const SWARM_HP: int = 1
+const SWARM_HP: int = 28
 const SWARM_SPEED: float = 4.4
 const SWARM_DAMAGE: int = 8
-const MEDIC_HP: int = 4
+const MEDIC_HP: int = 45
 const MEDIC_SPEED: float = 2.6
 const MEDIC_HEAL: int = 2
+const MEDIC_CHANNEL: float = 2.0
+const MEDIC_PISTOL: int = 5
+const MEDIC_PISTOL_RANGE: float = 12.0
 const MEDIC_INTERVAL: float = 2.4
 const MEDIC_CHAIN: float = 3.2
-const SUMMON_HP: int = 5
+const SUMMON_HP: int = 45
 const SUMMON_SPEED: float = 2.0
-const SUMMON_INTERVAL: float = 4.0
-const SUMMON_PORTAL: float = 1.0
-const SABOTEUR_HP: int = 3
+const SUMMON_INTERVAL: float = 15.0
+const SUMMON_COUNT: int = 3
+const SUMMON_PORTAL: float = 1.5
+const SABOTEUR_HP: int = 45
 const SABOTEUR_SPEED: float = 3.4
-const SABOTEUR_FUSE: float = 1.2
+const SABOTEUR_FUSE: float = 3.0
 const AFFIX_FAST: float = 1.28
 const AFFIX_REGEN: float = 2.0
 const AFFIX_BLINK: float = 0.7
-const BOSS_HP: int = 36
-const MINI_HP: int = 16
+const BOSS_HP: int = 1400
+const BOSS_HP_2: int = 1800
+const BOSS_HP_3: int = 1920
+const MINI_HP: int = 450
 const BOSS_SPEED: float = 2.4
-const BOSS_MELEE: int = 12
+const BOSS_MELEE: int = 25
+const BOSS_CHARGE: int = 25
+const BOSS_CHARGE_TIME: float = 0.7
+const BOSS_STUN: float = 1.2
+const PLAYER_MELEE: int = 45
+const PLAYER_MELEE_REACH: float = 2.0
+const PLAYER_MELEE_WAIT: float = 0.5
+const BOSS_GRENADES: int = 4
+const PLAYER_GRENADE_DAMAGE: int = 70
 const BOSS_SHOT: int = 8
-const BOSS_SLAM: int = 14
+const BOSS_SLAM: int = 24
 const BOSS_SLAM_RADIUS: float = 3.6
 const BOSS_WIND_MELEE: float = 0.45
 const BOSS_WIND_BIG: float = 0.85
@@ -561,8 +636,35 @@ const TURRET_PLAYER_DAMAGE: int = 8
 const TURRET_HP: int = 4
 const NIGHT_LIGHT_DIM: float = 0.42
 const TACTICAL_IDLE_TIME_SCALE: float = 0.05
-const HARD_HP: float = 1.45
-const HARD_DAMAGE: float = 1.35
+const HARD_HP: float = 1.35
+const HARD_DAMAGE: float = 1.25
+const FLOOR_HP: Array[float] = [1.0, 1.3, 1.7]
+const FLOOR_DAMAGE: Array[float] = [1.0, 1.15, 1.3]
+const ELITE_HP: int = 160
+const ELITE_ARMOR: float = 0.2
+const ARMOR_CAP: float = 0.8
+const AP_ARMOR_IGNORE: float = 0.7
+const BURN_ARMOR_IGNORE: float = 0.5
+const AP_DAMAGE_FACTOR: float = 0.9
+const PLATE_FMJ: float = 0.35
+const PLATE_AP: float = 0.85
+const PLATE_FIRE: float = 0.4
+const PLATE_BLAST: float = 1.0
+const OPEN_ZONE: float = 1.5
+const SHIELD_BLAST_IGNORE: float = 0.5
+const BURN_DPS: int = 12
+const BURN_TIME: float = 3.0
+const BURN_HEAL_LOCK: float = 4.0
+const DAMAGE_MULT_CAP: float = 1.6
+const RELOAD_MULT_FLOOR: float = 0.6
+const PIERCE_CAP: int = 2
+const PLATE_CAP: int = 3
+const KILL_HEAL_CAP: int = 12
+const BLAST_CAP: float = 1.5
+const RELIC_POINT: float = 0.12
+const BOSS_HIT_CAP: float = 0.04
+const BOSS_HIT_CAP_WEAK: float = 0.08
+const BOSS_PLATE: int = 300
 const HARD_PRICE: float = 1.4
 const THREAT_DEPTH_CAP: int = 9
 const MUTATOR_RESERVE: int = 4

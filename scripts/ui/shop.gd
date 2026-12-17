@@ -104,7 +104,7 @@ func _refresh() -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:
 		return
-	var reserve: int = int(weapon.get("reserve"))
+	var reserve: int = int(weapon.get("scrap"))
 	for slot: int in _offer_buttons.size():
 		var button := _offer_buttons[slot]
 		if slot >= _offers.size():

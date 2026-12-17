@@ -11,6 +11,7 @@ var _spent: bool = false
 var _blast_damage: int = 0
 var _blast_radius: float = 0.0
 var _cover_damage: int = 0
+var incendiary: bool = false
 
 
 func _ready() -> void:

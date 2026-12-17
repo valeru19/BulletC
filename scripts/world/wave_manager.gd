@@ -78,22 +78,24 @@ func fight_waves(plan: Array, points: Array) -> void:
 
 
 func _begin_room_wave() -> void:
-	_queue.clear()
 	if _pending_waves.is_empty():
 		return
 	var kinds: Array = _pending_waves.pop_front()
+	var fresh: Array[String] = []
 	for kind: Variant in kinds:
-		_queue.append(String(kind))
+		fresh.append(String(kind))
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var doubled := flow != null and bool(flow.call(&"has_mutator", &"twins"))
-	if doubled and not _queue.is_empty() and not String(_queue[0]).begins_with("boss_") and not String(_queue[0]).begins_with("mini_"):
+	if doubled and not fresh.is_empty() and not fresh[0].begins_with("boss_") and not fresh[0].begins_with("mini_"):
 		var copy: Array[String] = []
-		for queued: String in _queue:
+		for queued: String in fresh:
 			copy.append(queued)
 		for kind: String in copy:
-			_queue.append(kind)
-	_alive = 0
-	_spawn_wait = 0.35
+			fresh.append(kind)
+	for kind: String in fresh:
+		_queue.append(kind)
+	if _spawn_wait <= 0.0:
+		_spawn_wait = 0.35
 	_wave_gap = 0.0
 
 
@@ -180,17 +182,15 @@ func _physics_process(delta: float) -> void:
 		if _spawn_wait <= 0.0:
 			_spawn(_queue.pop_front())
 			_spawn_wait = Config.SPAWN_INTERVAL
-		return
 	if _alive > 0 and get_tree().get_nodes_in_group(&"enemies").is_empty():
 		_alive = 0
-	if _alive > 0 or _event_wait > 0.0:
-		return
 	if _room_mode:
 		if not _pending_waves.is_empty():
 			_wave_gap += delta
-			if _wave_gap < Config.WAVE_GAP:
-				return
-			_begin_room_wave()
+			if _wave_gap >= Config.WAVE_PERIOD:
+				_begin_room_wave()
+			return
+		if not _queue.is_empty() or _alive > 0 or _event_wait > 0.0:
 			return
 		_armed = false
 		_room_mode = false
@@ -205,6 +205,8 @@ func _physics_process(delta: float) -> void:
 		var room := get_tree().current_scene
 		if room != null:
 			room.call(&"room_cleared")
+		return
+	if not _queue.is_empty() or _alive > 0 or _event_wait > 0.0:
 		return
 	if wave >= Config.WAVE_COUNT:
 		var scene := get_tree().current_scene
@@ -446,7 +448,9 @@ func _spawn(kind: String, at: Variant = null) -> void:
 	body.set_script(row["script"])
 	body.set("kind", StringName(base))
 	var flow := get_tree().get_first_node_in_group(&"flow")
-	var hp_scale := 1.0 if flow == null else float(flow.call(&"hp_mult"))
+	var hp_scale := 1.0
+	if flow != null:
+		hp_scale = float(flow.call(&"hp_mult_for", base))
 	body.set("hp", maxi(1, int(round(float(row["hp"]) * hp_scale))))
 	body.set("speed", float(row["speed"]))
 	body.set("color", row["color"])

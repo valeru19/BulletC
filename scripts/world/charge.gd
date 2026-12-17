@@ -8,7 +8,7 @@ var life: float = 0.0
 
 func _ready() -> void:
 	add_to_group(&"charges")
-	life = Config.attack_warn(&"saboteur_fuse")
+	life = Config.SABOTEUR_FUSE
 	var mesh_node := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.22
@@ -20,6 +20,10 @@ func _ready() -> void:
 	material.emission = Color(1.0, 0.25, 0.1)
 	mesh_node.material_override = material
 	add_child(mesh_node)
+
+
+func take_damage(_amount: int) -> void:
+	queue_free()
 
 
 func _physics_process(delta: float) -> void:

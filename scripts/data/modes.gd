@@ -4,7 +4,7 @@ extends RefCounted
 const MODES: Array = [
 	{"id": &"run", "name": "Забег", "blurb": "Три этажа, на каждом свой босс."},
 	{"id": &"endless", "name": "Бесконечный", "blurb": "Этажи не кончаются. Босс на каждом третьем."},
-	{"id": &"tactical", "name": "Тактический", "blurb": "В покое время почти стоит. Три этажа."},
+	{"id": &"tactical", "name": "Тактический", "blurb": "В покое время почти стоит. Три этажа.", "starts": [&"revolver", &"smg", &"rifle"]},
 	{"id": &"daily", "name": "Ежедневный", "blurb": "Один сид на день. Рекорд пишется отдельно."},
 ]
 
@@ -47,6 +47,13 @@ const ENEMY_NAMES: Dictionary = {
 	&"mini_1": "Мини-босс цеха",
 	&"mini_2": "Мини-босс двора",
 }
+
+
+static func starts(id: StringName) -> Array:
+	for row: Dictionary in MODES:
+		if row["id"] == id and row.has("starts"):
+			return row["starts"]
+	return []
 
 
 static func mode_name(id: StringName) -> String:

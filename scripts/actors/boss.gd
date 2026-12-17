@@ -6,6 +6,7 @@ const Affix := preload("res://scripts/actors/affix.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
 
 var kind: StringName = &"boss_0"
 var behavior: StringName = &"stock"
@@ -29,6 +30,13 @@ var _charging: bool = false
 var _sliding: bool = false
 var _slide_dir: Vector3 = Vector3.RIGHT
 var _hurt: bool = false
+var _stun: float = 0.0
+var _alt: bool = false
+var _called_phase: int = 1
+var _threw: bool = false
+var _rubble: Node = null
+var _volley: int = 0
+var _volley_tick: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _laser: MeshInstance3D
 var _material: StandardMaterial3D
@@ -38,6 +46,7 @@ func _ready() -> void:
 	add_to_group(&"enemies")
 	add_to_group(&"bosses")
 	_max_hp = hp
+	plate_front = Config.BOSS_PLATE
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_MOVE
 	motion_mode = MOTION_MODE_FLOATING
@@ -46,12 +55,22 @@ func _ready() -> void:
 	_cue(float(Config.SPAWN_HZ.get(behavior, 85.0)))
 
 
+var armor: float = 0.0
+var shield_hp: int = 0
+var plate_front: int = 0
+var plate_side: int = 0
+var front_open: bool = false
+var side_open: bool = false
+
+
 func take_damage(amount: int) -> void:
+	hurt(amount, &"fmj", -global_transform.basis.z)
+
+
+func hurt(amount: int, kind: StringName, travel: Vector3) -> void:
 	if hp <= 0 or amount <= 0:
 		return
-	hp -= amount
-	if hp <= 0:
-		_die()
+	Harm.strike(self, amount, travel, kind)
 
 
 func _physics_process(delta: float) -> void:
@@ -61,10 +80,26 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	phase = _phase_now()
+	if _stun > 0.0:
+		_stun -= delta
+		_charging = false
+		_wind = 0.0
+		velocity = Vector3.ZERO
+		_apply_knock(delta)
+		move_and_slide()
+		_lock_y()
+		return
 	if _wind > 0.0:
 		_wind -= delta
 		_show_laser(_aim_point(player), true)
 		velocity = Vector3.ZERO
+		if _attack == &"melee":
+			var step := player.global_position - global_position
+			step.y = 0.0
+			if step.length_squared() > 0.04:
+				velocity = Steer.pace(get_tree(), speed) * step.normalized()
+		elif _attack == &"shot" or _attack == &"laser" or _attack == &"lob" or _attack == &"blink":
+			_sidestep()
 		if _wind <= 0.0:
 			_show_laser(_aim_point(player), false)
 			_resolve(player)
@@ -78,23 +113,46 @@ func _physics_process(delta: float) -> void:
 			velocity = _slide_dir * 8.0
 		elif _charging:
 			velocity = _aim * Config.CHARGER_DASH
-			if not _hurt and global_position.distance_to(player.global_position) < 1.3:
+			if not _hurt and global_position.distance_to(player.global_position) < 1.6:
 				_hurt = true
-				player.call(&"take_damage", Config.BOSS_MELEE, title)
+				player.call(&"take_damage", Config.BOSS_CHARGE, title, false)
+		elif _volley > 0:
+			_sidestep()
+			_volley_tick -= delta
+			if _volley_tick <= 0.0:
+				_volley_tick = 0.1
+				_volley -= 1
+				_shoot()
 		else:
-			velocity = Vector3.ZERO
+			_sidestep()
 		if _busy <= 0.0:
 			_charging = false
 			_sliding = false
 		_apply_knock(delta)
 		move_and_slide()
+		if _charging:
+			_break_touched()
+			if _hit_wall():
+				_charging = false
+				_busy = 0.0
+				_stun = Config.BOSS_STUN
 		_lock_y()
 		return
 	var offset := player.global_position - global_position
 	offset.y = 0.0
-	if offset.length_squared() > 0.01:
+	var dist := offset.length()
+	if dist > 0.01:
 		_face(offset.normalized())
-		velocity = Steer.pace(get_tree(), speed) * offset.normalized()
+		var pace := speed * (1.25 if phase >= 3 and behavior == &"stock" else 1.0)
+		var heading := offset.normalized()
+		if behavior == &"stock" and dist >= 5.0 and dist <= 9.0:
+			heading = offset.cross(Vector3.UP)
+			if heading.length_squared() < 0.01:
+				heading = Vector3.RIGHT
+			heading = heading.normalized()
+		velocity = Steer.pace(get_tree(), pace) * heading
+	else:
+		_sidestep()
 	_cool -= delta
 	if _cool <= 0.0:
 		_begin(player)
@@ -105,11 +163,17 @@ func _physics_process(delta: float) -> void:
 
 func _phase_now() -> int:
 	var ratio := float(hp) / float(maxi(1, _max_hp))
+	var next := 1
 	if phases >= 3 and ratio <= 0.34:
-		return 3
-	if ratio <= 0.67:
-		return 2
-	return 1
+		next = 3
+	elif ratio <= 0.67:
+		next = 2
+	if next > _called_phase:
+		_called_phase = next
+		if next >= 2:
+			_cue(140.0)
+			_reinforce()
+	return next
 
 
 func _begin(player: Node3D) -> void:
@@ -118,15 +182,23 @@ func _begin(player: Node3D) -> void:
 	_aim = offset.normalized() if offset.length_squared() > 0.01 else Vector3.FORWARD
 	_hurt = false
 	if behavior == &"stock":
-		if phase <= 1:
-			_attack = &"melee"
-			_wind = Config.attack_warn(&"boss_melee")
-		elif phase == 2:
+		var cover := _player_cover(player)
+		if cover != null and offset.length() > 6.0 and not _threw:
+			_threw = true
+			_rubble = cover
+			_attack = &"rubble"
+			_wind = Config.attack_warn(&"boss_slam")
+		elif offset.length() > 3.4:
 			_attack = &"charge"
 			_wind = Config.attack_warn(&"boss_charge")
-		else:
+		elif phase >= 2 and _alt:
 			_attack = &"slam"
 			_wind = Config.attack_warn(&"boss_slam")
+			_alt = false
+		else:
+			_attack = &"melee"
+			_wind = Config.attack_warn(&"boss_melee")
+			_alt = true
 	elif behavior == &"weld":
 		if phase <= 1:
 			_attack = &"shot"
@@ -155,29 +227,40 @@ func _resolve(player: Node3D) -> void:
 	_cool = 0.85 if phase < 3 else 0.55
 	match _attack:
 		&"melee":
-			if global_position.distance_to(player.global_position) < 2.0:
-				player.call(&"take_damage", Config.BOSS_MELEE, title)
+			if global_position.distance_to(player.global_position) < 2.4:
+				player.call(&"take_damage", Config.BOSS_MELEE, title, false)
 		&"charge":
 			_charging = true
-			_busy = 0.42
+			_busy = Config.BOSS_CHARGE_TIME
 			_cool = 1.1
 		&"slam":
 			_slam(player)
 		&"shot":
-			_shoot()
+			_volley = 8
+			_volley_tick = 0.0
+			_busy = 0.9
+			_cool = 1.2
 		&"lob":
 			_lob(player.global_position)
+		&"rubble":
+			if _rubble != null and is_instance_valid(_rubble) and _rubble.has_method(&"take_damage"):
+				_rubble.call(&"take_damage", 99)
+			_rubble = null
 		&"portal":
 			var waves := get_tree().get_first_node_in_group(&"waves")
 			if waves != null:
 				var at := global_position + _aim * 2.4
 				at.y = 0.4
 				waves.call(&"spawn_extra", "swarm", at)
-		&"laser", &"break":
+		&"laser":
+			_volley = 3
+			_volley_tick = 0.0
+			_busy = 0.45
 			if _along_aim(player):
-				player.call(&"take_damage", Config.BOSS_SHOT, title)
-			if _attack == &"break":
-				_break_column()
+				player.call(&"take_damage", Config.BOSS_SHOT, title, false)
+		&"break":
+			_mortar(player)
+			_break_column()
 		&"blink":
 			_slide_dir = _aim.cross(Vector3.UP)
 			if _slide_dir.length_squared() < 0.01:
@@ -188,16 +271,63 @@ func _resolve(player: Node3D) -> void:
 	_attack = &""
 
 
+func _sidestep() -> void:
+	var right := _aim.cross(Vector3.UP)
+	if right.length_squared() < 0.01:
+		right = Vector3.RIGHT
+	else:
+		right = right.normalized()
+	velocity = right * Steer.pace(get_tree(), speed) * 0.7
+
+
+func _reinforce() -> void:
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	if waves == null:
+		return
+	var pack: Array[String] = ["runner", "runner"]
+	if behavior == &"stock" and phases >= 3:
+		pack = ["runner", "runner", "runner", "runner"]
+	elif behavior == &"weld":
+		pack = ["shooter", "runner", "runner"]
+	elif behavior == &"watch":
+		pack = ["shield", "shooter", "medic"]
+	for index: int in pack.size():
+		var spot := global_position + Vector3(float(index) - 1.0, 0.0, -1.6)
+		spot.y = 0.4
+		waves.call(&"spawn_extra", pack[index], spot)
+
+
+func _player_cover(player: Node3D) -> Node:
+	var best: Node = null
+	var score := 4.0
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null:
+			continue
+		var distance := player.global_position.distance_to(cover.global_position)
+		if distance < score:
+			score = distance
+			best = cover
+	return best
+
+
+func _mortar(player: Node3D) -> void:
+	for index: int in 5:
+		var angle := float(index) / 5.0 * TAU
+		var spot := player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * 2.2
+		_lob(spot)
+
+
 func _slam(player: Node3D) -> void:
 	if global_position.distance_to(player.global_position) <= Config.BOSS_SLAM_RADIUS:
-		player.call(&"take_damage", Config.BOSS_SLAM, title)
+		player.call(&"take_damage", Config.BOSS_SLAM, title, false)
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		var cover := node as Node3D
 		if cover == null:
 			continue
 		if global_position.distance_to(cover.global_position) > Config.BOSS_SLAM_RADIUS:
 			continue
-		if bool(cover.get("is_column")):
+		if cover.has_method(&"take_damage"):
 			cover.call(&"take_damage", 99)
 
 
@@ -217,8 +347,35 @@ func _shoot() -> void:
 func _lob(target: Vector3) -> void:
 	var shell := Node3D.new()
 	shell.set_script(GrenadeScript)
-	get_tree().current_scene.add_child(shell)
+	var host := get_tree().current_scene
+	if host == null:
+		host = get_parent()
+	host.add_child(shell)
 	shell.call(&"launch", global_position + Vector3(0.0, 1.2, 0.0), target)
+
+
+func _break_touched() -> void:
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null or not cover.has_method(&"take_damage"):
+			continue
+		if global_position.distance_to(cover.global_position) > 1.7:
+			continue
+		cover.call(&"take_damage", 99)
+
+
+func _hit_wall() -> bool:
+	for index: int in get_slide_collision_count():
+		var hit := get_slide_collision(index)
+		var other := hit.get_collider()
+		if not other is CollisionObject3D:
+			continue
+		var layer := (other as CollisionObject3D).collision_layer
+		if (layer & Config.LAYER_WORLD) == 0 or (layer & Config.LAYER_COVER) != 0:
+			continue
+		if absf(hit.get_normal().y) < 0.45:
+			return true
+	return false
 
 
 func _break_column() -> void:
@@ -262,7 +419,10 @@ func _show_laser(target: Vector3, show: bool) -> void:
 		material.emission_enabled = true
 		material.emission = Color(1.0, 0.35, 0.1)
 		_laser.material_override = material
-		get_tree().current_scene.add_child(_laser)
+		var host := get_tree().current_scene
+		if host == null:
+			host = get_parent()
+		host.add_child(_laser)
 	_laser.visible = show
 	if not show:
 		return
@@ -368,4 +528,11 @@ func _apply_knock(delta: float) -> void:
 
 func _lock_y() -> void:
 	Steer.unstick(self)
-	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5)
+	# The capsule is taller than a regular enemy. Locking to the shared
+	# eye height buried the body in the floor, so move_and_slide never
+	# closed to melee range.
+	var stand := Config.ENEMY_HEIGHT * 0.5
+	var shape_node := get_child(0) as CollisionShape3D
+	if shape_node != null and shape_node.shape is CapsuleShape3D:
+		stand = (shape_node.shape as CapsuleShape3D).height * 0.5
+	Steer.keep_height(self, stand)

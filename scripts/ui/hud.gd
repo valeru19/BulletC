@@ -284,6 +284,8 @@ func _refresh() -> void:
 		var name_color: Color = weapon.call(&"gun_color") as Color
 		_weapon_name.add_theme_color_override(&"font_color", name_color)
 		_ammo.text = String(weapon.call(&"hud_ammo"))
+		if player != null:
+			_ammo.text += "    Гранаты %d" % int(player.get(&"grenades"))
 		var other := String(weapon.call(&"hud_other"))
 		_holster.visible = other != ""
 		_holster.text = other

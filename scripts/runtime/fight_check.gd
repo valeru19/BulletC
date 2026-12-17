@@ -26,32 +26,30 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+func _aim(body: Node3D) -> Vector3:
+	body.look_at(body.global_position + Vector3(0.0, 0.0, 4.0), Vector3.UP)
+	return -body.global_transform.basis.z
+
+
 func _shield() -> int:
 	var face := _body(Profile, &"shield", Config.SHIELD_HP)
-	face.look_at(face.global_position + Vector3(0.0, 0.0, 4.0), Vector3.UP)
-	var facing := -face.global_transform.basis.z
-	var into_face := -facing.normalized()
-	var hp := Config.SHIELD_HP
-	for _shot: int in Config.SHIELD_BLOCK_HITS - 1:
-		face.call(&"absorb_hit", Config.AP_DAMAGE, into_face, 0, true)
-		if int(face.get(&"hp")) != hp:
-			push_error("щит пропустил пулю в лицо раньше четвёртого попадания")
-			return 1
-	face.call(&"absorb_hit", Config.AP_DAMAGE, into_face, 0, true)
-	if int(face.get(&"hp")) != hp - Config.AP_DAMAGE:
-		push_error("четвёртая пуля в лицо не открыла щит, hp=%d" % int(face.get(&"hp")))
+	var facing := _aim(face)
+	face.call(&"absorb_hit", Config.AP_DAMAGE, -facing, 0, true)
+	if int(face.get(&"hp")) != Config.SHIELD_HP:
+		push_error("щит пропустил удар в лицо в тело")
+		return 1
+	if int(face.get(&"shield_hp")) != Config.SHIELD_POOL - Config.AP_DAMAGE:
+		push_error("щит не забрал удар в пул, осталось %d" % int(face.get(&"shield_hp")))
 		return 1
 	var flank := _body(Profile, &"shield", Config.SHIELD_HP)
-	flank.look_at(flank.global_position + Vector3(0.0, 0.0, 4.0), Vector3.UP)
-	var side := (-flank.global_transform.basis.z).cross(Vector3.UP).normalized()
-	flank.call(&"absorb_hit", Config.AP_DAMAGE, side, 0, true)
+	var side_facing := _aim(flank)
+	flank.call(&"absorb_hit", Config.AP_DAMAGE, side_facing.cross(Vector3.UP).normalized(), 0, true)
 	if int(flank.get(&"hp")) != Config.SHIELD_HP - Config.AP_DAMAGE:
 		push_error("сбоку щит держит удар")
 		return 1
 	var rear := _body(Profile, &"shield", Config.SHIELD_HP)
-	rear.look_at(rear.global_position + Vector3(0.0, 0.0, 4.0), Vector3.UP)
-	var into_back := (-rear.global_transform.basis.z).normalized()
-	rear.call(&"absorb_hit", Config.AP_DAMAGE, into_back, 0, true)
+	var back_facing := _aim(rear)
+	rear.call(&"absorb_hit", Config.AP_DAMAGE, back_facing, 0, true)
 	if int(rear.get(&"hp")) != Config.SHIELD_HP - Config.AP_DAMAGE:
 		push_error("в спину щит не пускает урон")
 		return 1
@@ -60,13 +58,21 @@ func _shield() -> int:
 
 func _heavy() -> int:
 	var heavy := _body(Profile, &"heavy", Config.HEAVY_HP)
-	heavy.call(&"absorb_hit", 4, Vector3.FORWARD, 0, false)
-	if int(heavy.get(&"hp")) != Config.HEAVY_HP - Config.HEAVY_RAW_DAMAGE:
-		push_error("сырая пуля по толстому сняла %d" % (Config.HEAVY_HP - int(heavy.get(&"hp"))))
+	var facing := _aim(heavy)
+	heavy.call(&"absorb_hit", Config.AP_DAMAGE, -facing, 0, false)
+	var plate_left := Config.HEAVY_PLATE_FRONT - int(round(float(Config.AP_DAMAGE) * Config.PLATE_FMJ))
+	if int(heavy.get(&"hp")) != Config.HEAVY_HP or int(heavy.get(&"plate_front")) != plate_left:
+		push_error("пластина груди не приняла FMJ, hp=%d plate=%d" % [int(heavy.get(&"hp")), int(heavy.get(&"plate_front"))])
 		return 1
-	heavy.call(&"absorb_hit", Config.AP_DAMAGE, Vector3.FORWARD, 0, true)
-	if int(heavy.get(&"hp")) != Config.HEAVY_HP - Config.HEAVY_RAW_DAMAGE - Config.AP_DAMAGE:
-		push_error("бронебойный по толстому не прошёл целиком")
+	heavy.call(&"absorb_hit", Config.AP_DAMAGE, facing, 0, false)
+	var fmj := int(round(float(Config.AP_DAMAGE) * (1.0 - Config.HEAVY_ARMOR)))
+	if int(heavy.get(&"hp")) != Config.HEAVY_HP - fmj:
+		push_error("FMJ в спину снял %d, ждали %d" % [Config.HEAVY_HP - int(heavy.get(&"hp")), fmj])
+		return 1
+	heavy.call(&"absorb_hit", Config.AP_DAMAGE, facing, 0, true)
+	var ap := int(round(float(Config.AP_DAMAGE) * (1.0 - Config.HEAVY_ARMOR * (1.0 - Config.AP_ARMOR_IGNORE))))
+	if int(heavy.get(&"hp")) != Config.HEAVY_HP - fmj - ap:
+		push_error("AP в спину снял не %d" % ap)
 		return 1
 	var plated := _body(Profile, &"heavy", 10, [&"plate"])
 	plated.call(&"take_damage", 4)

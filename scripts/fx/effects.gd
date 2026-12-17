@@ -8,6 +8,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const FxScript := preload("res://scripts/fx/fx.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
 
 var _quality: int = 1
 var _spark_spawns: int = 0
@@ -293,16 +294,23 @@ func _play(pool: Node, kind: StringName, place: Vector3, color: Color, impulse: 
 
 
 func _hurt_tuned(place: Vector3, source: Node, radius: float, damage: int, cover_damage: int) -> void:
+	# Player launcher is the only caller. Relics tune that blast the same way as a bullet.
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null:
+		damage = int(board.call(&"tune_damage", damage, false))
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player != null and player != source and _near(player, place, radius):
-		player.call("take_damage", Config.BLAST_PLAYER_DAMAGE, "взрыв")
+		var self_hit := int(Relics.gun(&"launcher").get("self_damage", Config.BLAST_PLAYER_DAMAGE))
+		player.call("take_damage", self_hit, "взрыв")
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemy := node as Node3D
 		if enemy == null or enemy == source or not enemy.has_method(&"take_damage"):
 			continue
 		if not _near(enemy, place, radius):
 			continue
-		enemy.call(&"take_damage", damage)
+		_note_blast(enemy)
+		_hurt_enemy(enemy, place, radius, damage)
+		_ignite_blast(enemy, source)
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		var cover := node as Node3D
 		if cover == null or cover == source or not _near(cover, place, radius):
@@ -323,6 +331,18 @@ func _hurt_tuned(place: Vector3, source: Node, radius: float, damage: int, cover
 		hazard.call(&"take_damage", damage)
 
 
+func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int) -> void:
+	var span := 0.0
+	if radius > 0.0:
+		span = clampf(enemy.global_position.distance_to(place) / radius, 0.0, 1.0)
+	var dealt := maxi(1, int(round(float(damage) * lerpf(1.0, 0.3, span))))
+	var travel := enemy.global_position - place
+	if enemy.has_method(&"hurt"):
+		enemy.call(&"hurt", dealt, &"blast", travel)
+	elif enemy.has_method(&"take_damage"):
+		enemy.call(&"take_damage", dealt)
+
+
 func _hurt_radius(place: Vector3, source: Node, scale: float) -> void:
 	var radius := Config.BLAST_RADIUS * scale
 	var chain := Config.BARREL_CHAIN_RADIUS * scale
@@ -333,7 +353,9 @@ func _hurt_radius(place: Vector3, source: Node, scale: float) -> void:
 		var enemy := node as Node3D
 		if enemy == null or enemy == source or not _near(enemy, place, radius):
 			continue
-		enemy.call("take_damage", Config.BLAST_DAMAGE)
+		_note_blast(enemy)
+		_hurt_enemy(enemy, place, radius, Config.BLAST_DAMAGE)
+		_ignite_blast(enemy, source)
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		var cover := node as Node3D
 		if cover == null or cover == source or not _near(cover, place, chain):
@@ -342,6 +364,16 @@ func _hurt_radius(place: Vector3, source: Node, scale: float) -> void:
 			cover.call("take_damage", Config.BARREL_HP + Config.BARREL_PLATE_HP)
 		else:
 			cover.call("take_damage", 1)
+
+
+func _note_blast(enemy: Node) -> void:
+	if enemy.has_method(&"note_blast"):
+		enemy.call(&"note_blast")
+
+
+func _ignite_blast(enemy: Node, source: Node) -> void:
+	if source != null and bool(source.get(&"incendiary")) and int(enemy.get(&"hp")) > 0:
+		Harm.ignite(enemy)
 
 
 func _near(body: Node3D, place: Vector3, radius: float) -> bool:

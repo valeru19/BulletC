@@ -162,7 +162,7 @@ func step() -> void:
 		last_tick_ms = float(Time.get_ticks_usec() - started) / 1000.0
 		return
 	var origin := player.global_position
-	var cap := Config.MAX_MELEE_ATTACKERS
+	var cap := _token_cap(true)
 	if _danger() >= Config.RELOAD_LONG_DANGER:
 		cap += int(Config.TACTIC_REACT[&"reload"][&"melee_extra"])
 	_melee.clear()
@@ -190,7 +190,7 @@ func step() -> void:
 		given += 1
 	var shots := 0
 	for body: Variant in shot_order:
-		if shots >= Config.MAX_SHOOTERS_ACTIVE:
+		if shots >= _token_cap(false):
 			break
 		if _kind(body) == &"grenadier":
 			if not _grenade_sees(body, origin):
@@ -713,6 +713,21 @@ func _grenade_sees(body: Node, origin: Vector3) -> bool:
 	if cover != null and Steer.sees(body as Node3D, cover.global_position):
 		return true
 	return _sees(body, origin)
+
+
+func _token_cap(melee: bool) -> int:
+	var row: Array = Config.MELEE_TOKENS if melee else Config.SHOT_TOKENS
+	var floor := 0
+	var tree := get_tree()
+	if tree != null:
+		var flow := tree.get_first_node_in_group(&"flow")
+		if flow != null:
+			var raw: Variant = flow.get(&"floor_index")
+			if raw == null and flow.has_meta(&"floor_index"):
+				raw = flow.get_meta(&"floor_index")
+			if raw is int or raw is float:
+				floor = clampi(int(raw), 0, row.size() - 1)
+	return int(row[floor])
 
 
 func _danger() -> float:

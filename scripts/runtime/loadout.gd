@@ -6,6 +6,7 @@ const Config = preload("res://scripts/data/config.gd")
 const Relics = preload("res://scripts/data/relics.gd")
 const Modes = preload("res://scripts/data/modes.gd")
 const GadgetScript = preload("res://scripts/world/gadget.gd")
+const Harm = preload("res://scripts/combat/harm.gd")
 const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
 var owned: Array[StringName] = []
@@ -43,6 +44,9 @@ func reset_run() -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null and weapon.has_method(&"reset_slots"):
 		weapon.call("reset_slots")
+		var rules := get_tree().get_first_node_in_group(&"flow")
+		if rules != null and StringName(rules.get(&"mode")) == &"tactical":
+			weapon.call(&"apply_start", StringName(String(rules.get(&"start_gun"))))
 
 
 func prepare_kits(rng: RandomNumberGenerator) -> void:
@@ -143,14 +147,15 @@ func tune_damage(base: int, bounced: bool) -> int:
 			damage += _sum(&"burn")
 	if _synergy(&"heavy_mag"):
 		damage += 1
-	return damage
+	var limit := maxi(1, int(floor(float(base) * Config.DAMAGE_MULT_CAP)))
+	return mini(limit, maxi(1, damage))
 
 
 func pierce_extra() -> int:
 	var extra := _sum(&"pierce")
 	if _synergy(&"long_bounce"):
 		extra += 1
-	return extra
+	return mini(Config.PIERCE_CAP, extra)
 
 
 func mag_bonus() -> int:
@@ -158,7 +163,7 @@ func mag_bonus() -> int:
 
 
 func reload_mult() -> float:
-	return maxf(0.55, 1.0 - 0.12 * float(_sum(&"reload")))
+	return maxf(Config.RELOAD_MULT_FLOOR, 1.0 - 0.12 * float(_sum(&"reload")))
 
 
 func reload_move_mult() -> float:
@@ -197,7 +202,7 @@ func blast_scale() -> float:
 		scale *= 1.4
 	if _synergy(&"sparks"):
 		scale *= 1.35
-	return scale
+	return minf(Config.BLAST_CAP, scale)
 
 
 func absorb_plate() -> bool:

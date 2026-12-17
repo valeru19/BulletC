@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
 
 const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
 
@@ -85,6 +86,7 @@ static func filter(body: Node, amount: int) -> int:
 
 
 static func tick(body: Node3D, delta: float) -> void:
+	Harm.burn_tick(body, delta)
 	var list: Array = body.get("affixes") if body.get("affixes") != null else []
 	if list.is_empty() or not body.has_meta(&"affix"):
 		return
@@ -95,7 +97,7 @@ static func tick(body: Node3D, delta: float) -> void:
 			state["regen"] = 0.0
 			var hp := int(body.get("hp"))
 			var cap := int(state.get("max_hp", hp))
-			if hp > 0 and hp < cap:
+			if hp > 0 and hp < cap and float(body.get_meta(&"heal_lock", 0.0)) <= 0.0:
 				body.set("hp", hp + 1)
 	if list.has(&"blink"):
 		_blink(body, state, delta)

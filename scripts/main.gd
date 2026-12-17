@@ -49,6 +49,7 @@ var _floor_material: StandardMaterial3D
 var _wall_materials: Array[StandardMaterial3D] = []
 var _lights_on: bool = false
 var _layout: Dictionary = {}
+var _box_count: int = 0
 var _arena_seed: int = 0
 var _preview_salt: int = 0
 var _debug: Label
@@ -77,7 +78,7 @@ func _ready() -> void:
 	_build_hud()
 	_build_shop()
 	_build_side()
-	spawn_pickup(&"shotgun", Vector3(6.0, 0.4, 6.0), 0, 0.0)
+	spawn_floor_gun(&"smg", Vector3(6.0, 0.4, 6.0), "rrrrrr", 40)
 	var flow := Node.new()
 	flow.name = "Flow"
 	flow.set_script(FlowScript)
@@ -180,6 +181,7 @@ func _register_input() -> void:
 	_bind_key(&"move_right", KEY_D)
 	_bind_key(&"reload", KEY_R)
 	_bind_key(&"switch_weapon", KEY_F)
+	_bind_key(&"fire_mode", KEY_B)
 	_bind_key(&"select_light", KEY_1)
 	_bind_key(&"select_main", KEY_2)
 	_bind_key(&"select_heavy", KEY_3)
@@ -187,8 +189,11 @@ func _register_input() -> void:
 	_bind_key(&"interact", KEY_E)
 	_bind_key(&"map", KEY_M)
 	_bind_key(&"magnet", KEY_Q)
+	_bind_key(&"melee", KEY_V)
+	_bind_key(&"throw", KEY_G)
 	_bind_key(&"dodge", KEY_SPACE)
 	_bind_mouse(&"fire", MOUSE_BUTTON_LEFT)
+	_bind_wheel()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -228,6 +233,17 @@ func _bind_mouse(action: StringName, button: MouseButton) -> void:
 	event.button_index = button
 	event.pressed = true
 	InputMap.action_add_event(action, event)
+
+
+func _bind_wheel() -> void:
+	if InputMap.has_action(&"wheel_ammo"):
+		return
+	InputMap.add_action(&"wheel_ammo")
+	for button: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = true
+		InputMap.action_add_event(&"wheel_ammo", event)
 
 
 func _build_arena() -> void:
@@ -395,38 +411,84 @@ func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 	spot.z += randf_range(-0.45, 0.45)
 	var kind: StringName = &"shell" if gun == &"shotgun" else &"ammo"
 	if not scarce:
-		var amount := Config.AMMO_PER_KILL
-		if courier:
-			amount = Config.COURIER_AMMO
-		elif kind == &"ammo":
-			amount = maxi(amount, _rounds_for(source))
-		spawn_pickup(kind, spot, amount, 0.0, gun)
+		var drop_kind := &"courier" if courier else _drop_kind(source)
+		spawn_pickup(kind, spot, Config.roll_ammo(drop_kind), 0.0, gun)
 	if not no_heal and (courier or randf() < Config.DROP_HEAL_CHANCE):
 		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
 
 
-func _rounds_for(source: Node) -> int:
+func _drop_kind(source: Node) -> StringName:
 	if source == null:
-		return Config.AMMO_PER_KILL
-	var cap := 0
-	if "_max_hp" in source:
-		cap = int(source.get(&"_max_hp"))
-	if cap <= 0:
-		cap = int(source.get(&"hp"))
-	if cap <= 0:
-		return Config.AMMO_PER_KILL
-	return maxi(1, int(ceil(float(cap) / float(Config.AP_DAMAGE))))
+		return &"runner"
+	var raw: Variant = source.get(&"kind")
+	if raw == null and source.has_meta(&"kind"):
+		raw = source.get_meta(&"kind")
+	if raw == null:
+		return &"runner"
+	return StringName(raw)
 
 
-func spawn_pickup(kind: StringName, place: Vector3, amount: int, life: float, gun_id: StringName = &"") -> void:
+func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int) -> void:
+	var pickup := Node3D.new()
+	pickup.set_script(PickupScript)
+	pickup.set("kind", &"gun")
+	pickup.set("gun_id", id)
+	pickup.set("rounds", loaded)
+	pickup.set("amount", stock)
+	pickup.position = place
+	add_child(pickup)
+
+
+func _offer_gun() -> void:
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if flow == null or weapon == null or player == null:
+		return
+	var node: Dictionary = flow.call(&"node_at", int(flow.get(&"node_id")))
+	var room := StringName(String(node.get("type", "")))
+	if room != &"combat" and room != &"elite":
+		return
+	if randf() > 0.45:
+		return
+	var id := StringName(weapon.call(&"missing_gun"))
+	if id == &"":
+		return
+	var spot := player.global_position + Vector3(1.4, 0.0, 0.6)
+	spot.y = 0.4
+	spawn_floor_gun(id, spot, String(weapon.call(&"partial_rounds", id)), int(weapon.call(&"partial_stock", id)))
+
+
+func spawn_pickup(kind: StringName, place: Vector3, amount: int, life: float, gun_id: StringName = &"", ammo_kind: StringName = &"ap") -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
 	pickup.set("kind", kind)
 	pickup.set("amount", amount)
 	pickup.set("life", life)
 	pickup.set("gun_id", gun_id)
+	pickup.set("ammo_kind", ammo_kind)
 	pickup.position = place
 	add_child(pickup)
+
+
+func drop_special_box(place: Vector3) -> void:
+	if _box_count >= Config.AMMO_BOX_CAP:
+		return
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon == null:
+		return
+	var id := StringName(weapon.call(&"active_gun"))
+	var pool := StringName(weapon.call(&"wheel_name"))
+	if id == &"launcher" and pool == &"ap":
+		pool = &"fire"
+	var key := "ap_box" if pool == &"ap" else "fire_box"
+	var amount := int(Relics.slot(id).get(key, 0))
+	if amount <= 0:
+		return
+	_box_count += 1
+	var spot := place
+	spot.y = 0.4
+	spawn_pickup(&"box", spot, amount, 0.0, id, pool)
 
 
 func _build_bus() -> void:
@@ -531,11 +593,21 @@ func enter_room() -> void:
 		if waves != null:
 			var enemy_rng: RandomNumberGenerator = flow.get("streams").get("enemy")
 			var plan: Array = Director.plan(room_type, int(flow.get("floor_index")), enemy_rng)
+			_box_count = 0
+			if room_type == Layout.ROOM_BOSS:
+				_grant_boss_grenades()
 			waves.call(&"fight_waves", plan, _spawn_points())
 	else:
 		flow.call(&"on_room_cleared")
 	if _debug != null and _debug.visible:
 		_debug.text = _debug_text()
+
+
+func _grant_boss_grenades() -> void:
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player == null:
+		return
+	player.set(&"grenades", int(player.get(&"grenades")) + Config.BOSS_GRENADES)
 
 
 func open_doors() -> void:

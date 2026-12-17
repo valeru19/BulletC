@@ -3,6 +3,8 @@
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
+const Relics := preload("res://scripts/data/relics.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
 
 var direction: Vector3 = Vector3.FORWARD
 var is_ap: bool = true
@@ -60,6 +62,20 @@ func launch(
 			_gun = StringName(weapon.call(&"active_gun"))
 	is_ap = armor_piercing and from_player
 	damage = bullet_damage
+	var letter := "r"
+	if from_player:
+		var weapon := get_tree().get_first_node_in_group(&"weapon")
+		if weapon != null and weapon.has_meta(&"round_letter"):
+			letter = String(weapon.get_meta(&"round_letter"))
+		var card := Relics.slot(_gun)
+		set_meta(&"card_pierce", int(card.get("pierce", 0)) if letter == "a" else -1)
+		set_meta(&"card_bounce", letter == "a" and int(card.get("ricochet", 0)) > 0)
+	else:
+		set_meta(&"card_pierce", -1)
+		set_meta(&"card_bounce", false)
+	set_meta(&"round_kind", letter)
+	set_meta(&"incendiary", letter == "f")
+	set_meta(&"born", origin)
 	_speed = Config.BULLET_SPEED if bullet_speed < 0.0 else bullet_speed
 	if from_player:
 		collision_layer = Config.LAYER_PLAYER_BULLET
@@ -160,22 +176,29 @@ func _damage_once(body: Object) -> void:
 	_hit_ids.append(id)
 	if "killed_by_ap" in target:
 		target.set("killed_by_ap", from_player and is_ap)
+	var letter := String(get_meta(&"round_kind", "r"))
 	if from_player:
-		target.set_meta(&"hit_raw", not is_ap)
+		target.set_meta(&"hit_raw", letter == "r")
 	var before: int = int(target.get("hp"))
 	if from_player:
+		damage = _head(target, damage)
+		damage = _fallen(damage)
 		var board := get_tree().get_first_node_in_group(&"loadout")
 		if board != null:
 			damage = int(board.call(&"tune_damage", damage, _ricochets > 0))
-	if target.has_method(&"absorb_hit"):
+	if letter == "f" and target.has_method(&"hurt") and not target.has_method(&"absorb_hit"):
+		target.call(&"hurt", damage, &"fmj", direction)
+	elif target.has_method(&"absorb_hit"):
 		target.call("absorb_hit", damage, direction, _ricochets, is_ap)
 	elif target.is_in_group(&"player") and not from_player:
 		target.call("take_damage", damage, "пуля врага")
 	else:
 		target.call("take_damage", damage)
 	var after: int = int(target.get("hp"))
-	if from_player and not is_ap and target.has_method(&"apply_raw_hit") and after > 0:
+	if from_player and letter == "r" and target.has_method(&"apply_raw_hit") and after > 0:
 		target.call("apply_raw_hit", global_position)
+	if from_player and letter == "f" and after > 0:
+		Harm.ignite(target)
 	_feel_hit(target, before, after)
 	if from_player and is_ap and _hit_ids.size() >= _pierce_limit():
 		_spend()
@@ -187,6 +210,36 @@ func _damage_once(body: Object) -> void:
 	var source: StringName = &"player_bullet" if from_player else &"enemy_bullet"
 	var place: Vector3 = target.global_position if victim == &"player" else global_position
 	_emit_hit(victim, source, place, damage)
+
+
+func _head(target: Node, amount: int) -> int:
+	if not bool(Relics.slot(_gun).get("head", false)):
+		return amount
+	if not target is Node3D:
+		return amount
+	var body := target as Node3D
+	var height := 1.4
+	var shape_node := body.get_node_or_null("CollisionShape3D")
+	if shape_node is CollisionShape3D:
+		var capsule := (shape_node as CollisionShape3D).shape as CapsuleShape3D
+		if capsule != null:
+			height = capsule.height
+	if global_position.y < body.global_position.y + height * 0.2:
+		return amount
+	return int(round(float(amount) * 1.5))
+
+
+func _fallen(amount: int) -> int:
+	var prof := Relics.slot(_gun)
+	var start := float(prof.get("falloff_start", 9999.0))
+	var end_at := float(prof.get("falloff_end", start))
+	var floor_mult := float(prof.get("falloff_min", 1.0))
+	var born: Variant = get_meta(&"born", global_position)
+	var origin := global_position
+	if born is Vector3:
+		origin = born
+	var distance := global_position.distance_to(origin)
+	return maxi(1, int(round(float(amount) * Harm.falloff(distance, start, end_at, floor_mult))))
 
 
 func _bounce(normal: Vector3) -> void:
@@ -333,6 +386,8 @@ func _pierce_limit() -> int:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		bonus += int(board.call(&"pierce_extra"))
+	if has_meta(&"card_pierce") and int(get_meta(&"card_pierce")) >= 0:
+		return int(get_meta(&"card_pierce")) + bonus
 	return Config.AP_PIERCE_LIMIT + bonus
 
 
@@ -341,6 +396,10 @@ func _ricochet_limit() -> int:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		bonus = int(weapon.get("ricochet_bonus"))
+	if has_meta(&"card_bounce"):
+		if not bool(get_meta(&"card_bounce")):
+			return 0
+		return 1 + bonus
 	return Config.AP_MAX_RICOCHETS + bonus
 
 

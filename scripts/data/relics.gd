@@ -68,13 +68,15 @@ const KITS: Array = [
 	{"name": "Очередь", "weapon": &"smg", "relic": &"light_bolt", "blurb": "Пистолет-пулемёт и лёгкий затвор"},
 ]
 
-## Этап 26: веер убран, снайперка слита в "rifle" (см. slot()), револьвер и ПП — всегда слабый
-## патрон (ap=false), пулемёт — новый ствол основного слота, патрон слабый, магазин больше ПП.
+## Этап 33: восемь стволов. id "rifle" остаётся штурмовой (см. slot()), чтобы старый сейв
+## не терял основной слот. "sniper" здесь — снайперская винтовка игрока, не враг-снайпер.
 const GUNS: Dictionary = {
-	&"smg": {"name": "Пистолет-пулемёт", "hold": true, "mag": 24, "reserve": 72, "interval": 0.09, "reload": 1.5, "fast": 0.6, "long": 1.5, "style": &"mag", "damage": 1, "bullet_speed": 32.0, "ap": false, "color": Color(0.55, 0.95, 0.55), "size": Vector3(0.07, 0.08, 0.55)},
-	&"revolver": {"name": "Револьвер", "hold": false, "mag": 6, "reserve": 24, "interval": 0.42, "reload": 1.2, "fast": 0.6, "long": 1.2, "style": &"batch", "damage": 1, "bullet_speed": 34.0, "ap": false, "color": Color(0.82, 0.84, 0.9), "size": Vector3(0.1, 0.1, 0.42)},
-	&"machine_gun": {"name": "Пулемёт", "hold": true, "mag": 40, "reserve": 120, "interval": 0.12, "reload": 2.0, "fast": 1.0, "long": 2.0, "style": &"mag", "damage": 2, "bullet_speed": 32.0, "ap": false, "color": Color(0.3, 0.5, 0.32), "size": Vector3(0.09, 0.1, 0.68)},
-	&"launcher": {"name": "Гранатомёт", "hold": false, "mag": 2, "reserve": 8, "interval": 0.5, "reload": 1.5, "fast": 0.9, "long": 1.5, "style": &"lob", "damage": 12, "bullet_speed": 0.0, "ap": false, "color": Color(0.95, 0.35, 0.15), "size": Vector3(0.16, 0.16, 0.7), "range": 12.0, "radius": 4.8, "cover": 5},
+	&"smg": {"name": "Пистолет-пулемёт", "hold": true, "mag": 30, "reserve": 150, "interval": 0.08, "reload": 1.7, "fast": 0.8, "long": 1.7, "style": &"mag", "damage": 6, "ap_damage": 5, "fire_damage": 5, "pierce": 2, "ap_box": 30, "fire_box": 30, "bullet_speed": 32.0, "ap": false, "color": Color(0.55, 0.95, 0.55), "size": Vector3(0.07, 0.08, 0.55), "falloff_start": 5.0, "falloff_end": 14.0, "falloff_min": 0.35},
+	&"revolver": {"name": "Револьвер", "hold": false, "mag": 6, "reserve": 36, "interval": 0.40, "reload": 1.5, "fast": 0.9, "long": 1.5, "style": &"batch", "damage": 18, "ap_damage": 15, "fire_damage": 14, "pierce": 1, "ap_box": 12, "fire_box": 12, "bullet_speed": 34.0, "ap": false, "color": Color(0.82, 0.84, 0.9), "size": Vector3(0.1, 0.1, 0.42), "falloff_start": 8.0, "falloff_end": 22.0, "falloff_min": 0.5},
+	&"dmr": {"name": "Марксман", "hold": false, "mag": 10, "reserve": 60, "interval": 0.38, "reload": 2.0, "fast": 1.0, "long": 2.0, "style": &"mag", "damage": 38, "ap_damage": 32, "fire_damage": 28, "pierce": 3, "ricochet": 1, "ap_box": 10, "fire_box": 10, "bullet_speed": 46.0, "ap": false, "head": true, "color": Color(0.45, 0.62, 0.95), "size": Vector3(0.08, 0.09, 0.95), "falloff_start": 30.0, "falloff_end": 70.0, "falloff_min": 0.8},
+	&"sniper": {"name": "Снайперская", "hold": false, "mag": 4, "reserve": 24, "interval": 1.4, "reload": 2.4, "fast": 1.2, "long": 2.4, "style": &"mag", "damage": 120, "ap_damage": 105, "fire_damage": 90, "pierce": 4, "ricochet": 1, "ap_box": 5, "fire_box": 5, "bullet_speed": 70.0, "ap": false, "head": true, "color": Color(0.35, 0.4, 0.55), "size": Vector3(0.08, 0.09, 1.15), "falloff_start": 40.0, "falloff_end": 80.0, "falloff_min": 0.85},
+	&"machine_gun": {"name": "Пулемёт", "hold": true, "mag": 100, "reserve": 200, "interval": 0.09, "spool": 0.4, "spool_interval": 0.14, "reload": 4.5, "fast": 2.0, "long": 4.5, "fast_count": 25, "style": &"mag", "damage": 9, "ap_damage": 8, "fire_damage": 7, "pierce": 2, "ap_box": 50, "fire_box": 50, "suppress": 0.2, "suppress_time": 0.4, "bullet_speed": 32.0, "ap": false, "color": Color(0.3, 0.5, 0.32), "size": Vector3(0.09, 0.1, 0.85), "falloff_start": 12.0, "falloff_end": 35.0, "falloff_min": 0.55},
+	&"launcher": {"name": "Гранатомёт", "hold": false, "mag": 2, "reserve": 8, "interval": 0.6, "reload": 1.8, "fast": 1.0, "long": 1.8, "style": &"lob", "damage": 90, "fire_box": 4, "bullet_speed": 18.0, "ap": false, "color": Color(0.95, 0.35, 0.15), "size": Vector3(0.16, 0.16, 0.7), "range": 25.0, "radius": 4.0, "cover": 120, "self_damage": 40},
 }
 
 
@@ -96,14 +98,24 @@ static func slot(id: StringName) -> Dictionary:
 	if id == &"rifle":
 		return {
 			"feed": &"batch",
-			"kind": &"ap",
+			"kind": &"raw",
 			"fast": Config.RIFLE_FAST_TIME,
 			"long": Config.RELOAD_TIME,
 			"hold": true,
 			"interval": Config.FIRE_INTERVAL,
+			"single": Config.RIFLE_SINGLE_INTERVAL,
 			"damage": Config.AP_DAMAGE,
+			"ap_damage": 9,
+			"fire_damage": 8,
+			"pierce": 2,
+			"ricochet": 1,
+			"ap_box": 30,
+			"fire_box": 30,
 			"bullet_speed": Config.BULLET_SPEED,
 			"shop_reload": true,
+			"falloff_start": 15.0,
+			"falloff_end": 40.0,
+			"falloff_min": 0.6,
 		}
 	if id == &"shotgun":
 		return {
@@ -114,8 +126,16 @@ static func slot(id: StringName) -> Dictionary:
 			"hold": false,
 			"interval": Config.SHOTGUN_FIRE_INTERVAL,
 			"damage": Config.SHOTGUN_AP_DAMAGE,
+			"ap_damage": Config.SHOTGUN_AP_DAMAGE,
+			"fire_damage": Config.SHOTGUN_FIRE_DAMAGE,
+			"pierce": 1,
+			"ap_box": 8,
+			"fire_box": 8,
 			"bullet_speed": Config.BULLET_SPEED,
 			"shop_reload": false,
+			"falloff_start": 3.0,
+			"falloff_end": 10.0,
+			"falloff_min": 0.15,
 		}
 	var row: Dictionary = gun(id)
 	if row.is_empty():
@@ -131,7 +151,7 @@ static func slot(id: StringName) -> Dictionary:
 
 static func gun_name(id: StringName) -> String:
 	if id == &"rifle":
-		return "Винтовка"
+		return "Штурмовая винтовка"
 	if id == &"shotgun":
 		return "Дробовик"
 	var row := gun(id)
@@ -142,36 +162,46 @@ static func feel(id: StringName) -> Dictionary:
 	return FEEL.get(id, FEEL[&"rifle"])
 
 
-## Этап 26: "rifle" забирает ощущение старой "sniper" (слияние, см. relics.slot()/GUNS).
+## Этап 33: веса и разброс по карточкам. "на ходу ×N" — добавка к разбросу за секунду хода.
 const FEEL := {
 	&"rifle": {
-		"spread_step": 0.0, "spread_move": 0.01, "spread_recover": 0.2, "spread_max": 0.02,
-		"recoil": 0.18, "turn": 6.0, "walk": 0.82, "draw": 0.35, "ready": 0.12,
-		"kick": 0.22, "kick_time": 0.16, "shake": 0.1, "cam": 0.08, "stop": 0.06,
+		"spread_step": 0.01, "spread_move": 0.015, "spread_recover": 0.2, "spread_max": 0.08,
+		"recoil": 0.04, "turn": 14.0, "walk": 0.92, "draw": 0.25, "ready": 0.0,
+		"kick": 0.08, "kick_time": 0.08, "shake": 0.04, "cam": 0.03, "stop": 0.04,
 	},
 	&"smg": {
-		"spread_step": 0.018, "spread_move": 0.045, "spread_recover": 0.11, "spread_max": 0.12,
-		"recoil": 0.015, "turn": 22.0, "walk": 1.0, "draw": 0.08, "ready": 0.0,
+		"spread_step": 0.018, "spread_move": 0.024, "spread_recover": 0.11, "spread_max": 0.12,
+		"recoil": 0.015, "turn": 22.0, "walk": 1.0, "draw": 0.1, "ready": 0.0,
 		"kick": 0.04, "kick_time": 0.05, "shake": 0.02, "cam": 0.016, "stop": 0.03,
 	},
 	&"shotgun": {
-		"spread_step": 0.04, "spread_move": 0.02, "spread_recover": 0.05, "spread_max": 0.16,
-		"recoil": 0.12, "turn": 9.0, "walk": 0.88, "draw": 0.28, "ready": 0.08,
+		"spread_step": 0.0, "spread_move": 0.0, "spread_recover": 0.05, "spread_max": 0.13,
+		"recoil": 0.12, "turn": 9.0, "walk": 0.88, "draw": 0.28, "ready": 0.0,
 		"kick": 0.16, "kick_time": 0.12, "shake": 0.08, "cam": 0.06, "stop": 0.055,
 	},
 	&"revolver": {
-		"spread_step": 0.008, "spread_move": 0.015, "spread_recover": 0.08, "spread_max": 0.05,
-		"recoil": 0.07, "turn": 12.0, "walk": 0.92, "draw": 0.2, "ready": 0.0,
+		"spread_step": 0.008, "spread_move": 0.014, "spread_recover": 0.08, "spread_max": 0.05,
+		"recoil": 0.07, "turn": 12.0, "walk": 0.95, "draw": 0.2, "ready": 0.0,
 		"kick": 0.1, "kick_time": 0.1, "shake": 0.05, "cam": 0.04, "stop": 0.045,
 	},
+	&"dmr": {
+		"spread_step": 0.004, "spread_move": 0.02, "spread_recover": 0.16, "spread_max": 0.04,
+		"recoil": 0.1, "turn": 8.0, "walk": 0.88, "draw": 0.3, "ready": 0.0,
+		"kick": 0.14, "kick_time": 0.12, "shake": 0.06, "cam": 0.05, "stop": 0.05,
+	},
+	&"sniper": {
+		"spread_step": 0.0, "spread_move": 0.03, "spread_recover": 0.2, "spread_max": 0.03,
+		"recoil": 0.2, "turn": 5.5, "walk": 0.82, "draw": 0.4, "ready": 0.15,
+		"kick": 0.24, "kick_time": 0.18, "shake": 0.12, "cam": 0.1, "stop": 0.07,
+	},
 	&"machine_gun": {
-		"spread_step": 0.02, "spread_move": 0.05, "spread_recover": 0.09, "spread_max": 0.14,
-		"recoil": 0.05, "turn": 10.0, "walk": 0.86, "draw": 0.3, "ready": 0.0,
+		"spread_step": 0.02, "spread_move": 0.02, "spread_recover": 0.09, "spread_max": 0.14,
+		"recoil": 0.05, "turn": 7.0, "walk": 0.78, "draw": 0.5, "ready": 0.0,
 		"kick": 0.05, "kick_time": 0.06, "shake": 0.03, "cam": 0.025, "stop": 0.04,
 	},
 	&"launcher": {
 		"spread_step": 0.0, "spread_move": 0.0, "spread_recover": 0.2, "spread_max": 0.03,
-		"recoil": 0.1, "turn": 8.0, "walk": 0.86, "draw": 0.0, "ready": 0.0,
+		"recoil": 0.1, "turn": 8.0, "walk": 0.86, "draw": 0.3, "ready": 0.0,
 		"kick": 0.12, "kick_time": 0.12, "shake": 0.16, "cam": 0.1, "stop": 0.06,
 	},
 }

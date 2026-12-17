@@ -21,7 +21,29 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	eye.y = Config.ENEMY_EYE_HEIGHT
 	var to := target
 	to.y = Config.ENEMY_EYE_HEIGHT
-	return _cast(body, eye, to) < 0.0
+	var first := _ray(body, eye, to, [])
+	if first.is_empty():
+		return true
+	var blocker := first.get("collider") as CollisionObject3D
+	if blocker == null or (blocker.collision_layer & Config.LAYER_COVER) == 0:
+		return false
+	return _ray(body, eye, to, [blocker]).is_empty()
+
+
+static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array) -> Dictionary:
+	var world := body.get_world_3d()
+	if world == null:
+		return {}
+	var params := PhysicsRayQueryParameters3D.create(from, to)
+	params.collision_mask = Config.MASK_MOVE
+	var exclude: Array[RID] = []
+	if body is CollisionObject3D:
+		exclude.append((body as CollisionObject3D).get_rid())
+	for item: Variant in skip:
+		if item is CollisionObject3D:
+			exclude.append((item as CollisionObject3D).get_rid())
+	params.exclude = exclude
+	return world.direct_space_state.intersect_ray(params)
 
 
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:

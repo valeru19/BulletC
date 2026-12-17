@@ -27,6 +27,7 @@ var run_map: Dictionary = {}
 var floor_index: int = 0
 var node_id: int = -1
 var mode: StringName = &"run"
+var start_gun: StringName = &"revolver"
 var difficulty: StringName = &"normal"
 var mutators: Array[StringName] = []
 
@@ -46,6 +47,7 @@ func _ready() -> void:
 		State.CLEARED: [State.ROOM, State.MAP, State.PAUSED, State.RUN_END],
 		State.PAUSED: [State.ROOM, State.CLEARED, State.MAP, State.RUN_END],
 		State.RUN_END: [State.MAIN_MENU],
+		# Reserved. Nothing transitions here. Kept so later enum values stay stable.
 		State.REWARD: [],
 	}
 	var bus := get_tree().get_first_node_in_group(&"bus")
@@ -470,6 +472,8 @@ func _write_run() -> void:
 	if weapon != null:
 		cfg.set_value("run", "mag", int(weapon.get("mag")))
 		cfg.set_value("run", "reserve", int(weapon.get("reserve")))
+		cfg.set_value("run", "scrap", int(weapon.get("scrap")))
+		cfg.set_value("run", "scale_v2", true)
 		cfg.set_value("run", "mag_size", int(weapon.get("mag_size")))
 		cfg.set_value("run", "reload_level", int(weapon.get("reload_level")))
 		cfg.set_value("run", "mag_level", int(weapon.get("mag_level")))
@@ -527,6 +531,7 @@ static func take_run() -> Dictionary:
 		"hp": int(cfg.get_value("run", "hp", 100)),
 		"mag": int(cfg.get_value("run", "mag", 6)),
 		"reserve": int(cfg.get_value("run", "reserve", 12)),
+		"scale_v2": bool(cfg.get_value("run", "scale_v2", false)),
 		"mag_size": int(cfg.get_value("run", "mag_size", 6)),
 		"reload_level": int(cfg.get_value("run", "reload_level", 0)),
 		"mag_level": int(cfg.get_value("run", "mag_level", 0)),
@@ -553,6 +558,8 @@ static func take_run() -> Dictionary:
 		"done": String(cfg.get_value("run", "done", "")),
 		"rewarded": String(cfg.get_value("run", "rewarded", "")),
 	}
+	if cfg.has_section_key("run", "scrap"):
+		snap["scrap"] = int(cfg.get_value("run", "scrap", 0))
 	if cfg.has_section_key("run", "slot_a"):
 		snap["slot_a"] = String(cfg.get_value("run", "slot_a", "rifle"))
 		snap["slot_b"] = String(cfg.get_value("run", "slot_b", ""))
@@ -569,11 +576,32 @@ func arm_rules(data: Dictionary) -> void:
 
 
 func hp_mult() -> float:
+	return _floor_factor(Config.FLOOR_HP) * hard_hp_mult()
+
+
+func hp_mult_for(kind: String) -> float:
+	if kind.begins_with("boss") or kind.begins_with("mini"):
+		return hard_hp_mult()
+	return hp_mult()
+
+
+func hard_hp_mult() -> float:
 	return Config.HARD_HP if difficulty == &"hard" else 1.0
 
 
 func damage_mult() -> float:
+	return _floor_factor(Config.FLOOR_DAMAGE) * hard_damage_mult()
+
+
+func hard_damage_mult() -> float:
 	return Config.HARD_DAMAGE if difficulty == &"hard" else 1.0
+
+
+func _floor_factor(table: Array) -> float:
+	if table.is_empty():
+		return 1.0
+	var index := clampi(floor_index, 0, table.size() - 1)
+	return float(table[index])
 
 
 func priced(base: int) -> int:
@@ -619,10 +647,12 @@ func _adopt_rules() -> void:
 	if pending_rules.is_empty():
 		mode = &"run"
 		difficulty = &"normal"
+		start_gun = &"revolver"
 		mutators.clear()
 		return
 	mode = StringName(String(pending_rules.get("mode", "run")))
 	difficulty = StringName(String(pending_rules.get("difficulty", "normal")))
+	start_gun = StringName(String(pending_rules.get("start_gun", "revolver")))
 	_set_mutators(String(pending_rules.get("mutators", "")))
 	pending_rules = {}
 

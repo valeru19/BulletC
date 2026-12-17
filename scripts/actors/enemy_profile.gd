@@ -8,6 +8,7 @@ const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
 
 var kind: StringName = &"heavy"
 var behavior: StringName = &"heavy"
@@ -30,6 +31,12 @@ var _knock: Vector3 = Vector3.ZERO
 var _material: StandardMaterial3D
 var _mark: MeshInstance3D
 var _exploded: bool = false
+var armor: float = 0.0
+var shield_hp: int = 0
+var plate_front: int = 0
+var plate_side: int = 0
+var front_open: bool = false
+var side_open: bool = false
 
 
 func _ready() -> void:
@@ -44,30 +51,19 @@ func _ready() -> void:
 	_spawn_cue()
 	Affix.dress(self)
 	Squad.attach(self)
+	if behavior == &"shield":
+		shield_hp = Config.SHIELD_POOL
+	elif behavior == &"heavy":
+		armor = Config.HEAVY_ARMOR
+		plate_front = Config.HEAVY_PLATE_FRONT
+		plate_side = Config.HEAVY_PLATE_SIDE
+	elif behavior == &"elite":
+		armor = Config.ELITE_ARMOR
 
 
-func absorb_hit(amount: int, travel: Vector3, ricochets: int, armor_piercing: bool) -> void:
-	if behavior == &"heavy" or behavior == &"elite":
-		if not armor_piercing:
-			amount = Config.HEAVY_RAW_DAMAGE
-			if behavior == &"heavy":
-				set_meta(&"blocked", true)
-	if (behavior == &"shield" or behavior == &"elite") and Time.get_ticks_msec() >= int(get_meta(&"shield_until", 0)):
-		var facing := -global_transform.basis.z
-		var travel_dir := travel
-		if travel_dir.length_squared() > 0.0001:
-			travel_dir = travel_dir.normalized()
-		# Лицо смотрит по -Z. Пуля в лицо летит навстречу, поэтому скалярное произведение отрицательное.
-		if facing.dot(travel_dir) < -Config.SHIELD_BLOCK_DOT and ricochets <= 0:
-			var blocks := int(get_meta(&"shield_blocks", 0)) + 1
-			set_meta(&"shield_blocks", blocks)
-			if has_meta(&"hit_raw"):
-				remove_meta(&"hit_raw")
-			if blocks < Config.SHIELD_BLOCK_HITS:
-				return
-			set_meta(&"shield_blocks", 0)
-			set_meta(&"shield_until", Time.get_ticks_msec() + int(Config.SHIELD_OPEN_TIME * 1000.0))
-	take_damage(maxi(1, amount))
+func absorb_hit(amount: int, travel: Vector3, _ricochets: int, armor_piercing: bool) -> void:
+	var kind: StringName = &"ap" if armor_piercing else &"fmj"
+	Harm.strike(self, amount, travel, kind)
 
 
 func apply_raw_hit(from_position: Vector3) -> void:

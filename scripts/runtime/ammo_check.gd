@@ -1,0 +1,294 @@
+## Headless ammo wheel: tap stays FMJ, hold spends the selected special, fire ignites.
+extends SceneTree
+
+const Config := preload("res://scripts/data/config.gd")
+const PlayerScript := preload("res://scripts/actors/player.gd")
+const BulletScript := preload("res://scripts/combat/bullet.gd")
+const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
+
+
+var _reload_down := false
+
+
+func _process(_delta: float) -> bool:
+	if not InputMap.has_action(&"reload"):
+		InputMap.add_action(&"reload")
+	if not InputMap.has_action(&"fire"):
+		InputMap.add_action(&"fire")
+	var player := CharacterBody3D.new()
+	player.set_script(PlayerScript)
+	root.add_child(player)
+	player.set_physics_process(false)
+	player.set_process(false)
+	var weapon: Node = player.get_node("Weapon")
+	weapon.set_physics_process(false)
+	var bad := 0
+	bad += _tap_fmj(weapon)
+	bad += _hold_ap(weapon)
+	bad += _hold_fire(weapon)
+	bad += _empty_special(weapon)
+	bad += _launcher(weapon)
+	bad += _old_blob(weapon)
+	bad += _five_blob(weapon)
+	bad += _foreign(weapon)
+	bad += _shells(weapon)
+	bad += _bullet(weapon)
+	bad += _shooter_window()
+	print("AMMO bad=%d" % bad)
+	if bad > 0:
+		push_error("патроны разошлись с колесом")
+		quit(1)
+		return true
+	print("AMMO_EXIT 0")
+	quit(0)
+	return true
+
+
+func _tap_fmj(weapon: Node) -> int:
+	_load(weapon, &"rifle", "", 40)
+	weapon.call(&"add_special", &"rifle", &"ap", 12)
+	weapon.set(&"wheel", &"ap")
+	if _run_fast(weapon) != 0:
+		return 1
+	if String(weapon.get("_frozen_letter")) != "r":
+		return _bad("короткое R взяло не обычный патрон")
+	if int(weapon.call(&"special_stock", &"rifle", &"ap")) != 12:
+		return _bad("короткое R списало бронебойные")
+	if int(weapon.get("reserve")) >= 40:
+		return _bad("короткое R не списало обычный запас")
+	return 0
+
+
+func _hold_ap(weapon: Node) -> int:
+	_idle(weapon)
+	_load(weapon, &"rifle", "", 40)
+	weapon.call(&"add_special", &"rifle", &"ap", 30)
+	weapon.set(&"wheel", &"ap")
+	_press(true)
+	_step(weapon, 0.25)
+	if String(weapon.get("_frozen_letter")) != "a":
+		return _bad("удержание не взяло бронебойные")
+	if int(weapon.call(&"special_stock", &"rifle", &"ap")) != 0:
+		return _bad("удержание не списало бронебойный запас")
+	if int(weapon.get("reserve")) != 40:
+		return _bad("удержание бронебойных тронуло обычный запас")
+	_press(false)
+	return 0
+
+
+func _hold_fire(weapon: Node) -> int:
+	_idle(weapon)
+	_load(weapon, &"rifle", "", 40)
+	weapon.call(&"add_special", &"rifle", &"fire", 30)
+	weapon.set(&"wheel", &"fire")
+	_press(true)
+	_step(weapon, 0.25)
+	if String(weapon.get("_frozen_letter")) != "f":
+		return _bad("удержание не взяло зажигательные")
+	if int(weapon.call(&"special_stock", &"rifle", &"fire")) != 0:
+		return _bad("удержание не списало зажигательный запас")
+	if int(weapon.get("reserve")) != 40:
+		return _bad("удержание зажигательных тронуло обычный запас")
+	var pack: Vector2i = weapon.call(&"preview_shell", "f")
+	if pack.y != 8:
+		return _bad("зажигательная штурмовая бьёт не на 8")
+	_press(false)
+	return 0
+
+
+func _empty_special(weapon: Node) -> int:
+	_idle(weapon)
+	_load(weapon, &"rifle", "", 40)
+	weapon.set(&"wheel", &"ap")
+	_press(true)
+	_step(weapon, 0.25)
+	if String(weapon.get("_frozen_letter")) != "r":
+		return _bad("пустое колесо не вернулось к обычному патрону")
+	if int(weapon.get("reserve")) >= 40:
+		return _bad("пустое колесо не списало обычный запас")
+	_press(false)
+	return 0
+
+
+func _launcher(weapon: Node) -> int:
+	_idle(weapon)
+	_load(weapon, &"launcher", "", 4)
+	weapon.call(&"add_special", &"launcher", &"ap", 6)
+	if int(weapon.call(&"special_stock", &"launcher", &"ap")) != 0:
+		return _bad("гранатомёт принял бронебойные")
+	weapon.call(&"add_special", &"launcher", &"fire", 2)
+	weapon.set(&"wheel", &"ap")
+	_press(true)
+	_step(weapon, 0.25)
+	if String(weapon.get("_frozen_letter")) != "r":
+		return _bad("гранатомёт на колесе ББ взял не фугас")
+	_press(false)
+	_idle(weapon)
+	_load(weapon, &"launcher", "", 4)
+	weapon.call(&"add_special", &"launcher", &"fire", 2)
+	weapon.set(&"wheel", &"fire")
+	_press(true)
+	_step(weapon, 0.25)
+	if String(weapon.get("_frozen_letter")) != "f":
+		return _bad("гранатомёт не взял зажигательный заряд")
+	if int(weapon.call(&"special_stock", &"launcher", &"fire")) != 0:
+		return _bad("зажигательный заряд гранатомёта не списался")
+	_press(false)
+	return 0
+
+
+func _old_blob(weapon: Node) -> int:
+	_idle(weapon)
+	weapon.call(&"apply_run", {
+		"slot_a": &"smg",
+		"slot_b": &"rifle",
+		"active_slot": 0,
+		"guns": "smg:24:72|rifle:6:12",
+	})
+	if String(weapon.call(&"chamber")) != "a".repeat(24):
+		return _bad("старый сейв из трёх полей не прочитался")
+	if int(weapon.call(&"special_stock", &"smg", &"ap")) != 0:
+		return _bad("старый сейв выдал бронебойные")
+	return 0
+
+
+func _five_blob(weapon: Node) -> int:
+	_idle(weapon)
+	weapon.call(&"apply_run", {
+		"slot_a": &"revolver",
+		"slot_b": &"rifle",
+		"slot_c": &"",
+		"active_slot": 1,
+		"guns": "rifle:11:rr:4:2",
+	})
+	if String(weapon.call(&"chamber")) != "rr":
+		return _bad("пять полей потеряли магазин")
+	if int(weapon.call(&"special_stock", &"rifle", &"ap")) != 4:
+		return _bad("пять полей потеряли бронебойные")
+	if int(weapon.call(&"special_stock", &"rifle", &"fire")) != 2:
+		return _bad("пять полей потеряли зажигательные")
+	return 0
+
+
+func _foreign(weapon: Node) -> int:
+	var before := int(weapon.call(&"special_stock", &"rifle", &"ap"))
+	weapon.call(&"add_special", &"smg", &"ap", 30)
+	if int(weapon.call(&"special_stock", &"rifle", &"ap")) != before:
+		return _bad("чужая коробка дописала этот ствол")
+	return 0
+
+
+func _shells(weapon: Node) -> int:
+	_idle(weapon)
+	_load(weapon, &"shotgun", "", 8)
+	var raw: Vector2i = weapon.call(&"preview_shell", "r")
+	var ap: Vector2i = weapon.call(&"preview_shell", "a")
+	var fire: Vector2i = weapon.call(&"preview_shell", "f")
+	if raw != Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_RAW_DAMAGE):
+		return _bad("обычная дробь не 8x7")
+	if ap != Vector2i(Config.SHOTGUN_AP_PELLETS, Config.SHOTGUN_AP_DAMAGE):
+		return _bad("бронебойная дробь не 6x8")
+	if fire != Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_FIRE_DAMAGE):
+		return _bad("зажигательная дробь не 8x5")
+	return 0
+
+
+func _bullet(weapon: Node) -> int:
+	_idle(weapon)
+	_load(weapon, &"rifle", "f", 4)
+	weapon.set_meta(&"round_letter", "f")
+	var bullet := CharacterBody3D.new()
+	bullet.set_script(BulletScript)
+	root.add_child(bullet)
+	bullet.call(&"launch", Vector3.FORWARD, Vector3(0, 1, 0), false, 8, true, 20.0)
+	if bool(bullet.get(&"is_ap")) or not bool(bullet.get_meta(&"incendiary")):
+		return _bad("зажигательная пуля помечена неверно")
+	var pocket := Pocket.new()
+	root.add_child(pocket)
+	bullet._damage_once(pocket)
+	if pocket.hp >= 40 or not pocket.has_meta(&"burn") or pocket.has_meta(&"raw"):
+		return _bad("зажигательная не подожгла цель")
+	weapon.set_meta(&"round_letter", "a")
+	bullet.call(&"launch", Vector3.FORWARD, Vector3(0, 1, 0), true, 9, true, 20.0)
+	if int(bullet.get_meta(&"card_pierce")) != 2 or not bool(bullet.get_meta(&"card_bounce")):
+		return _bad("бронебойная штурмовая не взяла пробитие 2 и рикошет")
+	return 0
+
+
+func _shooter_window() -> int:
+	var shooter := CharacterBody3D.new()
+	shooter.set_script(ShooterScript)
+	shooter.set(&"hp", 40)
+	shooter.set(&"fire_interval", 1.0)
+	root.add_child(shooter)
+	shooter.set_physics_process(false)
+	shooter.call(&"take_damage", 8)
+	if int(shooter.get(&"hp")) != 32:
+		return _bad("стрелок вне перезарядки получил не 8")
+	shooter.set(&"hp", 40)
+	shooter.set(&"_own_reload", 1.0)
+	shooter.call(&"take_damage", 8)
+	if int(shooter.get(&"hp")) != 30:
+		return _bad("стрелок на перезарядке получил не x1.25")
+	shooter.call(&"_begin_reload")
+	var label := shooter.get_node_or_null("ReloadTag")
+	if label == null or not bool(label.get(&"visible")) or String(label.get(&"text")) != "перезарядка":
+		return _bad("над стрелком нет надписи перезарядки")
+	return 0
+
+
+func _load(weapon: Node, id: StringName, rounds: String, stock: int) -> void:
+	var shown := "." if rounds.is_empty() else rounds
+	weapon.call(&"apply_run", {
+		"slot_a": id,
+		"slot_b": &"",
+		"active_slot": 0,
+		"guns": "%s:%d:%s" % [String(id), stock, shown],
+		"mag_level": int(weapon.get("mag_level")),
+		"mag_size": int(weapon.get("mag_size")),
+		"reload_level": int(weapon.get("reload_level")),
+	})
+
+
+func _idle(weapon: Node) -> void:
+	_press(false)
+	weapon.call(&"abort_arm")
+
+
+func _run_fast(weapon: Node) -> int:
+	_press(true)
+	_step(weapon, 0.05)
+	_press(false)
+	_step(weapon, 0.0)
+	if not bool(weapon.call(&"is_reloading")):
+		return _bad("короткая перезарядка не стартовала")
+	return 0
+
+
+func _step(weapon: Node, delta: float) -> void:
+	weapon._physics_process(delta)
+
+
+func _press(down: bool) -> void:
+	if down == _reload_down:
+		return
+	_reload_down = down
+	if down:
+		Input.action_press(&"reload")
+	else:
+		Input.action_release(&"reload")
+
+
+func _bad(text: String) -> int:
+	push_error(text)
+	return 1
+
+
+class Pocket:
+	extends Node
+	var hp: int = 40
+	var kind: StringName = &"runner"
+	var killed_by_ap: bool = false
+
+	func hurt(amount: int, _kind: StringName, _travel: Vector3) -> void:
+		hp -= amount

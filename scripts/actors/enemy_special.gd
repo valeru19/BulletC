@@ -32,12 +32,21 @@ var _hurt_player: bool = false
 var _material: StandardMaterial3D
 var _stagger: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
+var _search_left: float = 0.0
+var _search_yaw: float = 0.0
+var _sniper_mag: int = 0
+var _sniper_reload: float = 0.0
+var _channel: float = 0.0
+var _channel_tick: float = 0.0
+var _patient: Node3D
 
 
 func _ready() -> void:
 	add_to_group(&"enemies")
 	_max_hp = hp
 	_wait = 0.6
+	if behavior == &"sniper":
+		_sniper_mag = Config.SNIPER_MAG
 	collision_layer = Config.LAYER_ENEMY
 	Squad.attach(self)
 	collision_mask = Config.MASK_MOVE
@@ -107,6 +116,15 @@ func _sniper(delta: float, player: Node3D) -> void:
 		var dest := Squad.goal(self, player.global_position)
 		var to_post := dest - global_position
 		to_post.y = 0.0
+		if not Steer.sees(self, player.global_position):
+			var open := Steer.move_target(self, player.global_position) - global_position
+			open.y = 0.0
+			if open.length_squared() > 0.01:
+				velocity = Steer.pace(get_tree(), speed) * open.normalized()
+				_face(open)
+			else:
+				velocity = Vector3.ZERO
+			return
 		if to_post.length() > 1.2 or not Squad.may_shoot(self):
 			if to_post.length() > 0.2:
 				var steered := Steer.move_target(self, dest) - global_position
@@ -128,20 +146,40 @@ func _sniper(delta: float, player: Node3D) -> void:
 		if _wind <= 0.0:
 			_show_laser(player.global_position, false)
 			if Steer.sees(self, player.global_position):
-				_fire(_aim)
+				# The laser tracks the live target. The shot must use that
+				# same direction, not the aim stored when the windup began.
+				_fire(_dir(_flat(player)))
 		velocity = Vector3.ZERO
 		return
-	if distance > Config.SNIPER_RANGE:
-		velocity = Steer.pace(get_tree(), speed) * _dir(offset)
+	if distance > Config.SNIPER_RANGE or not Steer.sees(self, player.global_position):
+		var post := Squad.goal(self, player.global_position)
+		var step := Steer.move_target(self, post) - global_position
+		step.y = 0.0
+		if step.length_squared() > 0.01:
+			velocity = Steer.pace(get_tree(), speed) * step.normalized()
+			_face(step)
+		else:
+			_sidestep(player)
 		return
-	velocity = Vector3.ZERO
+	if _sniper_reload > 0.0:
+		_sniper_reload -= delta
+		_sidestep(player)
+		return
 	_wait -= delta
 	if _wait > 0.0:
+		_sidestep(player)
 		return
+	if _sniper_mag <= 0:
+		_sniper_mag = Config.SNIPER_MAG
+		_sniper_reload = Config.SNIPER_RELOAD
+		_sidestep(player)
+		return
+	_sniper_mag -= 1
 	_wait = 2.2
 	_aim = _dir(offset)
 	_wind = Config.attack_warn(&"sniper_laser")
 	_show_laser(player.global_position, true)
+	velocity = Vector3.ZERO
 
 
 func _charger(delta: float, player: Node3D) -> void:
@@ -176,15 +214,33 @@ func _charger(delta: float, player: Node3D) -> void:
 
 func _swarm(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
-	_face(offset)
-	if offset.length() <= melee_range and Squad.may_melee(self):
-		velocity = Vector3.ZERO
-		_wait -= delta
-		if _wait <= 0.0:
-			_wait = melee_cooldown
-			player.call(&"take_damage", melee_damage, "рой")
+	var distance := offset.length()
+	var seen := Steer.sees(self, player.global_position)
+	if seen and distance <= Config.SWARM_NOTICE:
+		_face(offset)
+		if distance <= melee_range and Squad.may_melee(self):
+			velocity = Vector3.ZERO
+			_wait -= delta
+			if _wait <= 0.0:
+				_wait = melee_cooldown
+				player.call(&"take_damage", melee_damage, "рой")
+			return
+		var dest := Squad.goal(self, player.global_position)
+		_walk(dest)
 		return
-	var dest := Squad.goal(self, player.global_position)
+	_search_left -= delta
+	if _search_left <= 0.0:
+		_search_left = randf_range(0.45, 1.05)
+		var bearing := atan2(offset.x, offset.z)
+		var fan := 1.15 if distance > Config.SWARM_NOTICE else 0.55
+		var self_bias := float(get_instance_id() % 5) - 2.0
+		_search_yaw = bearing + randf_range(-fan, fan) + self_bias * 0.22
+	var heading := Vector3(sin(_search_yaw), 0.0, cos(_search_yaw))
+	_face(heading)
+	_walk(global_position + heading * 3.5)
+
+
+func _walk(dest: Vector3) -> void:
 	var step := Steer.move_target(self, dest) - global_position
 	step.y = 0.0
 	velocity = Vector3.ZERO if step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * step.normalized()
@@ -205,25 +261,39 @@ func _medic(delta: float, player: Node3D) -> void:
 		velocity = -_dir(offset) * Steer.pace(get_tree(), speed)
 	else:
 		velocity = Steer.pace(get_tree(), speed) * _step(player) * 0.6
+	if _channel > 0.0:
+		_channel -= delta
+		_channel_tick -= delta
+		if _channel_tick <= 0.0 and _patient != null and is_instance_valid(_patient):
+			_channel_tick = 0.5
+			_heal(_patient)
+		if velocity.length_squared() < 0.01:
+			_sidestep(player)
+		return
 	_wait -= delta
 	if _wait > 0.0:
+		if velocity.length_squared() < 0.01:
+			_sidestep(player)
+		return
+	var first := _wounded(self)
+	if first != null and not _burning(first):
+		_patient = first
+		_channel = Config.MEDIC_CHANNEL
+		_channel_tick = 0.0
+		_heal(first)
+		_wait = Config.MEDIC_INTERVAL
+		return
+	if offset.length() <= Config.MEDIC_PISTOL_RANGE and Steer.sees(self, player.global_position):
+		if _wind <= 0.0:
+			_wind = 0.4
+		else:
+			_wind -= delta
+			if _wind <= 0.0:
+				player.call(&"take_damage", Config.MEDIC_PISTOL, "медик")
+				_wait = Config.MEDIC_INTERVAL
+		velocity = Vector3.ZERO
 		return
 	_wait = Config.MEDIC_INTERVAL
-	var healed: Array[Node3D] = []
-	var first := _wounded(self)
-	if first == null:
-		return
-	_heal(first)
-	healed.append(first)
-	for _link: int in 2:
-		var origin := healed[healed.size() - 1]
-		var next := _wounded(origin)
-		if next == null or healed.has(next):
-			break
-		if healed.back().global_position.distance_to(next.global_position) > Config.MEDIC_CHAIN:
-			break
-		_heal(next)
-		healed.append(next)
 
 
 func _summoner(delta: float, player: Node3D) -> void:
@@ -233,9 +303,16 @@ func _summoner(delta: float, player: Node3D) -> void:
 		var dest := Squad.goal(self, player.global_position)
 		var step := Steer.move_target(self, dest) - global_position
 		step.y = 0.0
-		velocity = Vector3.ZERO if step.length() < 1.2 else Steer.pace(get_tree(), speed) * step.normalized()
+		if step.length() < 1.2:
+			_sidestep(player)
+		else:
+			velocity = Steer.pace(get_tree(), speed) * step.normalized()
 	else:
-		velocity = Vector3.ZERO if offset.length() < 8.0 else Steer.pace(get_tree(), speed) * _step(player)
+		var seen := Steer.sees(self, player.global_position)
+		if seen and offset.length() < 8.0:
+			_sidestep(player)
+		else:
+			velocity = Steer.pace(get_tree(), speed) * _step(player)
 	if _portal_left > 0.0:
 		_portal_left -= delta
 		if _portal != null:
@@ -244,7 +321,7 @@ func _summoner(delta: float, player: Node3D) -> void:
 			_drop_portal()
 		return
 	_wait -= delta
-	if _wait > 0.0 or offset.length() > 16.0:
+	if _wait > 0.0 or offset.length() > 16.0 or not Steer.sees(self, player.global_position):
 		return
 	_wait = Config.SUMMON_INTERVAL
 	_open_portal(global_position + _dir(offset) * 2.2)
@@ -332,7 +409,10 @@ func _show_laser(target: Vector3, show: bool) -> void:
 		material.emission_enabled = true
 		material.emission = Color(1.0, 0.2, 0.15)
 		_laser.material_override = material
-		get_tree().current_scene.add_child(_laser)
+		var host := get_tree().current_scene
+		if host == null:
+			host = get_parent()
+		host.add_child(_laser)
 	_laser.visible = show
 	if not show:
 		return
@@ -360,7 +440,10 @@ func _open_portal(at: Vector3) -> void:
 	material.emission = Color(0.7, 0.25, 1.0)
 	_portal.material_override = material
 	at.y = 0.4
-	get_tree().current_scene.add_child(_portal)
+	var host := get_tree().current_scene
+	if host == null:
+		host = get_parent()
+	host.add_child(_portal)
 	_portal.global_position = at
 	_portal_left = Config.attack_warn(&"summon_portal")
 
@@ -374,7 +457,9 @@ func _drop_portal() -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		at.y = 0.35
-		waves.call(&"spawn_extra", "swarm", at)
+		for index: int in Config.SUMMON_COUNT:
+			var spot := at + Vector3(float(index) - 1.0, 0.0, 0.6)
+			waves.call(&"spawn_extra", "runner", spot)
 
 
 func _plant(at: Vector3) -> void:
@@ -385,7 +470,22 @@ func _plant(at: Vector3) -> void:
 	mark.global_position = at
 
 
+func _sidestep(player: Node3D) -> void:
+	var right := _flat(player).cross(Vector3.UP)
+	if right.length_squared() < 0.01:
+		right = Vector3.RIGHT
+	else:
+		right = right.normalized()
+	velocity = right * Steer.pace(get_tree(), speed) * 0.55
+
+
+func _burning(target: Node) -> bool:
+	return target.has_meta(&"burn") and float(target.get_meta(&"burn")) > 0.0
+
+
 func _heal(target: Node3D) -> void:
+	if _burning(target):
+		return
 	var hp_now := int(target.get("hp"))
 	var cap := hp_now
 	if target.has_meta(&"affix"):
@@ -557,5 +657,10 @@ func _face(direction: Vector3) -> void:
 
 func _lock_y() -> void:
 	Steer.unstick(self)
-	var height := 0.28 if behavior == &"swarm" else Config.ENEMY_HEIGHT * 0.5
+	var height := Config.ENEMY_HEIGHT * 0.5
+	if behavior == &"swarm":
+		height = 0.28
+	elif behavior == &"sniper":
+		# Capsule is 1.8 tall. The shared 0.7 stand put the feet through the floor.
+		height = 0.9
 	Steer.keep_height(self, height)

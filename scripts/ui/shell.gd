@@ -6,6 +6,7 @@ extends CanvasLayer
 const Config := preload("res://scripts/data/config.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 const Modes := preload("res://scripts/data/modes.gd")
+const Relics := preload("res://scripts/data/relics.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 
 var _root: Control
@@ -19,6 +20,7 @@ var _seed_box: LineEdit
 var _settings: Dictionary = {}
 var _refresh_queued: bool = false
 var _mode: StringName = &"run"
+var _start_gun: StringName = &"revolver"
 var _difficulty: StringName = &"normal"
 var _mutators: Array[StringName] = []
 
@@ -208,6 +210,15 @@ func _show_setup() -> void:
 		if picked:
 			caption = "Выбрано · %s" % caption
 		_button(caption, _choose_mode.bind(id), picked)
+	var starts: Array = Modes.starts(_mode)
+	if not starts.is_empty():
+		_section("Стартовый ствол")
+		for gun_id: StringName in starts:
+			var picked_gun := gun_id == _start_gun
+			var gun_caption := Relics.gun_name(gun_id)
+			if picked_gun:
+				gun_caption = "Выбрано · %s" % gun_caption
+			_button(gun_caption, _choose_start.bind(gun_id), picked_gun)
 	_section("Сложность")
 	for row: Dictionary in Modes.DIFFICULTIES:
 		var id := StringName(row["id"])
@@ -263,6 +274,16 @@ func _paint_mutator(button: Button, row: Dictionary) -> void:
 
 func _choose_mode(id: StringName) -> void:
 	_mode = id
+	var starts: Array = Modes.starts(id)
+	if starts.is_empty():
+		_start_gun = &"revolver"
+	elif not starts.has(_start_gun):
+		_start_gun = StringName(starts[0])
+	refresh()
+
+
+func _choose_start(id: StringName) -> void:
+	_start_gun = id
 	refresh()
 
 
@@ -289,6 +310,7 @@ func _launch() -> void:
 		"mode": String(_mode),
 		"difficulty": String(_difficulty),
 		"mutators": ",".join(marks),
+		"start_gun": String(_start_gun),
 	})
 	if _mode == &"daily":
 		flow.call(&"request_daily")

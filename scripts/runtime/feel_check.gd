@@ -87,30 +87,27 @@ func _draw(weapon: Node, pool: Pool) -> int:
 	_press_fire(false)
 	if String(weapon.call(&"chamber")) != rounds or not pool.shots.is_empty():
 		return _bad("выстрел прошёл, пока ствол достаётся")
-	weapon._physics_process(float(Relics.feel(&"rifle").get("draw", 0.35)))
+	weapon._physics_process(float(Relics.feel(&"rifle").get("draw", 0.25)))
 	if bool(weapon.call(&"drawing")):
 		return _bad("доставание не кончилось")
 	_press_fire(true)
 	weapon._physics_process(0.0)
 	_press_fire(false)
-	if not pool.shots.is_empty():
-		return _bad("первый выстрел винтовки не подождал готовность")
-	weapon._physics_process(float(Relics.feel(&"rifle").get("ready", 0.12)) + 0.05)
 	if pool.shots.size() != 1 or String(weapon.call(&"chamber")) == rounds:
-		return _bad("после паузы винтовка не выстрелила")
+		return _bad("после доставания штурмовая не выстрелила")
 	return 0
 
 
 func _bounds(weapon: Node) -> int:
-	if float(weapon.call(&"walk_scale")) > 0.821:
-		return _bad("винтовка идёт быстрее 0.82")
-	if float(weapon.call(&"turn_rate")) < 5.9:
-		return _bad("винтовка крутится быстрее пола 6")
+	if float(weapon.call(&"walk_scale")) > 0.921:
+		return _bad("штурмовая идёт быстрее 0.92")
+	if float(weapon.call(&"turn_rate")) < 13.9:
+		return _bad("штурмовая крутится медленнее 14")
 	weapon.call(&"equip_slot", &"smg")
 	if float(weapon.call(&"turn_rate")) < 21.0 or float(weapon.call(&"walk_scale")) < 0.99:
 		return _bad("ПП вышел из границ 22 рад/с и хода 1")
-	if float(Relics.feel(&"rifle").get("draw", 1.0)) > 0.35:
-		return _bad("доставание длиннее 0.35")
+	if float(Relics.feel(&"rifle").get("draw", 1.0)) > 0.25:
+		return _bad("доставание штурмовой длиннее 0.25")
 	return 0
 
 

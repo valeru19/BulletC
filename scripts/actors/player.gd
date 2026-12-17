@@ -6,8 +6,10 @@ const Config := preload("res://scripts/data/config.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
+const GrenadeScript := preload("res://scripts/world/grenade.gd")
 
 var hp: int = 0
+var grenades: int = 0
 var _aim_shake: float = 0.0
 var _aim_point: Vector3 = Vector3.ZERO
 var _iframe: float = 0.0
@@ -21,6 +23,7 @@ var _shown_gun: StringName = &""
 var _gun_rest: Vector3 = Vector3.ZERO
 var _gun_tween: Tween
 var _step_wait: float = 0.0
+var _melee_left: float = 0.0
 
 
 func _ready() -> void:
@@ -63,6 +66,8 @@ func _physics_process(delta: float) -> void:
 			speed *= float(weapon.call(&"move_scale"))
 	if _iframe > 0.0:
 		_iframe = maxf(0.0, _iframe - delta)
+	if _melee_left > 0.0:
+		_melee_left = maxf(0.0, _melee_left - delta)
 	if _dodge > 0.0:
 		_dodge = maxf(0.0, _dodge - delta)
 		speed = Config.DODGE_SPEED
@@ -80,6 +85,15 @@ func _physics_process(delta: float) -> void:
 			weapon.call("select_slot", 2)
 		elif Input.is_action_just_pressed(&"switch_weapon"):
 			weapon.call("toggle_weapon")
+		elif InputMap.has_action(&"fire_mode") and Input.is_action_just_pressed(&"fire_mode"):
+			weapon.call(&"toggle_fire_mode")
+		elif InputMap.has_action(&"wheel_ammo") and Input.is_action_just_pressed(&"wheel_ammo"):
+			weapon.call(&"cycle_wheel")
+	if focus_free and InputMap.has_action(&"melee") and Input.is_action_just_pressed(&"melee"):
+		_punch()
+	if focus_free and InputMap.has_action(&"throw") and Input.is_action_just_pressed(&"throw"):
+		_throw()
+	if weapon != null:
 		_show_carried_weapon(weapon)
 	if Input.is_action_just_pressed(&"magnet") and _in_fight() and board != null:
 		var aim := _aim_point
@@ -105,13 +119,53 @@ func _physics_process(delta: float) -> void:
 	_paint_commitment(weapon != null and bool(weapon.call("is_reloading")))
 
 
-func take_damage(amount: int, source_name: String = "арена") -> void:
+func _punch() -> void:
+	if _melee_left > 0.0 or hp <= 0:
+		return
+	_melee_left = Config.PLAYER_MELEE_WAIT
+	var facing := -global_transform.basis.z
+	facing.y = 0.0
+	if facing.length_squared() < 0.01:
+		facing = Vector3.FORWARD
+	else:
+		facing = facing.normalized()
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Node3D
+		if enemy == null:
+			continue
+		var offset := enemy.global_position - global_position
+		offset.y = 0.0
+		if offset.length() > Config.PLAYER_MELEE_REACH or offset.length_squared() < 0.01:
+			continue
+		if facing.dot(offset.normalized()) < 0.15:
+			continue
+		if enemy.has_method(&"hurt"):
+			enemy.call(&"hurt", Config.PLAYER_MELEE, &"blast", offset)
+		elif enemy.has_method(&"take_damage"):
+			enemy.call(&"take_damage", Config.PLAYER_MELEE)
+
+
+func _throw() -> void:
+	if grenades <= 0 or hp <= 0 or get_tree().current_scene == null:
+		return
+	grenades -= 1
+	var aim := _aim_point
+	if aim == Vector3.ZERO:
+		aim = global_position + (-global_transform.basis.z) * 8.0
+	var shell := Node3D.new()
+	shell.set_script(GrenadeScript)
+	get_tree().current_scene.add_child(shell)
+	shell.call(&"launch", global_position + Vector3(0.0, 1.1, 0.0), aim, Config.PLAYER_GRENADE_DAMAGE, Config.BLAST_RADIUS, Config.COVER_HP + 1)
+
+
+func take_damage(amount: int, source_name: String = "арена", ranked: bool = true) -> void:
 	if hp <= 0 or _iframe > 0.0:
 		return
 	if source_name != "плита" and source_name != "лужа" and source_name != "обломок" and source_name != "лента":
 		var rules := get_tree().get_first_node_in_group(&"flow")
 		if rules != null:
-			amount = maxi(1, int(round(float(amount) * float(rules.call(&"damage_mult")))))
+			var mult := float(rules.call(&"damage_mult")) if ranked else float(rules.call(&"hard_damage_mult"))
+			amount = maxi(1, int(round(float(amount) * mult)))
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null and bool(board.call(&"absorb_plate")):
 		return

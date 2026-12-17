@@ -31,6 +31,9 @@ var _stagger: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _base_color: Color = Color.WHITE
 var _material: StandardMaterial3D
+var _mag: int = 0
+var _own_reload: float = 0.0
+var _reload_label: Label3D
 
 
 func _ready() -> void:
@@ -45,6 +48,7 @@ func _ready() -> void:
 		retarget_interval = Config.SHOOTER_TARGET_INTERVAL
 	_max_hp = hp
 	_fire_wait = fire_interval
+	_mag = Config.SHOOTER_MAG
 	add_to_group(&"enemies")
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_MOVE
@@ -65,6 +69,16 @@ func _physics_process(delta: float) -> void:
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
+		return
+	if _own_reload > 0.0:
+		_own_reload -= delta
+		velocity = Vector3.ZERO
+		move_and_slide()
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		if _own_reload <= 0.0:
+			_mag = Config.SHOOTER_MAG
+			_mark_reload(false)
 		return
 	if _stagger > 0.0:
 		_stagger -= delta
@@ -155,6 +169,9 @@ func apply_raw_hit(from_position: Vector3) -> void:
 func take_damage(amount: int) -> void:
 	if hp <= 0:
 		return
+	if _own_reload > 0.0:
+		amount = int(round(float(amount) * Config.SHOOTER_RELOAD_VULN))
+		_roll_box(Config.DROP_BOX_HIT)
 	amount = Affix.filter(self, amount)
 	if amount <= 0:
 		return
@@ -279,6 +296,10 @@ func _cue(hz: float) -> void:
 
 
 func _shoot(direction: Vector3) -> void:
+	if _own_reload > 0.0 or _mag <= 0:
+		if _mag <= 0 and _own_reload <= 0.0:
+			_begin_reload()
+		return
 	if direction.length_squared() < Config.AIM_RAY_EPSILON:
 		return
 	var forward: Vector3 = direction.normalized()
@@ -302,9 +323,44 @@ func _shoot(direction: Vector3) -> void:
 		Config.ENEMY_BULLET_SPEED
 	)
 	Squad.told_shot(self)
+	_mag -= 1
+	if _mag <= 0:
+		_begin_reload()
+
+
+func note_blast() -> void:
+	_roll_box(Config.DROP_BOX_BLAST)
+
+
+func _begin_reload() -> void:
+	_own_reload = Config.SHOOTER_RELOAD
+	_mark_reload(true)
+	_roll_box(Config.DROP_BOX_RELOAD)
+
+
+func _mark_reload(show: bool) -> void:
+	if _reload_label == null and show:
+		_reload_label = Label3D.new()
+		_reload_label.name = "ReloadTag"
+		_reload_label.text = "перезарядка"
+		_reload_label.font_size = 48
+		_reload_label.position = Vector3(0.0, 1.6, 0.0)
+		_reload_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(_reload_label)
+	if _reload_label != null:
+		_reload_label.visible = show
+
+
+func _roll_box(chance: float) -> void:
+	if randf() >= chance:
+		return
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"drop_special_box"):
+		scene.call(&"drop_special_box", global_position)
 
 
 func _die() -> void:
+	_roll_box(Config.DROP_BOX_KILL)
 	Affix.on_death(self)
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"drop_kill_ammo"):
