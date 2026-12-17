@@ -190,6 +190,18 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 		scene.call("end_game", false, "Убит: %s, %s" % [source_name, where])
 
 
+func melee_ratio() -> float:
+	if Config.PLAYER_MELEE_WAIT <= 0.0:
+		return 0.0
+	return clampf(_melee_left / Config.PLAYER_MELEE_WAIT, 0.0, 1.0)
+
+
+func dodge_ratio() -> float:
+	if Config.DODGE_IFRAME <= 0.0:
+		return 0.0
+	return clampf(_dodge / Config.DODGE_IFRAME, 0.0, 1.0)
+
+
 func heal(amount: int) -> void:
 	var rules := get_tree().get_first_node_in_group(&"flow")
 	if rules != null and bool(rules.call(&"has_mutator", &"no_heal")):

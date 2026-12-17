@@ -51,22 +51,21 @@ func bind(layout: Dictionary) -> void:
 	_stamps.clear()
 	_covers.clear()
 	var radius := int(layout.get("radius", 12))
-	_shift = radius
+	var span := int(ceil(Config.ARENA_HALF_EXTENT / Config.GRID_STEP))
+	if span < radius:
+		span = radius
+	_shift = span
 	_grid = AStarGrid2D.new()
-	_grid.region = Rect2i(0, 0, radius * 2 + 1, radius * 2 + 1)
+	_grid.region = Rect2i(0, 0, span * 2 + 1, span * 2 + 1)
 	_grid.cell_size = Vector2(Config.GRID_STEP, Config.GRID_STEP)
-	_grid.offset = Vector2(-float(radius) * Config.GRID_STEP, -float(radius) * Config.GRID_STEP)
-	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_grid.offset = Vector2(-float(span) * Config.GRID_STEP, -float(span) * Config.GRID_STEP)
+	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_AT_LEAST_ONE_WALKABLE
 	_grid.update()
 	var blocked: Dictionary = layout.get("blocked", {})
 	for key: Variant in blocked.keys():
 		if key is Vector2i:
 			var raw: Vector2i = key
 			_solid(_stored(raw))
-	for x: int in range(-radius, radius + 1):
-		for z: int in range(-radius, radius + 1):
-			if maxi(absi(x), absi(z)) >= radius:
-				_solid(_stored(Vector2i(x, z)))
 	_grid.update()
 
 
@@ -143,7 +142,11 @@ func register_cover(cover: Node3D) -> void:
 
 
 func unregister_cover(cover: Node) -> void:
+	if cover == null:
+		return
 	_covers.erase(cover)
+	if cover is Node3D:
+		cover_gone((cover as Node3D).global_position)
 
 
 var last_tick_ms: float = 0.0
@@ -587,13 +590,30 @@ func _build_path(body: Node) -> void:
 	if _grid == null or not _wish.has(id):
 		return
 	var wish: Vector3 = _wish[id]
-	var start := _cell((body as Node3D).global_position)
-	var finish := _cell(wish)
+	var start := _nearest_open(_cell((body as Node3D).global_position))
+	var finish := _nearest_open(_cell(wish))
 	if not _inside(start) or not _inside(finish):
 		return
 	if _grid.is_point_solid(start) or _grid.is_point_solid(finish):
 		return
 	_paths[id] = _grid.get_id_path(start, finish)
+
+
+func _nearest_open(cell: Vector2i) -> Vector2i:
+	if _inside(cell) and not _grid.is_point_solid(cell):
+		return cell
+	var best := cell
+	var best_score := 99
+	for dz: int in range(-4, 5):
+		for dx: int in range(-4, 5):
+			var next := Vector2i(cell.x + dx, cell.y + dz)
+			if not _inside(next) or _grid.is_point_solid(next):
+				continue
+			var score := absi(dx) + absi(dz)
+			if score < best_score:
+				best_score = score
+				best = next
+	return best
 
 
 func _waypoint(body: Node3D, path: PackedVector2Array) -> Vector3:

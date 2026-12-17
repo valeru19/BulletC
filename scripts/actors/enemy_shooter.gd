@@ -33,7 +33,6 @@ var _base_color: Color = Color.WHITE
 var _material: StandardMaterial3D
 var _mag: int = 0
 var _own_reload: float = 0.0
-var _reload_label: Label3D
 
 
 func _ready() -> void:
@@ -78,7 +77,6 @@ func _physics_process(delta: float) -> void:
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		if _own_reload <= 0.0:
 			_mag = Config.SHOOTER_MAG
-			_mark_reload(false)
 		return
 	if _stagger > 0.0:
 		_stagger -= delta
@@ -334,21 +332,7 @@ func note_blast() -> void:
 
 func _begin_reload() -> void:
 	_own_reload = Config.SHOOTER_RELOAD
-	_mark_reload(true)
 	_roll_box(Config.DROP_BOX_RELOAD)
-
-
-func _mark_reload(show: bool) -> void:
-	if _reload_label == null and show:
-		_reload_label = Label3D.new()
-		_reload_label.name = "ReloadTag"
-		_reload_label.text = "перезарядка"
-		_reload_label.font_size = 48
-		_reload_label.position = Vector3(0.0, 1.6, 0.0)
-		_reload_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		add_child(_reload_label)
-	if _reload_label != null:
-		_reload_label.visible = show
 
 
 func _roll_box(chance: float) -> void:

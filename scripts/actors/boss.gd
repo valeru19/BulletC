@@ -33,6 +33,7 @@ var _hurt: bool = false
 var _stun: float = 0.0
 var _alt: bool = false
 var _called_phase: int = 1
+var _escort: float = 0.0
 var _threw: bool = false
 var _rubble: Node = null
 var _volley: int = 0
@@ -80,6 +81,7 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	phase = _phase_now()
+	_call_escort(delta)
 	if _stun > 0.0:
 		_stun -= delta
 		_charging = false
@@ -113,7 +115,7 @@ func _physics_process(delta: float) -> void:
 			velocity = _slide_dir * 8.0
 		elif _charging:
 			velocity = _aim * Config.CHARGER_DASH
-			if not _hurt and global_position.distance_to(player.global_position) < 1.6:
+			if not _hurt and _flat_distance(player) <= Config.BOSS_CHARGE_REACH:
 				_hurt = true
 				player.call(&"take_damage", Config.BOSS_CHARGE, title, false)
 		elif _volley > 0:
@@ -122,7 +124,8 @@ func _physics_process(delta: float) -> void:
 			if _volley_tick <= 0.0:
 				_volley_tick = 0.1
 				_volley -= 1
-				_strike(player, Config.BOSS_SHOT)
+				if _on_beam(player):
+					_strike(player, Config.BOSS_SHOT)
 		else:
 			_sidestep()
 		if _busy <= 0.0:
@@ -172,7 +175,7 @@ func _phase_now() -> int:
 		_called_phase = next
 		if next >= 2:
 			_cue(140.0)
-			_reinforce()
+			_reinforce(next)
 	return next
 
 
@@ -227,13 +230,12 @@ func _resolve(player: Node3D) -> void:
 	_cool = 0.85 if phase < 3 else 0.55
 	match _attack:
 		&"melee":
-			_strike(player, Config.BOSS_MELEE)
+			if _in_arc(player, Config.BOSS_MELEE_REACH, Config.BOSS_MELEE_DOT):
+				_strike(player, Config.BOSS_MELEE)
 		&"charge":
 			_charging = true
 			_busy = Config.BOSS_CHARGE_TIME
 			_cool = 1.1
-			_hurt = true
-			_strike(player, Config.BOSS_CHARGE)
 		&"slam":
 			_slam(player)
 		&"shot":
@@ -244,10 +246,14 @@ func _resolve(player: Node3D) -> void:
 		&"lob":
 			_lob(player.global_position)
 		&"rubble":
-			if _rubble != null and is_instance_valid(_rubble) and _rubble.has_method(&"take_damage"):
-				_rubble.call(&"take_damage", 99)
+			var place := global_position
+			if _rubble != null and is_instance_valid(_rubble):
+				place = (_rubble as Node3D).global_position
+				if _rubble.has_method(&"take_damage"):
+					_rubble.call(&"take_damage", 99)
 			_rubble = null
-			_strike(player, Config.BOSS_SLAM)
+			if _near(player, place, Config.BOSS_RUBBLE_REACH):
+				_strike(player, Config.BOSS_SLAM)
 		&"portal":
 			var waves := get_tree().get_first_node_in_group(&"waves")
 			if waves != null:
@@ -258,7 +264,8 @@ func _resolve(player: Node3D) -> void:
 			_volley = 3
 			_volley_tick = 0.0
 			_busy = 0.45
-			_strike(player, Config.BOSS_SHOT)
+			if _on_beam(player):
+				_strike(player, Config.BOSS_SHOT)
 		&"break":
 			_mortar(player)
 			_break_column()
@@ -281,21 +288,75 @@ func _sidestep() -> void:
 	velocity = right * Steer.pace(get_tree(), speed) * 0.7
 
 
-func _reinforce() -> void:
-	var waves := get_tree().get_first_node_in_group(&"waves")
-	if waves == null:
+func _call_escort(delta: float) -> void:
+	if behavior != &"stock" or phases < 3 or phase < 2 or _escort <= 0.0:
 		return
-	var pack: Array[String] = ["runner", "runner"]
+	_escort -= delta
+	if _escort > 0.0:
+		return
+	_drop(Config.STOCK_TRICKLE, true)
+	_escort = Config.STOCK_CALL_GAP
+
+
+func _reinforce(rank: int) -> void:
 	if behavior == &"stock" and phases >= 3:
-		pack = ["runner", "runner", "runner", "runner"]
-	elif behavior == &"weld":
+		var pack := Config.STOCK_PHASE2 if rank < 3 else Config.STOCK_PHASE3
+		_drop(pack, true)
+		_escort = Config.STOCK_CALL_GAP
+		return
+	var pack: PackedStringArray = ["runner", "runner"]
+	if behavior == &"weld":
 		pack = ["shooter", "runner", "runner"]
 	elif behavior == &"watch":
 		pack = ["shield", "shooter", "medic"]
-	for index: int in pack.size():
-		var spot := global_position + Vector3(float(index) - 1.0, 0.0, -1.6)
+	_drop(pack, false)
+
+
+func _drop(pack: PackedStringArray, fierce: bool) -> void:
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	if waves == null:
+		return
+	var count := pack.size()
+	for index: int in count:
+		var angle := TAU * float(index) / float(maxi(count, 1))
+		var spot := global_position + Vector3(sin(angle), 0.0, cos(angle)) * 2.6
 		spot.y = 0.4
-		waves.call(&"spawn_extra", pack[index], spot)
+		var body := waves.call(&"spawn_extra", String(pack[index]), spot) as Node
+		if fierce:
+			_arm(body)
+
+
+func _arm(body: Node) -> void:
+	if body == null:
+		return
+	_scale_int(body, &"melee_damage")
+	_scale_int(body, &"shot_damage")
+	_scale_float(body, &"speed", Config.STOCK_ADD_PACE, 0.1)
+	_scale_float(body, &"melee_cooldown", Config.STOCK_ADD_WAIT, 0.35)
+	_scale_float(body, &"fire_interval", Config.STOCK_ADD_WAIT, 0.35)
+	var gap: Variant = body.get(&"fire_interval")
+	if typeof(gap) == TYPE_FLOAT or typeof(gap) == TYPE_INT:
+		body.set(&"_fire_wait", float(gap))
+
+
+func _scale_int(body: Node, key: StringName) -> void:
+	var value: Variant = body.get(key)
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return
+	var amount := int(value)
+	if amount <= 0:
+		return
+	body.set(key, maxi(1, int(round(float(amount) * Config.STOCK_ADD_HARM))))
+
+
+func _scale_float(body: Node, key: StringName, mult: float, floor: float) -> void:
+	var value: Variant = body.get(key)
+	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+		return
+	var amount := float(value)
+	if amount <= 0.0:
+		return
+	body.set(key, maxf(floor, amount * mult))
 
 
 func _player_cover(player: Node3D) -> Node:
@@ -325,8 +386,40 @@ func _strike(player: Node, amount: int) -> void:
 	player.call(&"take_damage", amount, title, false)
 
 
+func _flat_distance(player: Node3D) -> float:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	return offset.length()
+
+
+func _near(player: Node3D, place: Vector3, reach: float) -> bool:
+	var offset := player.global_position - place
+	offset.y = 0.0
+	return offset.length() <= reach
+
+
+func _in_arc(player: Node3D, reach: float, min_dot: float) -> bool:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	if offset.length() > reach:
+		return false
+	if offset.length_squared() < 0.04:
+		return true
+	return _aim.dot(offset.normalized()) >= min_dot
+
+
+func _on_beam(player: Node3D) -> bool:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	var along := offset.dot(_aim)
+	if along < 0.4 or along > Config.BOSS_BEAM_LENGTH:
+		return false
+	return (offset - _aim * along).length() <= Config.BOSS_BEAM_WIDTH
+
+
 func _slam(player: Node3D) -> void:
-	_strike(player, Config.BOSS_SLAM)
+	if _flat_distance(player) <= Config.BOSS_SLAM_HIT:
+		_strike(player, Config.BOSS_SLAM)
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		var cover := node as Node3D
 		if cover == null:
@@ -503,13 +596,6 @@ func _build_body() -> void:
 	mesh_node.mesh = mesh
 	mesh_node.material_override = material
 	add_child(mesh_node)
-	var label := Label3D.new()
-	label.text = title
-	label.font_size = 48
-	label.outline_size = 8
-	label.position = Vector3(0.0, shape.height * 0.55, 0.0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(label)
 
 
 func _paint(wind: bool) -> void:

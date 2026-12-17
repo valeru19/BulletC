@@ -346,6 +346,10 @@ func load_settings() -> Dictionary:
 		"master": 0.8,
 		"sfx": 0.7,
 		"ui": 0.6,
+		"ui_scale": 1.0,
+		"weapon_side": "right",
+		"panel_alpha": 0.7,
+		"hints": "auto",
 	}
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") != OK:

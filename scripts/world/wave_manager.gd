@@ -355,22 +355,8 @@ func _fire_event() -> void:
 
 
 func _event_label(warning: bool) -> String:
-	var name := "событие"
-	if _event == &"blackout":
-		name = "погаснет свет, стреляй по вспышкам"
-	elif _event == &"breach":
-		name = "сбоку выбегут ещё"
-	elif _event == &"supply":
-		name = "в зале появится ящик патронов"
-	elif _event == &"ambush":
-		name = "засада сбоку"
-	elif _event == &"flank":
-		name = "сбоку ударят двое"
-	elif _event == &"cache":
-		name = "в центре ящик, к нему бежит враг"
-	if warning:
-		return "Скоро: %s" % name
-	return name
+	var lines := preload("res://scripts/data/text_ru.gd")
+	return lines.event_line(_event, warning)
 
 
 func _pick_event() -> StringName:
@@ -429,11 +415,11 @@ func _compose(index: int) -> Array[String]:
 	return list
 
 
-func spawn_extra(kind: String, at: Vector3) -> void:
-	_spawn(kind, at)
+func spawn_extra(kind: String, at: Vector3) -> Node:
+	return _spawn(kind, at)
 
 
-func _spawn(kind: String, at: Variant = null) -> void:
+func _spawn(kind: String, at: Variant = null) -> Node:
 	var base := kind
 	var marks: Array = []
 	if kind.contains("@"):
@@ -443,7 +429,7 @@ func _spawn(kind: String, at: Variant = null) -> void:
 			marks.append(StringName(piece))
 	var row: Dictionary = Catalog.ENEMIES.get(StringName(base), {})
 	if row.is_empty():
-		return
+		return null
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set("kind", StringName(base))
@@ -490,13 +476,14 @@ func _spawn(kind: String, at: Variant = null) -> void:
 		body.position = _edge_position()
 	var parent := get_parent()
 	if parent == null:
-		return
+		return null
 	parent.add_child(body)
 	_mark_courier(body, base)
 	if _pool != null:
 		# Считаются раньше пуль, чтобы убийство в этом кадре ещё не открыло магазин.
 		parent.move_child(body, _pool.get_index())
 	_alive += 1
+	return body
 
 
 func _mark_courier(body: Node, base: String) -> void:
@@ -506,14 +493,6 @@ func _mark_courier(body: Node, base: String) -> void:
 		return
 	_couriers -= 1
 	body.set_meta(&"courier", true)
-	var tag := Label3D.new()
-	tag.text = "патроны"
-	tag.font_size = 36
-	tag.outline_size = 6
-	tag.modulate = Color(1.0, 0.72, 0.2)
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position = Vector3(0.0, Config.ENEMY_HEIGHT + 0.15, 0.0)
-	body.add_child(tag)
 
 
 func _priced(base: int) -> int:

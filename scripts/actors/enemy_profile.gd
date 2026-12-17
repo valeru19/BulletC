@@ -348,17 +348,6 @@ func _paint(warning: bool) -> void:
 	Affix.apply_flash(self, _material)
 
 
-func _caption(text: String) -> void:
-	var label := Label3D.new()
-	label.text = text
-	label.font_size = 28
-	label.outline_size = 6
-	label.modulate = Color(0.9, 0.95, 1.0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, Config.ENEMY_HEIGHT * 0.85, 0.0)
-	add_child(label)
-
-
 func _face(direction: Vector3) -> void:
 	var aim := global_position + direction
 	aim.y = global_position.y
@@ -390,12 +379,10 @@ func _build_body() -> void:
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3(0.9, 1.3, 0.45)
 		mesh_node.mesh = mesh
-		_caption("щит спереди")
 	elif behavior == &"heavy":
 		var heavy_mesh := BoxMesh.new()
 		heavy_mesh.size = Vector3(0.8, 1.5, 0.8)
 		mesh_node.mesh = heavy_mesh
-		_caption("сырые пули слабые")
 	else:
 		var mesh := CapsuleMesh.new()
 		mesh.radius = Config.ENEMY_RADIUS

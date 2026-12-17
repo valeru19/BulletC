@@ -9,7 +9,7 @@ const PLAYER_SPEED: float = 6.0
 const RELOAD_HOLD_THRESHOLD: float = 0.22
 const RELOAD_FAST_FRACTION: float = 0.5
 const RELOAD_FAST_MOVE_MULT: float = 0.8
-const RELOAD_LONG_MOVE_MULT: float = 0.35
+const RELOAD_LONG_MOVE_MULT: float = 0.55
 const RELOAD_FAST_DANGER: float = 0.3
 const RELOAD_LONG_DANGER: float = 1.0
 const REJECT_FLASH_TIME: float = 0.15
@@ -272,6 +272,26 @@ const HUD_DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
 const HUD_PAUSE_FONT_SIZE: int = 48
 const HUD_END_PANEL_WIDTH: float = 420.0
 const HUD_END_PANEL_HEIGHT: float = 220.0
+const UI_SAFE_MARGIN: float = 0.025
+const UI_SAFE_MIN: float = 20.0
+const UI_SCALE_MIN: float = 0.8
+const UI_SCALE_MAX: float = 1.5
+const UI_BASE_HEIGHT: float = 1080.0
+const UI_TEXT_PX: int = 18
+const UI_AMMO_PX: int = 32
+const UI_FADE_RADIUS: float = 140.0
+const UI_BANNER_IN: float = 0.25
+const UI_BANNER_HOLD: float = 2.5
+const UI_PANEL_ALPHA: float = 0.62
+const UI_PANEL_FADE: float = 0.35
+const LABEL_MIN_PX: int = 16
+const LABEL_FONT_PX: int = 22
+const LABEL_SHOW_DIST: float = 7.0
+const LABEL_FADE_DIST: float = 5.0
+const LABEL_MAX_VISIBLE: int = 6
+const LABEL_OUTLINE: int = 4
+const LABEL_TITLE_CHARS: int = 24
+const LABEL_ACTION_CHARS: int = 36
 
 # Новые числа. Старые урон, скорости, время перезарядки и цены магазина не менять.
 const FX_POOL_LIMIT: int = 48
@@ -399,6 +419,20 @@ const SPAWN_HZ: Dictionary = {
 	&"saboteur": 170.0, &"swarm": 700.0, &"charger": 230.0, &"sniper": 760.0,
 	&"summoner": 360.0, &"stock": 85.0, &"weld": 190.0, &"watch": 800.0,
 }
+
+
+static func ui_test_sizes() -> Array[Vector2i]:
+	var sizes: Array[Vector2i] = [
+		Vector2i(1024, 600),
+		Vector2i(1280, 720),
+		Vector2i(1366, 768),
+		Vector2i(1600, 900),
+		Vector2i(1920, 1080),
+		Vector2i(2560, 1440),
+		Vector2i(3440, 1440),
+		Vector2i(2560, 1080),
+	]
+	return sizes
 
 
 static func attack_warn(key: StringName) -> float:
@@ -579,8 +613,24 @@ const PLAYER_GRENADE_DAMAGE: int = 70
 const BOSS_SHOT: int = 8
 const BOSS_SLAM: int = 24
 const BOSS_SLAM_RADIUS: float = 3.6
+## Удар шире корпуса, но из круга и из луча можно выйти за время замаха.
+const BOSS_MELEE_REACH: float = 3.2
+const BOSS_MELEE_DOT: float = 0.2
+const BOSS_CHARGE_REACH: float = 2.6
+const BOSS_SLAM_HIT: float = 5.0
+const BOSS_RUBBLE_REACH: float = 4.5
+const BOSS_BEAM_WIDTH: float = 1.8
+const BOSS_BEAM_LENGTH: float = 16.0
 const BOSS_WIND_MELEE: float = 0.45
 const BOSS_WIND_BIG: float = 0.85
+## Свита только громилы склада. Здоровье этих тел — как у рядовых, бьют они злее.
+const STOCK_PHASE2: PackedStringArray = ["charger", "charger", "swarm", "swarm", "swarm", "shooter", "shooter", "runner"]
+const STOCK_PHASE3: PackedStringArray = ["charger", "charger", "charger", "swarm", "swarm", "swarm", "swarm", "shooter", "shooter", "runner"]
+const STOCK_TRICKLE: PackedStringArray = ["charger", "swarm", "shooter"]
+const STOCK_CALL_GAP: float = 12.0
+const STOCK_ADD_HARM: float = 1.5
+const STOCK_ADD_PACE: float = 1.25
+const STOCK_ADD_WAIT: float = 0.7
 const SPREAD_LEVEL_SCALE: float = 0.7
 const SPREAD_MAX_LEVEL: int = 2
 const PIERCE_MAX_LEVEL: int = 2

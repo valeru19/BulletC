@@ -58,6 +58,7 @@ var _move_mult: float = 1.0
 var _frozen_letter: String = "r"
 var _frozen_pool: StringName = &"fmj"
 var wheel: StringName = &"ap"
+var wheel_hint: float = 0.0
 var fire_single: bool = false
 var _spool: float = 0.0
 var _frozen_step: float = 0.0
@@ -360,6 +361,7 @@ func _transition(next: State) -> void:
 			_cooldown = 0.0
 			_pending = 0
 			reload_danger = 0.0
+			_move_mult = 1.0
 			var keep_arm := _arming and previous == State.COOLDOWN and Input.is_action_pressed(&"reload")
 			if not keep_arm:
 				_arming = false
@@ -416,6 +418,7 @@ func _commit(held_long: bool) -> void:
 	_frozen_letter = _mark(pool)
 	_frozen_step = _step_time(id, long_mode)
 	reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
+	_move_mult = Config.RELOAD_LONG_MOVE_MULT if long_mode else Config.RELOAD_FAST_MOVE_MULT
 	_transition(State.RELOADING)
 	reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
 
@@ -437,8 +440,21 @@ func _feed_step() -> void:
 	_transition(State.READY)
 
 
+func _pointer_on_hud() -> bool:
+	var hovered := get_viewport().gui_get_hovered_control()
+	var node: Node = hovered
+	while node != null:
+		if node.has_meta(&"hud_press"):
+			return true
+		node = node.get_parent()
+	return false
+
+
 func _trigger_down() -> bool:
 	var down := Input.is_action_pressed(&"fire")
+	if down and _pointer_on_hud():
+		_fire_was = true
+		return false
 	var pressed := down and not _fire_was
 	_fire_was = down
 	_fire_edge = pressed
@@ -1299,6 +1315,13 @@ func sell_quote_ammo() -> int:
 	if id == &"" or _stock(id) < Config.AMMO_PER_SCRAP:
 		return 0
 	return 1
+
+
+func slot_rounds(index: int) -> Vector2i:
+	var id := _slot_id(index)
+	if id == &"":
+		return Vector2i(-1, -1)
+	return Vector2i(_rounds(id).length(), _stock(id))
 
 
 func sell_quote_special() -> int:

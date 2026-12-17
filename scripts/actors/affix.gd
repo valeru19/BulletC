@@ -57,14 +57,6 @@ static func dress(body: Node3D) -> void:
 	material.emission = tint
 	halo.material_override = material
 	body.add_child(halo)
-	var label := Label3D.new()
-	label.text = _title(list)
-	label.font_size = 42
-	label.outline_size = 8
-	label.position = Vector3(0.0, Config.ENEMY_HEIGHT * 0.7, 0.0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = tint
-	body.add_child(label)
 
 
 static func filter(body: Node, amount: int) -> int:

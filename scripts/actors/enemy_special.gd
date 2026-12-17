@@ -189,7 +189,7 @@ func _charger(delta: float, player: Node3D) -> void:
 		velocity = _aim * Config.CHARGER_DASH
 		if not _hurt_player and global_position.distance_to(player.global_position) < 1.15:
 			_hurt_player = true
-			player.call(&"take_damage", Config.CHARGER_HIT, "рывок")
+			player.call(&"take_damage", maxi(melee_damage, Config.CHARGER_HIT), "рывок")
 		return
 	if _wind > 0.0:
 		_wind -= delta
@@ -577,14 +577,6 @@ func _build_body() -> void:
 		ball.radius = 0.22
 		ball.height = 0.44
 		mesh_node.mesh = ball
-		var tag := Label3D.new()
-		tag.text = "рой"
-		tag.font_size = 28
-		tag.outline_size = 6
-		tag.modulate = Color(0.7, 1.0, 0.45)
-		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		tag.position = Vector3(0.0, 0.55, 0.0)
-		add_child(tag)
 	elif behavior == &"summoner":
 		var box := BoxMesh.new()
 		box.size = Vector3(0.55, 1.5, 0.55)

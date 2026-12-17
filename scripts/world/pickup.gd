@@ -29,14 +29,6 @@ func _ready() -> void:
 	material.emission = material.albedo_color
 	mesh_node.material_override = material
 	add_child(mesh_node)
-	if (kind == &"ammo" or kind == &"shell") and amount > 0:
-		var label := Label3D.new()
-		label.text = str(amount)
-		label.font_size = 56
-		label.outline_size = 8
-		label.position = Vector3(0.0, 0.38, 0.0)
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		add_child(label)
 
 
 func _mesh_size() -> Vector3:

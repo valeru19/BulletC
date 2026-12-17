@@ -25,13 +25,6 @@ func _ready() -> void:
 	material.emission = Config.UI_NEON
 	mesh.material_override = material
 	add_child(mesh)
-	var label := Label3D.new()
-	label.text = "Торговец\nE" if open else "Торговец ушёл"
-	label.font_size = 42
-	label.position = Vector3(0.0, 2.1, 0.0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Config.UI_NEON if open else Color(0.7, 0.7, 0.72)
-	add_child(label)
 
 
 func refresh_rows() -> void:

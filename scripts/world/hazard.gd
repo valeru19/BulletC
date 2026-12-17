@@ -148,11 +148,6 @@ func _build() -> void:
 	_material.emission_enabled = true
 	_mesh = MeshInstance3D.new()
 	_mesh.material_override = _material
-	var label := Label3D.new()
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 28
-	label.position = Vector3(0.0, 0.8, 0.0)
-	add_child(label)
 	add_child(_mesh)
 	if kind == &"gas":
 		collision_layer = Config.LAYER_COVER
@@ -169,7 +164,6 @@ func _build() -> void:
 		mesh.height = 0.9
 		_mesh.mesh = mesh
 		_mesh.position.y = 0.45
-		label.text = "взорвётся"
 		_paint(Color(0.55, 0.75, 0.45), 0.5)
 	elif kind == &"debris":
 		var disc := CylinderMesh.new()
@@ -184,7 +178,6 @@ func _build() -> void:
 		_shadow.position.y = 0.04
 		_shadow.visible = false
 		add_child(_shadow)
-		label.text = "уйди с тени"
 		_paint(Color(0.25, 0.25, 0.28), 0.2)
 		var chip := BoxMesh.new()
 		chip.size = Vector3(0.35, 0.15, 0.35)
@@ -195,7 +188,6 @@ func _build() -> void:
 		box.size = Vector3(1.6, 0.06, 0.7)
 		_mesh.mesh = box
 		_mesh.position.y = 0.04
-		label.text = "столкнёт"
 		_paint(Color(0.85, 0.65, 0.15), 0.6)
 	elif kind == &"fire":
 		var disc := CylinderMesh.new()
@@ -204,14 +196,12 @@ func _build() -> void:
 		disc.height = 0.06
 		_mesh.mesh = disc
 		_mesh.position.y = 0.04
-		label.text = "жжёт"
 		_paint(Color(0.95, 0.35, 0.08), 1.4)
 	else:
 		var box := BoxMesh.new()
 		box.size = Vector3(1.3, 0.08, 1.3)
 		_mesh.mesh = box
 		_mesh.position.y = 0.05
-		label.text = "вспыхнет"
 		_paint(Color(0.15, 0.25, 0.35), 0.4)
 
 

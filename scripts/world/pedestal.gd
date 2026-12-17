@@ -23,13 +23,6 @@ func _ready() -> void:
 	material.emission_energy_multiplier = 1.2
 	mesh.material_override = material
 	add_child(mesh)
-	var label := Label3D.new()
-	label.text = "%s\nE" % offer_title
-	label.font_size = 42
-	label.position = Vector3(0.0, 1.8, 0.0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Config.UI_AMBER
-	add_child(label)
 
 
 func _physics_process(_delta: float) -> void:

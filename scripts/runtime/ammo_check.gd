@@ -231,9 +231,10 @@ func _shooter_window() -> int:
 	if int(shooter.get(&"hp")) != 30:
 		return _bad("стрелок на перезарядке получил не x1.25")
 	shooter.call(&"_begin_reload")
-	var label := shooter.get_node_or_null("ReloadTag")
-	if label == null or not bool(label.get(&"visible")) or String(label.get(&"text")) != "перезарядка":
-		return _bad("над стрелком нет надписи перезарядки")
+	if shooter.get_node_or_null("ReloadTag") != null:
+		return _bad("над стрелком осталась надпись перезарядки")
+	if float(shooter.get(&"_own_reload")) <= 0.0:
+		return _bad("окно перезарядки стрелка не открылось")
 	return 0
 
 

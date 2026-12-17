@@ -69,7 +69,9 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 	if absf(left_open - right_open) <= 0.25:
 		pick_left = left_point.distance_squared_to(flat_goal) <= right_point.distance_squared_to(flat_goal)
 	var side := left if pick_left else -left
-	return from + side * Config.ENEMY_FLANK_STEP + dir * 0.6
+	# Шаг в основном к цели: боковой сдвиг только обходит ящик, а не выводит из зоны.
+	var step := minf(wish.length(), 1.6)
+	return from + dir * step + side * 0.9
 
 
 static func _eye(body: Node3D) -> Vector3:

@@ -20,19 +20,19 @@ func _ready() -> void:
 		add_to_group(&"gates")
 		collision_layer = Config.LAYER_WORLD
 		collision_mask = 0
-		_box(Vector3(1.55, 1.6, 0.28), Color(0.55, 0.6, 0.7), "проход\nсправа")
+		_box(Vector3(1.55, 1.6, 0.28), Color(0.55, 0.6, 0.7))
 	elif mode == &"turret":
 		add_to_group(&"hazards")
 		add_to_group(&"fixtures")
 		collision_layer = Config.LAYER_COVER
 		collision_mask = 0
 		hp = Config.TURRET_HP
-		_box(Vector3(0.45, 0.7, 0.45), Color(0.35, 0.85, 0.95), "стреляет в тебя\nломай или E")
+		_box(Vector3(0.45, 0.7, 0.45), Color(0.35, 0.85, 0.95))
 	else:
 		add_to_group(&"fixtures")
 		collision_layer = 0
 		collision_mask = 0
-		_box(Vector3(0.35, 0.9, 0.25), Color(0.95, 0.85, 0.2), "E — турель молчит\nи патроны")
+		_box(Vector3(0.35, 0.9, 0.25), Color(0.95, 0.85, 0.2))
 
 
 func _exit_tree() -> void:
@@ -68,9 +68,6 @@ func _switch() -> void:
 	if offset.length() > 2.0 or not Input.is_action_just_pressed(&"interact"):
 		return
 	_used = true
-	var label := get_node_or_null("Caption") as Label3D
-	if label != null:
-		label.text = "свет есть"
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"pull_switch"):
 		scene.call(&"pull_switch", global_position)
@@ -189,7 +186,7 @@ func _show_laser(show: bool) -> void:
 	_laser.scale = Vector3(1.0, 1.0, from.distance_to(to))
 
 
-func _box(size: Vector3, color: Color, caption: String) -> void:
+func _box(size: Vector3, color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -208,10 +205,3 @@ func _box(size: Vector3, color: Color, caption: String) -> void:
 	material.emission_energy_multiplier = 0.6
 	mesh_node.material_override = material
 	add_child(mesh_node)
-	var label := Label3D.new()
-	label.name = "Caption"
-	label.text = caption
-	label.font_size = 32
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, size.y + 0.35, 0.0)
-	add_child(label)

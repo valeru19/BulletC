@@ -385,6 +385,42 @@ func _settings_controls() -> void:
 	_volume_slider("Эффекты", "sfx")
 	_volume_slider("Интерфейс", "ui")
 	var fps := CheckButton.new()
+	var scale_label := _label(16)
+	scale_label.text = "Масштаб интерфейса"
+	_body.add_child(scale_label)
+	var scale := HSlider.new()
+	scale.min_value = 0.8
+	scale.max_value = 1.5
+	scale.step = 0.1
+	scale.value = float(_settings.get("ui_scale", 1.0))
+	scale.value_changed.connect(func(value: float) -> void: _settings["ui_scale"] = value)
+	_body.add_child(scale)
+	var side := OptionButton.new()
+	side.add_item("Панель оружия: справа", 0)
+	side.add_item("Панель оружия: слева", 1)
+	side.selected = 1 if String(_settings.get("weapon_side", "right")) == "left" else 0
+	side.add_theme_font_size_override(&"font_size", 18)
+	side.item_selected.connect(func(index: int) -> void: _settings["weapon_side"] = "left" if index == 1 else "right")
+	_body.add_child(side)
+	var alpha_label := _label(16)
+	alpha_label.text = "Прозрачность панели"
+	_body.add_child(alpha_label)
+	var alpha := HSlider.new()
+	alpha.min_value = 0.3
+	alpha.max_value = 1.0
+	alpha.step = 0.05
+	alpha.value = float(_settings.get("panel_alpha", 0.7))
+	alpha.value_changed.connect(func(value: float) -> void: _settings["panel_alpha"] = value)
+	_body.add_child(alpha)
+	var hints := OptionButton.new()
+	hints.add_item("Подсказки: первые комнаты", 0)
+	hints.add_item("Подсказки: всегда", 1)
+	hints.add_item("Подсказки: скрыты", 2)
+	var hint_mode := String(_settings.get("hints", "auto"))
+	hints.selected = 1 if hint_mode == "on" else 2 if hint_mode == "off" else 0
+	hints.add_theme_font_size_override(&"font_size", 18)
+	hints.item_selected.connect(func(index: int) -> void: _settings["hints"] = "on" if index == 1 else "off" if index == 2 else "auto")
+	_body.add_child(hints)
 	fps.text = "Счётчик FPS"
 	fps.button_pressed = bool(_settings.get("fps", false))
 	fps.toggled.connect(func(on: bool) -> void: _settings["fps"] = on)
@@ -428,6 +464,9 @@ func _push_settings() -> void:
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"apply_video"):
 		scene.call("apply_video", _settings)
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud != null and hud.has_method(&"apply_ui"):
+		hud.call(&"apply_ui", _settings)
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"apply", _settings)
@@ -440,6 +479,19 @@ func _start_random() -> void:
 		flow.call("change", flow.State.MAIN_MENU)
 		return
 	refresh()
+
+
+func note_hints(mode: String) -> void:
+	_settings["hints"] = mode
+
+
+func _toggle_hints() -> void:
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud != null and hud.has_method(&"toggle_hints"):
+		hud.call(&"toggle_hints")
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	if flow != null and flow.has_method(&"load_settings"):
+		_settings = flow.call(&"load_settings")
 
 
 func _start_daily() -> void:

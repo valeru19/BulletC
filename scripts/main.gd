@@ -53,7 +53,7 @@ var _box_count: int = 0
 var _arena_seed: int = 0
 var _preview_salt: int = 0
 var _debug: Label
-var _hint: Label
+var _window_slot: int = 0
 
 
 func _ready() -> void:
@@ -125,12 +125,6 @@ func end_game(victory: bool, why: String = "") -> void:
 
 
 func _process(delta: float) -> void:
-	if _hint != null:
-		var flow := get_tree().get_first_node_in_group(&"flow")
-		var cleared := flow != null and int(flow.get("state")) == int(flow.State.CLEARED)
-		_hint.visible = cleared and _running
-		if _hint.visible:
-			_hint.text = _cleared_hint()
 	if _camera == null or _player == null:
 		return
 	if not _running:
@@ -192,11 +186,18 @@ func _register_input() -> void:
 	_bind_key(&"melee", KEY_V)
 	_bind_key(&"throw", KEY_G)
 	_bind_key(&"dodge", KEY_SPACE)
+	_bind_key(&"hints", KEY_H)
 	_bind_mouse(&"fire", MOUSE_BUTTON_LEFT)
 	_bind_wheel()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"hints"):
+		var hud := get_tree().get_first_node_in_group(&"hud")
+		if hud != null and hud.has_method(&"toggle_hints"):
+			hud.call(&"toggle_hints")
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"map"):
 		var flow := get_tree().get_first_node_in_group(&"flow")
 		if flow != null and int(flow.get("state")) == int(flow.State.CLEARED):
@@ -214,6 +215,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key.keycode == KEY_F4:
 		_preview_salt += 1
 		_preview_arena()
+	elif key.keycode == KEY_F6:
+		_cycle_window()
 
 
 func _bind_key(action: StringName, key: Key) -> void:
@@ -660,6 +663,9 @@ func room_cleared() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
 		flow.call(&"on_room_cleared")
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud != null:
+		hud.call(&"show_event", _cleared_hint())
 
 
 func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
@@ -786,6 +792,18 @@ func _build_side() -> void:
 	panel.name = "Offers"
 	panel.set_script(SideScript)
 	add_child(panel)
+
+
+func _cycle_window() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var sizes := Config.ui_test_sizes()
+	if sizes.is_empty():
+		return
+	_window_slot = (_window_slot + 1) % sizes.size()
+	var next := sizes[_window_slot]
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(next)
 
 
 func _cleared_hint() -> String:
@@ -1294,12 +1312,6 @@ func _build_debug_layer() -> void:
 	_debug.add_theme_color_override(&"font_color", Config.UI_NEON)
 	_debug.visible = false
 	layer.add_child(_debug)
-	_hint = Label.new()
-	_hint.text = "Подойди к двери и нажми E. Карта — M."
-	_hint.position = Vector2(16, 680)
-	_hint.add_theme_color_override(&"font_color", Config.UI_AMBER)
-	_hint.visible = false
-	layer.add_child(_hint)
 
 
 func _free_group(group_name: StringName) -> void:

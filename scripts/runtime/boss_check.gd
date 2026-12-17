@@ -4,14 +4,19 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const BossScript := preload("res://scripts/actors/boss.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
+const RunnerScript := preload("res://scripts/actors/enemy_runner.gd")
+const SpecialScript := preload("res://scripts/actors/enemy_special.gd")
+const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
 
 
 class WavesStub:
 	extends Node
 	var calls: int = 0
+	var kinds: Array[String] = []
 
-	func spawn_extra(_kind: String, _at: Vector3) -> void:
+	func spawn_extra(kind: String, _at: Vector3) -> void:
 		calls += 1
+		kinds.append(kind)
 
 
 func _process(_delta: float) -> bool:
@@ -21,6 +26,7 @@ func _process(_delta: float) -> bool:
 	bad += _weld()
 	bad += _rubble()
 	bad += _hit()
+	bad += _bite()
 	print("BOSS bad=%d" % bad)
 	if bad > 0:
 		push_error("карточки боссов разошлись")
@@ -59,8 +65,10 @@ func _phase() -> int:
 	var boss := _boss(&"stock", Vector3.ZERO)
 	boss.set(&"hp", int(float(Config.BOSS_HP) * 0.5))
 	boss._physics_process(0.05)
-	if stub.calls < 4:
-		return _bad("вторая фаза громилы не позвала четырёх налётчиков")
+	if stub.calls != Config.STOCK_PHASE2.size():
+		return _bad("вторая фаза громилы не позвала свиту")
+	if not stub.kinds.has("charger") or not stub.kinds.has("swarm") or not stub.kinds.has("shooter"):
+		return _bad("свита громилы осталась из одних налётчиков")
 	_clear()
 	return 0
 
@@ -93,13 +101,24 @@ func _rubble() -> int:
 
 
 func _hit() -> int:
-	var player := _player(Vector3(0.0, 0.0, 8.0))
+	var player := _player(Vector3(0.0, 0.0, 2.0))
 	var boss := _boss(&"stock", Vector3.ZERO)
 	boss.call(&"_begin", player)
 	var wind := float(boss.get(&"_wind"))
 	boss._physics_process(wind + 0.05)
 	if int(player.get(&"hp")) >= Config.PLAYER_MAX_HP:
-		return _bad("таран после замаха не снял здоровье")
+		return _bad("удар в зоне замаха не снял здоровье")
+	_clear()
+	player = _player(Vector3(0.0, 0.0, 8.0))
+	boss = _boss(&"stock", Vector3.ZERO)
+	boss.call(&"_begin", player)
+	player.position = Vector3(6.0, 0.0, 8.0)
+	wind = float(boss.get(&"_wind"))
+	boss._physics_process(wind + 0.05)
+	for _step: int in 8:
+		boss._physics_process(0.1)
+	if int(player.get(&"hp")) < Config.PLAYER_MAX_HP:
+		return _bad("таран достал игрока вне коридора")
 	_clear()
 	player = _player(Vector3(0.0, 0.0, 8.0))
 	boss = _boss(&"weld", Vector3.ZERO)
@@ -109,6 +128,49 @@ func _hit() -> int:
 	boss._physics_process(0.1)
 	if int(player.get(&"hp")) >= Config.PLAYER_MAX_HP:
 		return _bad("шквал без пула пуль не снял здоровье")
+	_clear()
+	return 0
+
+
+func _bite() -> int:
+	var runner := CharacterBody3D.new()
+	runner.set_script(RunnerScript)
+	runner.set(&"speed", Config.RUNNER_SPEED)
+	runner.set(&"melee_damage", Config.RUNNER_MELEE_DAMAGE)
+	runner.set(&"melee_cooldown", Config.RUNNER_MELEE_COOLDOWN)
+	runner.set(&"color", Color.WHITE)
+	root.add_child(runner)
+	runner.set_physics_process(false)
+	var charger := CharacterBody3D.new()
+	charger.set_script(SpecialScript)
+	charger.set(&"behavior", &"charger")
+	charger.set(&"melee_damage", Config.CHARGER_HIT)
+	charger.set(&"speed", Config.CHARGER_SPEED)
+	root.add_child(charger)
+	charger.set_physics_process(false)
+	var shooter := CharacterBody3D.new()
+	shooter.set_script(ShooterScript)
+	shooter.set(&"speed", Config.SHOOTER_SPEED)
+	shooter.set(&"fire_interval", Config.SHOOTER_FIRE_INTERVAL)
+	shooter.set(&"shot_damage", Config.SHOOTER_DAMAGE)
+	shooter.set(&"color", Color.WHITE)
+	root.add_child(shooter)
+	shooter.set_physics_process(false)
+	var boss := _boss(&"stock", Vector3(20.0, 0.0, 20.0))
+	boss.call(&"_arm", runner)
+	boss.call(&"_arm", charger)
+	boss.call(&"_arm", shooter)
+	var runner_hit := int(round(float(Config.RUNNER_MELEE_DAMAGE) * Config.STOCK_ADD_HARM))
+	var charger_hit := int(round(float(Config.CHARGER_HIT) * Config.STOCK_ADD_HARM))
+	var shot_hit := int(round(float(Config.SHOOTER_DAMAGE) * Config.STOCK_ADD_HARM))
+	if int(runner.get(&"melee_damage")) != runner_hit:
+		return _bad("налётчик свиты бьёт как рядовой")
+	if int(charger.get(&"melee_damage")) != charger_hit:
+		return _bad("таран свиты бьёт как рядовой")
+	if int(shooter.get(&"shot_damage")) != shot_hit:
+		return _bad("стрелок свиты бьёт как рядовой")
+	if float(runner.get(&"speed")) < Config.RUNNER_SPEED * Config.STOCK_ADD_PACE - 0.01:
+		return _bad("свита не быстрее рядовых")
 	_clear()
 	return 0
 
