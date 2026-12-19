@@ -84,6 +84,8 @@ static func hints(page: StringName) -> String:
 static func esc_target(page: StringName, state: int) -> StringName:
 	if page == &"confirm":
 		return &"pause"
+	if page == &"settings" and state == PAUSED:
+		return &"pause"
 	if state == ROOM or state == CLEARED or state == MAP:
 		return &"pause"
 	if state == PAUSED:

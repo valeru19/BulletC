@@ -140,9 +140,9 @@ func _esc(shell: Node, flow: Node) -> bool:
 		_bad += 1
 		push_error("Esc сдачи не вернул паузу")
 	shell.set(&"page", &"settings")
-	if String(shell.call(&"apply_esc")) != "resume":
+	if String(shell.call(&"apply_esc")) != "pause":
 		_bad += 1
-		push_error("Esc настроек паузы не продолжил бой")
+		push_error("Esc настроек паузы не вернул паузу")
 	paused = false
 	_phase = 5
 	return false
