@@ -231,6 +231,8 @@ static func hint_groups() -> Array:
 	return [
 		{"title": "Движение", "rows": [
 			{"keys": _move_keys(), "text": "Движение"},
+			{"keys": key_name(&"zoom_in"), "text": "Приблизить"},
+			{"keys": key_name(&"zoom_out"), "text": "Отдалить"},
 			{"keys": key_name(&"fire"), "text": "Огонь"},
 			{"keys": key_name(&"reload"), "text": "Перезарядка"},
 			{"keys": key_name(&"melee"), "text": "Рукопашный удар"},
@@ -278,6 +280,10 @@ static func _key_label(code: Key) -> String:
 		return "Пробел"
 	if code == KEY_ESCAPE:
 		return "Esc"
+	if code == KEY_EQUAL or code == KEY_KP_ADD:
+		return "+"
+	if code == KEY_MINUS or code == KEY_KP_SUBTRACT:
+		return "−"
 	if code == KEY_NONE:
 		return ""
 	return OS.get_keycode_string(code)

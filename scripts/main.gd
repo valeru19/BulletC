@@ -35,6 +35,7 @@ var _fill: RefCounted
 var _camera: Camera3D
 var _player: Node3D
 var _camera_offset: Vector3 = Vector3.ZERO
+var _zoom_index: int = Config.CAMERA_ZOOM_START
 var _running: bool = false
 var _pool: Node = null
 var _environment: Environment
@@ -117,6 +118,9 @@ func is_running() -> bool:
 ## Включает или выключает бой по команде flow.
 func set_playing(playing: bool) -> void:
 	_running = playing
+	if playing:
+		_zoom_index = Config.CAMERA_ZOOM_START
+		_apply_zoom(true)
 
 ## Конец забега: победа или смерть. Состояние пишет flow.
 func end_game(victory: bool, why: String = "") -> void:
@@ -167,6 +171,14 @@ func _process(delta: float) -> void:
 
 ## H прячет подсказки, M открывает карту после зачистки. F3/F4/F6 — отладка.
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"zoom_in"):
+		_nudge_zoom(-1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(&"zoom_out"):
+		_nudge_zoom(1)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"hints"):
 		var hud := get_tree().get_first_node_in_group(&"hud")
 		if hud != null and hud.has_method(&"toggle_hints"):
@@ -241,14 +253,56 @@ func _build_light() -> void:
 func _build_camera() -> void:
 	var camera := Camera3D.new()
 	camera.current = true
-	var pitch: float = deg_to_rad(Config.CAMERA_PITCH_DEGREES)
-	var height: float = Config.CAMERA_DISTANCE * sin(pitch)
-	var back: float = Config.CAMERA_DISTANCE * cos(pitch)
-	_camera_offset = Vector3(0.0, height, back)
+	_zoom_index = Config.CAMERA_ZOOM_START
+	_camera_offset = Config.camera_offset_at(Config.zoom_distance(_zoom_index))
 	camera.position = Config.PLAYER_SPAWN + _camera_offset
 	add_child(camera)
 	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 	_camera = camera
+
+
+## Зум только в бою, не в паузе и не в меню.
+func _zoom_allowed() -> bool:
+	if not _running:
+		return false
+	if get_tree().paused:
+		return false
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	if flow == null:
+		return false
+	var state := int(flow.get(&"state"))
+	if state != flow.State.ROOM and state != flow.State.CLEARED:
+		return false
+	var shell := get_tree().get_first_node_in_group(&"shell")
+	if shell != null:
+		var stage: Control = shell.get(&"_stage") as Control
+		if stage != null and stage.visible:
+			return false
+	return true
+
+
+## Сдвигает шаг зума и сразу ставит смещение камеры.
+func _nudge_zoom(delta: int) -> void:
+	if not _zoom_allowed():
+		return
+	var next := Config.zoom_index(_zoom_index + delta)
+	if next == _zoom_index:
+		return
+	_zoom_index = next
+	_apply_zoom(true)
+
+
+## Пишет смещение камеры по текущему шагу.
+func _apply_zoom(snap: bool) -> void:
+	_camera_offset = Config.camera_offset_at(Config.zoom_distance(_zoom_index))
+	if not snap or _camera == null:
+		return
+	if _player != null and is_instance_valid(_player):
+		_camera.global_position = _player.global_position + _camera_offset
+		_camera.look_at(_player.global_position, Vector3.UP)
+	else:
+		_camera.global_position = Config.PLAYER_SPAWN + _camera_offset
+		_camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 
 ## Узлы вспышек и звука.
 func _build_effects() -> void:

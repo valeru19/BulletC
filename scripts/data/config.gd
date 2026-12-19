@@ -135,6 +135,8 @@ const FLOOR_THICKNESS: float = 1.0
 const PLAYER_SPAWN: Vector3 = Vector3(0, 0, 0)
 const CAMERA_PITCH_DEGREES: float = 60.0
 const CAMERA_DISTANCE: float = 24.0
+const CAMERA_ZOOM_STEPS: Array[float] = [16.0, 18.0, 20.0, 22.0, 24.0]
+const CAMERA_ZOOM_START: int = 3
 const BACKGROUND_COLOR: Color = Color(0.02, 0.02, 0.025)
 const AMBIENT_COLOR: Color = Color(0.25, 0.25, 0.3)
 const AMBIENT_ENERGY: float = 0.35
@@ -153,6 +155,22 @@ const PLAYER_EMISSION_ENERGY: float = 2.0
 const PLAYER_NOSE_SIZE: Vector3 = Vector3(0.16, 0.16, 0.45)
 const PLAYER_NOSE_OFFSET: float = 0.55
 const CAMERA_FOLLOW_SPEED: float = 8.0
+
+## Шаг зума внутри массива, без выхода за края.
+static func zoom_index(index: int) -> int:
+	return clampi(index, 0, CAMERA_ZOOM_STEPS.size() - 1)
+
+
+## Дистанция камеры на шаге зума.
+static func zoom_distance(index: int) -> float:
+	return CAMERA_ZOOM_STEPS[zoom_index(index)]
+
+
+## Смещение камеры при данной дистанции.
+static func camera_offset_at(distance: float) -> Vector3:
+	var pitch: float = deg_to_rad(CAMERA_PITCH_DEGREES)
+	return Vector3(0.0, distance * sin(pitch), distance * cos(pitch))
+
 const AIM_PLANE_Y: float = 0.0
 const AIM_MIN_DISTANCE: float = 0.15
 const AIM_RAY_EPSILON: float = 0.0001

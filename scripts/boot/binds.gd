@@ -30,6 +30,8 @@ static func register() -> void:
 	_bind_key(&"flashlight_charge", KEY_CAPSLOCK)
 	_bind_mouse(&"fire", MOUSE_BUTTON_LEFT)
 	_bind_wheel()
+	_bind_keys(&"zoom_in", [KEY_EQUAL, KEY_KP_ADD])
+	_bind_keys(&"zoom_out", [KEY_MINUS, KEY_KP_SUBTRACT])
 
 ## Вешает клавишу на действие, если действия ещё нет.
 static func _bind_key(action: StringName, key: Key) -> void:
@@ -65,3 +67,20 @@ static func _bind_wheel() -> void:
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_X
 	InputMap.action_add_event(&"wheel_ammo", key)
+
+
+## Вешает клавиши на действие, не дублируя уже стоящие.
+static func _bind_keys(action: StringName, keys: Array) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for code: Key in keys:
+		var found := false
+		for event: InputEvent in InputMap.action_get_events(action):
+			if event is InputEventKey and (event as InputEventKey).physical_keycode == code:
+				found = true
+				break
+		if found:
+			continue
+		var key := InputEventKey.new()
+		key.physical_keycode = code
+		InputMap.action_add_event(action, key)
