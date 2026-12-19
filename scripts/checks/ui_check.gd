@@ -9,6 +9,7 @@ const HudView := preload("res://scripts/ui/hud_view.gd")
 const Offers := preload("res://scripts/ui/side_panel.gd")
 const Cfg := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
 var _scene: Node
 var _phase := 0
@@ -64,6 +65,7 @@ func _run(shell: Node, flow: Node) -> void:
 	_records(shell)
 	_codex(shell)
 	_pause(shell, flow)
+	_save_leave(shell, flow)
 	_end(shell, flow)
 	_copy_pause(shell, flow)
 	_abort(shell, flow)
@@ -274,6 +276,8 @@ func _pause(shell: Node, flow: Node) -> void:
 	flow.set(&"mode", &"operation")
 	flow.set(&"seed_value", 42)
 	shell.call(&"open_page", &"pause")
+	if not _button_texts(shell).has("Сохранить и выйти"):
+		_fail("нет сохранить в операции")
 	if not _has_label(shell, "Код операции: 42"):
 		_fail("нет кода в паузе")
 	shell.call(&"open_page", &"confirm")
@@ -286,6 +290,22 @@ func _pause(shell: Node, flow: Node) -> void:
 	shell.call(&"open_page", &"settings")
 	if String(shell.call(&"apply_esc")) != "menu":
 		_fail("настройки меню не вернули меню")
+
+
+func _save_leave(shell: Node, flow: Node) -> void:
+	flow.set(&"mode", &"operation")
+	flow.set(&"seed_value", 42)
+	flow.set(&"state", Nav.PAUSED)
+	UserFiles.erase("run.cfg")
+	flow.call(&"_write_run")
+	if not flow.call(&"has_run_file"):
+		_fail("сохранить не создало run.cfg")
+		return
+	flow.set(&"state", Nav.MENU)
+	shell.call(&"open_page", &"menu")
+	if not _button_texts(shell).has("Продолжить операцию"):
+		_fail("после сохранения нет продолжить")
+	print("SAVE_LEAVE run.cfg")
 
 
 func _end(shell: Node, flow: Node) -> void:
