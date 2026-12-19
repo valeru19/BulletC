@@ -4,7 +4,6 @@
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")
-const Relics := preload("res://scripts/data/relics.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 
 var once: bool = false
@@ -64,17 +63,6 @@ func trade_rows() -> Array:
 		"price": 0,
 		"text": "Сдать %d спецпатронов за 1 скрап." % Config.SPECIAL_PER_SCRAP,
 	})
-	var index := int(weapon.get(&"active_slot"))
-	var id := StringName(weapon.call(&"slot_gun", index))
-	var worth := int(weapon.call(&"quote_slot", index))
-	if id != &"" and worth > 0:
-		list.append({
-			"id": &"sell_gun",
-			"slot": index,
-			"amount": 0,
-			"price": 0,
-			"text": "Продать %s за %d скрап." % [Relics.gun_name(id), worth],
-		})
 	return list
 
 

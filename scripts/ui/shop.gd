@@ -11,7 +11,6 @@ var _offers: Array[StringName] = []
 var _title: Label
 var _sell_ammo: Button
 var _sell_special: Button
-var _sell_slots: Array[Button] = []
 
 
 ## Готовит лавку между пачками.
@@ -85,10 +84,6 @@ func _build_ui() -> void:
 	_sell_ammo.pressed.connect(_sell_ammo_pressed)
 	_sell_special = _make_button(box)
 	_sell_special.pressed.connect(_sell_special_pressed)
-	for slot: int in 3:
-		var sell := _make_button(box)
-		_sell_slots.append(sell)
-		sell.pressed.connect(_sell_slot_pressed.bind(slot))
 
 	var next_button := _make_button(box)
 	next_button.text = "Следующая волна"
@@ -133,16 +128,6 @@ func _refresh() -> void:
 	_sell_ammo.disabled = int(weapon.call(&"sell_quote_ammo")) < 1
 	_sell_special.text = "Сдать %d спецпатронов за 1 скрап" % Config.SPECIAL_PER_SCRAP
 	_sell_special.disabled = int(weapon.call(&"sell_quote_special")) < 1
-	for slot: int in _sell_slots.size():
-		var worth := int(weapon.call(&"quote_slot", slot))
-		var id := StringName(weapon.call(&"slot_gun", slot))
-		var button := _sell_slots[slot]
-		if id == &"" or worth <= 0:
-			button.visible = false
-			continue
-		button.visible = true
-		button.text = "Продать %s за %d скрап" % [Relics.gun_name(id), worth]
-		button.disabled = false
 	for slot: int in _offer_buttons.size():
 		var button := _offer_buttons[slot]
 		if slot >= _offers.size():
@@ -197,13 +182,6 @@ func _sell_special_pressed() -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		weapon.call(&"sell_special")
-
-
-## Продаёт ствол слота. Последний продать нельзя.
-func _sell_slot_pressed(slot: int) -> void:
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	if weapon != null:
-		weapon.call(&"sell_slot", slot)
 
 
 ## Закрывает лавку и выпускает следующую пачку.

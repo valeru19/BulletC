@@ -135,24 +135,10 @@ func _swap(weapon: Node) -> int:
 	weapon.call(&"decline_gun")
 	if _carries(weapon, &"sniper"):
 		return _bad("отмена всё равно взяла снайперскую")
-	var before := int(weapon.get(&"scrap"))
-	var gained := int(weapon.call(&"sell_slot", _index(weapon, &"shotgun")))
-	if gained < Config.GUN_SELL_MAIN or int(weapon.get(&"scrap")) != before + gained:
-		return _bad("продажа дробовика не дала скрап")
-	if _carries(weapon, &"shotgun"):
-		return _bad("проданный дробовик остался в поясе")
 	weapon.call(&"select_slot", _index(weapon, &"revolver"))
 	var purse := int(weapon.get(&"scrap"))
 	if int(weapon.call(&"sell_bundle")) != 1 or int(weapon.get(&"scrap")) != purse + 1:
 		return _bad("патроны не обменялись на скрап")
-	while _filled(weapon) > 1:
-		var victim := 0
-		if weapon.get(&"slot_a") == &"" or int(weapon.get(&"active_slot")) == 0:
-			victim = 1 if weapon.get(&"slot_b") != &"" else 2
-		if int(weapon.call(&"sell_slot", victim)) <= 0:
-			return _bad("лишний ствол не продаётся")
-	if int(weapon.call(&"sell_slot", _index(weapon, &"revolver"))) != 0:
-		return _bad("последний ствол ушёл в продажу")
 	return 0
 
 

@@ -331,22 +331,6 @@ func _drop_pack(pack: Dictionary) -> void:
 		int(pack.get("fire", 0))
 	)
 
-## Сколько скрапа даёт продажа этого класса ствола, без патронов.
-func _gun_sell(id: StringName) -> int:
-	match _class_index(id):
-		0:
-			return Config.GUN_SELL_LIGHT
-		2:
-			return Config.GUN_SELL_HEAVY
-		_:
-			return Config.GUN_SELL_MAIN
-
-## Скрап за патроны этого ствола теми же пачками, что и обмен.
-func _ammo_worth(id: StringName) -> int:
-	var rounds := _rounds(id).length() + _stock(id)
-	var special := _side(id, &"ap") + _side(id, &"fire")
-	return int(rounds / Config.AMMO_PER_SCRAP) + int(special / Config.SPECIAL_PER_SCRAP)
-
 ## Помечает ствол увиденным для кодекса.
 func _note(id: StringName) -> void:
 	var board := get_tree().get_first_node_in_group(&"loadout")
@@ -684,24 +668,6 @@ func sell_quote_special() -> int:
 	if _side(id, &"ap") >= Config.SPECIAL_PER_SCRAP or _side(id, &"fire") >= Config.SPECIAL_PER_SCRAP:
 		return 1
 	return 0
-
-## Сколько скрапа даст продажа слота. Последний ствол продать нельзя.
-func quote_slot(index: int) -> int:
-	var id := _slot_id(index)
-	if id == &"" or _filled_count() <= 1:
-		return 0
-	return _gun_sell(id) + _ammo_worth(id)
-
-## Продаёт слот и кладёт скрап. Последний ствол не отдаёт.
-func sell_slot(index: int) -> int:
-	var worth := quote_slot(index)
-	if worth <= 0:
-		return 0
-	var id := _slot_id(index)
-	_erase_gun(id)
-	clear_slot(index)
-	add_scrap(worth)
-	return worth
 
 ## Меняет пачку обычных патронов активного ствола на скрап.
 func sell_bundle() -> int:

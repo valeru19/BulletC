@@ -15,7 +15,7 @@ var host: Node
 ## Игрок выбрал ряд. Продажа, ствол или бесплатная выдача.
 func apply_offer(offer: Dictionary) -> bool:
 	var offer_id := StringName(offer.get("id", &""))
-	if offer_id == &"sell_ammo" or offer_id == &"sell_special" or offer_id == &"sell_gun":
+	if offer_id == &"sell_ammo" or offer_id == &"sell_special":
 		return _sell_offer(offer)
 	if offer_id == &"gun" or offer_id == &"shotgun":
 		return _buy_gun(offer)
@@ -42,8 +42,6 @@ func _sell_offer(offer: Dictionary) -> bool:
 		return int(weapon.call(&"sell_bundle")) > 0
 	if offer_id == &"sell_special":
 		return int(weapon.call(&"sell_special")) > 0
-	if offer_id == &"sell_gun":
-		return int(weapon.call(&"sell_slot", int(offer.get("slot", -1)))) > 0
 	return false
 
 ## Покупка ствола в свободный слот или вопрос замены.
