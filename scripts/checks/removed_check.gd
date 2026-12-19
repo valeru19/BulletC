@@ -133,22 +133,7 @@ func _maps() -> int:
 func _cache() -> int:
 	var host := Node.new()
 	root.add_child(host)
-	var flow_src := GDScript.new()
-	flow_src.source_code = """
-extends Node
-var taken := false
-func _ready() -> void:
-	add_to_group(&\"flow\")
-func reward_taken() -> bool:
-	return taken
-func mark_reward() -> void:
-	taken = true
-func has_mutator(_id: StringName) -> bool:
-	return false
-"""
-	flow_src.reload()
-	var flow := Node.new()
-	flow.set_script(flow_src)
+	var flow := _FlowStub.new()
 	host.add_child(flow)
 	var weapon := Node.new()
 	weapon.set_script(WeaponScript)
@@ -158,20 +143,7 @@ func has_mutator(_id: StringName) -> bool:
 	var board := Node.new()
 	board.set_script(LoadoutScript)
 	host.add_child(board)
-	var player_src := GDScript.new()
-	player_src.source_code = """
-extends Node
-var hp := 80
-func _ready() -> void:
-	add_to_group(&\"player\")
-func heal(amount: int) -> void:
-	hp += amount
-func clamp_to_max() -> void:
-	pass
-"""
-	player_src.reload()
-	var player := Node.new()
-	player.set_script(player_src)
+	var player := _PlayerStub.new()
 	host.add_child(player)
 	var fill := RoomFill.new()
 	fill.host = host
@@ -180,9 +152,9 @@ func clamp_to_max() -> void:
 	var second := bool(fill.apply_offer(offer))
 	var ap := int(weapon.call(&"special_stock", &"revolver", &"ap"))
 	var fire := int(weapon.call(&"special_stock", &"revolver", &"fire"))
-	var gadget := StringName(board.get(&"gadget"))
+	var gadget := StringName(String(board.get(&"gadget")))
 	var relics: Array = board.get(&"owned")
-	var healed := int(player.get(&"hp")) > 80
+	var healed := int(player.hp) > 80
 	var got := ap + fire > 0 or gadget != &"" or not relics.is_empty() or healed
 	host.free()
 	if not first or second or not got:
@@ -194,20 +166,7 @@ func clamp_to_max() -> void:
 func _shop() -> int:
 	var host := Node.new()
 	root.add_child(host)
-	var flow_src := GDScript.new()
-	flow_src.source_code = """
-extends Node
-func _ready() -> void:
-	add_to_group(&\"flow\")
-func has_mutator(_id: StringName) -> bool:
-	return false
-func priced(base: int) -> int:
-	return base
-"""
-	flow_src.reload()
-	var flow := Node.new()
-	flow.set_script(flow_src)
-	host.add_child(flow)
+	host.add_child(_FlowStub.new())
 	var weapon := Node.new()
 	weapon.set_script(WeaponScript)
 	host.add_child(weapon)
@@ -299,3 +258,35 @@ func _upgrades() -> int:
 	elif FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	return failed
+
+
+class _FlowStub extends Node:
+	var taken := false
+
+	func _ready() -> void:
+		add_to_group(&"flow")
+
+	func reward_taken() -> bool:
+		return taken
+
+	func mark_reward() -> void:
+		taken = true
+
+	func has_mutator(_id: StringName) -> bool:
+		return false
+
+	func priced(base: int) -> int:
+		return base
+
+
+class _PlayerStub extends Node:
+	var hp := 80
+
+	func _ready() -> void:
+		add_to_group(&"player")
+
+	func heal(amount: int) -> void:
+		hp += amount
+
+	func clamp_to_max() -> void:
+		pass

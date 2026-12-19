@@ -54,26 +54,9 @@ func reset_run() -> void:
 			weapon.call(&"apply_start", StringName(String(rules.get(&"start_gun"))))
 
 
-## Готовит стартовые наборы, какие уже открыты.
-func prepare_kits(rng: RandomNumberGenerator) -> void:
+## Кладёт три стартовых набора из данных. Разблокировок нет.
+func prepare_kits(_rng: RandomNumberGenerator) -> void:
 	choices = Relics.KITS.duplicate(true)
-	var extra: Array[StringName] = []
-	for id: StringName in _known_weapons():
-		if id != &"rifle" and id != &"shotgun" and id != &"smg":
-			extra.append(id)
-	if extra.is_empty():
-		return
-	var gun: StringName = extra[rng.randi() % extra.size()]
-	var relic: StringName = &"spark_round"
-	var found := _known_relics()
-	if not found.is_empty():
-		relic = found[rng.randi() % found.size()]
-	choices[2] = {
-		"name": "Из кодекса",
-		"weapon": gun,
-		"relic": relic,
-		"blurb": "%s и %s" % [Relics.gun_name(gun), String(Relics.item(relic).get("name", "предмет"))],
-	}
 
 
 ## Выдаёт ствол и предмет выбранного набора.
