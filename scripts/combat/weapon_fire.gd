@@ -171,10 +171,11 @@ func spend_reserve(amount: int) -> bool:
 
 ## Кладёт скрап и показывает прибавку.
 func add_scrap(amount: int) -> void:
-	if amount <= 0:
+	if amount == 0:
 		return
-	scrap += amount
-	_popup(amount)
+	scrap = maxi(0, scrap + amount)
+	if amount > 0:
+		_popup(amount)
 
 ## Кладёт обычные патроны в запас штурмовой.
 func add_reserve(amount: int) -> void:

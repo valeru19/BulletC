@@ -9,6 +9,22 @@ const Affix := preload("res://scripts/actors/affix.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 
 
+## Одна группа осады. Последняя — ветераны и офицер, без командира.
+static func plan_siege(wave: int, wave_max: int, rng: RandomNumberGenerator) -> Array:
+	if wave >= wave_max:
+		return ["elite", "elite", "officer", "officer", "elite", "runner"]
+	var floor := 0
+	if wave * 3 > wave_max:
+		floor = 1
+	if wave * 3 > wave_max * 2:
+		floor = 2
+	var pool := _pool(Layout.ROOM_COMBAT, floor)
+	if floor >= 1:
+		pool.append(&"elite")
+	var budget := Config.THREAT_BASE + mini(4, wave / 3)
+	return _pair(_repair(_fill(budget, pool, floor, Layout.ROOM_COMBAT, rng), floor), budget, pool, floor)
+
+
 ## Список видов на эту комнату: сколько волн и кто в каждой.
 static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGenerator) -> Array:
 	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
@@ -126,7 +142,7 @@ static func _repair(kinds: Array, floor_index: int) -> Array:
 		out.append(text)
 	var melee := false
 	for id: Variant in names:
-		if String(id) in ["runner", "charger", "swarm", "heavy", "shield", "elite", "sapper"]:
+		if String(id) in ["runner", "charger", "swarm", "heavy", "shield", "elite", "officer", "sapper"]:
 			melee = true
 	var lonely := names.has("sniper") or names.has("summoner") or (names.size() == 1 and names.has("medic"))
 	if lonely and not melee:

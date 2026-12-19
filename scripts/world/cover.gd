@@ -19,6 +19,7 @@ var hp: int = 0
 var _max_hp: int = 0
 var _material: StandardMaterial3D
 var _mesh: MeshInstance3D
+var _fort: bool = false
 
 
 ## Собирает ящик, колонну или бочку и встаёт в группу укрытий.
@@ -49,6 +50,40 @@ func _exit_tree() -> void:
 	var tactics: Variant = get_meta(&"tactics")
 	if tactics != null and is_instance_valid(tactics):
 		tactics.call(&"unregister_cover", self)
+
+
+## В осаде [E] чинит или укрепляет, если в помещении нет противника.
+func _physics_process(_delta: float) -> void:
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege == null or not bool(siege.call(&"active")):
+		return
+	if hp <= 0 or not bool(siege.call(&"can_repair")):
+		return
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null or global_position.distance_to(player.global_position) > 2.0:
+		return
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if not Input.is_action_just_pressed(&"interact") or weapon == null:
+		return
+	var scrap := int(weapon.get(&"scrap"))
+	if hp < _max_hp:
+		if scrap < Config.SIEGE_REPAIR_COST:
+			return
+		weapon.call(&"add_scrap", -Config.SIEGE_REPAIR_COST)
+		hp = _max_hp
+		_refresh()
+		return
+	if _fort or scrap < Config.SIEGE_FORT_COST:
+		return
+	weapon.call(&"add_scrap", -Config.SIEGE_FORT_COST)
+	_fort = true
+	_max_hp += Config.SIEGE_FORT_HP
+	hp = _max_hp
+	if _material != null:
+		_material.emission_enabled = true
+		_material.emission = Color(0.35, 0.7, 0.95)
+		_material.emission_energy_multiplier = 1.4
+	_refresh()
 
 
 ## Снимает прочность. Ноль ломает укрытие, бочка при этом взрывается.

@@ -38,6 +38,7 @@ const ENEMY_NAMES: Dictionary = {
 	&"grenadier": "Гранатомётчик",
 	&"sapper": "Подрывник",
 	&"elite": "Ветеран",
+	&"officer": "Офицер",
 	&"swarm": "Служебные собаки",
 	&"charger": "Штурмовик-таранщик",
 	&"sniper": "Снайпер",

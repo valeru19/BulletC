@@ -1,0 +1,147 @@
+## Волны, ящики, следование, потолок живых и эвакуация осады.
+## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+extends SceneTree
+
+const Config := preload("res://scripts/data/config.gd")
+const Catalog := preload("res://scripts/data/catalog.gd")
+const Director := preload("res://scripts/world/director.gd")
+const SiegeScript := preload("res://scripts/world/siege.gd")
+const Modes := preload("res://scripts/data/modes.gd")
+const Binds := preload("res://scripts/boot/binds.gd")
+
+var _ran := false
+
+
+func _process(_delta: float) -> bool:
+	if _ran:
+		return true
+	_ran = true
+	Binds.register()
+	var siege := Node.new()
+	siege.set_script(SiegeScript)
+	root.add_child(siege)
+	siege.set(&"test_on", true)
+	siege.set_process(false)
+	var bad := 0
+	bad += _numbers()
+	bad += _layout(siege)
+	bad += _waves()
+	bad += _crates()
+	bad += _follow(siege)
+	bad += _flags()
+	print("SIEGE bad=%d" % bad)
+	siege.free()
+	if bad > 0:
+		push_error("осада разошлась с правилами")
+		quit(1)
+		return true
+	print("SIEGE_EXIT 0")
+	quit(0)
+	return true
+
+
+func _numbers() -> int:
+	if Config.SIEGE_FIRST_DELAY != 20.0:
+		return _bad("первая пауза не 20 с")
+	if Config.SIEGE_WAVE_MIN != 40.0 or Config.SIEGE_WAVE_MAX != 60.0:
+		return _bad("интервал групп не 40–60")
+	if Config.SIEGE_WAVES != 12 or Config.SIEGE_WAVES_HARD != 16:
+		return _bad("волн не 12 и 16")
+	if Config.SIEGE_FOLLOW_MIN != 3.0 or Config.SIEGE_FOLLOW_MAX != 5.0:
+		return _bad("следование не 3–5 с")
+	if Config.SIEGE_ALIVE_CAP != 90:
+		return _bad("потолок живых не 90")
+	if Config.SIEGE_FINAL_TIMEOUT != 180.0:
+		return _bad("тайм-аут эвакуации не 180")
+	if Config.SIEGE_LOOT_MIN != 3.0 or Config.SIEGE_LOOT_MAX != 5.0:
+		return _bad("лут ящика не 3–5 с")
+	return 0
+
+
+func _layout(siege: Node) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var layout: Dictionary = siege.call(&"make_layout", 1, rng)
+	if not (layout.get("hazards", []) as Array).is_empty():
+		return _bad("в осаде есть опасности")
+	var spawns: Array = layout.get("spawns", [])
+	if spawns.size() != 8:
+		return _bad("точек спавна не 8")
+	var rooms := {0: 0, 1: 0, 2: 0}
+	for row: Dictionary in spawns:
+		rooms[int(row["room"])] = int(rooms[int(row["room"])]) + 1
+	if int(rooms[0]) != 3 or int(rooms[1]) != 3 or int(rooms[2]) != 2:
+		return _bad("спавн не 3/3/2")
+	if siege.call(&"room_at", Vector3(-12, 0, 0)) != 0:
+		return _bad("стартовое помещение не слева")
+	if siege.call(&"room_at", Vector3(0, 0, 0)) != 1:
+		return _bad("промежуточное не центр")
+	if siege.call(&"room_at", Vector3(12, 0, 0)) != 2:
+		return _bad("последнее не справа")
+	return 0
+
+
+func _waves() -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var last: Array = Director.plan_siege(12, 12, rng)
+	var has_elite := false
+	var has_officer := false
+	for raw: Variant in last:
+		var id := String(raw).split("@")[0]
+		if id == "elite":
+			has_elite = true
+		if id == "officer":
+			has_officer = true
+		if id.begins_with("boss") or id.begins_with("mini"):
+			return _bad("в финале командир")
+	if not has_elite or not has_officer:
+		return _bad("финал без ветерана или офицера")
+	var early: Array = Director.plan_siege(1, 12, rng)
+	if early.is_empty():
+		return _bad("пустая первая группа")
+	return 0
+
+
+func _crates() -> int:
+	var n: PackedInt32Array = SiegeScript.crate_waves(12)
+	if n.size() != 2 or n[0] != 4 or n[1] != 8:
+		return _bad("ящики не после 4 и 8")
+	var h: PackedInt32Array = SiegeScript.crate_waves(16)
+	if h.size() != 3 or h[2] != 12:
+		return _bad("повышенная без ящика 12")
+	if SiegeScript.crate_waves(12).has(12):
+		return _bad("ящик после последней волны")
+	if SiegeScript.third(1, 12) != 0 or SiegeScript.third(12, 12) != 2:
+		return _bad("трети волн не склад/двор")
+	return 0
+
+
+func _follow(siege: Node) -> int:
+	siege.set(&"room", 0)
+	siege.set(&"follow_left", 4.0)
+	if not bool(siege.call(&"holding")):
+		return _bad("пауза следования не держит")
+	siege.set(&"follow_left", 0.0)
+	if bool(siege.call(&"holding")):
+		return _bad("после паузы все ещё стоят")
+	if not bool(siege.call(&"can_spawn")):
+		return _bad("потолок пустой арены")
+	if Config.SIEGE_ALIVE_CAP < 90:
+		return _bad("потолок ниже 90")
+	return 0
+
+
+func _flags() -> int:
+	if not Catalog.ENEMIES.has(&"officer"):
+		return _bad("нет офицера")
+	if String(Modes.mode_text(&"siege")).find("эвакуации") < 0:
+		return _bad("нет текста осады")
+	if not InputMap.has_action(&"flashlight"):
+		return _bad("фонарь пропал из карты")
+	return 0
+
+
+func _bad(why: String) -> int:
+	push_error(why)
+	return 1

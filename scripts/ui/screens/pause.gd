@@ -47,9 +47,12 @@ func open(host: Node) -> void:
 	var settings := UiTheme.button("Настройки", "", "normal", height)
 	settings.pressed.connect(_settings)
 	box.add_child(settings)
-	var save := UiTheme.button("Сохранить и выйти", "", "normal", height)
-	save.pressed.connect(_save)
-	box.add_child(save)
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	var siege_on := flow != null and StringName(flow.get(&"mode")) == &"siege"
+	if not siege_on:
+		var save := UiTheme.button("Сохранить и выйти", "", "normal", height)
+		save.pressed.connect(_save)
+		box.add_child(save)
 	var give := UiTheme.button("Прервать операцию", "", "danger", height)
 	give.pressed.connect(_ask)
 	box.add_child(give)

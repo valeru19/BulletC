@@ -79,6 +79,18 @@ static var ENEMIES: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	&"officer": {
+		"script": preload("res://scripts/actors/enemy_profile.gd"),
+		"behavior": &"elite",
+		"hp": Config.ELITE_HP,
+		"speed": Config.HEAVY_SPEED,
+		"color": Color(0.85, 0.75, 0.35),
+		"melee_damage": Config.RUNNER_MELEE_DAMAGE,
+		"melee_range": Config.RUNNER_MELEE_RANGE,
+		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
+		"nvg": true,
+		"ir_light": true,
+	},
 	&"swarm": {
 		"script": preload("res://scripts/actors/enemy_special.gd"),
 		"behavior": &"swarm",

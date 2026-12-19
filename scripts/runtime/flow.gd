@@ -68,6 +68,8 @@ func boot() -> void:
 		_settle_map()
 		state = State.MAIN_MENU
 		change(State.MAP)
+		if mode == &"siege":
+			travel(0)
 		return
 	if pending_seed > 0:
 		_open_run(pending_seed)
@@ -75,6 +77,8 @@ func boot() -> void:
 		_settle_map()
 		state = State.MAIN_MENU
 		change(State.MAP)
+		if mode == &"siege":
+			travel(0)
 		return
 	state = State.MAIN_MENU
 	_apply(State.MAIN_MENU)
@@ -376,7 +380,7 @@ func hp_mult() -> float:
 func hp_mult_for(kind: String) -> float:
 	if kind.begins_with("boss") or kind.begins_with("mini"):
 		return hard_hp_mult()
-	if kind == "elite" and floor_index <= 0:
+	if (kind == "elite" or kind == "officer") and floor_index <= 0:
 		return float(Config.ELITE_FLOOR1_HP) / float(maxi(1, Config.ELITE_HP)) * hard_hp_mult()
 	return hp_mult()
 

@@ -391,6 +391,8 @@ static func enemy_name(id: StringName) -> String:
 			return "Подрывник"
 		&"elite":
 			return "Ветеран"
+		&"officer":
+			return "Офицер"
 		&"swarm":
 			return "Служебные собаки"
 		&"charger":

@@ -24,6 +24,7 @@ var _pending_waves: Array = []
 var _wave_gap: float = 0.0
 var _couriers: int = 0
 var _leash: float = 0.0
+var _siege: bool = false
 
 
 ## Готовит генератор волн.
@@ -68,10 +69,23 @@ func _begin_room_wave() -> void:
 	_wave_gap = 0.0
 
 
+## Осада: пачки выпускает узел siege, комната сама не закрывается.
+func fight_siege() -> void:
+	_armed = true
+	_room_mode = false
+	_siege = true
+	_queue.clear()
+	_pending_waves.clear()
+	_alive = get_tree().get_nodes_in_group(&"enemies").size()
+	_wave_gap = 0.0
+	_leash = 0.0
+
+
 ## Гасит спавн. Живые остаются, новая пачка не выходит.
 func stop_fight() -> void:
 	_armed = false
 	_room_mode = false
+	_siege = false
 	_queue.clear()
 	_pending_waves.clear()
 	_wave_gap = 0.0
@@ -102,6 +116,8 @@ func _physics_process(delta: float) -> void:
 			_spawn_wait = Config.SPAWN_INTERVAL
 	if _alive > 0 and get_tree().get_nodes_in_group(&"enemies").is_empty():
 		_alive = 0
+	if _siege:
+		return
 	if _room_mode:
 		if not _pending_waves.is_empty():
 			_wave_gap += delta

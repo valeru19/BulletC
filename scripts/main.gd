@@ -29,6 +29,7 @@ const HazardScript := preload("res://scripts/world/hazard.gd")
 const FixtureScript := preload("res://scripts/world/fixture.gd")
 const TacticsScript := preload("res://scripts/world/tactics.gd")
 const NightScript := preload("res://scripts/world/night.gd")
+const SiegeScript := preload("res://scripts/world/siege.gd")
 
 var _fill: RefCounted
 var _camera: Camera3D
@@ -69,6 +70,10 @@ func _ready() -> void:
 	night.name = "Night"
 	night.set_script(NightScript)
 	add_child(night)
+	var siege := Node.new()
+	siege.name = "Siege"
+	siege.set_script(SiegeScript)
+	add_child(siege)
 	var tactics := Node.new()
 	tactics.name = "Tactics"
 	tactics.set_script(TacticsScript)
@@ -343,11 +348,31 @@ func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 	spot.y = 0.4
 	spot.x += randf_range(-0.45, 0.45)
 	spot.z += randf_range(-0.45, 0.45)
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege != null and bool(siege.call(&"active")):
+		_siege_drop(spot, gun)
+		return
 	var kind: StringName = &"shell" if gun == &"shotgun" else &"ammo"
 	var drop_kind := &"courier" if courier else _drop_kind(source)
 	spawn_pickup(kind, spot, Config.roll_ammo(drop_kind), 0.0, gun)
 	if courier or randf() < Config.DROP_HEAL_CHANCE:
 		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
+
+## Дроп осады: обычные 40%, бронебойные 20%, зажигательные 8%, гранаты 2%.
+func _siege_drop(spot: Vector3, gun: StringName) -> void:
+	var roll := randf()
+	if roll < 0.40:
+		spawn_pickup(&"ammo" if gun != &"shotgun" else &"shell", spot, Config.roll_ammo(&"runner"), 0.0, gun)
+	elif roll < 0.60:
+		spawn_pickup(&"box", spot, 6, 0.0, gun, &"ap")
+	elif roll < 0.68:
+		spawn_pickup(&"box", spot, 6, 0.0, gun, &"fire")
+	elif roll < 0.70:
+		if randf() < 0.5:
+			spawn_pickup(&"grenade", spot, 1, 0.0)
+		else:
+			spawn_pickup(&"box", spot, 1, 0.0, &"launcher", &"shrap")
+
 
 ## Какие патроны падают с этого трупа.
 func _drop_kind(source: Node) -> StringName:
@@ -499,6 +524,7 @@ func enter_room() -> void:
 	_free_group(&"hazards")
 	_free_group(&"gates")
 	_free_group(&"fixtures")
+	_free_group(&"siege_crates")
 	var panel := get_tree().get_first_node_in_group(&"offers")
 	if panel != null:
 		panel.call(&"hide_offers")
@@ -520,6 +546,18 @@ func enter_room() -> void:
 	var arena_rng: RandomNumberGenerator = flow.get("streams").get("arena")
 	_arena_seed = int(arena_rng.seed)
 	_preview_salt = 0
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege != null and bool(siege.call(&"active")):
+		var biome := posmod(int(flow.get(&"seed_value")), 3)
+		flow.set(&"floor_index", biome)
+		_layout = siege.call(&"make_layout", biome, arena_rng)
+		var night := get_tree().get_first_node_in_group(&"night")
+		if night != null:
+			night.call(&"enter_room")
+		_apply_layout(_layout)
+		_move_player()
+		siege.call(&"begin")
+		return
 	_layout = Layout.make_arena(
 		arena_rng,
 		int(flow.call(&"current_biome")),

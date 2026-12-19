@@ -140,11 +140,21 @@ func _physics_process(delta: float) -> void:
 				return
 	elif kind == &"heal":
 		player.call("heal", amount)
+	elif kind == &"grenade":
+		player.set(&"grenades", int(player.get(&"grenades")) + amount)
 	elif kind == &"shell":
 		if weapon != null:
 			weapon.call("add_shells", amount)
-			weapon.call("add_scrap", Config.SCRAP_PER_KILL)
+			if not _siege():
+				weapon.call("add_scrap", Config.SCRAP_PER_KILL)
 	elif weapon != null:
 		weapon.call("add_reserve", amount)
-		weapon.call("add_scrap", Config.SCRAP_PER_KILL)
+		if not _siege():
+			weapon.call("add_scrap", Config.SCRAP_PER_KILL)
 	queue_free()
+
+
+## В осаде Средства только с трупов, не с патронов.
+func _siege() -> bool:
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	return siege != null and bool(siege.call(&"active"))

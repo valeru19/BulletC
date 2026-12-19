@@ -396,6 +396,7 @@ const ATTACKS_FOR: Dictionary = {
 	&"heavy": [&"heavy_stomp"],
 	&"shield": [&"shield_bash"],
 	&"elite": [&"elite_bash"],
+	&"officer": [&"elite_bash"],
 	&"grenadier": [&"grenade_lob"],
 	&"sapper": [&"sapper_blast"],
 	&"swarm": [&"swarm_bite"],
@@ -410,7 +411,7 @@ const ATTACKS_FOR: Dictionary = {
 }
 const SPAWN_HZ: Dictionary = {
 	&"runner": 180.0, &"shooter": 440.0, &"heavy": 95.0, &"shield": 260.0,
-	&"elite": 310.0, &"grenadier": 120.0, &"sapper": 150.0, &"medic": 520.0,
+	&"elite": 310.0, &"officer": 310.0, &"grenadier": 120.0, &"sapper": 150.0, &"medic": 520.0,
 	&"saboteur": 170.0, &"swarm": 700.0, &"charger": 230.0, &"sniper": 760.0,
 	&"summoner": 360.0, &"stock": 85.0, &"weld": 190.0, &"watch": 800.0,
 }
@@ -690,6 +691,24 @@ const LIT_ROOMS_MAX: int = 2
 const PATROL_RANGE: float = 10.0
 const PATROL_HALF: float = 0.32
 const SEARCH_TIME: float = 6.0
+const SIEGE_FIRST_DELAY: float = 20.0
+const SIEGE_WAVE_MIN: float = 40.0
+const SIEGE_WAVE_MAX: float = 60.0
+const SIEGE_WAVES: int = 12
+const SIEGE_WAVES_HARD: int = 16
+const SIEGE_FOLLOW_MIN: float = 3.0
+const SIEGE_FOLLOW_MAX: float = 5.0
+const SIEGE_ALIVE_CAP: int = 90
+const SIEGE_FINAL_TIMEOUT: float = 180.0
+const SIEGE_LOOT_MIN: float = 3.0
+const SIEGE_LOOT_MAX: float = 5.0
+const SIEGE_REPAIR_COST: int = 4
+const SIEGE_FORT_COST: int = 8
+const SIEGE_FORT_HP: int = 2
+const SIEGE_SCRAP_MIN: int = 2
+const SIEGE_SCRAP_MAX: int = 4
+const SIEGE_ELITE_SCRAP_MIN: int = 8
+const SIEGE_ELITE_SCRAP_MAX: int = 12
 const HARD_HP: float = 1.35
 const HARD_DAMAGE: float = 1.25
 const FLOOR_HP: Array[float] = [1.0, 1.3, 1.7]

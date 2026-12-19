@@ -1,0 +1,93 @@
+## Ящик осады. Открывается [E]. Волновой, промежуточный или последний.
+## Док: docs/GLOSSARY.md
+extends Node3D
+
+const Config := preload("res://scripts/data/config.gd")
+const Relics := preload("res://scripts/data/relics.gd")
+
+## wave, mid, last.
+var crate_kind: StringName = &"wave"
+var wave_n: int = 0
+var third: int = 0
+var _open: bool = false
+
+
+## Сетка ящика.
+func _ready() -> void:
+	add_to_group(&"siege_crates")
+	var mesh_node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.9, 0.55, 0.7)
+	mesh_node.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.72, 0.55, 0.22) if crate_kind == &"last" else Color(0.55, 0.4, 0.18)
+	material.emission_enabled = true
+	material.emission = material.albedo_color
+	mesh_node.material_override = material
+	add_child(mesh_node)
+
+
+## Открытие у ящика, если рядом и нажато E.
+func _physics_process(_delta: float) -> void:
+	if _open:
+		return
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null:
+		return
+	if global_position.distance_to(player.global_position) > 2.0:
+		return
+	if not Input.is_action_just_pressed(&"interact"):
+		return
+	_open = true
+	_dump()
+	queue_free()
+
+
+## Содержимое: оружие трети и патроны по таблице.
+func _dump() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var place := global_position + Vector3(0.0, 0.0, 0.8)
+	if crate_kind == &"mid":
+		scene.call(&"spawn_pickup", &"ammo", place, 12, 0.0)
+		if randf() < 0.45:
+			scene.call(&"spawn_pickup", &"heal", place + Vector3(0.5, 0.0, 0.0), 25, 0.0)
+		return
+	var pool := _guns()
+	var id: StringName = pool[randi() % pool.size()]
+	if scene.has_method(&"spawn_floor_gun"):
+		scene.call(&"spawn_floor_gun", id, place, "rrrr", Relics.slot(id).get("reserve", 30) / 4)
+	_ammo(scene, place + Vector3(0.7, 0.0, 0.0), crate_kind == &"last")
+
+
+func _guns() -> Array[StringName]:
+	if crate_kind == &"last":
+		return [&"dmr", &"sniper", &"launcher"]
+	if third <= 0:
+		return [&"smg", &"rifle", &"shotgun"]
+	if third == 1:
+		return [&"shotgun", &"dmr", &"machine_gun"]
+	return [&"dmr", &"sniper", &"launcher"]
+
+
+func _ammo(scene: Node, place: Vector3, all_types: bool) -> void:
+	if all_types:
+		scene.call(&"spawn_pickup", &"ammo", place, 20, 0.0)
+		scene.call(&"spawn_pickup", &"box", place + Vector3(0.4, 0.0, 0.2), 10, 0.0, &"rifle", &"ap")
+		scene.call(&"spawn_pickup", &"box", place + Vector3(0.8, 0.0, 0.2), 8, 0.0, &"rifle", &"fire")
+		scene.call(&"spawn_pickup", &"grenade", place + Vector3(0.2, 0.0, 0.5), 1, 0.0)
+		scene.call(&"spawn_pickup", &"box", place + Vector3(0.6, 0.0, 0.5), 2, 0.0, &"launcher", &"shrap")
+		return
+	var roll := randf()
+	if roll < 0.60:
+		scene.call(&"spawn_pickup", &"ammo", place, 16, 0.0)
+	elif roll < 0.85:
+		scene.call(&"spawn_pickup", &"box", place, 10, 0.0, &"rifle", &"ap")
+	elif roll < 0.95:
+		scene.call(&"spawn_pickup", &"box", place, 8, 0.0, &"rifle", &"fire")
+	else:
+		if randf() < 0.5:
+			scene.call(&"spawn_pickup", &"grenade", place, 1, 0.0)
+		else:
+			scene.call(&"spawn_pickup", &"box", place, 1, 0.0, &"launcher", &"shrap")

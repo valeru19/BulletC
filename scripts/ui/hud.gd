@@ -372,22 +372,35 @@ func _refresh_text() -> void:
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null and bool(night.call(&"active")):
 		bat = int(round(float(night.call(&"battery_ratio")) * 100.0))
-	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d|%d" % [String(gun), chosen, mag, stock, ap, fire, shrap, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state(), bat]
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	var next_in := -1
+	if siege != null and bool(siege.call(&"active")):
+		wave = int(siege.get(&"wave"))
+		enemies = get_tree().get_nodes_in_group(&"enemies").size()
+		next_in = int(siege.get(&"next_in"))
+		room = int(siege.get(&"room"))
+		kind = "Осада"
+	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d|%d|%d" % [String(gun), chosen, mag, stock, ap, fire, shrap, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state(), bat, next_in]
 	if sign == _signature:
 		_show_boss_bar()
 		return
 	_signature = sign
-	_paint_status(floor_n, room, kind, enemies, wave, biome, hp)
+	_paint_status(floor_n, room, kind, enemies, wave, biome, hp, scrap, siege)
 	_paint_weapon(weapon, gun, mag, stock, ap, fire, shrap, scrap, active)
 	_grenade_label.text = "Расходник. Граната: %d" % grenades
 	_paint_battery(night, bat)
 	_show_boss_bar()
 
 ## Левая панель: этаж, тип комнаты, сколько врагов.
-func _paint_status(floor_n: int, node_id: int, kind: String, enemies: int, wave: int, biome: String, hp: int) -> void:
-	var room := kind if kind != "" else "Помещение"
+func _paint_status(floor_n: int, node_id: int, kind: String, enemies: int, wave: int, biome: String, hp: int, scrap: int = 0, siege: Node = null) -> void:
 	var place := biome if biome != "" else "—"
-	_status_label.text = "Объект %d из 3\nПомещение %d\n%s\nПротивник: %d\nГруппа %d\n%s" % [floor_n, maxi(node_id, 0) + 1, room, enemies, wave, place]
+	if siege != null and bool(siege.call(&"active")):
+		var cap := int(siege.get(&"wave_max"))
+		var wait := maxi(0, int(siege.get(&"next_in")))
+		_status_label.text = "Волна %d из %d\nСледующая группа: %s\nПротивник: %d\nСредства: %d\n%s" % [wave, cap, Text.clock(wait), enemies, scrap, place]
+	else:
+		var room := kind if kind != "" else "Помещение"
+		_status_label.text = "Объект %d из 3\nПомещение %d\n%s\nПротивник: %d\nГруппа %d\n%s" % [floor_n, maxi(node_id, 0) + 1, room, enemies, wave, place]
 	_hp_label.text = "Здоровье: %d" % hp
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if low else Config.HUD_TEXT_COLOR)
