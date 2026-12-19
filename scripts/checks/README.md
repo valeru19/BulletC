@@ -27,7 +27,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `gore_check.gd` | Кровь и куски не копятся без лимита |
 | `hazard_check.gd` | Ловушки этажа |
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
-| `kit_check.gd` | Стартовый набор после запуска |
+| `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |
 | `mode_check.gd` | Режим, сложность, бесконечный этаж, чтение сейва |
 | `peak_check.gd` | Длина кадра. Только отдельно от остальных |
 | `pressure_check.gd` | Плотность волн |

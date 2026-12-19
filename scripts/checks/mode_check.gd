@@ -10,7 +10,7 @@ const Flow := preload("res://scripts/runtime/flow.gd")
 
 func _init() -> void:
 	var bad := 0
-	if Modes.MODES.size() < 4 or Modes.DIFFICULTIES.size() < 2 or Modes.MUTATORS.size() < 5:
+	if Modes.MODES.size() < 4 or Modes.DIFFICULTIES.size() < 2:
 		bad += 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5

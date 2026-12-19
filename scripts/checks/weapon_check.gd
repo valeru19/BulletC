@@ -33,10 +33,10 @@ func _process(_delta: float) -> bool:
 
 func _start(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
-	if weapon.get("slot_a") != &"revolver" or weapon.get("slot_b") != &"" or weapon.get("slot_c") != &"":
-		return _bad("старт не револьвер в лёгком слоте")
+	if weapon.get("slot_a") != &"revolver" or weapon.get("slot_b") != &"" or weapon.get("slot_c") != &"" or weapon.get("slot_d") != &"":
+		return _bad("старт не револьвер в первом слоте")
 	if int(weapon.get("active_slot")) != 0:
-		return _bad("старт не в лёгком слоте")
+		return _bad("старт не в первом слоте")
 	if String(weapon.call(&"chamber")).length() != 6:
 		return _bad("барабан револьвера не 6")
 	if int(weapon.call(&"partial_stock", &"revolver")) < 1:
@@ -94,10 +94,11 @@ func _slots(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	weapon.call(&"equip_slot", &"smg")
 	weapon.call(&"equip_slot", &"rifle")
-	if not _carries(weapon, &"revolver") or not _carries(weapon, &"smg") or not _carries(weapon, &"rifle"):
-		return _bad("свободный слот не сохранил прежние стволы")
 	weapon.call(&"equip_slot", &"shotgun")
-	if _carries(weapon, &"shotgun") or not _carries(weapon, &"rifle"):
+	if not _carries(weapon, &"revolver") or not _carries(weapon, &"smg") or not _carries(weapon, &"rifle") or not _carries(weapon, &"shotgun"):
+		return _bad("четвёртый слот не принял ствол")
+	weapon.call(&"equip_slot", &"dmr")
+	if _carries(weapon, &"dmr") or not _carries(weapon, &"rifle"):
 		return _bad("полный пояс стёр или принял ствол без спроса")
 	return 0
 
@@ -118,6 +119,9 @@ func _swap(weapon: Node) -> int:
 	if not _carries(weapon, &"shotgun") or not _carries(weapon, &"rifle") or not _carries(weapon, &"revolver"):
 		return _bad("дробовик не лёг в свободный слот рядом со штурмовой")
 	dropped = weapon.call(&"take_floor_gun", &"dmr", "rr", 6)
+	if dropped.get("full", false):
+		return _bad("четвёртый слот не принял марксмана")
+	dropped = weapon.call(&"take_floor_gun", &"sniper", "r", 2)
 	if not bool(dropped.get("full", false)):
 		return _bad("полный пояс молча забрал ствол")
 	if not _carries(weapon, &"rifle"):
@@ -127,19 +131,19 @@ func _swap(weapon: Node) -> int:
 		return _bad("замена не отдала штурмовую")
 	if String(pack.get("rounds", "")) != "aaa" or int(pack.get("reserve", 0)) != 10 or int(pack.get("ap", 0)) != 5:
 		return _bad("заменённая штурмовая потеряла патроны")
-	if _carries(weapon, &"rifle") or not _carries(weapon, &"dmr"):
-		return _bad("после замены штурмовая осталась или марксман не встал")
-	dropped = weapon.call(&"take_floor_gun", &"sniper", "r", 2)
+	if _carries(weapon, &"rifle") or not _carries(weapon, &"sniper"):
+		return _bad("после замены штурмовая осталась или снайперская не встала")
+	dropped = weapon.call(&"take_floor_gun", &"machine_gun", "r", 2)
 	if not bool(dropped.get("full", false)):
 		return _bad("после отказа пояс снова принял ствол без спроса")
 	weapon.call(&"decline_gun")
-	if _carries(weapon, &"sniper"):
-		return _bad("отмена всё равно взяла снайперскую")
+	if _carries(weapon, &"machine_gun"):
+		return _bad("отмена всё равно взяла пулемёт")
 	return 0
 
 
 func _carries(weapon: Node, id: StringName) -> bool:
-	return weapon.get(&"slot_a") == id or weapon.get(&"slot_b") == id or weapon.get(&"slot_c") == id
+	return weapon.get(&"slot_a") == id or weapon.get(&"slot_b") == id or weapon.get(&"slot_c") == id or weapon.get(&"slot_d") == id
 
 
 func _index(weapon: Node, id: StringName) -> int:
@@ -147,18 +151,9 @@ func _index(weapon: Node, id: StringName) -> int:
 		return 0
 	if weapon.get(&"slot_b") == id:
 		return 1
-	return 2
-
-
-func _filled(weapon: Node) -> int:
-	var count := 0
-	if weapon.get(&"slot_a") != &"":
-		count += 1
-	if weapon.get(&"slot_b") != &"":
-		count += 1
-	if weapon.get(&"slot_c") != &"":
-		count += 1
-	return count
+	if weapon.get(&"slot_c") == id:
+		return 2
+	return 3
 
 
 func _old(weapon: Node) -> int:
@@ -170,10 +165,10 @@ func _old(weapon: Node) -> int:
 		"guns": "machine_gun:20:rr|launcher:4:aa",
 		"scrap": 3,
 	})
-	if weapon.get("slot_c") != &"launcher":
-		return _bad("старый гранатомёт вытеснен пулемётом")
-	if weapon.get("slot_b") == &"machine_gun":
-		return _bad("пулемёт остался в основном слоте")
+	if weapon.get("slot_b") != &"machine_gun" or weapon.get("slot_c") != &"launcher":
+		return _bad("три слота не читаются как четыре")
+	if weapon.get("slot_d") != &"":
+		return _bad("четвёртый слот старого сейва не пуст")
 	weapon.call(&"apply_run", {
 		"slot_a": &"revolver",
 		"slot_b": &"rifle",
@@ -184,6 +179,8 @@ func _old(weapon: Node) -> int:
 	})
 	if weapon.get("slot_b") != &"rifle" or StringName(weapon.call(&"active_gun")) != &"rifle":
 		return _bad("старый сейв винтовки не читается как штурмовая")
+	if weapon.get("slot_d") != &"":
+		return _bad("четвёртый слот появился из трёх")
 	return 0
 
 

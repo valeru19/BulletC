@@ -142,7 +142,7 @@ func _launcher(weapon: Node) -> int:
 	weapon.call(&"add_special", &"launcher", &"ap", 6)
 	if int(weapon.call(&"special_stock", &"launcher", &"ap")) != 0:
 		return _bad("гранатомёт принял бронебойные")
-	weapon.call(&"add_special", &"launcher", &"fire", 2)
+	weapon.call(&"add_special", &"launcher", &"shrap", 2)
 	weapon.set(&"wheel", &"ap")
 	_press(true)
 	_step(weapon, 0.25)
@@ -151,14 +151,14 @@ func _launcher(weapon: Node) -> int:
 	_press(false)
 	_idle(weapon)
 	_load(weapon, &"launcher", "", 4)
-	weapon.call(&"add_special", &"launcher", &"fire", 2)
-	weapon.set(&"wheel", &"fire")
+	weapon.call(&"add_special", &"launcher", &"shrap", 2)
+	weapon.set(&"wheel", &"shrap")
 	_press(true)
 	_step(weapon, 0.25)
-	if String(weapon.get("_frozen_letter")) != "f":
-		return _bad("гранатомёт не взял зажигательный заряд")
-	if int(weapon.call(&"special_stock", &"launcher", &"fire")) != 0:
-		return _bad("зажигательный заряд гранатомёта не списался")
+	if String(weapon.get("_frozen_letter")) != "s":
+		return _bad("гранатомёт не взял шрапнельную гранату")
+	if int(weapon.call(&"special_stock", &"launcher", &"shrap")) != 0:
+		return _bad("шрапнель гранатомёта не списалась")
 	_press(false)
 	return 0
 

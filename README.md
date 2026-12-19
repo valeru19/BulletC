@@ -57,7 +57,7 @@ godot --headless --path . --quit
 godot --headless --path . --script res://scripts/checks/ammo_check.gd
 ```
 
-Так же запускаются `armor_check`, `balance_check`, `boss_check`, `brute_check`, `caps_check`, `director_check`, `drop_check`, `enemy_check`, `feel_check`, `fight_check`, `gore_check`, `hazard_check`, `horde_check`, `kit_check`, `mode_check`, `pressure_check`, `relic_check`, `reload_check`, `room_check`, `streams_check`, `tactics_check`, `telegraph_check`, `weapon_check`, `arena_check`.
+Так же запускаются `armor_check`, `balance_check`, `boss_check`, `brute_check`, `caps_check`, `director_check`, `drop_check`, `enemy_check`, `feel_check`, `fight_check`, `gore_check`, `hazard_check`, `horde_check`, `start_check`, `mode_check`, `pressure_check`, `relic_check`, `reload_check`, `room_check`, `streams_check`, `tactics_check`, `telegraph_check`, `weapon_check`, `arena_check`.
 
 `peak_check` гоняют отдельно, не вместе с остальными: он мерит кадр и рядом с другими процессами Godot врёт.
 

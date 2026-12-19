@@ -313,8 +313,8 @@ func _switch(weapon: Node) -> int:
 	if _run_fast(weapon) != 0:
 		return 1
 	_step(weapon, Config.SHOTGUN_SHELL_TIME * Config.SHOTGUN_FAST_SHELL_SCALE + 0.05)
-	weapon.call(&"select_slot", 0)
-	weapon.call(&"select_slot", 1)
+	weapon.call(&"select_slot", _slot_of(weapon, &"revolver"))
+	weapon.call(&"select_slot", _slot_of(weapon, &"shotgun"))
 	if String(weapon.call(&"chamber")) != "ar" or int(weapon.get("shotgun_reserve")) != 5:
 		return _bad("смена после гильзы не вернула остаток, трубка %s запас %s" % [String(weapon.call(&"chamber")), str(int(weapon.get("shotgun_reserve")))])
 	return 0
@@ -365,7 +365,8 @@ func _shotgun(weapon: Node) -> int:
 	var stock := int(weapon.get("shotgun_reserve"))
 	if not _has_slot(weapon, &"revolver"):
 		weapon.call(&"equip_slot", &"revolver")
-	weapon.call(&"select_slot", 1)
+	weapon.call(&"select_slot", _slot_of(weapon, &"revolver"))
+	weapon.call(&"select_slot", _slot_of(weapon, &"shotgun"))
 	if String(weapon.call(&"chamber")) != "ar":
 		return _bad("после смены гильза пропала")
 	if int(weapon.get("shotgun_reserve")) != stock + left:
@@ -523,7 +524,14 @@ func _load(weapon: Node, id: StringName, rounds: String, stock: int, other: Stri
 
 
 func _has_slot(weapon: Node, id: StringName) -> bool:
-	return weapon.get("slot_a") == id or weapon.get("slot_b") == id or weapon.get("slot_c") == id
+	return _slot_of(weapon, id) >= 0
+
+
+func _slot_of(weapon: Node, id: StringName) -> int:
+	for index: int in 4:
+		if StringName(weapon.call(&"slot_gun", index)) == id:
+			return index
+	return -1
 
 
 func _idle(weapon: Node) -> void:
