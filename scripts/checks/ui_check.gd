@@ -58,6 +58,7 @@ func _run(shell: Node, flow: Node) -> void:
 	_codex(shell)
 	_pause(shell, flow)
 	_end(shell, flow)
+	_copy_pause(shell, flow)
 	_abort(shell, flow)
 	_settings(shell, flow)
 	_fps(shell)
@@ -189,6 +190,24 @@ func _end(shell: Node, flow: Node) -> void:
 	shell.call(&"_set_copy_flash", "Скопировано")
 	if panel != null and panel.size != before:
 		_fail("подпись копирования меняет панель")
+
+
+func _copy_pause(shell: Node, flow: Node) -> void:
+	flow.set(&"state", Nav.END)
+	flow.set(&"victory", true)
+	shell.call(&"open_page", &"end")
+	paused = true
+	shell.call(&"copy_seed")
+	if not bool(shell.call(&"copy_flash_on")):
+		_fail("нет подписи при паузе")
+	if not _has_label(shell, "Скопировано"):
+		_fail("подпись не видна при паузе")
+	shell.call(&"_process", 1.7)
+	if bool(shell.call(&"copy_flash_on")):
+		_fail("подпись жива после 1,5 с на паузе")
+	if _has_label(shell, "Скопировано"):
+		_fail("подпись не скрылась на паузе")
+	paused = false
 
 
 func _abort(shell: Node, flow: Node) -> void:

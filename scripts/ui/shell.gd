@@ -51,7 +51,7 @@ var _queued := false
 var _force: StringName = &""
 var _fade: Tween
 var last_copied: String = ""
-var _copy_until_msec: int = 0
+var _copy_left: float = 0.0
 
 
 ## Оболочка меню: слой поверх боя, живёт на паузе, группа shell.
@@ -114,6 +114,7 @@ func _ready() -> void:
 
 ## Подгоняет раскладку, если окно изменилось.
 func _process(delta: float) -> void:
+	_tick_copy(delta)
 	_tick_fps(delta)
 	if _lock_view:
 		return
@@ -280,7 +281,7 @@ func copy_seed() -> void:
 		return
 	var text := str(int(flow.get(&"seed_value")))
 	last_copied = text
-	_copy_until_msec = Time.get_ticks_msec() + 1500
+	_copy_left = 1.5
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.clipboard_set(text)
 	_set_copy_flash("Скопировано")
@@ -288,7 +289,16 @@ func copy_seed() -> void:
 
 ## Пока видно «Скопировано».
 func copy_flash_on() -> bool:
-	return Time.get_ticks_msec() < _copy_until_msec
+	return _copy_left > 0.0
+
+
+## Снимает подпись по запасу времени. Живёт на паузе дерева.
+func _tick_copy(delta: float) -> void:
+	if _copy_left <= 0.0:
+		return
+	_copy_left = maxf(0.0, _copy_left - delta)
+	if _copy_left <= 0.0:
+		_clear_copy_flash()
 
 
 ## Ставит подпись копирования без смены размера панели.
@@ -297,14 +307,13 @@ func _set_copy_flash(text: String) -> void:
 	if label == null:
 		return
 	label.text = text
-	if text != "":
-		get_tree().create_timer(1.5).timeout.connect(_clear_copy_flash)
+	if text == "":
+		_copy_left = 0.0
 
 
 ## Стирает подпись копирования.
 func _clear_copy_flash() -> void:
-	if Time.get_ticks_msec() < _copy_until_msec:
-		return
+	_copy_left = 0.0
 	var label := _find_copy_flash(_stage)
 	if label != null:
 		label.text = ""
