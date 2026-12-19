@@ -328,6 +328,7 @@ func _refresh_text() -> void:
 	var stock := 0
 	var ap := 0
 	var fire := 0
+	var shrap := 0
 	var scrap := 0
 	var active := 0
 	if weapon != null:
@@ -339,6 +340,7 @@ func _refresh_text() -> void:
 			stock = pack.y
 		ap = int(weapon.call(&"special_stock", gun, &"ap"))
 		fire = int(weapon.call(&"special_stock", gun, &"fire"))
+		shrap = int(weapon.call(&"special_stock", gun, &"shrap"))
 		scrap = int(weapon.get(&"scrap"))
 	var hp := Config.PLAYER_MAX_HP
 	var grenades := 0
@@ -366,27 +368,27 @@ func _refresh_text() -> void:
 	var chosen := ""
 	if weapon != null:
 		chosen = String(weapon.get(&"wheel"))
-	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d" % [String(gun), chosen, mag, stock, ap, fire, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state()]
+	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d" % [String(gun), chosen, mag, stock, ap, fire, shrap, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state()]
 	if sign == _signature:
 		_show_boss_bar()
 		return
 	_signature = sign
-	_paint_status(floor_n, kind, enemies, wave, biome, hp)
-	_paint_weapon(weapon, gun, mag, stock, ap, fire, scrap, active)
-	_grenade_label.text = "Гранаты %d" % grenades
+	_paint_status(floor_n, room, kind, enemies, wave, biome, hp)
+	_paint_weapon(weapon, gun, mag, stock, ap, fire, shrap, scrap, active)
+	_grenade_label.text = "Расходник. Граната: %d" % grenades
 	_show_boss_bar()
 
 ## Левая панель: этаж, тип комнаты, сколько врагов.
-func _paint_status(floor_n: int, kind: String, enemies: int, wave: int, biome: String, hp: int) -> void:
-	var room := kind if kind != "" else "Комната"
+func _paint_status(floor_n: int, node_id: int, kind: String, enemies: int, wave: int, biome: String, hp: int) -> void:
+	var room := kind if kind != "" else "Помещение"
 	var place := biome if biome != "" else "—"
-	_status_label.text = "Этаж %d · %s\nВраги: %d · Волна %d\n%s" % [floor_n, room, enemies, wave, place]
-	_hp_label.text = "HP %d" % hp
+	_status_label.text = "Объект %d из 3\nПомещение %d\n%s\nПротивник: %d\nГруппа %d\n%s" % [floor_n, maxi(node_id, 0) + 1, room, enemies, wave, place]
+	_hp_label.text = "Здоровье: %d" % hp
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if low else Config.HUD_TEXT_COLOR)
 
 ## Панель ствола: имя, магазин, запас, вид патрона, скрап.
-func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int, fire: int, scrap: int, active: int) -> void:
+func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int, fire: int, shrap: int, scrap: int, active: int) -> void:
 	if weapon == null or _ammo == null:
 		return
 	_weapon_name.text = String(weapon.call(&"hud_name"))
@@ -395,7 +397,7 @@ func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int,
 	_gun_mark.dry = mag == 0
 	_gun_mark.active = true
 	_gun_mark.queue_redraw()
-	_ammo.text = "%d / %d" % [mag, stock]
+	_ammo.text = "Патроны: %d/%d" % [mag, stock]
 	var rejected: bool = weapon.call(&"reject_active") == true
 	_ammo.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if rejected or mag == 0 else Config.HUD_TEXT_COLOR)
 	var picked := StringName(weapon.get(&"wheel"))
@@ -405,16 +407,16 @@ func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int,
 	_weapon_panel.add_theme_stylebox_override(&"panel", _flat(ink, 1.0))
 	var cap := maxi(1, int(weapon.call(&"active_cap")))
 	_paint_mag(mag, cap, ink)
-	_paint_picks(gun, picked, stock, ap, fire)
+	_paint_picks(gun, picked, stock, ap, fire, shrap)
 	_wheel_label.visible = true
-	_wheel_label.text = _ammo_hint(gun, picked, ap, fire)
+	_wheel_label.text = _ammo_hint(gun, picked, ap, fire, shrap)
 	var rifle := gun == &"rifle"
 	_mode_label.visible = rifle
 	if rifle:
 		var single: bool = weapon.get(&"fire_single") == true
 		var mode_key := Text.key_name(&"fire_mode")
 		_mode_label.text = "%s — %s" % [mode_key if mode_key != "" else "B", "одиночный" if single else "очередь"]
-	_scrap_label.text = "Скрап %d" % scrap
+	_scrap_label.text = "Средства: %d" % scrap
 	_paint_slots(weapon, active)
 
 ## Клетки магазина: светлые — патроны, тёмные — пустые места. Их ровно столько, сколько влезает.
@@ -489,13 +491,19 @@ func _pick_ammo(pool: StringName) -> void:
 	_signature = ""
 
 ## Три кнопки видов патрона: обычные, бронебойные, огонь.
-func _paint_picks(id: StringName, picked: StringName, stock: int, ap: int, fire: int) -> void:
-	var names: PackedStringArray = ["Обычные", "Бронебойные", "Поджог"]
-	var pools: Array[StringName] = [&"fmj", &"ap", &"fire"]
-	var counts: Array[int] = [stock, ap, fire]
+func _paint_picks(id: StringName, picked: StringName, stock: int, ap: int, fire: int, shrap: int) -> void:
+	var names: PackedStringArray = ["Обычные (FMJ)", "Бронебойные (AP)", "Зажигательные", "Шрапнельная граната"]
+	var pools: Array[StringName] = [&"fmj", &"ap", &"fire", &"shrap"]
+	var counts: Array[int] = [stock, ap, fire, shrap]
+	if id == &"launcher":
+		names[0] = "Фугасная граната (HE)"
 	for index: int in _ammo_picks.size():
 		var button := _ammo_picks[index]
 		var pool := pools[index]
+		var show := (id == &"launcher" and (pool == &"fmj" or pool == &"shrap")) or (id != &"launcher" and pool != &"shrap")
+		button.visible = show
+		if not show:
+			continue
 		var blocked := id == &"launcher" and pool == &"ap"
 		var selected := pool == picked
 		var mark := "▶ " if selected else "○ "
@@ -525,32 +533,42 @@ func _paint_picks(id: StringName, picked: StringName, stock: int, ap: int, fire:
 		button.add_theme_stylebox_override(&"focus", plate)
 
 ## Подсказка, как выбрать вид и чем заряжает R.
-func _ammo_hint(id: StringName, picked: StringName, ap: int, fire: int) -> String:
+func _ammo_hint(id: StringName, picked: StringName, ap: int, fire: int, shrap: int = 0) -> String:
 	if id != &"launcher" and picked == &"ap" and ap <= 0:
-		return "Бронебойных нет — R возьмёт обычные"
-	if picked == &"fire" and fire <= 0:
-		return "Зажигательных нет — R возьмёт обычные"
+		return "Бронебойных нет. Перезарядка возьмёт FMJ."
+	if id != &"launcher" and picked == &"fire" and fire <= 0:
+		return "Зажигательных нет. Перезарядка возьмёт FMJ."
+	if id == &"launcher" and picked == &"shrap" and shrap <= 0:
+		return "Шрапнельных гранат нет. Перезарядка возьмёт HE."
 	if id == &"launcher" and picked == &"ap":
-		return "У гранатомёта нет бронебойных"
+		return "У гранатомёта нет AP."
 	if picked == &"ap":
-		return "Бронебойные бьют сквозь щит. Клик, X, колесо."
+		return "Бронебойные (AP)."
 	if picked == &"fire":
-		return "Поджог жжёт. Клик, X или колесо — другой вид."
-	return "Обычные. Клик по строке, X или колесо — другой вид."
+		return "Зажигательные."
+	if picked == &"shrap":
+		return "Шрапнельная граната."
+	if id == &"launcher":
+		return "Фугасная граната (HE)."
+	return "Обычные (FMJ)."
 
 ## Имя выбранного вида.
 func _type_name(id: StringName, wheel: StringName, ap: int, fire: int) -> String:
 	if id == &"launcher":
-		return "Гранаты"
+		if wheel == &"shrap":
+			return "Шрапнельная граната"
+		return "Фугасная граната (HE)"
 	if wheel == &"fire" and fire > 0:
 		return "Зажигательные"
 	if wheel == &"ap" and ap > 0:
-		return "Бронебойные"
-	return "Обычные"
+		return "Бронебойные (AP)"
+	return "Обычные (FMJ)"
 
 ## Цвет выбранного вида.
 func _type_ink(id: StringName, wheel: StringName, ap: int, fire: int) -> Color:
 	if id == &"launcher":
+		if wheel == &"shrap":
+			return Color(0.85, 0.75, 0.35)
 		return Color(0.45, 0.7, 1.0)
 	if wheel == &"fire" and fire > 0:
 		return Color(1.0, 0.5, 0.15)

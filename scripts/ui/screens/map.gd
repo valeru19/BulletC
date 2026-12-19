@@ -16,52 +16,7 @@ func open(host: Node) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var page := StringName(host.get(&"page"))
-	if page == &"kit":
-		_build_kit()
-		return
 	_build_map()
-
-
-## Кнопки стартовых наборов.
-func _build_kit() -> void:
-	var view: Vector2 = _host.call(&"view_size")
-	var user := float(_host.call(&"user_scale"))
-	var section_px := UiTheme.font_px(view.y, user, "section")
-	var cap_px := UiTheme.font_px(view.y, user, "caption")
-	var height := UiTheme.button_h(view.y, user)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(minf(640, UiTheme.content_width(view, user)), 0)
-	UiTheme.panel(panel)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 8)
-	panel.add_child(box)
-	box.add_child(UiTheme.label("Стартовый набор", section_px))
-	box.add_child(UiTheme.label("Один ствол и один предмет. В правилах забега до выбора остаётся револьвер.", cap_px, UiTheme.MUTED))
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	var kits: Array = []
-	if board != null:
-		kits = board.get(&"choices")
-	if kits.is_empty():
-		kits = Relics.KITS
-	for index: int in kits.size():
-		var kit: Dictionary = kits[index]
-		var gun := Relics.gun_name(StringName(kit.get("weapon", &"revolver")))
-		var relic := String(Relics.item(StringName(kit.get("relic", &""))).get("name", "предмет"))
-		var button := UiTheme.button("%s — %s, %s" % [String(kit.get("name", "Набор")), gun, relic], "", "normal", height)
-		if index == 0:
-			button.set_meta(&"nav_focus", &"room")
-		button.pressed.connect(_pick.bind(index))
-		box.add_child(button)
-
-
-## Выбирает набор. Обновление откладывается, чтобы не удалить кнопку внутри сигнала.
-func _pick(index: int) -> void:
-	_host.call(&"_pick_kit", index)
 
 
 ## Узлы комнат слева направо и линии между ними.
@@ -84,9 +39,9 @@ func _build_map() -> void:
 	info.add_theme_constant_override(&"separation", 4)
 	side.add_child(info)
 	var flow := get_tree().get_first_node_in_group(&"flow")
-	var title := "Этаж"
+	var title := "Объект"
 	var mood := ""
-	var progress := "комната 0 из 0"
+	var progress := "помещение 0 из 0"
 	if flow != null:
 		title = str(flow.call(&"floor_title"))
 		mood = Biomes.mood(int(flow.call(&"current_biome")))
@@ -95,9 +50,9 @@ func _build_map() -> void:
 	info.add_child(UiTheme.label(mood, cap_px, UiTheme.MUTED))
 	info.add_child(UiTheme.label(progress, cap_px))
 	info.add_child(UiTheme.label(_vitals(), cap_px))
-	info.add_child(UiTheme.label("Бой, лавка, сундук, босс.", cap_px, UiTheme.DIM))
+	info.add_child(UiTheme.label("Зачистка, пункт снабжения, ящик, командир объекта.", cap_px, UiTheme.DIM))
 	if flow != null and int(flow.get(&"node_id")) >= 0:
-		var back := UiTheme.button("Назад в комнату", "", "normal", UiTheme.button_h(view.y, user))
+		var back := UiTheme.button("Назад в помещение", "", "normal", UiTheme.button_h(view.y, user))
 		back.pressed.connect(_back_room)
 		info.add_child(back)
 	var graph := Graph.new()
@@ -113,7 +68,7 @@ func _progress(flow: Node) -> String:
 	var pack := _nodes(flow)
 	var here := int(flow.get(&"node_id"))
 	var current := 0 if here < 0 else here + 1
-	return "комната %d из %d" % [current, pack.size()]
+	return "Помещение %d из %d" % [current, pack.size()]
 
 
 ## Здоровье и скрап на карте.
@@ -129,7 +84,7 @@ func _vitals() -> String:
 			if id != &"":
 				guns.append(Relics.gun_name(id))
 	var loadout := "пусто" if guns.is_empty() else ", ".join(guns)
-	return "HP %d, скрап %d\n%s" % [hp, scrap, loadout]
+	return "Здоровье: %d. Средства: %d\n%s" % [hp, scrap, loadout]
 
 
 ## С карты обратно в зачищенную комнату.
@@ -166,7 +121,7 @@ class Graph extends Control:
 	func setup(flow: Node, cap_px: int) -> void:
 		_flow = flow
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tip = UiTheme.label("Наведите на комнату", cap_px, UiTheme.MUTED)
+		_tip = UiTheme.label("Указать помещение", cap_px, UiTheme.MUTED)
 		_tip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		_tip.offset_top = -36
 		_tip.offset_bottom = -4
@@ -175,7 +130,7 @@ class Graph extends Control:
 			return
 		var nodes := _pack()
 		if nodes.is_empty():
-			_tip.text = "Карта появится после старта забега"
+			_tip.text = "Карта появится после старта операции."
 			var dummy := Button.new()
 			dummy.text = "Ждать"
 			dummy.set_meta(&"nav_focus", &"room")
@@ -319,26 +274,26 @@ class Graph extends Control:
 	## Текст подсказки комнаты.
 	func _blurb(kind: StringName, hidden: bool) -> String:
 		if hidden:
-			return "Неизвестная комната. Тип откроется, когда дойдёте."
+			return "Тип помещения откроется при входе."
 		match kind:
 			&"combat":
-				return "Бой. Волны, затем награда и двери."
+				return "Зачистка. Группы противника, затем награда и двери."
 			&"elite":
-				return "Элита. Тяжелее обычного боя."
+				return "Усиленная зачистка."
 			&"shop":
-				return "Лавка. Покупка и сдача за скрап."
+				return "Пункт снабжения. Патроны, аптечки, оружие, снаряжение."
 			&"chest":
-				return "Сундук. Награда без боя."
+				return "Ящик снабжения. Награда без боя."
 			&"cache":
-				return "Тайник. Один раз: патроны или находка."
+				return "Тайник. Содержимое: дефицитные патроны для одного оружия или другой лут."
 			&"rest":
-				return "Привал. Лечение или улучшение."
+				return "Медпункт. Восстановить здоровье."
 			&"miniboss":
-				return "Мини-босс и выбор предмета."
+				return "Командир группы."
 			&"boss":
-				return "Босс этажа. Дальше — следующий этаж или победа."
+				return "Командир объекта. Дальше следующий объект или итог."
 			_:
-				return "Комната"
+				return "Помещение"
 
 	## Рисует линии графа или иконку комнаты.
 	func _draw() -> void:

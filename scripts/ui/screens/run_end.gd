@@ -34,14 +34,14 @@ func open(host: Node) -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override(&"separation", 8)
 	panel.add_child(box)
-	var heading := "Победа" if won else "Поражение"
+	var heading := "Операция выполнена" if won else "Операция провалена"
 	var ink := Color("7dffb3") if won else UiTheme.DANGER
 	box.add_child(UiTheme.label(heading, body_px, ink))
 	var reason := "—"
 	if flow != null:
 		reason = String(flow.get(&"reason"))
 		if reason == "":
-			reason = "Забег закончен" if won else "Герой пал"
+			reason = "Операция выполнена." if won else "Причина: потеря боеспособности."
 	box.add_child(UiTheme.label(reason, body_px, UiTheme.MUTED))
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -49,26 +49,32 @@ func open(host: Node) -> void:
 	grid.add_theme_constant_override(&"v_separation", 8)
 	box.add_child(grid)
 	if flow != null:
-		grid.add_child(UiTheme.label("Этаж %s" % str(int(flow.get(&"floor_index")) + 1), cap_px))
-		grid.add_child(UiTheme.label("Комнаты %s" % _rooms(flow), cap_px))
-		grid.add_child(UiTheme.label("Убийства %s" % str(int(flow.get(&"kills"))), cap_px))
-		grid.add_child(UiTheme.label("Время %s" % _clock(flow), cap_px))
-		grid.add_child(UiTheme.label("Точность %s" % _accuracy(flow), cap_px))
-		grid.add_child(UiTheme.label("Ствол %s" % _gun(), cap_px))
-	box.add_child(UiTheme.label("Реликвии", body_px, UiTheme.CYAN))
+		grid.add_child(UiTheme.label("Объект: %s из 3" % str(int(flow.get(&"floor_index")) + 1), cap_px))
+		grid.add_child(UiTheme.label("Помещение: %s" % _rooms(flow), cap_px))
+		grid.add_child(UiTheme.label("Уничтожено: %s" % str(int(flow.get(&"kills"))), cap_px))
+		grid.add_child(UiTheme.label("Время: %s" % _clock(flow), cap_px))
+		grid.add_child(UiTheme.label("Точность: %s" % _accuracy(flow), cap_px))
+		grid.add_child(UiTheme.label("Основное оружие: %s" % _gun(), cap_px))
+		var score := 0
+		if flow.has_method(&"compute_score"):
+			score = int(flow.call(&"compute_score"))
+		grid.add_child(UiTheme.label("Счёт: %d" % score, cap_px))
+		if bool(flow.get(&"start_solo")):
+			grid.add_child(UiTheme.label("Множитель старта: ×1,25", cap_px))
+	box.add_child(UiTheme.label("Снаряжение", body_px, UiTheme.CYAN))
 	box.add_child(UiTheme.label(_relics(), cap_px, UiTheme.MUTED))
 	var seed_row := HBoxContainer.new()
 	seed_row.add_theme_constant_override(&"separation", 8)
 	box.add_child(seed_row)
 	var seed_n := 0 if flow == null else int(flow.get(&"seed_value"))
-	seed_row.add_child(UiTheme.label("Сид %d" % seed_n, body_px))
+	seed_row.add_child(UiTheme.label("Код операции: %d" % seed_n, body_px))
 	var copy := UiTheme.button("Скопировать", "", "normal", height * 0.75)
 	copy.pressed.connect(_copy)
 	seed_row.add_child(copy)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override(&"separation", 8)
 	box.add_child(buttons)
-	var again := UiTheme.button("Новый забег", "Enter", "primary", height)
+	var again := UiTheme.button("Новая операция", "Enter", "primary", height)
 	again.set_meta(&"nav_focus", &"again")
 	again.pressed.connect(_again)
 	buttons.add_child(again)
@@ -106,7 +112,7 @@ func _clock(flow: Node) -> String:
 	if started <= 0:
 		return "0:00"
 	var seconds := int((Time.get_ticks_msec() - started) / 1000.0)
-	return "%d:%02d" % [seconds / 60, seconds % 60]
+	return preload("res://scripts/data/text_ru.gd").clock(seconds)
 
 
 ## Доля попаданий.

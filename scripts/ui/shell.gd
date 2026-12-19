@@ -9,6 +9,7 @@ const Config := preload("res://scripts/data/config.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Nav := preload("res://scripts/ui/nav.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
+const Relics := preload("res://scripts/data/relics.gd")
 const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
 const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
 const MapScreen := preload("res://scripts/ui/screens/map.gd")
@@ -27,7 +28,6 @@ var settings: Dictionary = {}
 var mode: StringName = &"run"
 var start_gun: StringName = &"revolver"
 var difficulty: StringName = &"normal"
-var mutators: Array[StringName] = []
 var seed_text: String = ""
 var kit_index: int = 0
 
@@ -190,13 +190,11 @@ func launch() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		return
-	var marks: PackedStringArray = []
-	for id: StringName in mutators:
-		marks.append(String(id))
+	if kit_index >= 0 and kit_index < Relics.KITS.size():
+		start_gun = StringName(Relics.KITS[kit_index].get("weapon", &""))
 	flow.call(&"arm_rules", {
 		"mode": String(mode),
 		"difficulty": String(difficulty),
-		"mutators": ",".join(marks),
 		"start_gun": String(start_gun),
 	})
 	pending_kit = kit_index
@@ -347,7 +345,7 @@ func apply_esc() -> StringName:
 	return target
 
 
-## Выбор набора. Проверка kit_check зовёт это после загрузки.
+## Применяет выбранный старт после загрузки сцены.
 func _pick_kit(index: int) -> void:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
@@ -379,15 +377,12 @@ func _apply_refresh() -> void:
 	elif state == Nav.MAP:
 		var board := get_tree().get_first_node_in_group(&"loadout")
 		var chosen := board != null and bool(board.get(&"kit_chosen"))
-		if not chosen:
-			if pending_kit >= 0:
-				var index := pending_kit
-				pending_kit = -1
-				_pick_kit(index)
-				return
-			page = &"kit"
-		else:
-			page = &"map"
+		if pending_kit >= 0:
+			var index := pending_kit
+			pending_kit = -1
+			_pick_kit(index)
+			return
+		page = &"map"
 	elif state == Nav.MENU:
 		var allowed: Array[StringName] = [&"menu", &"new_run", &"settings", &"codex", &"records"]
 		if not allowed.has(page):
@@ -582,15 +577,6 @@ func _copy_rules(flow: Node) -> void:
 	mode = StringName(String(flow.get(&"mode")))
 	difficulty = StringName(String(flow.get(&"difficulty")))
 	start_gun = StringName(String(flow.get(&"start_gun")))
-	mutators.clear()
-	var raw: Variant = flow.get(&"mutators")
-	if typeof(raw) != TYPE_ARRAY:
-		return
-	var list: Array = raw
-	for item: Variant in list:
-		var id := StringName(String(item))
-		if id != &"":
-			mutators.append(id)
 
 
 ## Затемнение за карточкой меню.

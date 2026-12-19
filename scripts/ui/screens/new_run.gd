@@ -1,16 +1,17 @@
-## Новый забег в три шага: правила, мутаторы, набор.
+## Новая операция в два шага: режим и стартовое оружие.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
 
 var _host: Node
 
 
-## Три шага нового забега: правила, мутаторы, набор.
+## Два шага новой операции: режим и стартовое оружие.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -33,7 +34,7 @@ func open(host: Node) -> void:
 	main.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	main.add_theme_constant_override(&"separation", UiTheme.gap)
 	center.add_child(main)
-	main.add_child(UiTheme.label("Новый забег", section_px))
+	main.add_child(UiTheme.label("Новая операция", section_px))
 	main.add_child(_stepper(step, cap_px))
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -41,8 +42,6 @@ func open(host: Node) -> void:
 	main.add_child(body)
 	if step <= 0:
 		_step_rules(body, body_px, cap_px, height)
-	elif step == 1:
-		_step_mutators(body, body_px, cap_px, height)
 	else:
 		_step_start(body, body_px, cap_px, height)
 	main.add_child(_summary(body_px))
@@ -53,7 +52,7 @@ func open(host: Node) -> void:
 	back.set_meta(&"nav_focus", &"back")
 	back.pressed.connect(_back)
 	actions.add_child(back)
-	var forward_text := "В бой" if step >= 2 else "Далее"
+	var forward_text := "Начать" if step >= 1 else "Далее"
 	var forward := UiTheme.button(forward_text, "Enter", "primary", height)
 	forward.set_meta(&"nav_focus", &"next")
 	forward.pressed.connect(_forward)
@@ -64,7 +63,7 @@ func open(host: Node) -> void:
 func _stepper(step: int, size: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
-	var names: PackedStringArray = ["1  Режим", "2  Мутаторы", "3  Старт"]
+	var names: PackedStringArray = ["1  Режим", "2  Стартовое оружие"]
 	for index: int in names.size():
 		var color := UiTheme.AMBER if index == step else UiTheme.DIM
 		row.add_child(UiTheme.label(names[index], size, color))
@@ -99,7 +98,7 @@ func _step_rules(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 		var button := UiTheme.button(String(row["name"]), "", kind, height)
 		button.pressed.connect(_difficulty.bind(id))
 		diff_row.add_child(button)
-	body.add_child(UiTheme.label("Сид", body_px, UiTheme.CYAN))
+	body.add_child(UiTheme.label("Код операции", body_px, UiTheme.CYAN))
 	var seed := LineEdit.new()
 	seed.placeholder_text = "Пусто — случайный"
 	seed.text = String(_host.get(&"seed_text"))
@@ -118,58 +117,24 @@ func _step_rules(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 	seed_row.add_child(daily)
 
 
-## Карточки мутаторов.
-func _step_mutators(body: VBoxContainer, body_px: int, _cap_px: int, height: float) -> void:
-	body.add_child(UiTheme.label("Бонус к счёту: %d" % _bonus(), body_px, UiTheme.AMBER))
+## Стартовое оружие.
+func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
+	body.add_child(UiTheme.label("Стартовое оружие", body_px, UiTheme.CYAN))
+	var kits := Relics.KITS
+	var picked := int(_host.get(&"kit_index"))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", 8)
-	grid.add_theme_constant_override(&"v_separation", 8)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override(&"h_separation", 6)
+	grid.add_theme_constant_override(&"v_separation", 4)
 	body.add_child(grid)
-	var picked: Array = _host.get(&"mutators")
-	for row: Dictionary in Modes.MUTATORS:
-		var id := StringName(row["id"])
-		var on := picked.has(id)
-		var card := Button.new()
-		card.toggle_mode = true
-		card.button_pressed = on
-		card.focus_mode = Control.FOCUS_ALL
-		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		card.clip_text = false
-		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.custom_minimum_size = Vector2(0, height)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.text = "%s   +%d" % [String(row["name"]), int(row["bonus"])]
-		card.tooltip_text = String(row["line"])
-		UiTheme.tag(card)
-		UiTheme.paint_button(card, "primary" if on else "normal", false)
-		card.toggled.connect(_mutator.bind(id))
-		grid.add_child(card)
-
-
-## Стартовый набор.
-func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
-	var mode := StringName(_host.get(&"mode"))
-	var starts: Array = Modes.starts(mode)
-	if not starts.is_empty():
-		body.add_child(UiTheme.label("Стартовый ствол", body_px, UiTheme.CYAN))
-		var gun := StringName(_host.get(&"start_gun"))
-		for id: StringName in starts:
-			var kind := "primary" if id == gun else "normal"
-			var button := UiTheme.button(Relics.gun_name(id), "", kind, height)
-			button.pressed.connect(_gun.bind(id))
-			body.add_child(button)
-	body.add_child(UiTheme.label("Набор", body_px, UiTheme.CYAN))
-	body.add_child(UiTheme.label("По умолчанию в руках револьвер. Выбранный набор встаёт вместо него.", cap_px, UiTheme.MUTED))
-	var kits := _kits()
-	var picked := int(_host.get(&"kit_index"))
 	for index: int in kits.size():
 		var kit: Dictionary = kits[index]
 		var kind := "primary" if index == picked else "normal"
-		var button := UiTheme.button(_kit_line(kit), "", kind, height)
+		var button := UiTheme.button(_kit_line(kit), "", kind, height * 0.85)
 		button.pressed.connect(_kit.bind(index))
-		body.add_child(button)
+		grid.add_child(button)
+	body.add_child(UiTheme.label(_slot_line(picked), cap_px, UiTheme.MUTED))
 
 
 ## Сводка выбранных правил.
@@ -180,18 +145,12 @@ func _summary(body_px: int) -> GridContainer:
 	grid.add_theme_constant_override(&"h_separation", UiTheme.gap)
 	grid.add_theme_constant_override(&"v_separation", UiTheme.gap)
 	var seed := String(_host.get(&"seed_text")).strip_edges()
-	var kit := "без набора"
-	var kits := _kits()
 	var index := int(_host.get(&"kit_index"))
-	if index >= 0 and index < kits.size():
-		kit = String(kits[index].get("name", "Набор"))
 	var facts: PackedStringArray = [
 		Modes.mode_name(StringName(_host.get(&"mode"))),
 		Modes.difficulty_name(StringName(_host.get(&"difficulty"))),
-		"сид %s" % ("случайный" if seed == "" else seed),
-		Relics.gun_name(StringName(_host.get(&"start_gun"))),
-		kit,
-		"бонус %d" % _bonus(),
+		"код %s" % ("случайный" if seed == "" else seed),
+		_slot_line(index),
 	]
 	for text: String in facts:
 		var cell := PanelContainer.new()
@@ -202,30 +161,24 @@ func _summary(body_px: int) -> GridContainer:
 	return grid
 
 
-## Список наборов.
-func _kits() -> Array:
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		var choices: Array = board.get(&"choices")
-		if not choices.is_empty():
-			return choices
-	return Relics.KITS
-
-
-## Подпись набора: ствол и предмет.
+## Подпись карточки старта.
 func _kit_line(kit: Dictionary) -> String:
-	var gun := Relics.gun_name(StringName(kit.get("weapon", &"revolver")))
-	var relic := String(Relics.item(StringName(kit.get("relic", &""))).get("name", "предмет"))
-	return "%s — %s, %s" % [String(kit.get("name", "Набор")), gun, relic]
+	var title := String(kit.get("name", "Револьвер"))
+	var role := String(kit.get("role", ""))
+	var line := "%s. %s" % [title, role]
+	if bool(kit.get("score_mult", false)):
+		line += " Множитель счёта: ×1,25"
+	return line
 
 
-## Бонус за мутаторы.
-func _bonus() -> int:
-	var total := 0
-	var picked: Array = _host.get(&"mutators")
-	for id: Variant in picked:
-		total += Modes.mutator_bonus(StringName(String(id)))
-	return total
+## Слоты 1 и 2 выбранного старта.
+func _slot_line(index: int) -> String:
+	var second := "пусто"
+	if index >= 0 and index < Relics.KITS.size():
+		var id := StringName(Relics.KITS[index].get("weapon", &""))
+		if id != &"":
+			second = Text.gun_hud(id)
+	return "Слот 1: револьвер. Слот 2: %s" % second
 
 
 ## Выбирает режим.
@@ -262,20 +215,6 @@ func _seed_daily() -> void:
 	_host.call(&"refresh")
 
 
-## Включает или выключает мутатор.
-func _mutator(on: bool, id: StringName) -> void:
-	var picked: Array[StringName] = []
-	var raw: Array = _host.get(&"mutators")
-	for item: Variant in raw:
-		var name := StringName(String(item))
-		if name != id:
-			picked.append(name)
-	if on:
-		picked.append(id)
-	_host.set(&"mutators", picked)
-	_host.call(&"refresh")
-
-
 ## Стартовый ствол, если набор не выбран.
 func _gun(id: StringName) -> void:
 	_host.set(&"start_gun", id)
@@ -301,7 +240,7 @@ func _back() -> void:
 ## Следующий шаг или старт забега.
 func _forward() -> void:
 	var step := int(_host.get(&"step"))
-	if step >= 2:
+	if step >= 1:
 		_host.call(&"launch")
 		return
 	_host.set(&"step", step + 1)

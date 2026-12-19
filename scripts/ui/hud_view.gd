@@ -387,9 +387,9 @@ func _build_weapon(panel: Panel) -> void:
 	_ammo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_ammo_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ammo_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ammo_title.text = "Вид патрона: клик, X, колесо"
+	_ammo_title.text = Text.action_line(&"wheel_ammo", "Тип патрона")
 	box.add_child(_ammo_title)
-	for pool: String in ["fmj", "ap", "fire"]:
+	for pool: String in ["fmj", "ap", "fire", "shrap"]:
 		var pick := Button.new()
 		pick.focus_mode = Control.FOCUS_NONE
 		pick.flat = false
@@ -431,7 +431,7 @@ func _build_weapon(panel: Panel) -> void:
 	_slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slot_row.add_theme_constant_override(&"separation", 6)
 	box.add_child(_slot_row)
-	for index: int in 3:
+	for index: int in 4:
 		var slot := VBoxContainer.new()
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var mark := GunMark.new()
@@ -465,7 +465,7 @@ func _build_vitals(panel: Panel) -> void:
 	_dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dodge_row.add_child(_dodge)
 	var dodge_name := _make_label(Config.UI_TEXT_PX)
-	dodge_name.text = "Кувырок"
+	dodge_name.text = "Уклонение"
 	dodge_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	dodge_row.add_child(dodge_name)
 	_grenade_label = _make_label(Config.UI_TEXT_PX)
@@ -475,7 +475,7 @@ func _build_vitals(panel: Panel) -> void:
 	_scrap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_scrap_label)
 	var melee_name := _make_label(Config.UI_TEXT_PX)
-	melee_name.text = "Удар"
+	melee_name.text = "Рукопашный удар"
 	melee_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(melee_name)
 	_melee_bar = ProgressBar.new()
@@ -538,10 +538,10 @@ func _status_meta() -> void:
 func _gadget_name(id: StringName) -> String:
 	match id:
 		&"grenade":
-			return "граната"
+			return "Граната"
 		&"medkit":
-			return "аптечка"
-	return "гаджет"
+			return "Аптечка"
+	return "расходник"
 
 ## Стиль полоски.
 func _style_bar() -> void:
@@ -607,7 +607,7 @@ func _build_end(parent: Node) -> Control:
 	box.add_child(_end_title)
 	box.add_child(_end_line)
 	var restart := Button.new()
-	restart.text = "Заново"
+	restart.text = "Новая операция"
 	restart.custom_minimum_size = Vector2(
 		Config.HUD_END_PANEL_WIDTH - Config.SHOP_PANEL_PADDING * 2.0,
 		Config.SHOP_BUTTON_HEIGHT
@@ -757,7 +757,7 @@ func _ensure_boss() -> void:
 	_boss_bar.set_meta(&"hud_zone", &"boss")
 	root.add_child(_boss_bar)
 
-## Три слота: силуэт ствола и число патронов в магазине.
+## Четыре слота: силуэт и патроны в стволе и в запасе.
 func _paint_slots(weapon: Node, active: int) -> void:
 	if _slot_row == null:
 		return
@@ -781,7 +781,7 @@ func _paint_slots(weapon: Node, active: int) -> void:
 			count.text = "—"
 			count.add_theme_color_override(&"font_color", Color(0.45, 0.45, 0.48))
 		else:
-			count.text = str(pack.x)
+			count.text = "Патроны: %d/%d" % [pack.x, pack.y]
 			count.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if pack.x <= 0 else Config.HUD_TEXT_COLOR)
 
 ## Строки подсказок.
@@ -790,8 +790,7 @@ func _fill_hints() -> void:
 		return
 	for child: Node in _hint_body.get_children():
 		child.free()
-	var key := Text.key_name(&"hints")
-	_hint_chip.text = "%s — подсказки" % (key if key != "" else "H")
+	_hint_chip.text = Text.action_line(&"hints", "Подсказки")
 	_hint_chip.add_theme_font_size_override(&"font_size", _font_px)
 	for group: Dictionary in Text.hint_groups():
 		var rows: Array = group["rows"]

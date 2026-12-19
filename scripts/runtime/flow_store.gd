@@ -32,9 +32,10 @@ var floor_index: int = 0
 ## Номер комнаты на этаже.
 var node_id: int = -1
 var mode: StringName = &"run"
-var start_gun: StringName = &"revolver"
+var start_gun: StringName = &""
+var start_solo: bool = false
+var last_score: int = 0
 var difficulty: StringName = &"normal"
-var mutators: Array[StringName] = []
 
 var _edges: Dictionary = {}
 var _visited: Dictionary = {}
@@ -158,6 +159,8 @@ func _write_run() -> void:
 	cfg.set_value("run", "wave", 1)
 	var player := get_tree().get_first_node_in_group(&"player")
 	cfg.set_value("run", "hp", Config.PLAYER_MAX_HP if player == null else int(player.get("hp")))
+	if player != null:
+		cfg.set_value("run", "grenades", int(player.get("grenades")))
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		cfg.set_value("run", "mag", int(weapon.get("mag")))
@@ -173,6 +176,8 @@ func _write_run() -> void:
 		cfg.set_value("run", "shotgun_reserve", int(weapon.get("shotgun_reserve")))
 		cfg.set_value("run", "slot_a", String(weapon.get("slot_a")))
 		cfg.set_value("run", "slot_b", String(weapon.get("slot_b")))
+		cfg.set_value("run", "slot_c", String(weapon.get("slot_c")))
+		cfg.set_value("run", "slot_d", String(weapon.get("slot_d")))
 		cfg.set_value("run", "active_slot", int(weapon.get("active_slot")))
 		cfg.set_value("run", "guns", String(weapon.call(&"guns_blob")))
 	var board := get_tree().get_first_node_in_group(&"loadout")
@@ -180,31 +185,34 @@ func _write_run() -> void:
 		var pack: Dictionary = board.call(&"export_state")
 		cfg.set_value("run", "relics", String(pack.get("relics", "")))
 		cfg.set_value("run", "gadget", String(pack.get("gadget", "")))
-		cfg.set_value("run", "kit", bool(pack.get("kit", false)))
 		cfg.set_value("run", "plates", int(pack.get("plates", 0)))
+	cfg.set_value("run", "start_gun", String(start_gun))
+	cfg.set_value("run", "start_solo", start_solo)
 	cfg.set_value("run", "node", node_id)
 	cfg.set_value("run", "visited", _blob(_visited))
 	cfg.set_value("run", "done", _blob(_done))
 	cfg.set_value("run", "rewarded", _blob(_rewarded))
 	cfg.set_value("run", "mode", String(mode))
 	cfg.set_value("run", "difficulty", String(difficulty))
-	var marks: PackedStringArray = []
-	for id: StringName in mutators:
-		marks.append(String(id))
-	cfg.set_value("run", "mutators", ",".join(marks))
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		cfg.set_value("run", "wave", int(waves.get("wave")))
 	cfg.save("user://run.cfg")
 
+## Счёт операции. Сложность на счёт не влияет. Множитель старта — в конце.
+func compute_score() -> int:
+	var score := kills * Config.SCORE_KILL + (floor_index + 1) * Config.SCORE_FLOOR
+	if victory:
+		score += Config.SCORE_WIN
+	if start_solo:
+		score = int(round(float(score) * Config.START_REVOLVER_SCORE_MULT))
+	last_score = score
+	return score
+
+
 ## Короткая строка режима и сложности.
 func rules_line() -> String:
-	var text := "%s, %s" % [Modes.mode_name(mode), Modes.difficulty_name(difficulty)]
-	for id: StringName in mutators:
-		for row: Dictionary in Modes.MUTATORS:
-			if row["id"] == id:
-				text += ", %s" % String(row["name"])
-	return text
+	return "%s, %s" % [Modes.mode_name(mode), Modes.difficulty_name(difficulty)]
 
 ## Дописывает итог забега в рекорды.
 func _write_record() -> void:
@@ -214,13 +222,9 @@ func _write_record() -> void:
 	var accuracy := 0
 	if shots > 0:
 		accuracy = int(round(float(hits) / float(shots) * 100.0))
-	var title := "Победа" if victory else "Поражение"
-	var score := kills * Config.SCORE_KILL + (floor_index + 1) * Config.SCORE_FLOOR
-	if victory:
-		score += Config.SCORE_WIN
-	for id: StringName in mutators:
-		score += Modes.mutator_bonus(id)
-	var line := "%s  %s  этаж %d  очки %d  убийства %d  сид %d" % [
+	var title := "Операция выполнена" if victory else "Операция провалена"
+	var score := compute_score()
+	var line := "%s  %s  объект %d  очки %d  уничтожено %d  код %d" % [
 		title, rules_line(), floor_index + 1, score, kills, seed_value
 	]
 	var cfg := ConfigFile.new()

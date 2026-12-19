@@ -2,6 +2,8 @@
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends "res://scripts/runtime/flow_store.gd"
 
+const Text := preload("res://scripts/data/text_ru.gd")
+
 static var pending_seed: int = -1
 static var pending_snapshot: Dictionary = {}
 static var pending_rules: Dictionary = {}
@@ -167,7 +169,7 @@ func finish_floor() -> bool:
 		return change(State.MAP)
 	if floor_index >= Config.MAP_FLOOR_COUNT - 1:
 		victory = true
-		reason = "Босс последнего этажа пал"
+		reason = "Операция выполнена"
 		return change(State.RUN_END)
 	floor_index += 1
 	node_id = -1
@@ -204,12 +206,12 @@ func node_at(target: int) -> Dictionary:
 		return {}
 	return nodes[target]
 
-## Имя этажа на карте.
+## Имя объекта на карте.
 func floor_title() -> String:
 	var floors: Array = run_map.get("floors", [])
 	if floor_index < 0 or floor_index >= floors.size():
-		return "Этаж"
-	return "%s, этаж %d" % [floors[floor_index]["name"], floor_index + 1]
+		return "Объект"
+	return "Объект %d. %s" % [floor_index + 1, floors[floor_index]["name"]]
 
 ## Номер этажа 0, 1 или 2.
 func current_biome() -> int:
@@ -304,9 +306,12 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		board.call(&"import_state", snap)
+	if player != null and snap.has("grenades"):
+		player.set("grenades", int(snap.get("grenades", Config.START_GRENADES)))
 	mode = StringName(String(snap.get("mode", "run")))
 	difficulty = StringName(String(snap.get("difficulty", "normal")))
-	_set_mutators(String(snap.get("mutators", "")))
+	start_gun = StringName(String(snap.get("start_gun", "")))
+	start_solo = bool(snap.get("start_solo", false))
 	node_id = int(snap.get("node", -1))
 	_visited = _read_blob(String(snap.get("visited", "")))
 	_done = _read_blob(String(snap.get("done", "")))
@@ -340,7 +345,6 @@ static func take_run() -> Dictionary:
 		"plates": int(cfg.get_value("run", "plates", 0)),
 		"mode": String(cfg.get_value("run", "mode", "run")),
 		"difficulty": String(cfg.get_value("run", "difficulty", "normal")),
-		"mutators": String(cfg.get_value("run", "mutators", "")),
 		"node": int(cfg.get_value("run", "node", -1)),
 		"visited": String(cfg.get_value("run", "visited", "")),
 		"done": String(cfg.get_value("run", "done", "")),
@@ -352,16 +356,24 @@ static func take_run() -> Dictionary:
 	if cfg.has_section_key("run", "scrap"):
 		snap["scrap"] = int(cfg.get_value("run", "scrap", 0))
 	if cfg.has_section_key("run", "slot_a"):
-		snap["slot_a"] = String(cfg.get_value("run", "slot_a", "rifle"))
+		snap["slot_a"] = String(cfg.get_value("run", "slot_a", ""))
 		snap["slot_b"] = String(cfg.get_value("run", "slot_b", ""))
+		snap["slot_c"] = String(cfg.get_value("run", "slot_c", ""))
+		snap["slot_d"] = String(cfg.get_value("run", "slot_d", ""))
 		snap["active_slot"] = int(cfg.get_value("run", "active_slot", 0))
 		snap["guns"] = String(cfg.get_value("run", "guns", ""))
+	if cfg.has_section_key("run", "start_gun"):
+		snap["start_gun"] = String(cfg.get_value("run", "start_gun", ""))
+	if cfg.has_section_key("run", "start_solo"):
+		snap["start_solo"] = bool(cfg.get_value("run", "start_solo", false))
+	if cfg.has_section_key("run", "grenades"):
+		snap["grenades"] = int(cfg.get_value("run", "grenades", Config.START_GRENADES))
 	var folder := DirAccess.open("user://")
 	if folder != null:
 		folder.remove("run.cfg")
 	return snap
 
-## Запоминает режим, сложность, мутаторы и стартовый ствол до загрузки сцены.
+## Запоминает режим, сложность и стартовый ствол до загрузки сцены.
 func arm_rules(data: Dictionary) -> void:
 	pending_rules = data.duplicate(true)
 
@@ -402,17 +414,9 @@ func priced(base: int) -> int:
 		return base
 	return maxi(1, int(round(float(base) * Config.HARD_PRICE)))
 
-## Этот мутатор включён.
-func has_mutator(id: StringName) -> bool:
-	return mutators.has(id)
-
 ## Включён тактический режим.
 func tactical_on() -> bool:
-	return mode == &"tactical" or has_mutator(&"tactical")
-
-## В комнатах могут быть случайные события.
-func wants_events() -> bool:
-	return difficulty == &"hard"
+	return mode == &"tactical"
 
 ## Готовит бесконечный режим: открывает концы этажей.
 func _settle_map() -> void:
@@ -431,25 +435,16 @@ func _adopt_rules() -> void:
 	if pending_rules.is_empty():
 		mode = &"run"
 		difficulty = &"normal"
-		start_gun = &"revolver"
-		mutators.clear()
+		start_gun = &""
+		start_solo = true
 		return
 	mode = StringName(String(pending_rules.get("mode", "run")))
 	difficulty = StringName(String(pending_rules.get("difficulty", "normal")))
-	start_gun = StringName(String(pending_rules.get("start_gun", "revolver")))
-	_set_mutators(String(pending_rules.get("mutators", "")))
+	start_gun = StringName(String(pending_rules.get("start_gun", "")))
+	start_solo = start_gun == &""
 	pending_rules = {}
 
-## Читает список мутаторов из строки сейва.
-func _set_mutators(packed: String) -> void:
-	mutators.clear()
-	if packed == "":
-		return
-	for piece: String in packed.split(","):
-		if piece != "":
-			mutators.append(StringName(piece))
-
-## Строка итога забега.
+## Строка итога операции.
 func summary() -> String:
 	var elapsed := 0
 	if started_msec > 0:
@@ -457,8 +452,8 @@ func summary() -> String:
 	var accuracy := 0
 	if shots > 0:
 		accuracy = int(round(float(hits) / float(shots) * 100.0))
-	return "Этаж %d, %s\nУбийства %d, время %d с, точность %d%%\n%s\nСид %d" % [
-		floor_index + 1, _room_text(), kills, elapsed, accuracy, reason, seed_value
+	return "Объект: %d из 3\nУничтожено: %d\nВремя: %s\nТочность: %d%%\nКод операции: %d" % [
+		floor_index + 1, kills, Text.clock(elapsed), accuracy, seed_value
 	]
 
 ## Подпись текущей комнаты.

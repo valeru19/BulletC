@@ -14,6 +14,7 @@ var rounds: String = ""
 var ammo_kind: StringName = &"ap"
 var ap_count: int = 0
 var fire_count: int = 0
+var shrap_count: int = 0
 var _held: bool = false
 var _passed: bool = false
 
@@ -105,13 +106,19 @@ func _physics_process(delta: float) -> void:
 		_passed = true
 		return
 	if kind == &"gun" and gun_id != &"" and weapon != null:
-		var answer := String(weapon.call(&"try_take_gun", gun_id, rounds, amount, ap_count, fire_count, 0))
+		if _held:
+			if bool(weapon.call(&"offer_waiting")):
+				return
+			if bool(weapon.call(&"offer_took")):
+				queue_free()
+			return
+		if not Input.is_action_just_pressed(&"interact"):
+			return
+		var answer := String(weapon.call(&"try_take_gun", gun_id, rounds, amount, ap_count, fire_count, 0, shrap_count))
 		if answer == "taken":
 			queue_free()
 		elif answer == "wait":
 			_held = true
-		else:
-			_passed = true
 		return
 	if kind == &"box" and gun_id != &"" and weapon != null:
 		weapon.call(&"add_special", gun_id, ammo_kind, amount)
@@ -123,12 +130,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if kind == &"shotgun":
 		if weapon != null:
+			if not Input.is_action_just_pressed(&"interact") and not _held:
+				return
 			var answer := String(weapon.call(&"equip_shotgun"))
 			if answer == "wait":
 				_held = true
 				return
 			if answer != "taken":
-				_passed = true
 				return
 	elif kind == &"heal":
 		player.call("heal", amount)

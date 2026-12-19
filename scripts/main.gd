@@ -120,7 +120,7 @@ func end_game(victory: bool, why: String = "") -> void:
 	flow.set("victory", victory)
 	var text := why
 	if text == "":
-		text = "Забег закончен" if victory else "Герой пал"
+		text = "Операция выполнена" if victory else "Операция провалена"
 	flow.set("reason", text)
 	flow.call("change", flow.State.RUN_END)
 
@@ -342,9 +342,6 @@ func micro_slow() -> void:
 
 ## Роняет патроны с трупа. Вид и число зависят от убитого и ствола в руках.
 func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
-	var rules := get_tree().get_first_node_in_group(&"flow")
-	var scarce := rules != null and bool(rules.call(&"has_mutator", &"scarce"))
-	var no_heal := rules != null and bool(rules.call(&"has_mutator", &"no_heal"))
 	var courier := source != null and source.has_meta(&"courier")
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	var gun := &"rifle"
@@ -355,10 +352,9 @@ func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 	spot.x += randf_range(-0.45, 0.45)
 	spot.z += randf_range(-0.45, 0.45)
 	var kind: StringName = &"shell" if gun == &"shotgun" else &"ammo"
-	if not scarce:
-		var drop_kind := &"courier" if courier else _drop_kind(source)
-		spawn_pickup(kind, spot, Config.roll_ammo(drop_kind), 0.0, gun)
-	if not no_heal and (courier or randf() < Config.DROP_HEAL_CHANCE):
+	var drop_kind := &"courier" if courier else _drop_kind(source)
+	spawn_pickup(kind, spot, Config.roll_ammo(drop_kind), 0.0, gun)
+	if courier or randf() < Config.DROP_HEAL_CHANCE:
 		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
 
 ## Какие патроны падают с этого трупа.
@@ -373,7 +369,7 @@ func _drop_kind(source: Node) -> StringName:
 	return StringName(raw)
 
 ## Кладёт ствол на пол с заданным магазином и запасом.
-func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int, ap_n: int = 0, fire_n: int = 0) -> void:
+func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int, ap_n: int = 0, fire_n: int = 0, shrap_n: int = 0) -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
 	pickup.set("kind", &"gun")
@@ -382,6 +378,7 @@ func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int,
 	pickup.set("amount", stock)
 	pickup.set("ap_count", ap_n)
 	pickup.set("fire_count", fire_n)
+	pickup.set("shrap_count", shrap_n)
 	pickup.position = place
 	add_child(pickup)
 
@@ -637,7 +634,7 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	spawn_pickup(drop, spot, Config.SWITCH_AMMO, 0.0, gun)
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
-		hud.call(&"show_event", "Турель замолчала, створ открыт, патроны на полу")
+		hud.call(&"show_event", "Турель охраны отключена. Ворота открыты.")
 
 ## Турели комнаты больше не стреляют.
 func _calm_turrets() -> void:
@@ -688,9 +685,6 @@ func _apply_look(biome: int) -> void:
 			energy *= Config.NIGHT_LIGHT_DIM
 		elif _lights_on:
 			energy *= 1.2
-		var rules := get_tree().get_first_node_in_group(&"flow")
-		if rules != null and bool(rules.call(&"has_mutator", &"dark")):
-			energy *= Config.DARK_LIGHT
 		_light.light_energy = energy
 
 ## Ставит рубильник и турель.
@@ -752,11 +746,16 @@ func _cycle_window() -> void:
 ## Подсказка после зачистки. На последней лавке пишет, что торговец последний.
 func _cleared_hint() -> String:
 	var flow := get_tree().get_first_node_in_group(&"flow")
-	var text := "Q притягивает коробки. Пробел — кувырок. E — награда, лавка и двери."
+	var Text := preload("res://scripts/data/text_ru.gd")
+	var text := "%s. %s. %s." % [
+		Text.action_line(&"magnet", "Расходник"),
+		Text.action_line(&"dodge", "Уклонение"),
+		Text.action_line(&"interact", "Взаимодействие"),
+	]
 	if flow != null and bool(flow.call(&"last_merchant_floor")):
 		var node: Dictionary = flow.call(&"current_node")
 		if not node.is_empty() and StringName(node.get("type", &"")) == Layout.ROOM_SHOP:
-			text += "\nПоследний торговец."
+			text += " Последний пункт снабжения."
 	return text
 
 ## Выбор ряда тумбы или лавки. Счёт ведёт room_fill.
@@ -803,7 +802,7 @@ func _debug_text() -> String:
 	var player_cell: Dictionary = _layout.get("player", {})
 	var start := Vector2i(int(player_cell.get("x", 0)), int(player_cell.get("z", 0)))
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("Сид арены %d, попытка %d" % [_arena_seed + _preview_salt, int(_layout.get("attempts", 1))])
+	lines.append("Код арены %d, попытка %d" % [_arena_seed + _preview_salt, int(_layout.get("attempts", 1))])
 	var template_names: PackedStringArray = _layout.get("names", PackedStringArray())
 	lines.append("Шаблоны: %s" % ", ".join(template_names))
 	for z: int in range(radius, -radius - 1, -1):
