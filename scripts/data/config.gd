@@ -107,12 +107,6 @@ const COVER_BOX_POSITIONS: Array[Vector3] = [
 ]
 
 # Волны
-const WAVE_COUNT: int = 6
-const WAVE_1_RUNNERS: int = 6
-const WAVE_2_RUNNERS: int = 6
-const WAVE_2_SHOOTERS: int = 2
-const WAVE_3_RUNNERS: int = 8
-const WAVE_3_SHOOTERS: int = 4
 const SPAWN_INTERVAL: float = 0.5
 
 # Слои столкновений. Бит 1 — мир, поэтому тело без своего слоя всё равно встречает пол.

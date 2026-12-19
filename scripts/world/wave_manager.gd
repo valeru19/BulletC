@@ -10,7 +10,6 @@ const Steer := preload("res://scripts/actors/steer.gd")
 
 ## Номер пачки.
 var wave: int = 1
-var run_seed: int = 0
 
 var _queue: Array[String] = []
 var _alive: int = 0
@@ -30,18 +29,6 @@ var _leash: float = 0.0
 ## Готовит генератор волн.
 func _ready() -> void:
 	add_to_group(&"waves")
-
-
-## Включает волны комнаты: сид и номер пачки.
-func arm(events: RandomNumberGenerator, wave_index: int) -> void:
-	_armed = true
-	_rng = events
-	wave = maxi(1, wave_index)
-	run_seed = int(events.seed)
-	_queue.clear()
-	_spawn_wait = 0.0
-	_alive = 0
-	_queue = _compose(wave)
 
 
 ## Принимает план пачек и точки спавна на этот бой.
@@ -87,21 +74,6 @@ func _begin_room_wave() -> void:
 	if _spawn_wait <= 0.0:
 		_spawn_wait = 0.35
 	_wave_gap = 0.0
-
-
-## Старый вход одной пачки. Комната зовёт fight_waves.
-func fight(kinds: Array, points: Array) -> void:
-	_armed = true
-	_room_mode = true
-	_queue.clear()
-	for kind: Variant in kinds:
-		_queue.append(String(kind))
-	_points.clear()
-	for point: Vector3 in points:
-		_points.append(point)
-	_point_cursor = 0
-	_alive = 0
-	_spawn_wait = 0.35
 
 
 ## Гасит спавн. Живые остаются, новая пачка не выходит.
@@ -155,16 +127,6 @@ func _physics_process(delta: float) -> void:
 		if room != null:
 			room.call(&"room_cleared")
 		return
-	if not _queue.is_empty() or _alive > 0:
-		return
-	if wave >= Config.WAVE_COUNT:
-		var scene := get_tree().current_scene
-		if scene != null:
-			scene.call("end_game", true)
-		return
-	wave += 1
-	_spawn_wait = 0.0
-	_queue = _compose(wave)
 
 
 ## Возвращает прочность укрытиям.
@@ -204,17 +166,6 @@ func _corral() -> void:
 		var actor := body as CharacterBody3D
 		if actor != null:
 			actor.velocity = Vector3.ZERO
-
-
-## Собирает виды одной пачки по номеру.
-func _compose(index: int) -> Array[String]:
-	var row_index: int = clampi(index, 1, Catalog.WAVES.size()) - 1
-	var row: Dictionary = Catalog.WAVES[row_index]
-	var list: Array[String] = []
-	for key: Variant in row.keys():
-		for _i: int in int(row[key]):
-			list.append(String(key))
-	return list
 
 
 ## Ставит одно дополнительное тело в точку.

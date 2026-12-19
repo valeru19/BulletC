@@ -198,12 +198,3 @@ const COVERS: Dictionary = {
 		"positions": [Vector3(0, 0, 9), Vector3(9, 0, -2)],
 	},
 }
-
-const WAVES: Array[Dictionary] = [
-	{"runner": Config.WAVE_1_RUNNERS, "shooter": 0},
-	{"runner": Config.WAVE_2_RUNNERS, "shooter": Config.WAVE_2_SHOOTERS},
-	{"runner": Config.WAVE_3_RUNNERS, "shooter": Config.WAVE_3_SHOOTERS},
-	{"runner": 4, "shooter": 2, "heavy": 1, "shield": 1},
-	{"runner": 4, "shooter": 2, "grenadier": 1, "sapper": 2},
-	{"runner": 4, "shooter": 2, "elite": 1, "grenadier": 1, "shield": 1},
-]
