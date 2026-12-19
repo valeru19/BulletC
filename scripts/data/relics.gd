@@ -1,4 +1,4 @@
-## Реликвии, синергии и профили новых стволов. Эффект — короткое имя,
+## Реликвии и профили новых стволов. Эффект — короткое имя,
 ## которое читает узел забега. Цифры силы лежат здесь, не в логике боя.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 3. Потолки прокачки
 extends RefCounted
@@ -48,19 +48,6 @@ const ITEMS: Array = [
 	{"id": &"glass_heart", "name": "Стеклянное сердце", "text": "Меньше здоровья, больше пластин с укрытий.", "why": "Сердце звенит, когда рядом ломается бетон.", "rarity": &"cursed", "tags": [&"curse", &"cover"], "effect": &"cover_plate", "power": 2, "curse": &"hp", "curse_power": 15},
 	{"id": &"hungry_barrel", "name": "Голодная бочка", "text": "Пустой магазин взрывается, враги спешат.", "why": "Бочка пьёт темп чужих шагов.", "rarity": &"cursed", "tags": [&"curse", &"explosion"], "effect": &"empty_blast", "power": 2, "curse": &"haste", "curse_power": 1},
 	{"id": &"oath", "name": "Клятва", "text": "Пуля пробивает дальше, привал молчит.", "why": "Клятва не оставляет воды на отдых.", "rarity": &"cursed", "tags": [&"curse", &"pierce"], "effect": &"pierce", "power": 2, "curse": &"rest", "curse_power": 1},
-]
-
-const SYNERGIES: Array = [
-	{"id": &"sparks", "name": "Искры в бочках", "line": "Огонь и взрыв шире рвут бочки.", "need": {"fire": 1, "explosion": 1}},
-	{"id": &"hot_bounce", "name": "Горячий отскок", "line": "Рикошет тоже жжёт.", "need": {"ricochet": 1, "fire": 1}},
-	{"id": &"thick_blood", "name": "Густая кровь", "line": "Лечение с убийства удвоено.", "need": {"blood": 2}},
-	{"id": &"light_mag", "name": "Лёгкий магазин", "line": "На перезарядке шаг ещё легче.", "need": {"speed": 1, "ammo": 1}},
-	{"id": &"dry_mag", "name": "Сухой хлопок", "line": "Взрыв пустого магазина сильнее.", "need": {"explosion": 2}},
-	{"id": &"long_bounce", "name": "Длинный отскок", "line": "Пробитие и рикошет дают ещё одну цель.", "need": {"pierce": 1, "ricochet": 1}},
-	{"id": &"rubble", "name": "Обломки", "line": "Сломанное укрытие взрывается.", "need": {"cover": 1, "explosion": 1}},
-	{"id": &"blood_due", "name": "Плата кровью", "line": "Проклятие добавляет урон и запрещает лечение с трупов.", "need": {"curse": 1, "blood": 1}},
-	{"id": &"hot_feet", "name": "Горячие ноги", "line": "Огонь дольше держит ускорение.", "need": {"speed": 1, "fire": 1}},
-	{"id": &"heavy_mag", "name": "Тяжёлая обойма", "line": "Патроны и пробитие бьют на единицу больнее.", "need": {"ammo": 1, "pierce": 1}},
 ]
 
 const KITS: Array = [

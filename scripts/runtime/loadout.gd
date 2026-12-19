@@ -1,4 +1,4 @@
-## Состояние забега: реликвии, синергии, гаджет и стартовый набор.
+## Состояние забега: реликвии, гаджет и стартовый набор.
 ## Узел сцены, не автозагрузка. Цифры предметов лежат в data/relics.gd.
 ## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки; docs/IMPLEMENTED.md › Прокачка
 extends Node
@@ -158,20 +158,13 @@ func tune_damage(base: int, bounced: bool) -> int:
 	var damage := base + _sum(&"burn")
 	if bounced:
 		damage += _sum(&"spark")
-		if _synergy(&"hot_bounce"):
-			damage += _sum(&"burn")
-	if _synergy(&"heavy_mag"):
-		damage += 1
 	var limit := maxi(1, int(floor(float(base) * Config.DAMAGE_MULT_CAP)))
 	return mini(limit, maxi(1, damage))
 
 
 ## Бонус пробития, не больше плюс двух.
 func pierce_extra() -> int:
-	var extra := _sum(&"pierce")
-	if _synergy(&"long_bounce"):
-		extra += 1
-	return mini(Config.PIERCE_CAP, extra)
+	return mini(Config.PIERCE_CAP, _sum(&"pierce"))
 
 
 ## Сколько патронов реликвии добавляют к магазину.
@@ -186,7 +179,7 @@ func reload_mult() -> float:
 
 ## Множитель шага на перезарядке.
 func reload_move_mult() -> float:
-	return 1.25 if _synergy(&"light_mag") else 1.0
+	return 1.0
 
 
 ## Множитель шага игрока.
@@ -194,8 +187,6 @@ func player_speed_mult() -> float:
 	if speed_left <= 0.0 or _sum(&"kill_speed") <= 0:
 		return 1.0
 	var boost := 0.25 * float(_sum(&"kill_speed"))
-	if _synergy(&"hot_feet"):
-		boost += 0.25
 	return 1.0 + boost
 
 
@@ -222,10 +213,6 @@ func max_hp_penalty() -> int:
 ## Множитель взрыва реликвии, не выше потолка.
 func blast_scale() -> float:
 	var scale := 0.65 + 0.2 * float(_sum(&"empty_blast"))
-	if _synergy(&"dry_mag"):
-		scale *= 1.4
-	if _synergy(&"sparks"):
-		scale *= 1.35
 	return minf(Config.BLAST_CAP, scale)
 
 
@@ -260,9 +247,6 @@ func preview(id: StringName) -> String:
 	]
 	if row.has("curse"):
 		text += " Минус: %s." % _curse_line(StringName(row["curse"]), int(row.get("curse_power", 0)))
-	for syn: Dictionary in Relics.SYNERGIES:
-		if _synergy(StringName(syn["id"]), id):
-			text += " Синергия: %s — %s" % [String(syn["name"]), String(syn["line"])]
 	return text
 
 
@@ -386,27 +370,18 @@ func import_state(data: Dictionary) -> void:
 ## Лечение с трупа и прочие срабатывания на смерти, с потолком.
 func _on_kill(kind: StringName, _place: Vector3, _by_ap: bool) -> void:
 	var heal := _sum(&"kill_heal")
-	if _synergy(&"thick_blood"):
-		heal *= 2
-	if _synergy(&"blood_due"):
-		heal = 0
 	if kind == &"sapper":
 		heal += _sum(&"sapper")
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player != null and heal > 0:
 		player.call("heal", heal)
 	if _sum(&"kill_speed") > 0:
-		speed_left = 1.8 if _synergy(&"hot_feet") else 0.9
+		speed_left = 0.9
 
 
 ## Срабатывание на сломанном укрытии.
-func _on_cover(place: Vector3) -> void:
+func _on_cover(_place: Vector3) -> void:
 	plates += _sum(&"cover_plate")
-	if not _synergy(&"rubble"):
-		return
-	var effects := get_tree().get_first_node_in_group(&"effects")
-	if effects != null:
-		effects.call("explode", place, null, 0.75)
 
 
 ## Складывает бонусы реликвий с затуханием повторных источников.
@@ -425,33 +400,6 @@ func _curse(kind: StringName) -> bool:
 		if StringName(Relics.item(id).get("curse", &"")) == kind:
 			return true
 	return false
-
-
-## Синергия двух предметов.
-func _synergy(id: StringName, extra: StringName = &"") -> bool:
-	for syn: Dictionary in Relics.SYNERGIES:
-		if StringName(syn["id"]) != id:
-			continue
-		var need: Dictionary = syn["need"]
-		for tag: Variant in need.keys():
-			if _tags(StringName(tag), extra) < int(need[tag]):
-				return false
-		return true
-	return false
-
-
-## Метки предмета для синергий.
-func _tags(tag: StringName, extra: StringName) -> int:
-	var count := 0
-	for id: StringName in owned:
-		var tags: Array = Relics.item(id).get("tags", [])
-		if tags.has(tag):
-			count += 1
-	if extra != &"" and not owned.has(extra):
-		var extra_tags: Array = Relics.item(extra).get("tags", [])
-		if extra_tags.has(tag):
-			count += 1
-	return count
 
 
 ## Строка проклятия на алтаре.

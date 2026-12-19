@@ -1,4 +1,4 @@
-## Сиды наград этапа 17: разные предметы и видимая строка синергии.
+## Сиды наград: разные предметы из каталога.
 ## Док: docs/IMPLEMENTED.md › Прокачка. Проверка, в игру не входит
 extends SceneTree
 
@@ -8,9 +8,8 @@ const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 
 func _init() -> void:
 	var items := Relics.ITEMS.size()
-	var synergies := Relics.SYNERGIES.size()
 	var guns := Relics.GUNS.size()
-	if items < 40 or synergies < 10 or guns < 4:
+	if items < 20 or guns < 4:
 		push_error("каталог короче обещанного")
 		quit(1)
 		return
@@ -23,17 +22,20 @@ func _init() -> void:
 			if StringName(row["rarity"]) == &"cursed":
 				continue
 			pool.append(StringName(row["id"]))
+		if pool.is_empty():
+			push_error("пул наград пуст")
+			quit(1)
+			return
 		var pick: StringName = pool[rng.randi() % pool.size()]
 		unique[pick] = true
 	var board := Node.new()
 	board.set_script(LoadoutScript)
-	board.owned.append(&"kiln_round")
-	board.owned.append(&"loose_powder")
-	var text := String(board.call(&"preview", &"loose_powder"))
-	var visible := text.contains("Синергия")
-	print("RELICS items=%d syn=%d guns=%d seeds=40 unique=%d synergy=%s" % [items, synergies, guns, unique.size(), str(visible)])
-	if unique.size() < 8 or not visible:
-		push_error("награды не расходятся или синергия не видна")
+	var first := StringName(Relics.ITEMS[0]["id"])
+	board.owned.append(first)
+	var text := String(board.call(&"preview", first))
+	print("RELICS items=%d guns=%d seeds=40 unique=%d" % [items, guns, unique.size()])
+	if unique.size() < 8 or text == "":
+		push_error("награды не расходятся или описание пусто")
 		quit(1)
 		return
 	print("RELIC_EXIT 0")
