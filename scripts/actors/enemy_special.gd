@@ -2,6 +2,7 @@
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends "res://scripts/actors/enemy_body.gd"
 
+## Собирает особого врага и выбирает роль по behavior.
 func _ready() -> void:
 	add_to_group(&"enemies")
 	_max_hp = hp
@@ -16,6 +17,7 @@ func _ready() -> void:
 	_spawn_cue()
 	Affix.dress(self)
 
+## Отдаёт кадр роли: снайпер, таран, рой, медик, призыватель или диверсант.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not RunState.is_running(get_tree()):
 		return
@@ -49,6 +51,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_lock_y()
 
+## Лазер, затем выстрел. Между выстрелами смещается.
 func _sniper(delta: float, player: Node3D) -> void:
 	if Squad.bound(self) and _wind <= 0.0:
 		var dest := Squad.goal(self, player.global_position)
@@ -119,6 +122,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 	_show_laser(player.global_position, true)
 	velocity = Vector3.ZERO
 
+## Таран по коридору после замаха. В стену оглушается.
 func _charger(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	if _dash > 0.0:
@@ -148,6 +152,7 @@ func _charger(delta: float, player: Node3D) -> void:
 	step.y = 0.0
 	velocity = Vector3.ZERO if step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * step.normalized()
 
+## Кусает, только если игрок ближе дистанции внимания.
 func _swarm(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	var distance := offset.length()
@@ -175,6 +180,7 @@ func _swarm(delta: float, player: Node3D) -> void:
 	_face(heading)
 	_walk(global_position + heading * 3.5)
 
+## Лечит раненого союзника. Если лечить некого, стреляет из пистолета.
 func _medic(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	_face(offset)
@@ -224,6 +230,7 @@ func _medic(delta: float, player: Node3D) -> void:
 		return
 	_wait = Config.MEDIC_INTERVAL
 
+## Ставит маркер и выпускает свиту. В ожидании не стоит столбом.
 func _summoner(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	_face(offset)
@@ -254,6 +261,7 @@ func _summoner(delta: float, player: Node3D) -> void:
 	_wait = Config.SUMMON_INTERVAL
 	_open_portal(global_position + _dir(offset) * 2.2)
 
+## Кладёт заряд у укрытия. Попадание заряд гасит.
 func _saboteur(delta: float, player: Node3D) -> void:
 	var cover: Node3D = null
 	if Squad.bound(self):

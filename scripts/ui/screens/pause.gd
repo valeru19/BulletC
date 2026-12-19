@@ -7,6 +7,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 var _host: Node
 
 
+## Карточка паузы. Esc из списка продолжает бой.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -55,6 +56,7 @@ func open(host: Node) -> void:
 	row.add_child(_summary(section_px, body_px, wide))
 
 
+## Вопрос «Сдаться?». Esc возвращает к списку паузы.
 func _confirm(section_px: int, body_px: int, height: float, wide: float) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(wide, 0)
@@ -74,6 +76,7 @@ func _confirm(section_px: int, body_px: int, height: float, wide: float) -> Pane
 	return card
 
 
+## Короткий итог текущего забега.
 func _summary(section_px: int, body_px: int, wide: float) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(wide, 0)
@@ -93,6 +96,7 @@ func _summary(section_px: int, body_px: int, wide: float) -> PanelContainer:
 	return card
 
 
+## Время забега.
 func _clock(flow: Node) -> String:
 	var started := int(flow.get(&"started_msec"))
 	if started <= 0:
@@ -101,25 +105,31 @@ func _clock(flow: Node) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
+## Продолжить бой.
 func _resume() -> void:
 	_host.call(&"resume_game")
 
 
+## Настройки из паузы. Esc из них тоже продолжает бой.
 func _settings() -> void:
 	_host.call(&"go", &"settings")
 
 
+## Сохранить и выйти в меню.
 func _save() -> void:
 	_host.call(&"save_leave")
 
 
+## Открывает вопрос о сдаче.
 func _ask() -> void:
 	_host.call(&"go", &"confirm")
 
 
+## Остаться в паузе.
 func _stay() -> void:
 	_host.call(&"go", &"pause")
 
 
+## Сдаться: забег стирается.
 func _surrender() -> void:
 	_host.call(&"surrender")

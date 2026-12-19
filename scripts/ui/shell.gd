@@ -49,6 +49,7 @@ var _force: StringName = &""
 var _fade: Tween
 
 
+## Оболочка меню: слой поверх боя, живёт на паузе, группа shell.
 func _ready() -> void:
 	add_to_group(&"shell")
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -107,6 +108,7 @@ func _ready() -> void:
 	refresh()
 
 
+## Подгоняет раскладку, если окно изменилось.
 func _process(_delta: float) -> void:
 	_fps.visible = bool(settings.get("fps", false))
 	if _fps.visible:
@@ -120,6 +122,7 @@ func _process(_delta: float) -> void:
 		_rebuild()
 
 
+## Esc разбирает apply_esc.
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"pause") or event.is_echo():
 		return
@@ -127,26 +130,31 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Размер окна.
 func view_size() -> Vector2:
 	return _view
 
 
+## Масштаб интерфейса из настроек.
 func user_scale() -> float:
 	return float(settings.get("ui_scale", 1.0))
 
 
+## Пересчитывает поля и шрифт под окно.
 func layout_view(view: Vector2) -> void:
 	_lock_view = true
 	_view = view
 	_place()
 
 
+## Открывает страницу и ставит фокус.
 func open_page(next: StringName) -> void:
 	page = next
 	_force = next
 	_rebuild()
 
 
+## Перерисовывает текущую страницу. Не вызывать из сигнала кнопки напрямую.
 func refresh() -> void:
 	if _queued:
 		return
@@ -154,6 +162,7 @@ func refresh() -> void:
 	call_deferred(&"_apply_refresh")
 
 
+## Переход на страницу.
 func go(next: StringName) -> void:
 	_click()
 	page = next
@@ -161,6 +170,7 @@ func go(next: StringName) -> void:
 	refresh()
 
 
+## Три шага нового забега.
 func open_new_run() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -174,6 +184,7 @@ func open_new_run() -> void:
 	refresh()
 
 
+## Стартует забег по выбранным правилам.
 func launch() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -199,6 +210,7 @@ func launch() -> void:
 	flow.call(&"request_room", seed_n)
 
 
+## Продолжает сохранённый забег.
 func continue_run() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -206,11 +218,13 @@ func continue_run() -> void:
 		flow.call(&"continue_run")
 
 
+## Выход из игры.
 func quit_game() -> void:
 	_click()
 	get_tree().quit()
 
 
+## Снимает паузу.
 func resume_game() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -218,6 +232,7 @@ func resume_game() -> void:
 		flow.call(&"resume")
 
 
+## Сохраняет и выходит в меню.
 func save_leave() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -225,6 +240,7 @@ func save_leave() -> void:
 		flow.call(&"save_and_leave")
 
 
+## Сдаётся: забег стирается.
 func surrender() -> void:
 	_click()
 	var folder := DirAccess.open("user://")
@@ -238,6 +254,7 @@ func surrender() -> void:
 	flow.call(&"change", flow.State.RUN_END)
 
 
+## В главное меню.
 func to_menu() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -245,6 +262,7 @@ func to_menu() -> void:
 		flow.call(&"request_menu")
 
 
+## Копирует сид.
 func copy_seed() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
@@ -254,6 +272,7 @@ func copy_seed() -> void:
 		DisplayServer.clipboard_set(text)
 
 
+## Из настроек: в паузу продолжает бой, из меню — на список.
 func back_from_settings() -> void:
 	_click()
 	push_settings()
@@ -266,6 +285,7 @@ func back_from_settings() -> void:
 	refresh()
 
 
+## Сброс вкладки настроек.
 func reset_settings_tab() -> void:
 	if settings_tab == 0:
 		settings["fullscreen"] = true
@@ -288,15 +308,18 @@ func reset_settings_tab() -> void:
 	refresh()
 
 
+## Пишет видео и звук через flow, масштаб и жестокость — рядом.
 func push_settings() -> void:
 	_push_settings()
 
 
+## Режим подсказок, который HUD просит запомнить.
 func note_hints(mode_name: String) -> void:
 	settings["hints"] = mode_name
 	_write_extra()
 
 
+## Esc: из паузы — бой, из сдачи — список паузы, из меню — главный список.
 func apply_esc() -> StringName:
 	_force = &""
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -325,6 +348,7 @@ func apply_esc() -> StringName:
 	return target
 
 
+## Выбор набора. Проверка kit_check зовёт это после загрузки.
 func _pick_kit(index: int) -> void:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
@@ -332,6 +356,7 @@ func _pick_kit(index: int) -> void:
 	refresh()
 
 
+## Отложенная перерисовка: кнопка уже не внутри своего сигнала.
 func _apply_refresh() -> void:
 	_queued = false
 	if not is_inside_tree():
@@ -371,6 +396,7 @@ func _apply_refresh() -> void:
 	_rebuild()
 
 
+## Собирает текущий экран заново.
 func _rebuild() -> void:
 	if _stage == null:
 		return
@@ -393,6 +419,7 @@ func _rebuild() -> void:
 	call_deferred(&"_focus")
 
 
+## Скрипт страницы по имени.
 func _script_for(id: StringName) -> GDScript:
 	if id == &"new_run":
 		return NewRunScreen
@@ -411,6 +438,7 @@ func _script_for(id: StringName) -> GDScript:
 	return MenuScreen
 
 
+## Ставит фокус на нужную кнопку.
 func _focus() -> void:
 	if not is_inside_tree():
 		return
@@ -422,6 +450,7 @@ func _focus() -> void:
 		found.grab_focus()
 
 
+## Ищет кнопку с этим именем.
 func _find_focus(node: Node, want: StringName) -> Control:
 	for child in node.get_children():
 		if child is Control and child.has_meta(&"nav_focus") and StringName(child.get_meta(&"nav_focus")) == want:
@@ -432,6 +461,7 @@ func _find_focus(node: Node, want: StringName) -> Control:
 	return null
 
 
+## Первая кнопка на странице.
 func _first_button(node: Node) -> Control:
 	for child in node.get_children():
 		if child is Button and (child as Button).visible and not (child as Button).disabled:
@@ -442,6 +472,7 @@ func _first_button(node: Node) -> Control:
 	return null
 
 
+## Раскладывает крошку, экран и подсказки.
 func _place() -> void:
 	if _root == null:
 		return
@@ -468,6 +499,7 @@ func _place() -> void:
 	_fps.position = Vector2(pad, pad)
 
 
+## Показывает оболочку.
 func _show() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_dim.visible = true
@@ -477,6 +509,7 @@ func _show() -> void:
 	_hint_box.visible = true
 
 
+## Прячет оболочку в бою.
 func _hide() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dim.visible = false
@@ -488,6 +521,7 @@ func _hide() -> void:
 		get_viewport().gui_release_focus()
 
 
+## Короткое затемнение при смене страницы.
 func _play_fade() -> void:
 	_stage.modulate.a = 0.0
 	if _fade != null:
@@ -496,6 +530,7 @@ func _play_fade() -> void:
 	_fade.tween_property(_stage, "modulate:a", 1.0, 0.15)
 
 
+## Щелчок кнопки.
 func _click() -> void:
 	if not is_inside_tree():
 		return
@@ -504,6 +539,7 @@ func _click() -> void:
 		sound.call(&"ui")
 
 
+## Пишет файл настроек.
 func _push_settings() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null and flow.has_method(&"store_settings"):
@@ -520,6 +556,7 @@ func _push_settings() -> void:
 		sound.call(&"apply", settings)
 
 
+## Читает масштаб, сторону панели и жестокость.
 func _read_extra() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") != OK:
@@ -531,6 +568,7 @@ func _read_extra() -> void:
 	settings["gore"] = int(cfg.get_value("video", "gore", settings.get("gore", 1)))
 
 
+## Пишет масштаб, сторону панели и жестокость рядом с видео.
 func _write_extra() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load("user://settings.cfg")
@@ -542,6 +580,7 @@ func _write_extra() -> void:
 	cfg.save("user://settings.cfg")
 
 
+## Копирует выбранные правила в пакет flow.
 func _copy_rules(flow: Node) -> void:
 	mode = StringName(String(flow.get(&"mode")))
 	difficulty = StringName(String(flow.get(&"difficulty")))
@@ -557,8 +596,10 @@ func _copy_rules(flow: Node) -> void:
 			mutators.append(id)
 
 
+## Затемнение за карточкой меню.
 class Backdrop extends Control:
 	const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
+	## Рисует затемнение за карточкой.
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)

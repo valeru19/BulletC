@@ -9,6 +9,7 @@ var _life: float = 0.0
 var _wait: float = 0.4
 
 
+## Собирает мину или турель гаджета.
 func _ready() -> void:
 	add_to_group(&"gadgets")
 	_life = Config.GADGET_MINE_LIFE if mode == &"mine" else Config.GADGET_TURRET_LIFE
@@ -23,6 +24,7 @@ func _ready() -> void:
 	add_child(mesh)
 
 
+## Мина ждёт врага, турель стреляет.
 func _physics_process(delta: float) -> void:
 	_life -= delta
 	if _life <= 0.0:
@@ -37,6 +39,7 @@ func _physics_process(delta: float) -> void:
 			_shoot()
 
 
+## Взрыв, когда враг наступил.
 func _mine() -> void:
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemy := node as Node3D
@@ -51,6 +54,7 @@ func _mine() -> void:
 		return
 
 
+## Выстрел гаджет-турели.
 func _shoot() -> void:
 	var target: Node3D = null
 	var best := 12.0

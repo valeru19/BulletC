@@ -50,6 +50,7 @@ const ENEMY_NAMES: Dictionary = {
 }
 
 
+## Стартовые наборы: ствол и предмет.
 static func starts(id: StringName) -> Array:
 	for row: Dictionary in MODES:
 		if row["id"] == id and row.has("starts"):
@@ -57,6 +58,7 @@ static func starts(id: StringName) -> Array:
 	return []
 
 
+## Имя режима для экрана.
 static func mode_name(id: StringName) -> String:
 	for row: Dictionary in MODES:
 		if row["id"] == id:
@@ -64,6 +66,7 @@ static func mode_name(id: StringName) -> String:
 	return "Забег"
 
 
+## Короткое описание режима.
 static func mode_blurb(id: StringName) -> String:
 	for row: Dictionary in MODES:
 		if row["id"] == id:
@@ -71,6 +74,7 @@ static func mode_blurb(id: StringName) -> String:
 	return ""
 
 
+## Имя сложности.
 static func difficulty_name(id: StringName) -> String:
 	for row: Dictionary in DIFFICULTIES:
 		if row["id"] == id:
@@ -78,6 +82,7 @@ static func difficulty_name(id: StringName) -> String:
 	return "Обычный"
 
 
+## Сколько очков даёт этот мутатор.
 static func mutator_bonus(id: StringName) -> int:
 	for row: Dictionary in MUTATORS:
 		if row["id"] == id:
@@ -85,5 +90,6 @@ static func mutator_bonus(id: StringName) -> int:
 	return 0
 
 
+## Имя врага в кодексе.
 static func enemy_name(id: StringName) -> String:
 	return String(ENEMY_NAMES.get(id, id))

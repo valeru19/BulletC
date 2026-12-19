@@ -11,6 +11,7 @@ var _list: VBoxContainer
 var _rows: Array = []
 
 
+## Боковая панель рядов тумбы и торговца.
 func _ready() -> void:
 	add_to_group(&"offers")
 	layer = 18
@@ -54,6 +55,7 @@ func _ready() -> void:
 	scroll.add_child(_list)
 
 
+## Показывает ряды. Старые кнопки снимает здесь, не внутри нажатия.
 func show_rows(title: String, rows: Array, who: Node) -> void:
 	source = who
 	_rows = rows
@@ -71,11 +73,13 @@ func show_rows(title: String, rows: Array, who: Node) -> void:
 	visible = true
 
 
+## Прячет панель.
 func hide_offers() -> void:
 	visible = false
 	source = null
 
 
+## Нажатие ряда. Обновление откладывает: кнопку нельзя удалить внутри её сигнала.
 func _pick(index: int) -> void:
 	if index < 0 or index >= _rows.size():
 		return
@@ -85,6 +89,7 @@ func _pick(index: int) -> void:
 	call_deferred(&"_after_pick")
 
 
+## После нажатия просит источник обновить ряды или закрывается.
 func _after_pick() -> void:
 	if source != null and is_instance_valid(source) and source.has_method(&"refresh_rows"):
 		source.call(&"refresh_rows")

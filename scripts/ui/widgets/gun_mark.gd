@@ -7,6 +7,7 @@ var empty: bool = false
 var dry: bool = false
 var active: bool = false
 
+## Силуэт ствола в слоте. Пустой серый, сухой магазин красный.
 func _draw() -> void:
 	var ink := Color(0.75, 0.9, 0.95)
 	if empty:

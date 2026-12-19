@@ -7,10 +7,15 @@ const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 
+## Куда летит.
 var direction: Vector3 = Vector3.FORWARD
+## Бронебойная: пробивает дерево и рикошетит.
 var is_ap: bool = true
+## Урон этой пули.
 var damage: int = 1
+## Своя пуля, а не чужая.
 var from_player: bool = true
+## Дробь: не пробивает, веер.
 var is_pellet: bool = false
 var _gun: StringName = &"rifle"
 
@@ -20,6 +25,7 @@ var _ricochets: int = 0
 var _hit_ids: Array[int] = []
 var _material: StandardMaterial3D
 var _tracer: MeshInstance3D
+## Склад, куда вернуться после полёта.
 var pool: Node = null
 var _spent: bool = false
 var _player_node: Node3D
@@ -27,6 +33,7 @@ var _suppress_left: float = 0.0
 var _exceptions: Array[CollisionObject3D] = []
 
 
+## Готовит пулю из пула: слой, маска и сетка. Сам выстрел делает launch.
 func _ready() -> void:
 	collision_layer = Config.LAYER_PLAYER_BULLET
 	collision_mask = Config.MASK_PLAYER_BULLET
@@ -35,6 +42,7 @@ func _ready() -> void:
 	_build_body()
 
 
+## Сбрасывает возраст и пробития и пускает эту пулю заново.
 func launch(
 	travel_direction: Vector3,
 	origin: Vector3,
@@ -99,6 +107,7 @@ func launch(
 	_face_direction()
 
 
+## Двигает пулю, пока она не потрачена и бой идёт.
 func _physics_process(delta: float) -> void:
 	if pool != null:
 		pool.call("mark_resolving", self)
@@ -109,6 +118,7 @@ func _physics_process(delta: float) -> void:
 		_release()
 
 
+## Шаг полёта и проверка, во что пуля упёрлась.
 func _fly(delta: float) -> bool:
 	_age += delta
 	if _age >= Config.BULLET_LIFETIME:
@@ -132,6 +142,7 @@ func _fly(delta: float) -> bool:
 	return _spent
 
 
+## Решает попадание: враг, игрок, укрытие или стена.
 func _resolve_hit(hit: KinematicCollision3D) -> bool:
 	var body := hit.get_collider()
 	if from_player and _is_layer(body, Config.LAYER_ENEMY):
@@ -167,6 +178,7 @@ func _resolve_hit(hit: KinematicCollision3D) -> bool:
 	return false
 
 
+## Одно тело получает урон один раз за этот полёт.
 func _damage_once(body: Object) -> void:
 	if not body is Node:
 		return
@@ -213,6 +225,7 @@ func _damage_once(body: Object) -> void:
 	_emit_hit(victim, source, place, damage)
 
 
+## Попадание в верх капсулы. Марксман и снайперская бьют туда сильнее.
 func _head(target: Node, amount: int) -> int:
 	if not bool(Relics.slot(_gun).get("head", false)):
 		return amount
@@ -230,6 +243,7 @@ func _head(target: Node, amount: int) -> int:
 	return int(round(float(amount) * 1.5))
 
 
+## Пуля ушла ниже пола и снимается.
 func _fallen(amount: int) -> int:
 	var prof := Relics.slot(_gun)
 	var start := float(prof.get("falloff_start", 9999.0))
@@ -243,6 +257,7 @@ func _fallen(amount: int) -> int:
 	return maxi(1, int(round(float(amount) * Harm.falloff(distance, start, end_at, floor_mult))))
 
 
+## Рикошет от стены или твёрдого укрытия.
 func _bounce(normal: Vector3) -> void:
 	direction = direction.bounce(normal)
 	direction.y = 0.0
@@ -256,12 +271,14 @@ func _bounce(normal: Vector3) -> void:
 	_face_direction()
 
 
+## Столкновение на этом слое коллизии.
 func _is_layer(body: Object, layer: int) -> bool:
 	if not body is CollisionObject3D:
 		return false
 	return ((body as CollisionObject3D).collision_layer & layer) != 0
 
 
+## Поворачивает сетку пули по полёту.
 func _face_direction() -> void:
 	if direction.length_squared() < Config.AIM_RAY_EPSILON:
 		return
@@ -272,6 +289,7 @@ func _face_direction() -> void:
 	look_at(aim, Vector3.UP)
 
 
+## Собирает капсулу пули.
 func _build_body() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
@@ -293,6 +311,7 @@ func _build_body() -> void:
 	add_child(mesh_node)
 
 
+## Собирает след за пулей.
 func _build_tracer() -> void:
 	_tracer = MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -303,6 +322,7 @@ func _build_tracer() -> void:
 	add_child(_tracer)
 
 
+## Гасит след, когда пуля вернулась в пул.
 func _clear_tracer() -> void:
 	if _tracer == null:
 		return
@@ -310,6 +330,7 @@ func _clear_tracer() -> void:
 	_tracer = null
 
 
+## Это тело пуля больше не задевает в этом полёте.
 func _except(body: Object) -> void:
 	var collider := body as CollisionObject3D
 	if collider == null:
@@ -319,6 +340,7 @@ func _except(body: Object) -> void:
 		_exceptions.append(collider)
 
 
+## Перед новым выстрелом список пробитых тел пуст.
 func _clear_exceptions() -> void:
 	for collider in _exceptions:
 		if is_instance_valid(collider):
@@ -326,16 +348,19 @@ func _clear_exceptions() -> void:
 	_exceptions.clear()
 
 
+## Включает или прячет форму, когда пуля в пуле.
 func _set_shape_enabled(enabled: bool) -> void:
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = not enabled
 
 
+## Пуля закончила полёт и возвращается в пул.
 func _spend() -> void:
 	_spent = true
 
 
+## Отдаёт тело обратно в пул.
 func _release() -> void:
 	if pool != null:
 		pool.call("release", self)
@@ -343,12 +368,14 @@ func _release() -> void:
 	queue_free()
 
 
+## Сообщает шине о попадании.
 func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: int) -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.emit_signal(&"entity_hit", victim, source, place, amount)
 
 
+## Укрытие получает урон. Дерево бронебойный проходит, бетон и металл отбивают.
 func _hit_cover(body: Object) -> bool:
 	if not body is Node:
 		_spend()
@@ -388,6 +415,7 @@ func _hit_cover(body: Object) -> bool:
 	return false
 
 
+## Снимает прочность укрытия и не играет удар дважды.
 func _chip_cover(cover: Node) -> bool:
 	if not cover.has_method(&"take_damage"):
 		return false
@@ -405,6 +433,7 @@ func _chip_cover(cover: Node) -> bool:
 	return true
 
 
+## Сколько тел эта пуля ещё может пробить.
 func _pierce_limit() -> int:
 	var bonus := 0
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -418,6 +447,7 @@ func _pierce_limit() -> int:
 	return Config.AP_PIERCE_LIMIT + bonus
 
 
+## Сколько рикошетов у этой пули осталось.
 func _ricochet_limit() -> int:
 	var bonus := 0
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -430,6 +460,7 @@ func _ricochet_limit() -> int:
 	return Config.AP_MAX_RICOCHETS + bonus
 
 
+## Искра рикошета.
 func _ricochet_fx(place: Vector3) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
@@ -439,6 +470,7 @@ func _ricochet_fx(place: Vector3) -> void:
 		sound.call(&"ricochet")
 
 
+## След на стене, которая остановила пулю.
 func _mark_wall(place: Vector3, normal: Vector3) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
@@ -450,6 +482,7 @@ func _mark_wall(place: Vector3, normal: Vector3) -> void:
 		sound.call(&"material", &"concrete")
 
 
+## Отдача и вспышка попадания для ствола, который стрелял.
 func _feel_hit(target: Node, before: int, after: int) -> void:
 	if not from_player or target.is_in_group(&"player"):
 		return
@@ -483,6 +516,7 @@ func _feel_hit(target: Node, before: int, after: int) -> void:
 		sound.call(&"material", &"enemy")
 
 
+## Короткий толчок камеры на попадании.
 func _jerk(target: Node) -> void:
 	if not ("_knock" in target):
 		return
@@ -502,6 +536,7 @@ func _jerk(target: Node) -> void:
 			target.set("_stagger", bump)
 
 
+## Звук и искра по материалу, если укрытие не забрало удар само.
 func _surface(cover: Node, bounced: bool) -> void:
 	if cover.is_in_group(&"hazards"):
 		return
@@ -518,6 +553,7 @@ func _surface(cover: Node, bounced: bool) -> void:
 	_surface_kind(kind, place, not bounced)
 
 
+## Какой материал встретила пуля.
 func _surface_kind(kind: StringName, place: Vector3, voiced: bool = true) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null and effects.has_method(&"impact"):
@@ -529,6 +565,7 @@ func _surface_kind(kind: StringName, place: Vector3, voiced: bool = true) -> voi
 		sound.call(&"material", kind)
 
 
+## Своя пуля не бьёт игрока в упор в первые мгновения.
 func _suppress_near_player() -> void:
 	_suppress_left -= get_physics_process_delta_time()
 	if _suppress_left > 0.0:

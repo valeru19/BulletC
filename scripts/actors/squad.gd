@@ -3,6 +3,7 @@
 extends RefCounted
 
 
+## Отдаёт тело тактике, чтобы ему выдавали цель и жетон.
 static func attach(body: Node) -> void:
 	var tree := body.get_tree()
 	if tree == null:
@@ -14,6 +15,7 @@ static func attach(body: Node) -> void:
 	node.call(&"register_body", body)
 
 
+## Снимает тело с тактики.
 static func detach(body: Node) -> void:
 	var node := _node(body)
 	if node == null:
@@ -23,10 +25,12 @@ static func detach(body: Node) -> void:
 		body.remove_meta(&"tactics")
 
 
+## Тело уже стоит на учёте тактики.
 static func bound(body: Node) -> bool:
 	return _node(body) != null
 
 
+## Точка, куда тактика просит это тело идти.
 static func goal(body: Node, fallback: Vector3) -> Vector3:
 	var node := _node(body)
 	if node == null:
@@ -37,6 +41,7 @@ static func goal(body: Node, fallback: Vector3) -> Vector3:
 	return fallback
 
 
+## Тактика выдала жетон ближнего удара.
 static func may_melee(body: Node) -> bool:
 	var node := _node(body)
 	if node == null:
@@ -44,6 +49,7 @@ static func may_melee(body: Node) -> bool:
 	return bool(node.call(&"allow_melee", body))
 
 
+## Тактика выдала жетон выстрела.
 static func may_shoot(body: Node) -> bool:
 	var node := _node(body)
 	if node == null:
@@ -51,6 +57,7 @@ static func may_shoot(body: Node) -> bool:
 	return bool(node.call(&"allow_shot", body))
 
 
+## Тактика разрешила конкретный удар этой роли.
 static func strike(body: Node, fallback: Vector3) -> Vector3:
 	var node := _node(body)
 	if node == null:
@@ -61,6 +68,7 @@ static func strike(body: Node, fallback: Vector3) -> Vector3:
 	return fallback
 
 
+## Укрытие, которое тактика назначила этому телу.
 static func cover(body: Node) -> Node3D:
 	var node := _node(body)
 	if node == null:
@@ -68,6 +76,7 @@ static func cover(body: Node) -> Node3D:
 	return node.call(&"focus_cover", body) as Node3D
 
 
+## Напарник пары, например щит у стрелка.
 static func partner(body: Node) -> Node3D:
 	var node := _node(body)
 	if node == null:
@@ -75,18 +84,21 @@ static func partner(body: Node) -> Node3D:
 	return node.call(&"partner", body) as Node3D
 
 
+## Сообщает тактике, что тело выстрелило.
 static func told_shot(body: Node) -> void:
 	var node := _node(body)
 	if node != null:
 		node.call(&"note_shot", body)
 
 
+## Сообщает тактике, что тело попало.
 static func told_hit(body: Node) -> void:
 	var node := _node(body)
 	if node != null:
 		node.call(&"note_hit", body)
 
 
+## Узел тактики на сцене. Без него тело ходит само.
 static func _node(body: Node) -> Node:
 	if body == null or not is_instance_valid(body) or not body.has_meta(&"tactics"):
 		return null

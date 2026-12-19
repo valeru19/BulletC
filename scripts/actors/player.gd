@@ -9,7 +9,9 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 
+## Текущее здоровье. Проклятие может срезать потолок.
 var hp: int = 0
+## Сколько гранат в кармане.
 var grenades: int = 0
 var _aim_shake: float = 0.0
 var _aim_point: Vector3 = Vector3.ZERO
@@ -27,6 +29,7 @@ var _step_wait: float = 0.0
 var _melee_left: float = 0.0
 
 
+## Колесо и клавиша X меняют вид патрона у ствола в руках.
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"wheel_ammo") or event.is_echo():
 		return
@@ -39,6 +42,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Собирает тело игрока, ствол и встаёт в группу player.
 func _ready() -> void:
 	add_to_group(&"player")
 	hp = Config.PLAYER_MAX_HP
@@ -52,12 +56,14 @@ func _ready() -> void:
 	add_child(weapon)
 
 
+## Крутит замах удара и покачивает ствол в руках.
 func _process(delta: float) -> void:
 	if not _match_running():
 		return
 	_aim_at_cursor(delta)
 
 
+## Ход, кувырок и прицел лучом камеры в пол.
 func _physics_process(delta: float) -> void:
 	if not _match_running():
 		velocity = Vector3.ZERO
@@ -130,6 +136,7 @@ func _physics_process(delta: float) -> void:
 	_paint_commitment(weapon != null and bool(weapon.call("is_reloading")))
 
 
+## Удар V перед собой. Повтор не раньше, чем кончится замах.
 func _punch() -> void:
 	if _melee_left > 0.0 or hp <= 0:
 		return
@@ -157,6 +164,7 @@ func _punch() -> void:
 			enemy.call(&"take_damage", Config.PLAYER_MELEE)
 
 
+## Бросает гранату, если она есть.
 func _throw() -> void:
 	if grenades <= 0 or hp <= 0 or get_tree().current_scene == null:
 		return
@@ -170,6 +178,7 @@ func _throw() -> void:
 	shell.call(&"launch", global_position + Vector3(0.0, 1.1, 0.0), aim, Config.PLAYER_GRENADE_DAMAGE, Config.BLAST_RADIUS, Config.COVER_HP + 1)
 
 
+## Входящий урон. Живая пластина съедает удар и здоровье не трогает.
 func take_damage(amount: int, source_name: String = "арена", ranked: bool = true) -> void:
 	if hp <= 0 or _iframe > 0.0:
 		return
@@ -201,18 +210,21 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 		scene.call("end_game", false, "Убит: %s, %s" % [source_name, where])
 
 
+## Сколько замаха удара ещё осталось, для дуги на экране.
 func melee_ratio() -> float:
 	if Config.PLAYER_MELEE_WAIT <= 0.0:
 		return 0.0
 	return clampf(_melee_left / Config.PLAYER_MELEE_WAIT, 0.0, 1.0)
 
 
+## Сколько отката кувырка осталось.
 func dodge_ratio() -> float:
 	if Config.DODGE_IFRAME <= 0.0:
 		return 0.0
 	return clampf(_dodge / Config.DODGE_IFRAME, 0.0, 1.0)
 
 
+## Лечит и не поднимает здоровье выше потолка.
 func heal(amount: int) -> void:
 	var rules := get_tree().get_first_node_in_group(&"flow")
 	if rules != null and bool(rules.call(&"has_mutator", &"no_heal")):
@@ -220,6 +232,7 @@ func heal(amount: int) -> void:
 	hp = mini(max_hp(), hp + amount)
 
 
+## Потолок здоровья с учётом проклятий набора.
 func max_hp() -> int:
 	var lost := 0
 	var board := get_tree().get_first_node_in_group(&"loadout")
@@ -228,23 +241,28 @@ func max_hp() -> int:
 	return maxi(1, Config.PLAYER_MAX_HP - lost)
 
 
+## Обрезает текущее здоровье потолком.
 func clamp_to_max() -> void:
 	hp = mini(hp, max_hp())
 
 
+## Сейчас комната боя, а не меню и не карта.
 func _in_fight() -> bool:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	return flow != null and bool(flow.call(&"fighting"))
 
 
+## Добавляет дрожание прицела после удара.
 func add_aim_shake(amount: float) -> void:
 	_aim_shake = maxf(_aim_shake, amount)
 
 
+## Забег идёт, ввод хода имеет смысл.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())
 
 
+## Кладёт прицел на пол под курсором.
 func _aim_at_cursor(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
@@ -276,6 +294,7 @@ func _aim_at_cursor(delta: float) -> void:
 	rotation.y = rotate_toward(before, rotation.y + kick, rate * delta)
 
 
+## Красит игрока на время кувырка и перезарядки.
 func _paint_commitment(reloading: bool) -> void:
 	if _body_material == null:
 		return
@@ -284,6 +303,7 @@ func _paint_commitment(reloading: bool) -> void:
 	_body_material.emission = color
 
 
+## Собирает капсулу и ствол в руках.
 func _build_body() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -325,6 +345,7 @@ func _build_body() -> void:
 	add_child(_gun)
 
 
+## Дёргает ствол назад-вверх и сразу вперёд на ударе V.
 func kick_gun(distance: float, time: float) -> void:
 	if _gun == null or distance <= 0.0:
 		return
@@ -359,6 +380,7 @@ func swing_gun() -> void:
 	_gun_tween.parallel().tween_property(_gun, "rotation", Vector3.ZERO, back)
 
 
+## Меняет размер и цвет ствола в руках под то, что выбрано.
 func _show_carried_weapon(weapon: Node) -> void:
 	if _gun_mesh == null or _gun_material == null:
 		return
@@ -372,6 +394,7 @@ func _show_carried_weapon(weapon: Node) -> void:
 	_gun_material.emission = color
 
 
+## Базовый светящийся материал тела игрока.
 func _cyan_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Config.PLAYER_COLOR

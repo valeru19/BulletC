@@ -16,6 +16,7 @@ const PAGES: Array[StringName] = [
 ]
 
 
+## Куда возвращает Esc с этой страницы.
 static func parent_of(page: StringName) -> StringName:
 	if page == &"new_run" or page == &"settings" or page == &"codex" or page == &"records":
 		return &"menu"
@@ -26,6 +27,7 @@ static func parent_of(page: StringName) -> StringName:
 	return &""
 
 
+## Какую кнопку выделить, когда страница открылась.
 static func focus_id(page: StringName) -> StringName:
 	if page == &"menu":
 		return &"primary"
@@ -42,6 +44,7 @@ static func focus_id(page: StringName) -> StringName:
 	return &"back"
 
 
+## Крошка над экраном.
 static func crumbs(page: StringName, step: int) -> String:
 	if page == &"new_run":
 		var steps: PackedStringArray = ["Режим", "Мутаторы", "Старт"]
@@ -66,6 +69,7 @@ static func crumbs(page: StringName, step: int) -> String:
 	return "Меню"
 
 
+## Строка подсказок внизу оболочки.
 static func hints(page: StringName) -> String:
 	if page == &"pause":
 		return "Esc — продолжить    Enter — кнопка в фокусе"

@@ -3,6 +3,7 @@
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends "res://scripts/ui/hud_view.gd"
 
+## Всплывающая прибавка патронов.
 func popup_reserve(amount: int) -> void:
 	if amount == 0:
 		return
@@ -15,14 +16,17 @@ func popup_reserve(amount: int) -> void:
 	_popup_host.add_child(label)
 	_popups.append({"label": label, "age": 0.0, "start_y": label.position.y})
 
+## Прячет паузу и конец: конец рисует оболочка.
 func show_end(_victory: bool) -> void:
 	_pause_root.visible = false
 	_end_root.visible = false
 
+## Клики по панели ствола не должны стрелять.
 func _unhandled_input(_event: InputEvent) -> void:
 	# Паузу ловит оболочка меню, иначе Esc открывает два слоя.
 	return
 
+## Обновляет полоски, патроны, прицел и подсказки каждый кадр.
 func _process(delta: float) -> void:
 	if not get_tree().paused:
 		_tick_popups(delta)
@@ -46,6 +50,7 @@ func _process(delta: float) -> void:
 	_refresh_text()
 	_edge_arrows()
 
+## Вспышка рамки при уроне игроку.
 func pulse_damage() -> void:
 	_hp_flash = 0.25
 	if _vignette != null:
@@ -53,9 +58,11 @@ func pulse_damage() -> void:
 		tint.a = maxf(tint.a, Config.VIGNETTE_ALPHA)
 		_vignette.color = tint
 
+## Короткая хроматическая вспышка.
 func flash_chroma() -> void:
 	_chroma_left = 0.28
 
+## Гасит красную виньетку после удара.
 func _ease_vignette(delta: float) -> void:
 	if _vignette == null:
 		return
@@ -70,6 +77,7 @@ func _ease_vignette(delta: float) -> void:
 	tint.a = move_toward(tint.a, floor_alpha, delta)
 	_vignette.color = tint
 
+## Гасит хроматическую вспышку.
 func _ease_chroma(delta: float) -> void:
 	if _chroma_mat == null:
 		return
@@ -77,6 +85,7 @@ func _ease_chroma(delta: float) -> void:
 		_chroma_left = maxf(0.0, _chroma_left - delta)
 	_chroma_mat.set_shader_parameter(&"amount", _chroma_left / 0.28)
 
+## Баннер события комнаты.
 func show_event(text: String) -> void:
 	if text == "":
 		_banners.clear()
@@ -89,6 +98,7 @@ func show_event(text: String) -> void:
 	_banners.append({"text": text, "age": 0.0})
 	_sync_banners()
 
+## Клавиша H прячет или показывает подсказки и помнит это.
 func toggle_hints() -> void:
 	_hint_mode = "off" if _hint_mode == "on" else "on"
 	_persist_hints()
@@ -96,6 +106,7 @@ func toggle_hints() -> void:
 	_view_size = Vector2.ZERO
 	_signature = ""
 
+## Кнопка «Скрыть» на панели подсказок.
 func hide_hints() -> void:
 	_hint_mode = "off"
 	_persist_hints()
@@ -103,6 +114,7 @@ func hide_hints() -> void:
 	_view_size = Vector2.ZERO
 	_signature = ""
 
+## Перестраивает панели под размер окна и масштаб.
 func preview(view: Vector2, user_scale: float, mode: String, weapon_right: bool) -> void:
 	_user_scale = user_scale
 	_hint_mode = mode
@@ -111,6 +123,7 @@ func preview(view: Vector2, user_scale: float, mode: String, weapon_right: bool)
 	_view_size = view
 	apply_layout(view)
 
+## Поднимает и гасит всплывающие числа.
 func _tick_popups(delta: float) -> void:
 	var alive: Array[Dictionary] = []
 	for entry: Dictionary in _popups:
@@ -128,6 +141,7 @@ func _tick_popups(delta: float) -> void:
 		alive.append(entry)
 	_popups = alive
 
+## Маркер попадания на прицеле.
 func mark_hit(kind: StringName) -> void:
 	if _cross == null:
 		return
@@ -148,6 +162,7 @@ func mark_hit(kind: StringName) -> void:
 		_cross.marker_color = Color.WHITE
 	_cross.queue_redraw()
 
+## Ведёт прицел за курсором.
 func _follow_cursor() -> void:
 	var mouse := get_viewport().get_mouse_position()
 	if _ring != null:
@@ -155,10 +170,12 @@ func _follow_cursor() -> void:
 	if _cross != null:
 		_cross.position = mouse - _cross.size * 0.5
 
+## Кнопка «Заново» на старом конце. Сейчас конец рисует оболочка.
 func _on_restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
+## Ищет ствол, игрока, волны и забег один раз, не каждый кадр.
 func _ensure_nodes() -> void:
 	if _weapon == null or not is_instance_valid(_weapon):
 		_weapon = get_tree().get_first_node_in_group(&"weapon")
@@ -177,9 +194,11 @@ func _ensure_nodes() -> void:
 		if _bus != null and not _bus.is_connected(&"reserve_changed", _on_reserve):
 			_bus.connect(&"reserve_changed", _on_reserve)
 
+## Запас патронов изменился, панель грязная.
 func _on_reserve(_delta: int, _after: int, _reason: StringName) -> void:
 	_signature = ""
 
+## Доигрывает верхние баннеры.
 func _tick_banners(delta: float) -> void:
 	if _banners.is_empty():
 		return
@@ -204,6 +223,7 @@ func _tick_banners(delta: float) -> void:
 	if changed:
 		_sync_banners()
 
+## Согласует текст баннеров с комнатой.
 func _sync_banners() -> void:
 	for label: Label in _banner_nodes:
 		if is_instance_valid(label):
@@ -220,6 +240,7 @@ func _sync_banners() -> void:
 		_banner_box.add_child(label)
 		_banner_nodes.append(label)
 
+## Живые числа: патроны, жизнь, босс.
 func _tick_live(delta: float) -> void:
 	_pulse += delta
 	_hp_flash = maxf(0.0, _hp_flash - delta)
@@ -242,6 +263,7 @@ func _tick_live(delta: float) -> void:
 		_fade_weapon(weapon, delta)
 	_tick_vitals()
 
+## Полоски здоровья, пластин, кувырка и гранат.
 func _tick_vitals() -> void:
 	if _player == null or not is_instance_valid(_player) or _hp_bar == null:
 		return
@@ -267,6 +289,7 @@ func _tick_vitals() -> void:
 		_armor_bar.slots = Config.PLATE_CAP
 		_armor_bar.queue_redraw()
 
+## Притухает панель ствола, если курсор на ней.
 func _fade_weapon(weapon: Node, delta: float) -> void:
 	if _weapon_panel == null:
 		return
@@ -292,10 +315,12 @@ func _fade_weapon(weapon: Node, delta: float) -> void:
 		ink.a = _fade
 	_weapon_panel.modulate = ink
 
+## Курсор над этим прямоугольником.
 func _near_rect(point: Vector2, rect: Rect2) -> bool:
 	var closest := Vector2(clampf(point.x, rect.position.x, rect.end.x), clampf(point.y, rect.position.y, rect.end.y))
 	return point.distance_to(closest) <= Config.UI_FADE_RADIUS
 
+## Переписывает подписи, если что-то изменилось.
 func _refresh_text() -> void:
 	var weapon: Node = _weapon if _weapon != null and is_instance_valid(_weapon) else null
 	var player: Node = _player if _player != null and is_instance_valid(_player) else null
@@ -352,6 +377,7 @@ func _refresh_text() -> void:
 	_grenade_label.text = "Гранаты %d" % grenades
 	_show_boss_bar()
 
+## Левая панель: этаж, тип комнаты, сколько врагов.
 func _paint_status(floor_n: int, kind: String, enemies: int, wave: int, biome: String, hp: int) -> void:
 	var room := kind if kind != "" else "Комната"
 	var place := biome if biome != "" else "—"
@@ -360,6 +386,7 @@ func _paint_status(floor_n: int, kind: String, enemies: int, wave: int, biome: S
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if low else Config.HUD_TEXT_COLOR)
 
+## Панель ствола: имя, магазин, запас, вид патрона, скрап.
 func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int, fire: int, scrap: int, active: int) -> void:
 	if weapon == null or _ammo == null:
 		return
@@ -391,6 +418,7 @@ func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int,
 	_scrap_label.text = "Скрап %d" % scrap
 	_paint_slots(weapon, active)
 
+## Клетки магазина: светлые — патроны, тёмные — пустые места. Их ровно столько, сколько влезает.
 func _paint_mag(filled: int, cap: int, ink: Color) -> void:
 	var count := maxi(1, cap)
 	var loaded := clampi(filled, 0, count)
@@ -426,6 +454,7 @@ func _paint_mag(filled: int, cap: int, ink: Color) -> void:
 		cell.color = ink if index < loaded else Config.HUD_BAR_BG_COLOR
 		_cells.add_child(cell)
 
+## Показывает полоску босса, если он на сцене.
 func _show_boss_bar() -> void:
 	var alive := _boss_node()
 	if _boss_label != null:
@@ -439,6 +468,7 @@ func _show_boss_bar() -> void:
 	_boss_bar.value = int(alive.get(&"hp"))
 	_boss_label.text = "%s   %d / %d   фаза %d" % [String(alive.get(&"title")), int(alive.get(&"hp")), cap, int(alive.get(&"phase"))]
 
+## Тело босса.
 func _boss_node() -> Node:
 	if _boss != null and is_instance_valid(_boss) and int(_boss.get(&"hp")) > 0:
 		return _boss
@@ -453,11 +483,13 @@ func _boss_node() -> Node:
 			return _boss
 	return null
 
+## Клик по строке вида патрона.
 func _pick_ammo(pool: StringName) -> void:
 	if _weapon != null and is_instance_valid(_weapon) and _weapon.has_method(&"select_wheel"):
 		_weapon.call(&"select_wheel", pool)
 	_signature = ""
 
+## Три кнопки видов патрона: обычные, бронебойные, огонь.
 func _paint_picks(id: StringName, picked: StringName, stock: int, ap: int, fire: int) -> void:
 	var names: PackedStringArray = ["Обычные", "Бронебойные", "Поджог"]
 	var pools: Array[StringName] = [&"fmj", &"ap", &"fire"]
@@ -493,6 +525,7 @@ func _paint_picks(id: StringName, picked: StringName, stock: int, ap: int, fire:
 		button.add_theme_stylebox_override(&"pressed", plate)
 		button.add_theme_stylebox_override(&"focus", plate)
 
+## Подсказка, как выбрать вид и чем заряжает R.
 func _ammo_hint(id: StringName, picked: StringName, ap: int, fire: int) -> String:
 	if id != &"launcher" and picked == &"ap" and ap <= 0:
 		return "Бронебойных нет — R возьмёт обычные"
@@ -506,6 +539,7 @@ func _ammo_hint(id: StringName, picked: StringName, ap: int, fire: int) -> Strin
 		return "Поджог жжёт. Клик, X или колесо — другой вид."
 	return "Обычные. Клик по строке, X или колесо — другой вид."
 
+## Имя выбранного вида.
 func _type_name(id: StringName, wheel: StringName, ap: int, fire: int) -> String:
 	if id == &"launcher":
 		return "Гранаты"
@@ -515,6 +549,7 @@ func _type_name(id: StringName, wheel: StringName, ap: int, fire: int) -> String
 		return "Бронебойные"
 	return "Обычные"
 
+## Цвет выбранного вида.
 func _type_ink(id: StringName, wheel: StringName, ap: int, fire: int) -> Color:
 	if id == &"launcher":
 		return Color(0.45, 0.7, 1.0)
@@ -524,6 +559,7 @@ func _type_ink(id: StringName, wheel: StringName, ap: int, fire: int) -> Color:
 		return Color(0.95, 0.78, 0.28)
 	return Color(0.9, 0.9, 0.92)
 
+## Красит клетки магазина по буквам.
 func _paint_cells(markup: String) -> void:
 	if _cells == null or markup == _cell_key:
 		return

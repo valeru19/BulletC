@@ -10,6 +10,7 @@ var offer_title: String = "Награда"
 var rows: Array = []
 
 
+## Собирает тумбу и ждёт игрока.
 func _ready() -> void:
 	add_to_group(&"goods")
 	var mesh := MeshInstance3D.new()
@@ -26,6 +27,7 @@ func _ready() -> void:
 	add_child(mesh)
 
 
+## Рядом с игроком показывает ряды награды.
 func _physics_process(_delta: float) -> void:
 	if not RunState.is_running(get_tree()):
 		return

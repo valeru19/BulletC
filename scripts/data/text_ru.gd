@@ -5,6 +5,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 
 
+## Обрезает строку многоточием, если она длиннее клетки.
 static func fit(text: String, limit: int) -> String:
 	var clean := text.strip_edges()
 	if clean.length() <= limit:
@@ -21,6 +22,7 @@ static func fit(text: String, limit: int) -> String:
 	return built
 
 
+## Число со словом в нужном падеже.
 static func count(n: int, one: String, few: String, many: String) -> String:
 	var word := many
 	var tail := absi(n) % 100
@@ -33,6 +35,7 @@ static func count(n: int, one: String, few: String, many: String) -> String:
 	return "%d %s" % [n, word]
 
 
+## Подпись клавиши действия.
 static func key_name(action: StringName) -> String:
 	if not InputMap.has_action(action):
 		return ""
@@ -56,12 +59,14 @@ static func key_name(action: StringName) -> String:
 	return ""
 
 
+## Строка подсказки: клавиша и действие.
 static func action_line(action: StringName, verb: String) -> String:
 	var key := key_name(action)
 	var line := verb if key.is_empty() else "[%s] %s" % [key, verb]
 	return fit(line, Config.LABEL_ACTION_CHARS)
 
 
+## Короткое имя этажа.
 static func biome_short(index: int) -> String:
 	if index <= 0:
 		return "Неон"
@@ -70,6 +75,7 @@ static func biome_short(index: int) -> String:
 	return "Двор"
 
 
+## Подпись типа комнаты.
 static func room_kind(kind: String) -> String:
 	match kind:
 		"combat":
@@ -96,6 +102,7 @@ static func room_kind(kind: String) -> String:
 			return "Комната"
 
 
+## Текст случайного события.
 static func event_line(event_id: StringName, warning: bool) -> String:
 	var name := "Событие в комнате"
 	if event_id == &"blackout":
@@ -115,6 +122,7 @@ static func event_line(event_id: StringName, warning: bool) -> String:
 	return name
 
 
+## Имя ловушки.
 static func hazard(kind: StringName) -> String:
 	if kind == &"gas":
 		return "Сейчас взорвётся"
@@ -127,6 +135,7 @@ static func hazard(kind: StringName) -> String:
 	return "Плита вспыхнет"
 
 
+## Имя рубильника или турели.
 static func fixture(mode: StringName) -> Dictionary:
 	if mode == &"gate":
 		return {"title": "Проход справа", "verb": ""}
@@ -135,6 +144,7 @@ static func fixture(mode: StringName) -> Dictionary:
 	return {"title": "Рубильник", "verb": "Выключить"}
 
 
+## Группы подсказок для панели.
 static func hint_groups() -> Array:
 	return [
 		{"title": "Движение и бой", "rows": [
@@ -157,6 +167,7 @@ static func hint_groups() -> Array:
 	]
 
 
+## Клавиши хода одной строкой.
 static func _move_keys() -> String:
 	var marks: PackedStringArray = [
 		key_name(&"move_forward"),
@@ -169,10 +180,12 @@ static func _move_keys() -> String:
 	return " ".join(marks)
 
 
+## Клавиши слотов одной строкой.
 static func _slot_keys() -> String:
 	return "%s %s %s" % [key_name(&"select_light"), key_name(&"select_main"), key_name(&"select_heavy")]
 
 
+## Буква на клавише.
 static func _key_label(code: Key) -> String:
 	if code == KEY_SPACE:
 		return "Пробел"

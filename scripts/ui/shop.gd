@@ -14,6 +14,7 @@ var _sell_special: Button
 var _sell_slots: Array[Button] = []
 
 
+## Готовит лавку между пачками.
 func _ready() -> void:
 	add_to_group(&"shop")
 	layer = Config.SHOP_CANVAS_LAYER
@@ -21,20 +22,24 @@ func _ready() -> void:
 	_build_ui()
 
 
+## Открывает лавку.
 func open_shop() -> void:
 	_roll_offers()
 	visible = true
 
 
+## Закрывает лавку.
 func close_shop() -> void:
 	visible = false
 
 
+## Прячет лавку, если бой уже идёт.
 func _process(_delta: float) -> void:
 	if visible:
 		_refresh()
 
 
+## Собирает кнопки товаров и продажи.
 func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -90,6 +95,7 @@ func _build_ui() -> void:
 	next_button.pressed.connect(_next_wave)
 
 
+## Кнопка товара.
 func _make_button(parent: Node) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(
@@ -100,6 +106,7 @@ func _make_button(parent: Node) -> Button:
 	return button
 
 
+## Случайные улучшения на эту лавку.
 func _roll_offers() -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	var deck: Array[StringName] = [
@@ -115,6 +122,7 @@ func _roll_offers() -> void:
 			break
 
 
+## Обновляет подписи и цены.
 func _refresh() -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:
@@ -146,6 +154,7 @@ func _refresh() -> void:
 		button.disabled = bool(weapon.call("offer_closed", offer_id)) or reserve < _offer_cost(offer_id)
 
 
+## Цена товара.
 func _offer_cost(offer_id: StringName) -> int:
 	match offer_id:
 		&"reload":
@@ -167,6 +176,7 @@ func _offer_cost(offer_id: StringName) -> int:
 	return 0
 
 
+## Покупает улучшение слота.
 func _buy_slot(slot: int) -> void:
 	if slot < 0 or slot >= _offers.size():
 		return
@@ -175,24 +185,28 @@ func _buy_slot(slot: int) -> void:
 		weapon.call("try_buy_offer", _offers[slot])
 
 
+## Продаёт пачку обычных патронов.
 func _sell_ammo_pressed() -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		weapon.call(&"sell_bundle")
 
 
+## Продаёт пачку спецпатронов.
 func _sell_special_pressed() -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		weapon.call(&"sell_special")
 
 
+## Продаёт ствол слота. Последний продать нельзя.
 func _sell_slot_pressed(slot: int) -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		weapon.call(&"sell_slot", slot)
 
 
+## Закрывает лавку и выпускает следующую пачку.
 func _next_wave() -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:

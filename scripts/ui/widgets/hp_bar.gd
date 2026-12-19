@@ -7,6 +7,7 @@ var low: bool = false
 var flash: float = 0.0
 var blink: float = 1.0
 
+## Здоровье десятью сегментами. Низкое мигает.
 func _draw() -> void:
 	var segments := 10
 	var gap := 3.0

@@ -16,6 +16,7 @@ var _aim: Vector3 = Vector3.FORWARD
 var _laser: MeshInstance3D
 
 
+## Собирает рубильник или турель комнаты.
 func _ready() -> void:
 	if mode == &"gate":
 		add_to_group(&"gates")
@@ -36,11 +37,13 @@ func _ready() -> void:
 		_box(Vector3(0.35, 0.9, 0.25), Color(0.95, 0.85, 0.2))
 
 
+## Гасит лазер турели.
 func _exit_tree() -> void:
 	if _laser != null:
 		_laser.queue_free()
 
 
+## Турель ломается от урона, рубильник нет.
 func take_damage(amount: int) -> void:
 	if mode != &"turret" or hp <= 0:
 		return
@@ -49,6 +52,7 @@ func take_damage(amount: int) -> void:
 		queue_free()
 
 
+## Турель ищет цель, рубильник ждёт игрока.
 func _physics_process(delta: float) -> void:
 	if not RunState.is_running(get_tree()):
 		return
@@ -58,6 +62,7 @@ func _physics_process(delta: float) -> void:
 		_turret(delta)
 
 
+## Игрок дёрнул рубильник: дверь или событие комнаты.
 func _switch() -> void:
 	if _used:
 		return
@@ -74,6 +79,7 @@ func _switch() -> void:
 		scene.call(&"pull_switch", global_position)
 
 
+## После зачистки турель больше не стреляет.
 func calm() -> void:
 	_calm = true
 	_aiming = false
@@ -81,6 +87,7 @@ func calm() -> void:
 	_show_laser(false)
 
 
+## Доворот и выстрел турели по игроку или по врагу, если она союзная.
 func _turret(delta: float) -> void:
 	_clock += delta
 	var warn := Config.TURRET_PLAYER_WARN if _aim_player else Config.TURRET_WARN
@@ -109,6 +116,7 @@ func _turret(delta: float) -> void:
 	_clock = 0.0
 
 
+## Один выстрел турели.
 func _shoot() -> void:
 	var pool := get_tree().get_first_node_in_group(&"weapon")
 	var bullets: Node = null
@@ -131,12 +139,14 @@ func _shoot() -> void:
 	bullet.call(&"launch", _aim, origin, false, harm, not _aim_player, 26.0)
 
 
+## Вспышка выстрела турели.
 func _splash() -> void:
 	var target := _nearest_enemy()
 	if target != null and _aim.dot((target.global_position - global_position).normalized()) > 0.8:
 		target.call(&"take_damage", Config.TURRET_DAMAGE)
 
 
+## Эта турель стреляет в игрока, а не в врагов.
 func _hunts_player() -> bool:
 	if _calm:
 		return false
@@ -144,10 +154,12 @@ func _hunts_player() -> bool:
 	return flow != null and bool(flow.call(&"fighting"))
 
 
+## Тело игрока, если оно на сцене.
 func _player_body() -> Node3D:
 	return get_tree().get_first_node_in_group(&"player") as Node3D
 
 
+## Ближайший живой враг для союзной турели.
 func _nearest_enemy() -> Node3D:
 	var best: Node3D = null
 	var score := 14.0
@@ -162,6 +174,7 @@ func _nearest_enemy() -> Node3D:
 	return best
 
 
+## Показывает лазер турели перед выстрелом.
 func _show_laser(show: bool) -> void:
 	if not show and _laser == null:
 		return
@@ -187,6 +200,7 @@ func _show_laser(show: bool) -> void:
 	_laser.scale = Vector3(1.0, 1.0, from.distance_to(to))
 
 
+## Ставит коробку сетки этого цвета.
 func _box(size: Vector3, color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

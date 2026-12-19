@@ -9,6 +9,7 @@ const Harm := preload("res://scripts/combat/harm.gd")
 const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
 
 
+## Выбирает метки рядовому. На первом этаже вычёркивает raw: обычная пуля и так почти ничего не снимает.
 static func roll(rng: RandomNumberGenerator, kind: StringName, floor_index: int, room: StringName) -> PackedStringArray:
 	if kind == &"swarm" or String(kind).begins_with("boss") or String(kind).begins_with("mini"):
 		return PackedStringArray()
@@ -34,6 +35,7 @@ static func roll(rng: RandomNumberGenerator, kind: StringName, floor_index: int,
 	return picked
 
 
+## Вешает выпавшие метки на тело и красит его.
 static func dress(body: Node3D) -> void:
 	var list: Array = body.get("affixes") if body.get("affixes") != null else []
 	if list.is_empty():
@@ -63,6 +65,7 @@ static func dress(body: Node3D) -> void:
 	body.add_child(halo)
 
 
+## Режет входящий урон по меткам тела. raw оставляет обычной пуле единицу.
 static func filter(body: Node, amount: int) -> int:
 	var list: Array = body.get("affixes") if body.get("affixes") != null else []
 	if list.is_empty():
@@ -81,6 +84,7 @@ static func filter(body: Node, amount: int) -> int:
 	return amount
 
 
+## Снимает горение и прочие метки, которые живут своим таймером.
 static func tick(body: Node3D, delta: float) -> void:
 	Harm.burn_tick(body, delta)
 	var list: Array = body.get("affixes") if body.get("affixes") != null else []
@@ -100,6 +104,7 @@ static func tick(body: Node3D, delta: float) -> void:
 	body.set_meta(&"affix", state)
 
 
+## Есть ли у тела эта метка.
 static func holds(body: CharacterBody3D, delta: float) -> bool:
 	if not body.has_meta(&"affix"):
 		return false
@@ -120,6 +125,7 @@ static func holds(body: CharacterBody3D, delta: float) -> bool:
 	return true
 
 
+## Что метка делает в момент смерти, кроме обычного дропа.
 static func on_death(body: Node3D) -> void:
 	var list: Array = body.get("affixes") if body.get("affixes") != null else []
 	if not list.has(&"blast"):
@@ -131,6 +137,7 @@ static func on_death(body: Node3D) -> void:
 		effects.call(&"explode", body.global_position, body, 0.7)
 
 
+## Короткая вспышка цвета метки.
 static func _blink(body: Node3D, state: Dictionary, delta: float) -> void:
 	var player := body.get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
@@ -153,6 +160,7 @@ static func _blink(body: Node3D, state: Dictionary, delta: float) -> void:
 		state["blink"] = Config.AFFIX_BLINK
 
 
+## Короткая подпись метки для кодекса и интерфейса.
 static func _title(list: Array) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for id: Variant in list:
@@ -160,6 +168,7 @@ static func _title(list: Array) -> String:
 	return " ".join(parts)
 
 
+## Внутреннее имя метки по её ключу.
 static func _name(id: StringName) -> String:
 	match id:
 		&"fast":
@@ -177,6 +186,7 @@ static func _name(id: StringName) -> String:
 	return ""
 
 
+## Красит материал тела на время вспышки.
 static func apply_flash(body: Node, material: StandardMaterial3D) -> void:
 	if body == null or material == null:
 		return
@@ -189,6 +199,7 @@ static func apply_flash(body: Node, material: StandardMaterial3D) -> void:
 	material.emission_energy_multiplier = 2.6 if strong else 1.3
 
 
+## Цвет вспышки для этой метки.
 static func _color(id: StringName) -> Color:
 	match id:
 		&"fast":

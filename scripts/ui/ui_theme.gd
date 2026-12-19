@@ -21,16 +21,19 @@ static var frame: int = 12
 static var gap: int = 8
 
 
+## Считает размер шрифта, рамки и зазора от высоты окна и масштаба.
 static func bind(view_h: float, user: float) -> void:
 	text_px = font_px(view_h, user, "body")
 	frame = maxi(8, int(round(float(text_px) * 0.75)))
 	gap = maxi(6, int(round(float(text_px) * 0.5)))
 
 
+## Масштаб от высоты окна.
 static func scale_of(view_h: float, user: float) -> float:
 	return maxf(0.55, view_h / 1080.0) * clampf(user, 0.8, 1.5)
 
 
+## Размер шрифта роли: заголовок, раздел, тело, подпись.
 static func font_px(view_h: float, user: float, role: String) -> int:
 	var base := 16
 	if role == "title":
@@ -42,30 +45,36 @@ static func font_px(view_h: float, user: float, role: String) -> int:
 	return maxi(12, int(round(float(base) * scale_of(view_h, user))))
 
 
+## Высота кнопки: шрифт плюс две рамки.
 static func button_h(view_h: float, user: float) -> float:
 	bind(view_h, user)
 	return float(text_px + frame * 2)
 
 
+## Поле стекла.
 static func margin(view: Vector2) -> float:
 	return maxf(Config.UI_SAFE_MIN, view.y * Config.UI_SAFE_MARGIN)
 
 
+## Ширина колонки меню.
 static func content_width(view: Vector2, user: float) -> float:
 	var band := 1400.0 * scale_of(view.y, user)
 	return minf(band, view.x - margin(view) * 2.0)
 
 
+## Помечает узел ролью навигации.
 static func tag(node: Control) -> void:
 	node.set_meta(&"nav_item", true)
 
 
+## Обычная панель.
 static func panel(node: Control) -> void:
 	node.set_meta(&"nav_panel", true)
 	if node is PanelContainer:
 		(node as PanelContainer).add_theme_stylebox_override(&"panel", glass())
 
 
+## Стеклянная панель с полем рамки.
 static func glass() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = GLASS
@@ -76,6 +85,7 @@ static func glass() -> StyleBoxFlat:
 	return style
 
 
+## Подпись. Длинный текст переносится, не обрезается.
 static func label(text: String, size: int, color: Color = TEXT) -> Label:
 	var node := Label.new()
 	node.text = text
@@ -87,6 +97,7 @@ static func label(text: String, size: int, color: Color = TEXT) -> Label:
 	return node
 
 
+## Кнопка. Текст переносится, не обрезается.
 static func button(text: String, key: String, kind: String, height: float) -> Button:
 	var node := Button.new()
 	node.text = text
@@ -103,6 +114,7 @@ static func button(text: String, key: String, kind: String, height: float) -> Bu
 	return node
 
 
+## Красит кнопку.
 static func paint_button(node: Button, kind: String, _padded: bool) -> void:
 	var fill := LINE
 	var ink := TEXT
@@ -129,6 +141,7 @@ static func paint_button(node: Button, kind: String, _padded: bool) -> void:
 	node.add_theme_font_size_override(&"font_size", text_px)
 
 
+## Красит переключатель.
 static func paint_switch(box: CheckButton) -> void:
 	var on: bool = box.button_pressed
 	var fill := CYAN if on else LINE
@@ -144,6 +157,7 @@ static func paint_switch(box: CheckButton) -> void:
 	tag(box)
 
 
+## Цепочка крошек.
 static func chain(root: Node) -> void:
 	var list: Array[Control] = []
 	_collect(root, list)
@@ -157,6 +171,7 @@ static func chain(root: Node) -> void:
 		previous = item
 
 
+## Собирает дочерние подписи.
 static func _collect(node: Node, list: Array[Control]) -> void:
 	for child in node.get_children():
 		if child is Control:
@@ -167,6 +182,7 @@ static func _collect(node: Node, list: Array[Control]) -> void:
 			_collect(control, list)
 
 
+## Стиль рамки.
 static func _box(fill: Color, border: Color, thickness: int, left: float) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
@@ -180,13 +196,16 @@ static func _box(fill: Color, border: Color, thickness: int, left: float) -> Sty
 	return style
 
 
+## Точка шага в цепочке нового забега.
 class Mark extends Control:
 	var gun: StringName = &"revolver"
 
+	## Готовит метку.
 	func _ready() -> void:
 		custom_minimum_size = Vector2(84, 32)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	## Рисует метку.
 	func _draw() -> void:
 		var ink := Color(0.86, 0.91, 0.95)
 		draw_rect(Rect2(6, 12, 46, 8), ink)

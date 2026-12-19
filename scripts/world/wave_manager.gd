@@ -8,7 +8,9 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 
+## Номер пачки.
 var wave: int = 1
+## Открыта лавка между пачками.
 var shopping: bool = false
 var cover_level: int = 0
 var cover_bonus: int = 0
@@ -33,10 +35,12 @@ var _couriers: int = 0
 var _leash: float = 0.0
 
 
+## Готовит генератор волн.
 func _ready() -> void:
 	add_to_group(&"waves")
 
 
+## Включает волны комнаты: сид, номер пачки и открыта ли лавка.
 func arm(events: RandomNumberGenerator, wave_index: int, shopping_flag: bool) -> void:
 	_armed = true
 	_rng = events
@@ -54,6 +58,7 @@ func arm(events: RandomNumberGenerator, wave_index: int, shopping_flag: bool) ->
 		_arm_event()
 
 
+## Принимает план пачек и точки спавна на этот бой.
 func fight_waves(plan: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
@@ -79,6 +84,7 @@ func fight_waves(plan: Array, points: Array) -> void:
 	_begin_room_wave()
 
 
+## Выпускает первую пачку комнаты.
 func _begin_room_wave() -> void:
 	if _pending_waves.is_empty():
 		return
@@ -101,6 +107,7 @@ func _begin_room_wave() -> void:
 	_wave_gap = 0.0
 
 
+## Старый вход одной пачки. Комната зовёт fight_waves.
 func fight(kinds: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
@@ -118,6 +125,7 @@ func fight(kinds: Array, points: Array) -> void:
 	_spawn_wait = 0.35
 
 
+## Гасит спавн. Живые остаются, новая пачка не выходит.
 func stop_fight() -> void:
 	_armed = false
 	_room_mode = false
@@ -134,6 +142,7 @@ func stop_fight() -> void:
 	_wave_gap = 0.0
 
 
+## Добавляет тела сверху плана, так босс зовёт свиту.
 func reinforce() -> void:
 	if cover_bonus > 0:
 		_restore_covers()
@@ -147,6 +156,7 @@ func reinforce() -> void:
 		node.call("_refresh")
 
 
+## Читает из сейва номер волны и уровни укрытий.
 func apply_run(snap: Dictionary) -> void:
 	cover_level = int(snap.get("cover_level", 0))
 	cover_bonus = int(snap.get("cover_bonus", 0))
@@ -162,6 +172,7 @@ func apply_run(snap: Dictionary) -> void:
 		node.call("_refresh")
 
 
+## По таймеру выпускает следующую пачку, даже если прошлая жива, и возвращает тех, кто за стеной.
 func _physics_process(delta: float) -> void:
 	if not _armed or not _match_running() or shopping:
 		return
@@ -218,6 +229,7 @@ func _physics_process(delta: float) -> void:
 	_open_shop()
 
 
+## Закрывает лавку и запускает следующую пачку.
 func start_next_wave() -> void:
 	if not shopping:
 		return
@@ -232,6 +244,7 @@ func start_next_wave() -> void:
 		shop.call("close_shop")
 
 
+## Бесплатное улучшение укрытий или бочек с тумбы.
 func grant_offer(offer_id: StringName) -> bool:
 	if offer_id == &"cover":
 		if cover_level >= 1:
@@ -251,6 +264,7 @@ func grant_offer(offer_id: StringName) -> bool:
 	return true
 
 
+## Покупает чинку укрытий.
 func try_buy_cover() -> bool:
 	if cover_level >= 1:
 		return false
@@ -263,6 +277,7 @@ func try_buy_cover() -> bool:
 	return true
 
 
+## Открывает лавку между пачками.
 func _open_shop() -> void:
 	shopping = true
 	var shop := get_tree().get_first_node_in_group(&"shop")
@@ -270,26 +285,31 @@ func _open_shop() -> void:
 		shop.call("open_shop")
 
 
+## Возвращает прочность укрытиям после чинки.
 func _restore_covers() -> void:
 	var max_hp: int = Config.COVER_HP + cover_bonus
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		node.call("restore", max_hp)
 
 
+## Сколько врагов этой комнаты ещё живы.
 func remaining() -> int:
 	return _alive + _queue.size()
 
 
+## Один враг умер. Комната кончается, когда план исчерпан и живых нет.
 func enemy_died() -> void:
 	_alive -= 1
 	if _alive < 0:
 		_alive = 0
 
 
+## Куда враги сдают свои пули.
 func set_pool(pool: Node) -> void:
 	_pool = pool
 
 
+## Платное улучшение волны за скрап.
 func try_buy_offer(offer_id: StringName) -> bool:
 	if offer_id == &"cover":
 		return try_buy_cover()
@@ -307,6 +327,7 @@ func try_buy_offer(offer_id: StringName) -> bool:
 	return true
 
 
+## Улучшение волны уже на потолке.
 func offer_closed(offer_id: StringName) -> bool:
 	if offer_id == &"cover":
 		return cover_level >= 1
@@ -315,6 +336,7 @@ func offer_closed(offer_id: StringName) -> bool:
 	return false
 
 
+## Заводит случайное событие комнаты.
 func _arm_event(force: bool = false) -> void:
 	if not force and wave <= 1:
 		return
@@ -325,6 +347,7 @@ func _arm_event(force: bool = false) -> void:
 		hud.call("show_event", _event_label(true))
 
 
+## Включает событие: темнота, фланги или другая помеха.
 func _fire_event() -> void:
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
@@ -356,11 +379,13 @@ func _fire_event() -> void:
 	_event = &""
 
 
+## Строка события на панель.
 func _event_label(warning: bool) -> String:
 	var lines := preload("res://scripts/data/text_ru.gd")
 	return lines.event_line(_event, warning)
 
 
+## Какое событие выпало.
 func _pick_event() -> StringName:
 	var table: Array[StringName] = [&"supply", &"breach", &"flank", &"cache"]
 	if _hard_room():
@@ -369,11 +394,13 @@ func _pick_event() -> StringName:
 	return table[_rng.randi() % table.size()]
 
 
+## Комната элиты, мини-босса или босса.
 func _hard_room() -> bool:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	return flow != null and flow.get(&"difficulty") == &"hard"
 
 
+## Ставит врага сбоку, не на обычной точке.
 func _spawn_flank(kind: String) -> void:
 	var side := 7.0 if _rng.randf() < 0.5 else -7.0
 	var at := Vector3(side, 0.9, -2.0)
@@ -384,6 +411,7 @@ func _spawn_flank(kind: String) -> void:
 	_spawn(kind, at)
 
 
+## Телепортирует врага внутрь стен и обнуляет его скорость.
 func _corral() -> void:
 	var pad := Config.ENEMY_RADIUS + 1.1
 	for node in get_tree().get_nodes_in_group(&"enemies"):
@@ -399,6 +427,7 @@ func _corral() -> void:
 			actor.velocity = Vector3.ZERO
 
 
+## Собирает виды одной пачки по номеру.
 func _compose(index: int) -> Array[String]:
 	var row_index: int = clampi(index, 1, Catalog.WAVES.size()) - 1
 	var row: Dictionary = Catalog.WAVES[row_index]
@@ -409,10 +438,12 @@ func _compose(index: int) -> Array[String]:
 	return list
 
 
+## Ставит одно дополнительное тело в точку.
 func spawn_extra(kind: String, at: Vector3) -> Node:
 	return _spawn(kind, at)
 
 
+## Создаёт врага и сразу ставит его внутрь арены.
 func _spawn(kind: String, at: Variant = null) -> Node:
 	var base := kind
 	var marks: Array = []
@@ -481,6 +512,7 @@ func _spawn(kind: String, at: Variant = null) -> Node:
 	return body
 
 
+## Помечает врага, с которого может упасть особая коробка.
 func _mark_courier(body: Node, base: String) -> void:
 	if _couriers <= 0 or not _room_mode:
 		return
@@ -490,6 +522,7 @@ func _mark_courier(body: Node, base: String) -> void:
 	body.set_meta(&"courier", true)
 
 
+## Цена улучшения волны с множителем этажа.
 func _priced(base: int) -> int:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
@@ -497,6 +530,7 @@ func _priced(base: int) -> int:
 	return int(flow.call(&"priced", base))
 
 
+## Точка у края комнаты для фланга.
 func _edge_position() -> Vector3:
 	var limit: float = Config.ARENA_HALF_EXTENT - Config.SPAWN_EDGE_INSET
 	var height: float = Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
@@ -519,5 +553,6 @@ func _edge_position() -> Vector3:
 	return fallback
 
 
+## Бой идёт, спавн имеет смысл.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

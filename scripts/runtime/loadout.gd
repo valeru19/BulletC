@@ -10,15 +10,19 @@ const GadgetScript = preload("res://scripts/world/gadget.gd")
 const Harm = preload("res://scripts/combat/harm.gd")
 const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
+## Реликвии на этом забеге.
 var owned: Array[StringName] = []
+## Гаджет в единственном слоте.
 var gadget: StringName = &""
 var kit_chosen: bool = false
+## Живые пластины. Потолок в конфиге.
 var plates: int = 0
 var speed_left: float = 0.0
 var dodge_left: float = 0.0
 var choices: Array = []
 
 
+## Встаёт в группу loadout и слушает убийства и сломанные укрытия.
 func _ready() -> void:
 	add_to_group(&"loadout")
 	var bus := get_tree().get_first_node_in_group(&"bus")
@@ -27,6 +31,7 @@ func _ready() -> void:
 		bus.connect(&"cover_destroyed", _on_cover)
 
 
+## Доигрывает ускорение и кувырок от предметов.
 func _process(delta: float) -> void:
 	if dodge_left > 0.0:
 		dodge_left = maxf(0.0, dodge_left - delta)
@@ -34,6 +39,7 @@ func _process(delta: float) -> void:
 		speed_left = maxf(0.0, speed_left - delta)
 
 
+## Пустой набор нового забега.
 func reset_run() -> void:
 	owned.clear()
 	gadget = &""
@@ -50,6 +56,7 @@ func reset_run() -> void:
 			weapon.call(&"apply_start", StringName(String(rules.get(&"start_gun"))))
 
 
+## Готовит стартовые наборы, какие уже открыты.
 func prepare_kits(rng: RandomNumberGenerator) -> void:
 	choices = Relics.KITS.duplicate(true)
 	var extra: Array[StringName] = []
@@ -71,6 +78,7 @@ func prepare_kits(rng: RandomNumberGenerator) -> void:
 	}
 
 
+## Выдаёт ствол и предмет выбранного набора.
 func apply_kit(index: int) -> void:
 	if index < 0 or index >= choices.size() or kit_chosen:
 		return
@@ -89,6 +97,7 @@ func apply_kit(index: int) -> void:
 		weapon.call(&"clamp_reserve", Config.MUTATOR_RESERVE)
 
 
+## Кладёт реликвию. Второй источник слабее, дальше ещё слабее, есть потолок.
 func add_relic(id: StringName) -> bool:
 	if id == &"" or owned.has(id) or Relics.item(id).is_empty():
 		return false
@@ -100,15 +109,18 @@ func add_relic(id: StringName) -> bool:
 	return true
 
 
+## Помечает ствол увиденным для кодекса.
 func note_weapon(id: StringName) -> void:
 	_remember_weapon(id)
 
 
+## Ставит гаджет в единственный слот.
 func set_gadget(id: StringName) -> void:
 	gadget = id
 	_remember_gadget(id)
 
 
+## Кувырок от предмета, если заряд есть.
 func try_dodge() -> bool:
 	if dodge_left > 0.0:
 		return false
@@ -116,6 +128,7 @@ func try_dodge() -> bool:
 	return true
 
 
+## Q: магнит, мина, турель или аптечка.
 func use_gadget(from: Vector3, aim: Vector3) -> bool:
 	if gadget == &"":
 		return false
@@ -140,6 +153,7 @@ func use_gadget(from: Vector3, aim: Vector3) -> bool:
 	return true
 
 
+## Множитель урона реликвий, не выше потолка.
 func tune_damage(base: int, bounced: bool) -> int:
 	var damage := base + _sum(&"burn")
 	if bounced:
@@ -152,6 +166,7 @@ func tune_damage(base: int, bounced: bool) -> int:
 	return mini(limit, maxi(1, damage))
 
 
+## Бонус пробития, не больше плюс двух.
 func pierce_extra() -> int:
 	var extra := _sum(&"pierce")
 	if _synergy(&"long_bounce"):
@@ -159,18 +174,22 @@ func pierce_extra() -> int:
 	return mini(Config.PIERCE_CAP, extra)
 
 
+## Сколько патронов реликвии добавляют к магазину.
 func mag_bonus() -> int:
 	return _sum(&"mag")
 
 
+## Множитель времени перезарядки, не быстрее потолка.
 func reload_mult() -> float:
 	return maxf(Config.RELOAD_MULT_FLOOR, 1.0 - 0.12 * float(_sum(&"reload")))
 
 
+## Множитель шага на перезарядке.
 func reload_move_mult() -> float:
 	return 1.25 if _synergy(&"light_mag") else 1.0
 
 
+## Множитель шага игрока.
 func player_speed_mult() -> float:
 	if speed_left <= 0.0 or _sum(&"kill_speed") <= 0:
 		return 1.0
@@ -180,14 +199,17 @@ func player_speed_mult() -> float:
 	return 1.0 + boost
 
 
+## Множитель шага врагов от проклятия.
 func enemy_speed_mult() -> float:
 	return 1.22 if _curse(&"haste") else 1.0
 
 
+## Проклятие закрыло лечение на привале.
 func blocks_rest() -> bool:
 	return _curse(&"rest")
 
 
+## Сколько здоровья срезает проклятие.
 func max_hp_penalty() -> int:
 	var lost := 0
 	for id: StringName in owned:
@@ -197,6 +219,7 @@ func max_hp_penalty() -> int:
 	return lost
 
 
+## Множитель взрыва реликвии, не выше потолка.
 func blast_scale() -> float:
 	var scale := 0.65 + 0.2 * float(_sum(&"empty_blast"))
 	if _synergy(&"dry_mag"):
@@ -206,6 +229,7 @@ func blast_scale() -> float:
 	return minf(Config.BLAST_CAP, scale)
 
 
+## Съедает одну пластину и возвращает истину: здоровье не трогать.
 func absorb_plate() -> bool:
 	if plates <= 0:
 		return false
@@ -213,6 +237,7 @@ func absorb_plate() -> bool:
 	return true
 
 
+## Пустой магазин: часть реликвий срабатывает здесь.
 func on_mag_empty(place: Vector3) -> void:
 	if _sum(&"empty_blast") <= 0:
 		return
@@ -222,6 +247,7 @@ func on_mag_empty(place: Vector3) -> void:
 		effects.call("explode", place, player, blast_scale())
 
 
+## Строка набора для экрана.
 func preview(id: StringName) -> String:
 	var row := Relics.item(id)
 	if row.is_empty():
@@ -240,6 +266,7 @@ func preview(id: StringName) -> String:
 	return text
 
 
+## Помечает вид увиденным для кодекса.
 func note_enemy(kind: StringName) -> void:
 	if kind == &"":
 		return
@@ -248,6 +275,7 @@ func note_enemy(kind: StringName) -> void:
 		_remember("unlocks", kind)
 
 
+## Эта реликвия уже находилась.
 func relic_open(id: StringName) -> bool:
 	for lock: Dictionary in Modes.LOCKS:
 		if lock["id"] != id:
@@ -256,6 +284,7 @@ func relic_open(id: StringName) -> bool:
 	return true
 
 
+## Текст кодекса по ключу.
 func codex_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("Открытое")
@@ -279,6 +308,7 @@ func codex_text() -> String:
 	return "\n".join(lines)
 
 
+## Ряд тумбы со случайной реликвией.
 func offer_relic(rng: RandomNumberGenerator, cursed_only: bool) -> Dictionary:
 	var pool: Array[StringName] = []
 	for row: Dictionary in Relics.ITEMS:
@@ -295,6 +325,7 @@ func offer_relic(rng: RandomNumberGenerator, cursed_only: bool) -> Dictionary:
 	return {"id": &"relic", "relic": pick, "amount": 0, "price": 0, "text": preview(pick)}
 
 
+## Ряды алтаря: здоровье, проклятие или обмен ствола.
 func altar_rows(rng: RandomNumberGenerator, has_second: bool) -> Array:
 	var gift := offer_relic(rng, false)
 	var curse := offer_relic(rng, true)
@@ -334,6 +365,7 @@ func altar_rows(rng: RandomNumberGenerator, has_second: bool) -> Array:
 	return rows
 
 
+## Снимок набора в сейв.
 func export_state() -> Dictionary:
 	var ids: PackedStringArray = PackedStringArray()
 	for id: StringName in owned:
@@ -341,6 +373,7 @@ func export_state() -> Dictionary:
 	return {"relics": ",".join(ids), "gadget": String(gadget), "kit": kit_chosen, "plates": plates}
 
 
+## Читает набор из сейва.
 func import_state(data: Dictionary) -> void:
 	owned.clear()
 	for piece: String in String(data.get("relics", "")).split(",", false):
@@ -350,6 +383,7 @@ func import_state(data: Dictionary) -> void:
 	plates = int(data.get("plates", 0))
 
 
+## Лечение с трупа и прочие срабатывания на смерти, с потолком.
 func _on_kill(kind: StringName, _place: Vector3, _by_ap: bool) -> void:
 	var heal := _sum(&"kill_heal")
 	if _synergy(&"thick_blood"):
@@ -365,6 +399,7 @@ func _on_kill(kind: StringName, _place: Vector3, _by_ap: bool) -> void:
 		speed_left = 1.8 if _synergy(&"hot_feet") else 0.9
 
 
+## Срабатывание на сломанном укрытии.
 func _on_cover(place: Vector3) -> void:
 	plates += _sum(&"cover_plate")
 	if not _synergy(&"rubble"):
@@ -374,6 +409,7 @@ func _on_cover(place: Vector3) -> void:
 		effects.call("explode", place, null, 0.75)
 
 
+## Складывает бонусы реликвий с затуханием повторных источников.
 func _sum(effect: StringName) -> int:
 	var total := 0
 	for id: StringName in owned:
@@ -383,6 +419,7 @@ func _sum(effect: StringName) -> int:
 	return total
 
 
+## Проклятие алтаря.
 func _curse(kind: StringName) -> bool:
 	for id: StringName in owned:
 		if StringName(Relics.item(id).get("curse", &"")) == kind:
@@ -390,6 +427,7 @@ func _curse(kind: StringName) -> bool:
 	return false
 
 
+## Синергия двух предметов.
 func _synergy(id: StringName, extra: StringName = &"") -> bool:
 	for syn: Dictionary in Relics.SYNERGIES:
 		if StringName(syn["id"]) != id:
@@ -402,6 +440,7 @@ func _synergy(id: StringName, extra: StringName = &"") -> bool:
 	return false
 
 
+## Метки предмета для синергий.
 func _tags(tag: StringName, extra: StringName) -> int:
 	var count := 0
 	for id: StringName in owned:
@@ -415,6 +454,7 @@ func _tags(tag: StringName, extra: StringName) -> int:
 	return count
 
 
+## Строка проклятия на алтаре.
 func _curse_line(kind: StringName, power: int) -> String:
 	match kind:
 		&"hp":
@@ -426,26 +466,32 @@ func _curse_line(kind: StringName, power: int) -> String:
 	return "постоянная цена"
 
 
+## Какие стволы уже видели.
 func _known_weapons() -> Array[StringName]:
 	return _read_list("weapons")
 
 
+## Какие реликвии уже видели.
 func _known_relics() -> Array[StringName]:
 	return _read_list("relics")
 
 
+## Запоминает ствол для кодекса.
 func _remember_weapon(id: StringName) -> void:
 	_remember("weapons", id)
 
 
+## Запоминает реликвию для кодекса.
 func _remember_relic(id: StringName) -> void:
 	_remember("relics", id)
 
 
+## Запоминает гаджет для кодекса.
 func _remember_gadget(id: StringName) -> void:
 	_remember("gadgets", id)
 
 
+## Пишет ключ в список увиденного.
 func _remember(section_key: String, id: StringName) -> void:
 	var file := ConfigFile.new()
 	file.load("user://codex.cfg")
@@ -453,6 +499,7 @@ func _remember(section_key: String, id: StringName) -> void:
 	file.save("user://codex.cfg")
 
 
+## Читает список из сейва.
 func _read_list(section_key: String) -> Array[StringName]:
 	var file := ConfigFile.new()
 	if file.load("user://codex.cfg") != OK:
@@ -466,6 +513,7 @@ func _read_list(section_key: String) -> Array[StringName]:
 	return list
 
 
+## Список в строку сейва.
 func _join(list: Array[StringName], id: StringName) -> String:
 	if not list.has(id):
 		list.append(id)

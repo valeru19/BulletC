@@ -11,8 +11,11 @@ const Squad := preload("res://scripts/actors/squad.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 
+## Вид из каталога: тяжёлый, щит, элита и другие.
 var kind: StringName = &"heavy"
+## Какое действие крутить каждый кадр.
 var behavior: StringName = &"heavy"
+## Текущее здоровье.
 var hp: int = 1
 var speed: float = 2.0
 var color: Color = Color.WHITE
@@ -21,6 +24,7 @@ var melee_range: float = 1.3
 var melee_cooldown: float = 1.0
 var bullet_pool: Node = null
 var killed_by_ap: bool = false
+## Метки на этом теле.
 var affixes: Array = []
 var _max_hp: int = 1
 
@@ -40,6 +44,7 @@ var front_open: bool = false
 var side_open: bool = false
 
 
+## Собирает тяжёлого, щит, гранатомётчика, подрывника или элиту и отдаёт их тактике.
 func _ready() -> void:
 	_max_hp = hp
 	add_to_group(&"enemies")
@@ -62,11 +67,13 @@ func _ready() -> void:
 		armor = Config.ELITE_ARMOR
 
 
+## Пластина или щит съедают удар раньше здоровья.
 func absorb_hit(amount: int, travel: Vector3, _ricochets: int, armor_piercing: bool) -> void:
 	var kind: StringName = &"ap" if armor_piercing else &"fmj"
 	Harm.strike(self, amount, travel, kind)
 
 
+## Обычный удар: отброс и оглушение, если броню уже прошли.
 func apply_raw_hit(from_position: Vector3) -> void:
 	var away: Vector3 = global_position - from_position
 	away.y = 0.0
@@ -78,6 +85,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 	_stagger = Config.RAW_STAGGER_TIME
 
 
+## Входящий урон после брони, пластины и меток.
 func take_damage(amount: int) -> void:
 	if hp <= 0:
 		return
@@ -89,6 +97,7 @@ func take_damage(amount: int) -> void:
 		_die()
 
 
+## Выбирает действие роли: удар, бросок, подрыв или шаг к игроку.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not _match_running():
 		return
@@ -126,10 +135,12 @@ func _physics_process(delta: float) -> void:
 	_paint(distance < melee_range * 2.0)
 
 
+## Снимает тело с тактики.
 func _exit_tree() -> void:
 	Squad.detach(self)
 
 
+## Какая атака сейчас разрешена карточкой этой роли.
 func _attack_key() -> StringName:
 	match behavior:
 		&"heavy":
@@ -146,6 +157,7 @@ func _attack_key() -> StringName:
 			return &"heavy_stomp"
 
 
+## Ближний удар после замаха, если жетон тактики выдан.
 func _act_melee(delta: float, player: Node, direction: Vector3, distance: float) -> void:
 	var dest := Squad.goal(self, player.global_position)
 	var reach := melee_range
@@ -178,6 +190,7 @@ func _act_melee(delta: float, player: Node, direction: Vector3, distance: float)
 		_cue(float(Config.TELEGRAPHS[_attack_key()]["hz"]))
 
 
+## Бросок гранаты в игрока или в его укрытие.
 func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	if Squad.bound(self):
 		var dest := Squad.goal(self, player.global_position)
@@ -226,6 +239,7 @@ func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: 
 	_grenade_wait = Config.GRENADE_INTERVAL
 
 
+## Подрыв ближайшего укрытия, за которым прячется игрок.
 func _act_sapper(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	var cover: Node3D = null
 	var goal := player.global_position
@@ -250,6 +264,7 @@ func _act_sapper(delta: float, player: Node3D, direction: Vector3, distance: flo
 	_explode()
 
 
+## Бросает гранату по текущей цели.
 func _throw(player: Node3D) -> void:
 	var lead := player.global_position
 	if player is CharacterBody3D:
@@ -258,6 +273,7 @@ func _throw(player: Node3D) -> void:
 	_throw_at(lead)
 
 
+## Кладёт гранату в конкретную точку.
 func _throw_at(lead: Vector3) -> void:
 	var grenade := Node3D.new()
 	grenade.set_script(GrenadeScript)
@@ -268,6 +284,7 @@ func _throw_at(lead: Vector3) -> void:
 	grenade.call("launch", global_position, lead)
 
 
+## Взрыв гранаты: урон, укрытия и огонь.
 func _explode() -> void:
 	if _exploded:
 		return
@@ -278,6 +295,7 @@ func _explode() -> void:
 	_die()
 
 
+## Шаг в сторону от своей же гранаты.
 func _avoid_grenade() -> bool:
 	if get_tree().get_node_count_in_group(&"grenades") == 0:
 		return false
@@ -300,6 +318,7 @@ func _avoid_grenade() -> bool:
 	return true
 
 
+## Ближайшее живое укрытие.
 func _nearest_cover() -> Node3D:
 	var best: Node3D = null
 	var best_distance := 8.0
@@ -314,6 +333,7 @@ func _nearest_cover() -> Node3D:
 	return best
 
 
+## Смерть этой роли. Патроны роняет один раз, без второго скрипта.
 func _die() -> void:
 	Affix.on_death(self)
 	if behavior == &"sapper" and not _exploded:
@@ -331,6 +351,7 @@ func _die() -> void:
 	queue_free()
 
 
+## Красит тело по состоянию: замах, оглушение, обычный шаг.
 func _paint(warning: bool) -> void:
 	if _material == null:
 		return
@@ -349,6 +370,7 @@ func _paint(warning: bool) -> void:
 	Affix.apply_flash(self, _material)
 
 
+## Поворот корпуса к цели.
 func _face(direction: Vector3) -> void:
 	var aim := global_position + direction
 	aim.y = global_position.y
@@ -357,11 +379,13 @@ func _face(direction: Vector3) -> void:
 	look_at(aim, Vector3.UP)
 
 
+## Высота корпуса над полом.
 func _lock_y() -> void:
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 
 
+## Собирает сетку под вид из каталога.
 func _build_body() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -409,6 +433,7 @@ func _build_body() -> void:
 	add_child(_mark)
 
 
+## Меняет пропорции сетки: щит шире, элита выше.
 func _dress_shape(body_mesh: MeshInstance3D) -> void:
 	var material := _material
 	if behavior == &"elite":
@@ -450,15 +475,18 @@ func _dress_shape(body_mesh: MeshInstance3D) -> void:
 		body_mesh.scale = Vector3(1.15, 0.55, 1.15)
 
 
+## Звук появления.
 func _spawn_cue() -> void:
 	_cue(float(Config.SPAWN_HZ.get(behavior, 120.0)))
 
 
+## Короткий звук.
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
 
 
+## Бой ещё идёт, меню и пауза этот шаг не крутят.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

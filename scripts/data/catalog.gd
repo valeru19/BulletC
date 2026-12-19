@@ -147,6 +147,7 @@ static var ENEMIES: Dictionary = {
 }
 
 
+## Карточка босса или мини-босса по ключу.
 static func _boss(style: StringName, title: String, hp: int, phases: int, tint: Color, uses_pool: bool) -> Dictionary:
 	return {
 		"script": preload("res://scripts/actors/boss.gd"),

@@ -14,6 +14,7 @@ const RELOAD_LONG_MOVE_MULT: float = 0.55
 const RELOAD_FAST_DANGER: float = 0.3
 
 
+## Сколько патронов кладёт короткое R: треть магазина, не меньше одного.
 static func fast_rounds(cap: int) -> int:
 	return maxi(1, (cap + 2) / 3)
 
@@ -428,6 +429,7 @@ const SPAWN_HZ: Dictionary = {
 }
 
 
+## Четыре размера окна, на которых проверяют, что текст не обрезается.
 static func ui_test_sizes() -> Array[Vector2i]:
 	var sizes: Array[Vector2i] = [
 		Vector2i(1024, 600),
@@ -442,26 +444,31 @@ static func ui_test_sizes() -> Array[Vector2i]:
 	return sizes
 
 
+## Длительность замаха удара по ключу.
 static func attack_warn(key: StringName) -> float:
 	var row: Dictionary = TELEGRAPHS[key]
 	return float(row["warn"])
 
 
+## Этот удар не требует замаха.
 static func attack_exempt(key: StringName) -> bool:
 	var row: Dictionary = TELEGRAPHS[key]
 	return row.get("exempt", false) == true
 
 
+## Диапазон патронов, которые падают с этого вида.
 static func ammo_span(kind: StringName) -> Vector2i:
 	var raw: Variant = AMMO_DROP.get(kind, Vector2i(8, 12))
 	return raw as Vector2i
 
 
+## Сколько патронов выпало с этого трупа.
 static func roll_ammo(kind: StringName) -> int:
 	var span := ammo_span(kind)
 	return randi_range(span.x, span.y)
 
 
+## Среднее выпадение для бумажных расчётов.
 static func ammo_mean(kind: StringName) -> int:
 	var span := ammo_span(kind)
 	return int(round(float(span.x + span.y) * 0.5))

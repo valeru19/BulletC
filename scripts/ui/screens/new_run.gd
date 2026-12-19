@@ -10,6 +10,7 @@ const Streams := preload("res://scripts/runtime/streams.gd")
 var _host: Node
 
 
+## Три шага нового забега: правила, мутаторы, набор.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -59,6 +60,7 @@ func open(host: Node) -> void:
 	actions.add_child(forward)
 
 
+## Точки шагов.
 func _stepper(step: int, size: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
@@ -69,6 +71,7 @@ func _stepper(step: int, size: int) -> HBoxContainer:
 	return row
 
 
+## Режим, сид и сложность.
 func _step_rules(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
 	body.add_child(UiTheme.label("Режим", body_px, UiTheme.CYAN))
 	var mode := StringName(_host.get(&"mode"))
@@ -115,6 +118,7 @@ func _step_rules(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 	seed_row.add_child(daily)
 
 
+## Карточки мутаторов.
 func _step_mutators(body: VBoxContainer, body_px: int, _cap_px: int, height: float) -> void:
 	body.add_child(UiTheme.label("Бонус к счёту: %d" % _bonus(), body_px, UiTheme.AMBER))
 	var grid := GridContainer.new()
@@ -144,6 +148,7 @@ func _step_mutators(body: VBoxContainer, body_px: int, _cap_px: int, height: flo
 		grid.add_child(card)
 
 
+## Стартовый набор.
 func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
 	var mode := StringName(_host.get(&"mode"))
 	var starts: Array = Modes.starts(mode)
@@ -178,6 +183,7 @@ func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 		body.add_child(locked)
 
 
+## Сводка выбранных правил.
 func _summary(body_px: int) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -207,6 +213,7 @@ func _summary(body_px: int) -> GridContainer:
 	return grid
 
 
+## Список наборов.
 func _kits() -> Array:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
@@ -216,6 +223,7 @@ func _kits() -> Array:
 	return Relics.KITS
 
 
+## Набор уже открыт.
 func _kit_open(kit: Dictionary) -> bool:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board == null:
@@ -223,6 +231,7 @@ func _kit_open(kit: Dictionary) -> bool:
 	return bool(board.call(&"relic_open", StringName(kit.get("relic", &""))))
 
 
+## Подпись набора: ствол и предмет.
 func _kit_line(kit: Dictionary, open: bool) -> String:
 	if not open:
 		return "%s — закрыт" % String(kit.get("name", "Набор"))
@@ -231,6 +240,7 @@ func _kit_line(kit: Dictionary, open: bool) -> String:
 	return "%s — %s, %s" % [String(kit.get("name", "Набор")), gun, relic]
 
 
+## В кодексе достаточно записей, чтобы открыть набор.
 func _codex_ready() -> bool:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://codex.cfg") != OK:
@@ -243,6 +253,7 @@ func _codex_ready() -> bool:
 	return false
 
 
+## Бонус за мутаторы.
 func _bonus() -> int:
 	var total := 0
 	var picked: Array = _host.get(&"mutators")
@@ -251,6 +262,7 @@ func _bonus() -> int:
 	return total
 
 
+## Выбирает режим.
 func _mode(id: StringName) -> void:
 	_host.set(&"mode", id)
 	if Modes.starts(id).is_empty():
@@ -258,15 +270,18 @@ func _mode(id: StringName) -> void:
 	_host.call(&"refresh")
 
 
+## Выбирает сложность.
 func _difficulty(id: StringName) -> void:
 	_host.set(&"difficulty", id)
 	_host.call(&"refresh")
 
 
+## Игрок вписал сид.
 func _seed_changed(value: String) -> void:
 	_host.set(&"seed_text", value)
 
 
+## Случайный сид.
 func _seed_random() -> void:
 	_host.set(&"seed_text", "")
 	if StringName(_host.get(&"mode")) == &"daily":
@@ -274,12 +289,14 @@ func _seed_random() -> void:
 	_host.call(&"refresh")
 
 
+## Ежедневный сид.
 func _seed_daily() -> void:
 	_host.set(&"mode", &"daily")
 	_host.set(&"seed_text", str(Streams.daily_seed()))
 	_host.call(&"refresh")
 
 
+## Включает или выключает мутатор.
 func _mutator(on: bool, id: StringName) -> void:
 	var picked: Array[StringName] = []
 	var raw: Array = _host.get(&"mutators")
@@ -293,16 +310,19 @@ func _mutator(on: bool, id: StringName) -> void:
 	_host.call(&"refresh")
 
 
+## Стартовый ствол, если набор не выбран.
 func _gun(id: StringName) -> void:
 	_host.set(&"start_gun", id)
 	_host.call(&"refresh")
 
 
+## Выбирает набор.
 func _kit(index: int) -> void:
 	_host.set(&"kit_index", index)
 	_host.call(&"refresh")
 
 
+## Предыдущий шаг или в меню.
 func _back() -> void:
 	var step := int(_host.get(&"step"))
 	if step <= 0:
@@ -312,6 +332,7 @@ func _back() -> void:
 	_host.call(&"refresh")
 
 
+## Следующий шаг или старт забега.
 func _forward() -> void:
 	var step := int(_host.get(&"step"))
 	if step >= 2:

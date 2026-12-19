@@ -8,6 +8,7 @@ const Modes := preload("res://scripts/data/modes.gd")
 var _host: Node
 
 
+## Главный список слева и три карточки справа.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -62,12 +63,14 @@ func open(host: Node) -> void:
 	right.add_child(_card("Лучший рекорд — %s" % _best_line(), body_px))
 
 
+## Кнопка списка: новая игра, продолжить, кодекс, рекорды, настройки, выход.
 func _menu_button(parent: Node, text: String, page: StringName, height: float) -> void:
 	var node := UiTheme.button(text, "", "normal", height)
 	node.pressed.connect(_go.bind(page))
 	parent.add_child(node)
 
 
+## Открывает страницу оболочки.
 func _go(page: StringName) -> void:
 	if _host == null:
 		return
@@ -83,6 +86,7 @@ func _go(page: StringName) -> void:
 	_host.call(&"go", page)
 
 
+## Карточка справа.
 func _card(text: String, body_px: int) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -92,6 +96,7 @@ func _card(text: String, body_px: int) -> PanelContainer:
 	return panel
 
 
+## Последний забег.
 func _last_line() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
@@ -102,6 +107,7 @@ func _last_line() -> String:
 	return _short_board(line)
 
 
+## Ежедневный сид.
 func _daily_line() -> String:
 	var day: Dictionary = Time.get_datetime_dict_from_system()
 	var stamp := "%02d.%02d.%d" % [int(day["day"]), int(day["month"]), int(day["year"])]
@@ -114,6 +120,7 @@ func _daily_line() -> String:
 	return "%s, %s" % [stamp, score]
 
 
+## Лучший рекорд.
 func _best_line() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
@@ -132,6 +139,7 @@ func _best_line() -> String:
 	return "%s, %d" % [label, best]
 
 
+## Короткая строка рекорда, чтобы влезла в карточку.
 func _short_board(line: String) -> String:
 	var floor_n := ""
 	var score := ""

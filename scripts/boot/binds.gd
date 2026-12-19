@@ -2,6 +2,7 @@
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
+## Объявляет действия забега один раз. Повторный вызов не добавляет клавишу второй раз.
 static func register() -> void:
 	_bind_key(&"move_forward", KEY_W)
 	_bind_key(&"move_back", KEY_S)
@@ -24,6 +25,7 @@ static func register() -> void:
 	_bind_mouse(&"fire", MOUSE_BUTTON_LEFT)
 	_bind_wheel()
 
+## Вешает клавишу на действие, если действия ещё нет.
 static func _bind_key(action: StringName, key: Key) -> void:
 	if InputMap.has_action(action):
 		return
@@ -32,6 +34,7 @@ static func _bind_key(action: StringName, key: Key) -> void:
 	event.physical_keycode = key
 	InputMap.action_add_event(action, event)
 
+## Вешает кнопку мыши на действие, если действия ещё нет.
 static func _bind_mouse(action: StringName, button: MouseButton) -> void:
 	if InputMap.has_action(action):
 		return
@@ -41,6 +44,7 @@ static func _bind_mouse(action: StringName, button: MouseButton) -> void:
 	event.pressed = true
 	InputMap.action_add_event(action, event)
 
+## Колесо и X меняют вид патрона. X добавляется к колесу, если его ещё нет.
 static func _bind_wheel() -> void:
 	if not InputMap.has_action(&"wheel_ammo"):
 		InputMap.add_action(&"wheel_ammo")

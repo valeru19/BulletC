@@ -7,6 +7,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 var _host: Node
 
 
+## Четыре вкладки. Значение пишется сразу.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -65,6 +66,7 @@ func open(host: Node) -> void:
 	actions.add_child(back)
 
 
+## Экран, vsync, эффекты, тряска.
 func _video(rows: VBoxContainer, body_px: int, _cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_switch(rows, "Полный экран", bool(data.get("fullscreen", true)), "fullscreen")
@@ -74,6 +76,7 @@ func _video(rows: VBoxContainer, body_px: int, _cap_px: int) -> void:
 	_choice(rows, "Жестокость", body_px, _gore_button(data))
 
 
+## Громкость.
 func _sound(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_slider(rows, "Общая", "master", float(data.get("master", 0.8)), body_px, cap_px, true)
@@ -81,6 +84,7 @@ func _sound(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	_slider(rows, "Интерфейс", "ui", float(data.get("ui", 0.6)), body_px, cap_px, true)
 
 
+## Масштаб, сторона панели ствола, подсказки.
 func _interface(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_slider(rows, "Масштаб", "ui_scale", float(data.get("ui_scale", 1.0)), body_px, cap_px, false)
@@ -89,11 +93,13 @@ func _interface(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	_choice(rows, "Подсказки", body_px, _hints_button(data))
 
 
+## Жестокость. На бой не влияет, пишет оболочка.
 func _game(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_slider(rows, "Сила тряски", "shake", float(data.get("shake", 1.0)), body_px, cap_px, true)
 
 
+## Строка с выпадающим списком.
 func _choice(rows: VBoxContainer, title: String, body_px: int, picker: OptionButton) -> void:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -106,6 +112,7 @@ func _choice(rows: VBoxContainer, title: String, body_px: int, picker: OptionBut
 	row.add_child(picker)
 
 
+## Качество эффектов.
 func _fx_button(data: Dictionary) -> OptionButton:
 	var fx := OptionButton.new()
 	fx.add_item("Низкие", 0)
@@ -117,6 +124,7 @@ func _fx_button(data: Dictionary) -> OptionButton:
 	return fx
 
 
+## Жестокость.
 func _gore_button(data: Dictionary) -> OptionButton:
 	var gore := OptionButton.new()
 	gore.add_item("Выкл", 0)
@@ -128,6 +136,7 @@ func _gore_button(data: Dictionary) -> OptionButton:
 	return gore
 
 
+## Панель ствола слева или справа.
 func _side_button(data: Dictionary) -> OptionButton:
 	var side := OptionButton.new()
 	side.add_item("Справа", 0)
@@ -138,6 +147,7 @@ func _side_button(data: Dictionary) -> OptionButton:
 	return side
 
 
+## Режим подсказок.
 func _hints_button(data: Dictionary) -> OptionButton:
 	var hints := OptionButton.new()
 	hints.add_item("Первые комнаты", 0)
@@ -150,6 +160,7 @@ func _hints_button(data: Dictionary) -> OptionButton:
 	return hints
 
 
+## Переключатель да/нет.
 func _switch(rows: VBoxContainer, title: String, on: bool, key: String) -> void:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -165,6 +176,7 @@ func _switch(rows: VBoxContainer, title: String, on: bool, key: String) -> void:
 	row.add_child(box)
 
 
+## Ползунок громкости или масштаба.
 func _slider(rows: VBoxContainer, title: String, key: String, value: float, body_px: int, cap_px: int, percent: bool) -> void:
 	var row := HBoxContainer.new()
 	rows.add_child(row)
@@ -185,24 +197,28 @@ func _slider(rows: VBoxContainer, title: String, key: String, value: float, body
 	row.add_child(UiTheme.label(shown, cap_px, UiTheme.CYAN))
 
 
+## Пишет переключатель в настройки.
 func _toggle(on: bool, key: String) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	data[key] = on
 	_host.call(&"push_settings")
 
 
+## Пишет качество эффектов.
 func _fx(index: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	data["fx"] = index
 	_host.call(&"push_settings")
 
 
+## Пишет жестокость.
 func _gore(index: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	data["gore"] = index
 	_host.call(&"push_settings")
 
 
+## Пишет сторону панели.
 func _side(index: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	data["weapon_side"] = "left" if index == 1 else "right"
@@ -210,26 +226,31 @@ func _side(index: int) -> void:
 	_host.call(&"refresh")
 
 
+## Пишет режим подсказок.
 func _hints(index: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	data["hints"] = "on" if index == 1 else "off" if index == 2 else "auto"
 	_host.call(&"push_settings")
 
 
+## Пишет значение ползунка.
 func _slide(value: float, key: String) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	data[key] = value
 	_host.call(&"push_settings")
 
 
+## Переключает вкладку.
 func _tab(index: int) -> void:
 	_host.set(&"settings_tab", index)
 	_host.call(&"refresh")
 
 
+## Сбрасывает вкладку к умолчанию.
 func _reset() -> void:
 	_host.call(&"reset_settings_tab")
 
 
+## Назад: в паузу или в меню.
 func _back() -> void:
 	_host.call(&"back_from_settings")

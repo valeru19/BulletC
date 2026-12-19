@@ -18,6 +18,7 @@ var _material: StandardMaterial3D
 var _shadow: MeshInstance3D
 
 
+## Собирает ловушку этажа и включает её вид.
 func _ready() -> void:
 	add_to_group(&"hazards")
 	collision_layer = 0
@@ -25,17 +26,20 @@ func _ready() -> void:
 	_build()
 
 
+## Выключает ловушку после зачистки.
 func disarm() -> void:
 	armed = false
 	if _material != null:
 		_material.emission_energy_multiplier = 0.15
 
 
+## Ловушка принимает урон и может погаснуть.
 func take_damage(_amount: int) -> void:
 	if kind == &"gas":
 		_arm_fuse()
 
 
+## Крутит плиту, газ, обломок или ленту.
 func _physics_process(delta: float) -> void:
 	if not armed or not RunState.is_running(get_tree()):
 		return
@@ -55,6 +59,7 @@ func _physics_process(delta: float) -> void:
 			_belt()
 
 
+## Плита бьёт того, кто на ней стоит.
 func _plate() -> void:
 	var cycle := Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN + Config.HAZARD_PLATE_ON
 	var at := fmod(_clock, cycle)
@@ -65,6 +70,7 @@ func _plate() -> void:
 		_hurt(Config.HAZARD_PLATE_DAMAGE, "плита")
 
 
+## Газ снимает здоровье тем, кто внутри.
 func _gas(delta: float) -> void:
 	_scan += delta
 	if not _fusing and _scan >= 0.12:
@@ -83,6 +89,7 @@ func _gas(delta: float) -> void:
 	queue_free()
 
 
+## Обломок падает по таймеру.
 func _debris() -> void:
 	var cycle := Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN
 	var at := fmod(_clock, cycle)
@@ -93,6 +100,7 @@ func _debris() -> void:
 		_hurt(Config.HAZARD_DEBRIS_DAMAGE, "обломок")
 
 
+## Лента толкает того, кто на ней стоит.
 func _belt() -> void:
 	var along := Vector3(push, 0.0, 0.0) if axis < 0.5 else Vector3(0.0, 0.0, push)
 	var step := along * Config.HAZARD_BELT_PUSH * get_physics_process_delta_time()
@@ -107,6 +115,7 @@ func _belt() -> void:
 		_hurt(Config.HAZARD_BELT_DAMAGE, "лента")
 
 
+## Заводит таймер до удара.
 func _arm_fuse() -> void:
 	if _fusing:
 		return
@@ -114,6 +123,7 @@ func _arm_fuse() -> void:
 	_fuse = Config.HAZARD_GAS_FUSE
 
 
+## Снимает здоровье тому, кто попал в ловушку.
 func _hurt(amount: int, source: String) -> void:
 	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
 		if body.is_in_group(&"player"):
@@ -122,10 +132,12 @@ func _hurt(amount: int, source: String) -> void:
 			body.call(&"take_damage", amount)
 
 
+## Кто-то есть в радиусе.
 func _near_anybody(radius: float) -> bool:
 	return not _bodies(radius).is_empty()
 
 
+## Тела в радиусе: игрок и враги.
 func _bodies(radius: float) -> Array[Node3D]:
 	var found: Array[Node3D] = []
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
@@ -138,12 +150,14 @@ func _bodies(radius: float) -> Array[Node3D]:
 	return found
 
 
+## Тело внутри радиуса по полу.
 func _close(body: Node3D, radius: float) -> bool:
 	var offset := global_position - body.global_position
 	offset.y = 0.0
 	return offset.length() <= radius
 
 
+## Собирает сетку под вид ловушки.
 func _build() -> void:
 	_material = StandardMaterial3D.new()
 	_material.emission_enabled = true
@@ -206,6 +220,7 @@ func _build() -> void:
 		_paint(Color(0.15, 0.25, 0.35), 0.4)
 
 
+## Красит ловушку.
 func _paint(color: Color, energy: float) -> void:
 	if _material == null:
 		return

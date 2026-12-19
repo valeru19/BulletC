@@ -13,6 +13,7 @@ var event := RandomNumberGenerator.new()
 var cosmetic := RandomNumberGenerator.new()
 
 
+## Шесть генераторов от одного сида: карта, арены, враги, лут, события, косметика.
 func open(seed_value: int) -> void:
 	map.seed = seed_value
 	arena.seed = seed_value ^ 0x9E3779B9
@@ -22,6 +23,7 @@ func open(seed_value: int) -> void:
 	cosmetic.seed = seed_value ^ 0x165667B1
 
 
+## Ноль заменяет случайным ненулевым сидом.
 static func resolve(requested: int) -> int:
 	if requested > 0:
 		return requested
@@ -30,6 +32,7 @@ static func resolve(requested: int) -> int:
 	return int(roll.randi() % 2147483646) + 1
 
 
+## Сид дня по UTC.
 static func daily_seed() -> int:
 	var day := int(Time.get_unix_time_from_system()) / 86400
 	var roll := RandomNumberGenerator.new()

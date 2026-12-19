@@ -57,6 +57,7 @@ var _preview_salt: int = 0
 var _debug: Label
 var _window_slot: int = 0
 
+## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, забег, меню.
 func _ready() -> void:
 	_fill = RoomFillScript.new()
 	_fill.host = self
@@ -95,18 +96,22 @@ func _ready() -> void:
 	if get_tree().get_nodes_in_group(&"covers").is_empty():
 		present_map()
 
+## Глушит звук и выходит.
 func _on_close() -> void:
 	var sound := get_node_or_null("Sound")
 	if sound != null and sound.has_method(&"shutdown"):
 		sound.call(&"shutdown")
 	get_tree().quit()
 
+## Забег в комнате или на зачистке, камера следует за игроком.
 func is_running() -> bool:
 	return _running
 
+## Включает или выключает бой по команде flow.
 func set_playing(playing: bool) -> void:
 	_running = playing
 
+## Конец забега: победа или смерть. Состояние пишет flow.
 func end_game(victory: bool, why: String = "") -> void:
 	if not _running:
 		return
@@ -122,6 +127,7 @@ func end_game(victory: bool, why: String = "") -> void:
 	flow.set("reason", text)
 	flow.call("change", flow.State.RUN_END)
 
+## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут здесь.
 func _process(delta: float) -> void:
 	if _camera == null or _player == null:
 		return
@@ -152,6 +158,7 @@ func _process(delta: float) -> void:
 	_camera.global_position = _camera.global_position.lerp(target + kick + _push, blend)
 	_camera.look_at(_player.global_position, Vector3.UP)
 
+## В тактическом режиме время замедляется, пока игрок стоит.
 func _tactical_scale() -> float:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null or not _running or not bool(flow.call(&"tactical_on")):
@@ -164,6 +171,7 @@ func _tactical_scale() -> float:
 		acting = true
 	return 1.0 if acting else Config.TACTICAL_IDLE_TIME_SCALE
 
+## H прячет подсказки, M открывает карту после зачистки. F3/F4/F6 — отладка.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"hints"):
 		var hud := get_tree().get_first_node_in_group(&"hud")
@@ -191,6 +199,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key.keycode == KEY_F6:
 		_cycle_window()
 
+## Собирает свет, камеру, пол и стены.
 func _build_arena() -> void:
 	_build_environment()
 	_build_light()
@@ -198,6 +207,7 @@ func _build_arena() -> void:
 	_build_floor()
 	_build_walls()
 
+## Небо, туман и свечение.
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	var environment := Environment.new()
@@ -214,6 +224,7 @@ func _build_environment() -> void:
 	_environment = environment
 	add_child(world)
 
+## Направленный свет этажа.
 func _build_light() -> void:
 	var light := DirectionalLight3D.new()
 	_light = light
@@ -232,6 +243,7 @@ func _build_light() -> void:
 	add_child(light)
 	light.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 
+## Камера сверху под углом.
 func _build_camera() -> void:
 	var camera := Camera3D.new()
 	camera.current = true
@@ -244,6 +256,7 @@ func _build_camera() -> void:
 	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 	_camera = camera
 
+## Узлы вспышек и звука.
 func _build_effects() -> void:
 	var effects := Node.new()
 	effects.name = "Effects"
@@ -254,9 +267,11 @@ func _build_effects() -> void:
 	sound.set_script(SoundScript)
 	add_child(sound)
 
+## Трясёт камеру.
 func add_shake(amount: float) -> void:
 	_shake = maxf(_shake, amount * _shake_scale)
 
+## Толкает камеру в сторону отдачи.
 func add_kick(direction: Vector3, amount: float) -> void:
 	if _shake_scale <= 0.0 or amount <= 0.0:
 		return
@@ -266,12 +281,15 @@ func add_kick(direction: Vector3, amount: float) -> void:
 		return
 	_push = flat.normalized() * amount * _shake_scale
 
+## Насколько силён текущий толчок камеры.
 func kick_length() -> float:
 	return _push.length()
 
+## Сколько ещё длится хит-стоп.
 func stop_seconds() -> float:
 	return _stop_seconds
 
+## Полный экран, vsync, тряска и качество эффектов.
 func apply_video(data: Dictionary) -> void:
 	_shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
 	var effects := get_node_or_null("Effects")
@@ -299,6 +317,7 @@ func apply_video(data: Dictionary) -> void:
 	if _light != null:
 		_light.shadow_enabled = quality > 0
 
+## Короткая вспышка свечения после сильного удара.
 func bump_glow() -> void:
 	if _environment == null or _glow_base <= 0.0:
 		return
@@ -306,6 +325,7 @@ func bump_glow() -> void:
 	_environment.glow_intensity = _glow_base * 1.8
 	_glow_until = Time.get_ticks_msec() + 180
 
+## Замирает время на долю секунды.
 func hit_stop(seconds: float = Config.HIT_STOP_TIME) -> void:
 	if Time.get_ticks_msec() < _hit_stop_until:
 		return
@@ -314,6 +334,7 @@ func hit_stop(seconds: float = Config.HIT_STOP_TIME) -> void:
 	Engine.time_scale = Config.HIT_STOP_SCALE
 	_hit_stop_until = Time.get_ticks_msec() + int(seconds * 1000.0)
 
+## Короткое замедление после удара босса.
 func micro_slow() -> void:
 	var now := Time.get_ticks_msec()
 	var start := maxi(now, _hit_stop_until)
@@ -322,11 +343,13 @@ func micro_slow() -> void:
 		return
 	Engine.time_scale = Config.BOSS_SLOW_SCALE
 
+## Гасит свет на событии темноты.
 func set_blackout(enabled: bool) -> void:
 	if _environment == null:
 		return
 	_environment.ambient_light_energy = Config.BLACKOUT_AMBIENT if enabled else Config.AMBIENT_ENERGY
 
+## Роняет патроны с трупа. Вид и число зависят от убитого и ствола в руках.
 func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 	var rules := get_tree().get_first_node_in_group(&"flow")
 	var scarce := rules != null and bool(rules.call(&"has_mutator", &"scarce"))
@@ -347,6 +370,7 @@ func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 	if not no_heal and (courier or randf() < Config.DROP_HEAL_CHANCE):
 		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
 
+## Какие патроны падают с этого трупа.
 func _drop_kind(source: Node) -> StringName:
 	if source == null:
 		return &"runner"
@@ -357,6 +381,7 @@ func _drop_kind(source: Node) -> StringName:
 		return &"runner"
 	return StringName(raw)
 
+## Кладёт ствол на пол с заданным магазином и запасом.
 func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int, ap_n: int = 0, fire_n: int = 0) -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
@@ -369,6 +394,7 @@ func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int,
 	pickup.position = place
 	add_child(pickup)
 
+## После боя иногда кладёт ещё не надетый ствол.
 func _offer_gun() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -388,6 +414,7 @@ func _offer_gun() -> void:
 	spot.y = 0.4
 	spawn_floor_gun(id, spot, String(weapon.call(&"partial_rounds", id)), int(weapon.call(&"partial_stock", id)))
 
+## Ставит коробку: патроны, спецзапас или ствол.
 func spawn_pickup(kind: StringName, place: Vector3, amount: int, life: float, gun_id: StringName = &"", ammo_kind: StringName = &"ap") -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
@@ -399,6 +426,7 @@ func spawn_pickup(kind: StringName, place: Vector3, amount: int, life: float, gu
 	pickup.position = place
 	add_child(pickup)
 
+## Коробка спецпатронов для ствола в руках.
 func drop_special_box(place: Vector3) -> void:
 	if _box_count >= Config.AMMO_BOX_CAP:
 		return
@@ -422,12 +450,14 @@ func drop_special_box(place: Vector3) -> void:
 	spot.y = 0.4
 	spawn_pickup(&"box", spot, amount, 0.0, id, pool)
 
+## Шина убийств и попаданий.
 func _build_bus() -> void:
 	var bus := Node.new()
 	bus.name = "EventBus"
 	bus.set_script(BusScript)
 	add_child(bus)
 
+## Склад пуль. Создаётся после волн, чтобы смерть в том же кадре не открыла лавку.
 func _build_pool() -> void:
 	var pool := Node.new()
 	pool.name = "BulletPool"
@@ -443,6 +473,7 @@ func _build_pool() -> void:
 	if waves != null:
 		waves.call("set_pool", pool)
 
+## Одна пуля для склада.
 func _make_bullet() -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -450,6 +481,7 @@ func _make_bullet() -> Node:
 	_pool.add_child(bullet)
 	return bullet
 
+## Герой и ствол в руках.
 func _build_player() -> void:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -457,6 +489,7 @@ func _build_player() -> void:
 	add_child(player)
 	_player = player
 
+## Укрытия с карты комнаты.
 func _build_covers() -> void:
 	for kind: String in ["column", "box", "wood", "barrel"]:
 		var row: Dictionary = Catalog.COVERS[StringName(kind)]
@@ -464,6 +497,7 @@ func _build_covers() -> void:
 		for spot: Vector3 in spots:
 			_add_cover(spot, row)
 
+## Показывает карту этажа, комнаты ещё нет.
 func present_map() -> void:
 	if not get_tree().get_nodes_in_group(&"covers").is_empty():
 		return
@@ -473,6 +507,7 @@ func present_map() -> void:
 	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
 	_apply_layout(_layout)
 
+## Собирает комнату по узлу карты: сетка, враги, награды.
 func enter_room() -> void:
 	_free_group(&"doors")
 	_free_group(&"goods")
@@ -527,12 +562,14 @@ func enter_room() -> void:
 	if _debug != null and _debug.visible:
 		_debug.text = _debug_text()
 
+## В комнате босса выдаёт гранаты.
 func _grant_boss_grenades() -> void:
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player == null:
 		return
 	player.set(&"grenades", int(player.get(&"grenades")) + Config.BOSS_GRENADES)
 
+## После зачистки открывает выходы.
 func open_doors() -> void:
 	_free_group(&"gates")
 	_calm_turrets()
@@ -576,6 +613,7 @@ func open_doors() -> void:
 		add_child(exit_door)
 	_fill._furnish(flow, node)
 
+## Бой кончился: турели молчат, ставится награда.
 func room_cleared() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
@@ -584,6 +622,7 @@ func room_cleared() -> void:
 	if hud != null:
 		hud.call(&"show_event", _cleared_hint())
 
+## Игрок дёрнул рубильник.
 func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var biome := 0 if flow == null else int(flow.call(&"current_biome"))
@@ -609,11 +648,13 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	if hud != null:
 		hud.call(&"show_event", "Турель замолчала, створ открыт, патроны на полу")
 
+## Турели комнаты больше не стреляют.
 func _calm_turrets() -> void:
 	for node in get_tree().get_nodes_in_group(&"fixtures"):
 		if is_instance_valid(node) and node.has_method(&"calm"):
 			node.call(&"calm")
 
+## Ставит укрытия, двери и ловушки из словаря комнаты.
 func _apply_layout(layout: Dictionary) -> void:
 	_free_group(&"covers")
 	_free_group(&"hazards")
@@ -637,6 +678,7 @@ func _apply_layout(layout: Dictionary) -> void:
 	if waves != null:
 		waves.call(&"reinforce")
 
+## Красит пол и стены под этаж.
 func _apply_look(biome: int) -> void:
 	var data := Biomes.row(biome)
 	if _floor_material != null and biome >= 0 and biome < Config.BIOME_COLORS.size():
@@ -660,6 +702,7 @@ func _apply_look(biome: int) -> void:
 			energy *= Config.DARK_LIGHT
 		_light.light_energy = energy
 
+## Ставит рубильник и турель.
 func _place_fixtures(layout: Dictionary) -> void:
 	for hazard: Dictionary in layout.get("hazards", []):
 		var body := StaticBody3D.new()
@@ -673,6 +716,7 @@ func _place_fixtures(layout: Dictionary) -> void:
 	_add_fixture(&"switch", layout.get("switch", {}))
 	_add_fixture(&"turret", layout.get("turret", {}))
 
+## Один рубильник или турель в клетку.
 func _add_fixture(mode: StringName, cell: Dictionary) -> void:
 	if cell.is_empty():
 		return
@@ -682,6 +726,7 @@ func _add_fixture(mode: StringName, cell: Dictionary) -> void:
 	body.position = Vector3(float(cell["x"]) * Config.GRID_STEP, 0.0, float(cell["z"]) * Config.GRID_STEP)
 	add_child(body)
 
+## Ставит игрока в точку входа комнаты.
 func _move_player() -> void:
 	var cell: Dictionary = _layout.get("player", {"x": 0, "z": 0})
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
@@ -689,18 +734,21 @@ func _move_player() -> void:
 	if _player is CharacterBody3D:
 		(_player as CharacterBody3D).velocity = Vector3.ZERO
 
+## Точки выхода врагов в мировых координатах.
 func _spawn_points() -> Array:
 	var points: Array = []
 	for spawn: Dictionary in _layout.get("spawns", []):
 		points.append(Vector3(float(spawn["x"]) * Config.GRID_STEP, 0.9, float(spawn["z"]) * Config.GRID_STEP))
 	return points
 
+## Боковая панель рядов тумбы и торговца.
 func _build_side() -> void:
 	var panel := CanvasLayer.new()
 	panel.name = "Offers"
 	panel.set_script(SideScript)
 	add_child(panel)
 
+## Отладка: следующий тестовый размер окна.
 func _cycle_window() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -712,6 +760,7 @@ func _cycle_window() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(next)
 
+## Подсказка после зачистки. На последней лавке пишет, что торговец последний.
 func _cleared_hint() -> String:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var text := "Q притягивает коробки. Пробел — кувырок. E — награда, лавка и двери."
@@ -721,9 +770,11 @@ func _cleared_hint() -> String:
 			text += "\nПоследний торговец."
 	return text
 
+## Выбор ряда тумбы или лавки. Счёт ведёт room_fill.
 func apply_offer(offer: Dictionary) -> bool:
 	return _fill.apply_offer(offer)
 
+## Отладка: пересобирает комнату другим сидом.
 func _preview_arena() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null or _layout.is_empty():
@@ -746,6 +797,7 @@ func _preview_arena() -> void:
 	_debug.visible = true
 	_debug.text = _debug_text()
 
+## Текст слоя F3.
 func _debug_text() -> String:
 	if _layout.is_empty():
 		return "Арена ещё не собрана"
@@ -784,6 +836,7 @@ func _debug_text() -> String:
 		lines.append(row)
 	return "\n".join(lines)
 
+## Слой отладочного текста.
 func _build_debug_layer() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 25
@@ -794,10 +847,12 @@ func _build_debug_layer() -> void:
 	_debug.visible = false
 	layer.add_child(_debug)
 
+## Удаляет все узлы группы.
 func _free_group(group_name: StringName) -> void:
 	for node in get_tree().get_nodes_in_group(group_name):
 		node.queue_free()
 
+## Ставит одно укрытие в клетку.
 func _add_cover(spot: Vector3, row: Dictionary) -> void:
 	var cover := StaticBody3D.new()
 	cover.set_script(row["script"])
@@ -810,21 +865,25 @@ func _add_cover(spot: Vector3, row: Dictionary) -> void:
 	cover.position = spot
 	add_child(cover)
 
+## Менеджер пачек.
 func _build_waves() -> void:
 	var waves := Node.new()
 	waves.set_script(WaveScript)
 	add_child(waves)
 
+## Интерфейс боя.
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(HudScript)
 	add_child(hud)
 
+## Лавка между пачками.
 func _build_shop() -> void:
 	var shop := CanvasLayer.new()
 	shop.set_script(ShopScript)
 	add_child(shop)
 
+## Пол арены.
 func _build_floor() -> void:
 	var size := Vector3(
 		Config.ARENA_HALF_EXTENT * 2.0,
@@ -838,6 +897,7 @@ func _build_floor() -> void:
 			_floor_material = (child as MeshInstance3D).material_override as StandardMaterial3D
 	add_child(body)
 
+## Четыре стены. За них тела не выходят.
 func _build_walls() -> void:
 	var span: float = Config.ARENA_HALF_EXTENT * 2.0 + Config.WALL_THICKNESS
 	var along_x := Vector3(span, Config.WALL_HEIGHT, Config.WALL_THICKNESS)
@@ -849,6 +909,7 @@ func _build_walls() -> void:
 	_place_wall(along_z, Vector3(-inset, lift, 0.0))
 	_place_wall(along_z, Vector3(inset, lift, 0.0))
 
+## Одна стена.
 func _place_wall(size: Vector3, position: Vector3) -> void:
 	var body := _make_static_box(size, Config.WALL_COLOR)
 	body.position = position
@@ -857,6 +918,7 @@ func _place_wall(size: Vector3, position: Vector3) -> void:
 	if mesh != null and mesh.material_override is StandardMaterial3D:
 		_wall_materials.append(mesh.material_override as StandardMaterial3D)
 
+## Коробка мира: пол или стена, слой WALL.
 func _make_static_box(size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = Config.LAYER_WORLD

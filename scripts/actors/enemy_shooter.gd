@@ -9,7 +9,9 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 
+## Вид. Стрелок — shooter.
 var kind: StringName = &"shooter"
+## Текущее здоровье.
 var hp: int = 0
 var speed: float = -1.0
 var color: Color = Color.BLACK
@@ -18,8 +20,10 @@ var fire_interval: float = -1.0
 var hunt_interval: float = -1.0
 var shot_damage: int = 0
 var retarget_interval: float = -1.0
+## Откуда брать чужие пули.
 var bullet_pool: Node = null
 var killed_by_ap: bool = false
+## Метки на этом теле.
 var affixes: Array = []
 var _max_hp: int = 1
 var _retreat: float = 0.0
@@ -36,6 +40,7 @@ var _mag: int = 0
 var _own_reload: float = 0.0
 
 
+## Собирает стрелка и регистрирует его в тактике.
 func _ready() -> void:
 	if fire_interval < 0.0:
 		hp = Config.SHOOTER_HP
@@ -59,6 +64,7 @@ func _ready() -> void:
 	Squad.attach(self)
 
 
+## Держит дистанцию, отступает и стреляет. Таймер выстрела идёт и во время отхода.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not _match_running():
 		return
@@ -155,6 +161,7 @@ func _physics_process(delta: float) -> void:
 	_paint(hunting, false)
 
 
+## Обычный удар отбрасывает и сбивает прицел.
 func apply_raw_hit(from_position: Vector3) -> void:
 	var away: Vector3 = global_position - from_position
 	away.y = 0.0
@@ -166,6 +173,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 	_stagger = Config.RAW_STAGGER_TIME
 
 
+## Входящий урон после меток.
 func take_damage(amount: int) -> void:
 	if hp <= 0:
 		return
@@ -182,10 +190,12 @@ func take_damage(amount: int) -> void:
 		_die()
 
 
+## Снимает стрелка с тактики.
 func _exit_tree() -> void:
 	Squad.detach(self)
 
 
+## Стрелок уже стоит на точке, которую дала тактика.
 func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
 	var dest := Squad.goal(self, player.global_position)
 	var to_post := dest - global_position
@@ -242,6 +252,7 @@ func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
 		_cue(float(Config.TELEGRAPHS[&"shooter_burst"]["hz"]))
 
 
+## Точка прицела с упреждением по скорости игрока.
 func _pick_aim_point(player: Node3D) -> Vector3:
 	var cover := _cover_hiding_player(player)
 	if cover != null:
@@ -253,6 +264,7 @@ func _pick_aim_point(player: Node3D) -> Vector3:
 	return lead
 
 
+## Игрок за ящиком, прямой выстрел не проходит.
 func _cover_hiding_player(player: Node3D) -> Node3D:
 	var segment: Vector3 = player.global_position - global_position
 	segment.y = 0.0
@@ -286,16 +298,19 @@ func _cover_hiding_player(player: Node3D) -> Node3D:
 	return best
 
 
+## Звук появления.
 func _spawn_cue() -> void:
 	_cue(float(Config.SPAWN_HZ.get(kind, 440.0)))
 
 
+## Короткий звук.
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
 
 
+## Один выстрел, если дистанция и таймер позволяют.
 func _shoot(direction: Vector3) -> void:
 	if _own_reload > 0.0 or _mag <= 0:
 		if _mag <= 0 and _own_reload <= 0.0:
@@ -329,15 +344,18 @@ func _shoot(direction: Vector3) -> void:
 		_begin_reload()
 
 
+## Рядом рванула граната: шанс уронить коробку спецпатронов.
 func note_blast() -> void:
 	_roll_box(Config.DROP_BOX_BLAST)
 
 
+## Начинает перезарядку магазина стрелка.
 func _begin_reload() -> void:
 	_own_reload = Config.SHOOTER_RELOAD
 	_roll_box(Config.DROP_BOX_RELOAD)
 
 
+## Решает, уронить ли коробку спецпатрона в этом окне.
 func _roll_box(chance: float) -> void:
 	if randf() >= chance:
 		return
@@ -346,6 +364,7 @@ func _roll_box(chance: float) -> void:
 		scene.call(&"drop_special_box", global_position)
 
 
+## Смерть роняет патроны ствола в руках игрока.
 func _die() -> void:
 	_roll_box(Config.DROP_BOX_KILL)
 	Affix.on_death(self)
@@ -361,6 +380,7 @@ func _die() -> void:
 	queue_free()
 
 
+## Поворот к точке прицела.
 func _face(direction: Vector3) -> void:
 	var aim := global_position + direction
 	aim.y = global_position.y
@@ -369,6 +389,7 @@ func _face(direction: Vector3) -> void:
 	look_at(aim, Vector3.UP)
 
 
+## Собирает тело стрелка и линию прицела.
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -415,6 +436,7 @@ func _build_body(color: Color) -> void:
 	add_child(_aim_line)
 
 
+## Красит тело по состоянию охоты и оглушения.
 func _paint(hunting: bool, staggered: bool) -> void:
 	if _material == null:
 		return
@@ -436,6 +458,7 @@ func _paint(hunting: bool, staggered: bool) -> void:
 	Affix.apply_flash(self, _material)
 
 
+## Игрок перезаряжается, стрелок стреляет чаще.
 func _reload_danger() -> float:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:
@@ -443,5 +466,6 @@ func _reload_danger() -> float:
 	return float(weapon.get("reload_danger"))
 
 
+## Бой идёт.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

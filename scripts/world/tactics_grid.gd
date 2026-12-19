@@ -29,6 +29,7 @@ var _clock: float = 0.0
 var _spin: float = 0.0
 var _cursor: int = 0
 
+## Пересчитывает несколько путей за шаг, не все сразу.
 func _refresh_paths() -> void:
 	var pending: Array = []
 	for body: Variant in _bodies:
@@ -57,6 +58,7 @@ func _refresh_paths() -> void:
 		_build_path(body)
 		built += 1
 
+## Строит путь одного тела по клеткам до его точки.
 func _build_path(body: Node) -> void:
 	paths_built += 1
 	var id: int = body.get_instance_id()
@@ -72,6 +74,7 @@ func _build_path(body: Node) -> void:
 		return
 	_paths[id] = _grid.get_id_path(start, finish)
 
+## Ближняя проходимая клетка, если точка попала в ящик.
 func _nearest_open(cell: Vector2i) -> Vector2i:
 	if _inside(cell) and not _grid.is_point_solid(cell):
 		return cell
@@ -88,6 +91,7 @@ func _nearest_open(cell: Vector2i) -> Vector2i:
 				best = next
 	return best
 
+## Следующая точка пути, к которой тело ещё не пришло.
 func _waypoint(body: Node3D, path: PackedVector2Array) -> Vector3:
 	var here := _cell(body.global_position)
 	var index := 0
@@ -100,6 +104,7 @@ func _waypoint(body: Node3D, path: PackedVector2Array) -> Vector3:
 		point = _world(Vector2i(path[next + 1]))
 	return point
 
+## По прямой до цели нет ящика, путь не нужен.
 func _line_open(from: Vector3, to: Vector3) -> bool:
 	if _grid == null:
 		return true
@@ -113,6 +118,7 @@ func _line_open(from: Vector3, to: Vector3) -> bool:
 			return false
 	return true
 
+## Клетки отрезка по сетке.
 func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	var x := a.x
@@ -135,6 +141,7 @@ func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 			z += sz
 	return cells
 
+## У тела ещё есть здоровье.
 func _alive(body: Node) -> bool:
 	if body == null or not is_instance_valid(body):
 		return false
@@ -143,18 +150,23 @@ func _alive(body: Node) -> bool:
 		value = body.get_meta(&"hp", 1)
 	return int(value) > 0
 
+## Помечает клетку непроходимой.
 func _solid(cell: Vector2i) -> void:
 	if _grid != null and _inside(cell):
 		_grid.set_point_solid(cell, true)
 
+## Клетка внутри сетки комнаты.
 func _inside(cell: Vector2i) -> bool:
 	return _grid != null and _grid.region.has_point(cell)
 
+## Клетка сетки под точкой мира.
 func _cell(world: Vector3) -> Vector2i:
 	return _stored(Vector2i(int(round(world.x / Config.GRID_STEP)), int(round(world.z / Config.GRID_STEP))))
 
+## Клетка в координатах сетки, со сдвигом от центра.
 func _stored(raw: Vector2i) -> Vector2i:
 	return Vector2i(raw.x + _shift, raw.y + _shift)
 
+## Точка мира в центре клетки.
 func _world(cell: Vector2i) -> Vector3:
 	return Vector3(float(cell.x - _shift) * Config.GRID_STEP, 0.0, float(cell.y - _shift) * Config.GRID_STEP)

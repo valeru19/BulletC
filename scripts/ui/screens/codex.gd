@@ -9,6 +9,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 var _host: Node
 
 
+## Рисует кодекс: враги, стволы, предметы.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -77,6 +78,7 @@ func open(host: Node) -> void:
 	actions.add_child(back)
 
 
+## Список текущей вкладки.
 func _entries(tab: int) -> Array:
 	if tab == 0:
 		return _enemies()
@@ -85,6 +87,7 @@ func _entries(tab: int) -> Array:
 	return _items()
 
 
+## Страницы врагов.
 func _enemies() -> Array:
 	var list: Array = []
 	var known := _found("enemies")
@@ -99,6 +102,7 @@ func _enemies() -> Array:
 	return list
 
 
+## Страницы стволов.
 func _guns() -> Array:
 	var list: Array = []
 	var known := _found("weapons")
@@ -117,6 +121,7 @@ func _guns() -> Array:
 	return list
 
 
+## Страницы предметов.
 func _items() -> Array:
 	var list: Array = []
 	var known := _found("relics")
@@ -133,6 +138,7 @@ func _items() -> Array:
 	return list
 
 
+## Что уже находили в забегах.
 func _found(section_key: String) -> Array[StringName]:
 	var list: Array[StringName] = []
 	var cfg := ConfigFile.new()
@@ -146,16 +152,19 @@ func _found(section_key: String) -> Array[StringName]:
 	return list
 
 
+## Переключает вкладку.
 func _tab(index: int) -> void:
 	_host.set(&"codex_tab", index)
 	_host.set(&"codex_page", 0)
 	_host.call(&"refresh")
 
 
+## Листает страницу списка. Прокрутки нет.
 func _page(index: int) -> void:
 	_host.set(&"codex_page", index)
 	_host.call(&"refresh")
 
 
+## Назад в меню.
 func _back() -> void:
 	_host.call(&"go", &"menu")

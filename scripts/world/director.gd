@@ -9,6 +9,7 @@ const Affix := preload("res://scripts/actors/affix.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 
 
+## Список видов на эту комнату: сколько волн и кто в каждой.
 static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGenerator) -> Array:
 	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
 	var pool := _pool(room_type, floor)
@@ -35,6 +36,7 @@ static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGener
 	return waves
 
 
+## Какие виды вообще можно ставить на этом этаже и в этом типе комнаты.
 static func _pool(room_type: StringName, floor_index: int) -> Array[StringName]:
 	var pool: Array[StringName] = Biomes.enemies(floor_index)
 	if room_type == Layout.ROOM_ELITE or room_type == Layout.ROOM_BOSS or room_type == Layout.ROOM_MINIBOSS:
@@ -42,6 +44,7 @@ static func _pool(room_type: StringName, floor_index: int) -> Array[StringName]:
 	return pool
 
 
+## Набирает одну пачку из пула, пока не кончится бюджет тел.
 static func _fill(budget: int, pool: Array[StringName], floor_index: int, room: StringName, rng: RandomNumberGenerator) -> Array:
 	var kinds: Array = []
 	var spent := 0
@@ -83,6 +86,7 @@ static func _fill(budget: int, pool: Array[StringName], floor_index: int, room: 
 	return kinds
 
 
+## Насколько этот вид желанен в текущей пачке.
 static func _weight(kind: StringName, floor_index: int) -> int:
 	if floor_index == 0 and (kind == &"swarm" or kind == &"charger"):
 		return 3
@@ -93,6 +97,7 @@ static func _weight(kind: StringName, floor_index: int) -> int:
 	return 1
 
 
+## Роль вида для пары: давление, огонь, щит.
 static func _tag(kind: StringName, floor_index: int, room: StringName, rng: RandomNumberGenerator) -> String:
 	var marks := Affix.roll(rng, kind, floor_index, room)
 	if marks.is_empty():
@@ -100,6 +105,7 @@ static func _tag(kind: StringName, floor_index: int, room: StringName, rng: Rand
 	return "%s@%s" % [String(kind), "+".join(marks)]
 
 
+## Чинёт пачку, если в ней запрещённая пара или нет лица.
 static func _repair(kinds: Array, floor_index: int) -> Array:
 	var cap := Config.WAVE_TYPES_LATE if floor_index >= 2 else Config.WAVE_TYPES_EARLY
 	var out: Array = []
@@ -161,6 +167,7 @@ static func _pair(kinds: Array, budget: int, pool: Array[StringName], floor_inde
 	return out
 
 
+## Этого бегуна можно заменить на стрелка, не сломав бюджет.
 static func _can_swap(counts: Dictionary, spent: int, budget: int, cap: int, pool: Array[StringName], partner: StringName, need: StringName) -> bool:
 	if not pool.has(partner):
 		return false
@@ -183,10 +190,12 @@ static func _can_swap(counts: Dictionary, spent: int, budget: int, cap: int, poo
 	return _melee_after(counts, name) >= 1
 
 
+## Пачке не хватает ближних.
 static func _pressure(counts: Dictionary) -> int:
 	return int(counts.get("runner", 0)) + int(counts.get("charger", 0)) + int(counts.get("swarm", 0))
 
 
+## После этой замены ближних ещё достаточно.
 static func _melee_after(counts: Dictionary, partner: String) -> int:
 	var names: Array[String] = ["runner", "charger", "swarm", "heavy", "shield", "elite", "sapper"]
 	var total := 0
@@ -198,6 +207,7 @@ static func _melee_after(counts: Dictionary, partner: String) -> int:
 	return total
 
 
+## Меняет одного бегуна на стрелка рядом со щитом.
 static func _swap_runner(out: Array, counts: Dictionary, spent: int, partner: StringName) -> int:
 	var name := String(partner)
 	for index: int in out.size():
@@ -216,6 +226,7 @@ static func _swap_runner(out: Array, counts: Dictionary, spent: int, partner: St
 	return spent
 
 
+## В пачке есть тот, кто смотрит в игрока, а не только поддержка.
 static func _with_face(kinds: Array, face: String) -> Array:
 	var wave: Array = [face]
 	var types: Dictionary = {StringName(face): true}

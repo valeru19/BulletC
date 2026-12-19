@@ -26,6 +26,7 @@ var _muzzle_time: float = 0.0
 var _blast_depth: int = 0
 
 
+## Готовит пулы вспышек, искр и крови и слушает шину.
 func _ready() -> void:
 	add_to_group(&"effects")
 	_fx_pool = _make_pool(&"FxPool", Config.FX_POOL_LIMIT)
@@ -55,6 +56,7 @@ func _ready() -> void:
 	bus.connect(&"cover_destroyed", _on_cover)
 
 
+## Доигрывает вспышки и гасит те, чей срок кончился.
 func _process(delta: float) -> void:
 	if _muzzle_time <= 0.0:
 		return
@@ -62,6 +64,7 @@ func _process(delta: float) -> void:
 	_muzzle.light_energy = Config.MUZZLE_LIGHT_ENERGY * clampf(_muzzle_time / Config.MUZZLE_LIGHT_TIME, 0.0, 1.0)
 
 
+## Взрыв с заданным радиусом и уроном.
 func explode_tuned(place: Vector3, source: Node, radius: float, damage: int, cover_damage: int) -> void:
 	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
 	var scene := get_tree().current_scene
@@ -80,6 +83,7 @@ func explode_tuned(place: Vector3, source: Node, radius: float, damage: int, cov
 		hud.call(&"flash_chroma")
 
 
+## Обычный взрыв гранаты.
 func explode(place: Vector3, source: Node, scale: float = 1.0) -> void:
 	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
 	var scene := get_tree().current_scene
@@ -96,6 +100,7 @@ func explode(place: Vector3, source: Node, scale: float = 1.0) -> void:
 		hud.call(&"flash_chroma")
 
 
+## Создаёт пул вспышек заранее.
 func _make_pool(pool_name: StringName, limit: int) -> Node:
 	var pool := Node.new()
 	pool.name = pool_name
@@ -105,6 +110,7 @@ func _make_pool(pool_name: StringName, limit: int) -> Node:
 	return pool
 
 
+## Собирает одну вспышку для пула.
 func _make_fx(pool: Node) -> Node:
 	var fx := Node3D.new()
 	fx.set_script(FxScript)
@@ -113,6 +119,7 @@ func _make_fx(pool: Node) -> Node:
 	return fx
 
 
+## Вспышка дула на выстреле.
 func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 	var color: Color = Config.BULLET_COLOR if is_ap else Config.RAW_BULLET_COLOR
 	_muzzle.global_position = place
@@ -136,6 +143,7 @@ func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 	_speak(&"shot", gun)
 
 
+## Искра и кровь на попадании.
 func _on_hit(victim: StringName, source: StringName, place: Vector3, _damage: int) -> void:
 	var color := Config.BULLET_COLOR
 	var kind: StringName = &"spark"
@@ -162,6 +170,7 @@ func _on_hit(victim: StringName, source: StringName, place: Vector3, _damage: in
 			player.call("add_aim_shake", Config.SUPPRESS_SHAKE)
 
 
+## Кровь и куски на смерти.
 func _on_kill(kind: StringName, place: Vector3, by_ap: bool) -> void:
 	var color := Config.RUNNER_COLOR
 	if kind == &"shooter" or kind == &"grenadier":
@@ -191,6 +200,7 @@ func _on_kill(kind: StringName, place: Vector3, by_ap: bool) -> void:
 	_speak(&"kill")
 
 
+## Обломки сломанного укрытия.
 func _on_cover(place: Vector3) -> void:
 	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR, 3, Config.DEBRIS_LIFETIME)
 	_play(_decal_pool, &"decal", place + Vector3(0.0, 0.05, 0.0), Config.COVER_COLOR_BROKEN, Vector3.ZERO, Config.DECAL_LIFETIME)
@@ -199,10 +209,12 @@ func _on_cover(place: Vector3) -> void:
 		scene.call("add_shake", Config.SHAKE_BREAK)
 
 
+## След на стене от пули.
 func mark_wall(place: Vector3, normal: Vector3) -> void:
 	_play(_decal_pool, &"decal", place + normal * 0.05, Config.WALL_COLOR.lightened(0.2), Vector3.ZERO, Config.DECAL_LIFETIME)
 
 
+## Просит звук у узла звука.
 func _speak(method: StringName, arg: Variant = null) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound == null:
@@ -213,12 +225,14 @@ func _speak(method: StringName, arg: Variant = null) -> void:
 		sound.call(method, arg)
 
 
+## Короткая вспышка дула.
 func flash_muzzle(place: Vector3, color: Color) -> void:
 	_muzzle.global_position = place
 	_muzzle.light_color = color
 	_muzzle_time = Config.MUZZLE_LIGHT_TIME
 
 
+## Сколько искр и крови держать, от настройки эффектов.
 func set_quality(level: int) -> void:
 	_quality = clampi(level, 0, 2)
 	if _fx_pool == null:
@@ -231,10 +245,12 @@ func set_quality(level: int) -> void:
 	_fx_pool.set("_limit", cap)
 
 
+## Сколько искр создать на этом ударе.
 func spark_spawns() -> int:
 	return _spark_spawns
 
 
+## Сколько искр сейчас на сцене.
 func spark_live() -> int:
 	if _fx_pool == null:
 		return 0
@@ -244,14 +260,17 @@ func spark_live() -> int:
 	return 0
 
 
+## Сколько луж крови сейчас на сцене.
 func blood_live() -> int:
 	return _pool_live(_blood_pool)
 
 
+## Сколько кусков сейчас на сцене.
 func gore_live() -> int:
 	return _pool_live(_gore_pool)
 
 
+## Сколько живых тел в этом пуле.
 func _pool_live(pool: Node) -> int:
 	if pool == null:
 		return 0
@@ -261,6 +280,7 @@ func _pool_live(pool: Node) -> int:
 	return 0
 
 
+## Искра попадания.
 func impact(place: Vector3, kind: StringName) -> void:
 	var color := Color(0.72, 0.7, 0.64)
 	match kind:
@@ -275,12 +295,14 @@ func impact(place: Vector3, kind: StringName) -> void:
 	_burst(_fx_pool, &"spark", place, color, 2, Config.FX_LIFETIME)
 
 
+## Пачка искр или крови в точке.
 func _burst(pool: Node, kind: StringName, place: Vector3, color: Color, count: int, life: float) -> void:
 	for _i: int in count:
 		var impulse := Vector3(randf_range(-1.0, 1.0), randf_range(0.5, 2.0), randf_range(-1.0, 1.0))
 		_play(pool, kind, place, color, impulse, life)
 
 
+## Запускает одну вспышку из пула.
 func _play(pool: Node, kind: StringName, place: Vector3, color: Color, impulse: Vector3, life: float) -> void:
 	if pool == null:
 		return
@@ -294,6 +316,7 @@ func _play(pool: Node, kind: StringName, place: Vector3, color: Color, impulse: 
 	fx.call("launch", kind, place, color, impulse, life)
 
 
+## Взрыв с заданным радиусом бьёт тела вокруг.
 func _hurt_tuned(place: Vector3, source: Node, radius: float, damage: int, cover_damage: int) -> void:
 	# Player launcher is the only caller. Relics tune that blast the same way as a bullet.
 	var board := get_tree().get_first_node_in_group(&"loadout")
@@ -332,6 +355,7 @@ func _hurt_tuned(place: Vector3, source: Node, radius: float, damage: int, cover
 		hazard.call(&"take_damage", damage)
 
 
+## Снимает здоровье врагу от взрыва.
 func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int) -> void:
 	var span := 0.0
 	if radius > 0.0:
@@ -344,6 +368,7 @@ func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int) -> v
 		enemy.call(&"take_damage", dealt)
 
 
+## Радиус этого взрыва.
 func _hurt_radius(place: Vector3, source: Node, scale: float) -> void:
 	var radius := Config.BLAST_RADIUS * scale
 	var chain := Config.BARREL_CHAIN_RADIUS * scale
@@ -367,11 +392,13 @@ func _hurt_radius(place: Vector3, source: Node, scale: float) -> void:
 			cover.call("take_damage", 1)
 
 
+## Сообщает стрелку, что рядом рвануло: шанс коробки.
 func _note_blast(enemy: Node) -> void:
 	if enemy.has_method(&"note_blast"):
 		enemy.call(&"note_blast")
 
 
+## Поджигает тех, кто в радиусе огненного взрыва.
 func _ignite_blast(enemy: Node, source: Node) -> void:
 	if source == null or int(enemy.get(&"hp")) <= 0:
 		return
@@ -380,5 +407,6 @@ func _ignite_blast(enemy: Node, source: Node) -> void:
 	Harm.ignite(enemy)
 
 
+## Тела в радиусе точки.
 func _near(body: Node3D, place: Vector3, radius: float) -> bool:
 	return body.global_position.distance_to(place) <= radius

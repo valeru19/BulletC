@@ -40,22 +40,27 @@ const ROWS: Array = [
 ]
 
 
+## Карточка этажа: имя, настроение, шаблоны и ловушки.
 static func row(index: int) -> Dictionary:
 	return ROWS[clampi(index, 0, ROWS.size() - 1)]
 
 
+## Цвет и свет этажа.
 static func mood(index: int) -> String:
 	return String(row(index)["mood"])
 
 
+## Какие шаблоны комнат этаж предпочитает.
 static func templates(index: int) -> Array:
 	return row(index)["templates"]
 
 
+## Какие ловушки ставить на этом этаже.
 static func hazards(index: int) -> Array:
 	return row(index)["hazards"]
 
 
+## Какие рядовые виды встречаются на этаже.
 static func enemies(index: int) -> Array[StringName]:
 	var copy: Array[StringName] = []
 	for id: StringName in row(index)["enemies"]:

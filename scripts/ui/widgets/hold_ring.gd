@@ -4,6 +4,7 @@ extends Control
 
 var ratio: float = 0.0
 
+## Дуга удержания R или отката кувырка.
 func _draw() -> void:
 	if ratio <= 0.0:
 		return

@@ -81,6 +81,7 @@ const GUNS: Dictionary = {
 }
 
 
+## Карточка реликвии.
 static func item(id: StringName) -> Dictionary:
 	for row: Dictionary in ITEMS:
 		if StringName(row["id"]) == id:
@@ -88,6 +89,7 @@ static func item(id: StringName) -> Dictionary:
 	return {}
 
 
+## Карточка ствола: урон, магазин, цвет, класс.
 static func gun(id: StringName) -> Dictionary:
 	return GUNS.get(id, {})
 
@@ -150,6 +152,7 @@ static func slot(id: StringName) -> Dictionary:
 	return copy
 
 
+## Имя ствола на экране. id rifle — штурмовая.
 static func gun_name(id: StringName) -> String:
 	if id == &"rifle":
 		return "Штурмовая винтовка"
@@ -159,6 +162,7 @@ static func gun_name(id: StringName) -> String:
 	return String(row.get("name", "Ствол"))
 
 
+## Отдача и разброс ствола.
 static func feel(id: StringName) -> Dictionary:
 	return FEEL.get(id, FEEL[&"rifle"])
 
@@ -208,6 +212,7 @@ const FEEL := {
 }
 
 
+## Подпись редкости предмета.
 static func rarity_name(rarity: StringName) -> String:
 	match rarity:
 		&"common":

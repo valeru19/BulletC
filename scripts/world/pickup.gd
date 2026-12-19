@@ -18,6 +18,7 @@ var _held: bool = false
 var _passed: bool = false
 
 
+## Собирает коробку: размер и цвет по тому, что внутри.
 func _ready() -> void:
 	add_to_group(&"pickups")
 	var mesh_node := MeshInstance3D.new()
@@ -32,6 +33,7 @@ func _ready() -> void:
 	add_child(mesh_node)
 
 
+## Размер коробки по виду содержимого.
 func _mesh_size() -> Vector3:
 	if kind == &"shell":
 		return Vector3(0.16, 0.12, 0.42)
@@ -42,6 +44,7 @@ func _mesh_size() -> Vector3:
 	return Vector3(0.28, 0.18, 0.28)
 
 
+## Цвет коробки. Ствол красится в свой цвет.
 func _mesh_color() -> Color:
 	if kind == &"box":
 		return _gun_color()
@@ -56,6 +59,7 @@ func _mesh_color() -> Color:
 	return Config.BULLET_COLOR
 
 
+## Цвет ствола, который лежит в коробке.
 func _gun_color() -> Color:
 	if gun_id == &"rifle":
 		return Config.RIFLE_COLOR
@@ -64,6 +68,7 @@ func _gun_color() -> Color:
 	return Relics.gun(gun_id).get("color", Config.BULLET_COLOR)
 
 
+## Подбирает коробку, когда игрок наступил, и крутит её.
 func _physics_process(delta: float) -> void:
 	if life > 0.0:
 		life -= delta

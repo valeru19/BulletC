@@ -15,6 +15,7 @@ var _cover_damage: int = 0
 var incendiary: bool = false
 
 
+## Собирает сетку гранаты.
 func _ready() -> void:
 	add_to_group(&"grenades")
 	var mesh_node := MeshInstance3D.new()
@@ -30,6 +31,7 @@ func _ready() -> void:
 	add_child(mesh_node)
 
 
+## Бросает гранату по дуге в точку.
 func launch(from_position: Vector3, to_position: Vector3, blast_damage: int = 0, blast_radius: float = 0.0, cover_damage: int = 0) -> void:
 	_from = from_position
 	_to = to_position
@@ -41,6 +43,7 @@ func launch(from_position: Vector3, to_position: Vector3, blast_damage: int = 0,
 	global_position = _from
 
 
+## Летит и взрывается в конце дуги.
 func _physics_process(delta: float) -> void:
 	if _spent or not _match_running():
 		return
@@ -60,5 +63,6 @@ func _physics_process(delta: float) -> void:
 	queue_free()
 
 
+## Бой идёт, взрыв имеет смысл.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

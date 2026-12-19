@@ -2,6 +2,7 @@
 ## Док: docs/DESIGN_BIBLE.md › 8. Боссы; docs/BALANCE.md › Чем какая цель берётся
 extends "res://scripts/actors/boss_attacks.gd"
 
+## Ставит босса в группы, собирает тело и привязывает его к тактике.
 func _ready() -> void:
 	add_to_group(&"enemies")
 	add_to_group(&"bosses")
@@ -22,14 +23,17 @@ var plate_side: int = 0
 var front_open: bool = false
 var side_open: bool = false
 
+## Принимает пулю. Дальше удар идёт через hurt, с фазами и пластиной.
 func take_damage(amount: int) -> void:
 	hurt(amount, &"fmj", -global_transform.basis.z)
 
+## Снимает здоровье после потолка урона и решает, сменить ли фазу.
 func hurt(amount: int, kind: StringName, travel: Vector3) -> void:
 	if hp <= 0 or amount <= 0:
 		return
 	Harm.strike(self, amount, travel, kind)
 
+## Держит фазу: замах, удар, шаг в сторону и вызов свиты.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not RunState.is_running(get_tree()):
 		return
@@ -119,6 +123,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_lock_y()
 
+## Номер фазы по тому, сколько здоровья осталось.
 func _phase_now() -> int:
 	var ratio := float(hp) / float(maxi(1, _max_hp))
 	var next := 1
@@ -133,6 +138,7 @@ func _phase_now() -> int:
 			_reinforce(next)
 	return next
 
+## Начинает замах текущей атаки и показывает, куда она придёт.
 func _begin(player: Node3D) -> void:
 	var offset := player.global_position - global_position
 	offset.y = 0.0
@@ -178,6 +184,7 @@ func _begin(player: Node3D) -> void:
 			_wind = Config.attack_warn(&"boss_break")
 	_paint(true)
 
+## Наносит удар, если игрок ещё в зоне после замаха.
 func _resolve(player: Node3D) -> void:
 	_paint(false)
 	_cool = 0.85 if phase < 3 else 0.55
@@ -231,6 +238,7 @@ func _resolve(player: Node3D) -> void:
 			_busy = 0.32
 	_attack = &""
 
+## Сдвигает босса в сторону, чтобы удар не стоял на месте.
 func _sidestep() -> void:
 	var right := _aim.cross(Vector3.UP)
 	if right.length_squared() < 0.01:
@@ -239,6 +247,7 @@ func _sidestep() -> void:
 		right = right.normalized()
 	velocity = right * Steer.pace(get_tree(), speed) * 0.7
 
+## По таймеру зовёт очередную пачку свиты.
 func _call_escort(delta: float) -> void:
 	if behavior != &"stock" or phases < 3 or phase < 2 or _escort <= 0.0:
 		return
@@ -248,6 +257,7 @@ func _call_escort(delta: float) -> void:
 	_drop(Config.STOCK_TRICKLE, true)
 	_escort = Config.STOCK_CALL_GAP
 
+## Добавляет свиту этой фазы: состав зависит от номера фазы.
 func _reinforce(rank: int) -> void:
 	if behavior == &"stock" and phases >= 3:
 		var pack := Config.STOCK_PHASE2 if rank < 3 else Config.STOCK_PHASE3
@@ -261,6 +271,7 @@ func _reinforce(rank: int) -> void:
 		pack = ["shield", "shooter", "medic"]
 	_drop(pack, false)
 
+## Ставит свиту кольцом вокруг босса, но внутрь арены, не за стену.
 func _drop(pack: PackedStringArray, fierce: bool) -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves == null:

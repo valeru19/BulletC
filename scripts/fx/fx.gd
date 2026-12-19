@@ -14,6 +14,7 @@ var _settled: bool = false
 var _mesh: MeshInstance3D
 
 
+## Готовит короткую вспышку света.
 func _ready() -> void:
 	_mesh = MeshInstance3D.new()
 	var mesh := SphereMesh.new()
@@ -27,6 +28,7 @@ func _ready() -> void:
 	add_child(_mesh)
 
 
+## Показывает вспышку в точке и гасит её по таймеру.
 func launch(kind: StringName, place: Vector3, color: Color, impulse: Vector3, life: float) -> void:
 	_kind = kind
 	_life = life
@@ -46,6 +48,7 @@ func launch(kind: StringName, place: Vector3, color: Color, impulse: Vector3, li
 	_mesh.position = Vector3.ZERO
 
 
+## Доигрывает вспышку и прячет её.
 func _physics_process(delta: float) -> void:
 	if _kind == &"blood":
 		return

@@ -12,6 +12,7 @@ var open: bool = true
 var rows: Array = []
 
 
+## Собирает торговца и его ряды.
 func _ready() -> void:
 	add_to_group(&"goods")
 	var mesh := MeshInstance3D.new()
@@ -28,6 +29,7 @@ func _ready() -> void:
 	add_child(mesh)
 
 
+## Перечитывает ряды после покупки, не внутри сигнала кнопки.
 func refresh_rows() -> void:
 	var panel := get_tree().get_first_node_in_group(&"offers")
 	if panel == null:
@@ -35,6 +37,7 @@ func refresh_rows() -> void:
 	panel.call(&"show_rows", _stall_title(), trade_rows(), self)
 
 
+## Заголовок лавки. На последнем этаже он другой.
 func _stall_title() -> String:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	var purse := 0
@@ -43,6 +46,7 @@ func _stall_title() -> String:
 	return "Лавка · скрап %d" % purse
 
 
+## Ряды, которые сейчас можно купить.
 func trade_rows() -> Array:
 	var list: Array = rows.duplicate()
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -74,6 +78,7 @@ func trade_rows() -> Array:
 	return list
 
 
+## Рядом с игроком открывает боковую панель рядов.
 func _physics_process(_delta: float) -> void:
 	if not open or not RunState.is_running(get_tree()):
 		return

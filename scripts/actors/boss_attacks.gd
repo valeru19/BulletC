@@ -9,12 +9,16 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 
+## Какой это босс этажа.
 var kind: StringName = &"boss_0"
+## Какой набор ударов: склад, сварщик, смотритель.
 var behavior: StringName = &"stock"
 var title: String = "Громила"
+## Текущее здоровье.
 var hp: int = 36
 var speed: float = 2.4
 var color: Color = Color.WHITE
+## Сколько фаз у этого босса.
 var phases: int = 3
 var bullet_pool: Node = null
 var killed_by_ap: bool = false
@@ -43,6 +47,7 @@ var _knock: Vector3 = Vector3.ZERO
 var _laser: MeshInstance3D
 var _material: StandardMaterial3D
 
+## Усиливает вызванного: больше урон и быстрее шаг, здоровье рядовое.
 func _arm(body: Node) -> void:
 	if body == null:
 		return
@@ -55,6 +60,7 @@ func _arm(body: Node) -> void:
 	if typeof(gap) == TYPE_FLOAT or typeof(gap) == TYPE_INT:
 		body.set(&"_fire_wait", float(gap))
 
+## Умножает целое поле свиты и не даёт ему упасть ниже пола.
 func _scale_int(body: Node, key: StringName) -> void:
 	var value: Variant = body.get(key)
 	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
@@ -64,6 +70,7 @@ func _scale_int(body: Node, key: StringName) -> void:
 		return
 	body.set(key, maxi(1, int(round(float(amount) * Config.STOCK_ADD_HARM))))
 
+## Умножает дробное поле свиты и не даёт ему упасть ниже пола.
 func _scale_float(body: Node, key: StringName, mult: float, floor: float) -> void:
 	var value: Variant = body.get(key)
 	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
@@ -73,6 +80,7 @@ func _scale_float(body: Node, key: StringName, mult: float, floor: float) -> voi
 		return
 	body.set(key, maxf(floor, amount * mult))
 
+## Укрытие, за которым сейчас стоит игрок.
 func _player_cover(player: Node3D) -> Node:
 	var best: Node = null
 	var score := 4.0
@@ -86,27 +94,32 @@ func _player_cover(player: Node3D) -> Node:
 			best = cover
 	return best
 
+## Кладёт снаряд в точку, где игрок стоит в конце замаха.
 func _mortar(player: Node3D) -> void:
 	for index: int in 5:
 		var angle := float(index) / 5.0 * TAU
 		var spot := player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * 2.2
 		_lob(spot)
 
+## Снимает здоровье игроку этим ударом босса.
 func _strike(player: Node, amount: int) -> void:
 	if player == null or amount <= 0 or not player.has_method(&"take_damage"):
 		return
 	player.call(&"take_damage", amount, title, false)
 
+## Дистанция до игрока по полу, без высоты.
 func _flat_distance(player: Node3D) -> float:
 	var offset := player.global_position - global_position
 	offset.y = 0.0
 	return offset.length()
 
+## Игрок ещё внутри радиуса удара.
 func _near(player: Node3D, place: Vector3, reach: float) -> bool:
 	var offset := player.global_position - place
 	offset.y = 0.0
 	return offset.length() <= reach
 
+## Игрок в дуге перед боссом, а не за спиной.
 func _in_arc(player: Node3D, reach: float, min_dot: float) -> bool:
 	var offset := player.global_position - global_position
 	offset.y = 0.0
@@ -116,6 +129,7 @@ func _in_arc(player: Node3D, reach: float, min_dot: float) -> bool:
 		return true
 	return _aim.dot(offset.normalized()) >= min_dot
 
+## Игрок остался в луче и получает урон очереди.
 func _on_beam(player: Node3D) -> bool:
 	var offset := player.global_position - global_position
 	offset.y = 0.0
@@ -124,6 +138,7 @@ func _on_beam(player: Node3D) -> bool:
 		return false
 	return (offset - _aim * along).length() <= Config.BOSS_BEAM_WIDTH
 
+## Удар по площади вокруг босса.
 func _slam(player: Node3D) -> void:
 	if _flat_distance(player) <= Config.BOSS_SLAM_HIT:
 		_strike(player, Config.BOSS_SLAM)
@@ -136,6 +151,7 @@ func _slam(player: Node3D) -> void:
 		if cover.has_method(&"take_damage"):
 			cover.call(&"take_damage", 99)
 
+## Очередь или одиночный выстрел босса в игрока.
 func _shoot(harm: int = -1) -> void:
 	if bullet_pool == null:
 		return
@@ -149,6 +165,7 @@ func _shoot(harm: int = -1) -> void:
 	var damage := Config.BOSS_SHOT if harm < 0 else harm
 	bullet.call(&"launch", _aim, origin, false, damage, false, 28.0)
 
+## Бросает обломок в укрытие, у которого стоит игрок.
 func _lob(target: Vector3) -> void:
 	var shell := Node3D.new()
 	shell.set_script(GrenadeScript)
@@ -158,6 +175,7 @@ func _lob(target: Vector3) -> void:
 	host.add_child(shell)
 	shell.call(&"launch", global_position + Vector3(0.0, 1.2, 0.0), target)
 
+## Ломает укрытие, в которое босс упёрся корпусом.
 func _break_touched() -> void:
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		var cover := node as Node3D
@@ -167,6 +185,7 @@ func _break_touched() -> void:
 			continue
 		cover.call(&"take_damage", 99)
 
+## Босс дошёл до стены арены и оглушается.
 func _hit_wall() -> bool:
 	for index: int in get_slide_collision_count():
 		var hit := get_slide_collision(index)
@@ -180,6 +199,7 @@ func _hit_wall() -> bool:
 			return true
 	return false
 
+## Ломает колонну на пути тарана.
 func _break_column() -> void:
 	var best: Node = null
 	var score := 8.0
@@ -194,6 +214,7 @@ func _break_column() -> void:
 	if best != null:
 		best.call(&"take_damage", 99)
 
+## Игрок всё ещё на линии, куда босс смотрел в начале замаха.
 func _along_aim(player: Node3D) -> bool:
 	var to_player := player.global_position - global_position
 	to_player.y = 0.0
@@ -201,9 +222,11 @@ func _along_aim(player: Node3D) -> bool:
 		return true
 	return _aim.dot(to_player.normalized()) > 0.82 and to_player.length() < 16.0
 
+## Точка на игроке, куда смотрит лазер и выстрел.
 func _aim_point(player: Node3D) -> Vector3:
 	return global_position + _aim * 8.0 if _attack == &"laser" or _attack == &"break" else player.global_position
 
+## Показывает или гасит лазер замаха.
 func _show_laser(target: Vector3, show: bool) -> void:
 	var laser_attack := _attack == &"laser" or _attack == &"break" or _attack == &"charge" or _attack == &"slam"
 	if not laser_attack and show:
@@ -235,27 +258,32 @@ func _show_laser(target: Vector3, show: bool) -> void:
 		_laser.look_at(to, Vector3.UP)
 	_laser.scale = Vector3(1.0, 1.0, length)
 
+## Снимает босса с тактики, когда узел уходит со сцены.
 func _exit_tree() -> void:
 	var tactics := get_tree().get_first_node_in_group(&"tactics")
 	if tactics != null and tactics.has_method(&"clear_boss"):
 		tactics.call(&"clear_boss", self)
 	_drop_fx()
 
+## Отдаёт это тело тактике как текущего босса.
 func _bind_boss() -> void:
 	var tactics := get_tree().get_first_node_in_group(&"tactics")
 	if tactics != null and tactics.has_method(&"bind_boss"):
 		tactics.call(&"bind_boss", self)
 
+## Короткий звук появления или смены фазы.
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
 
+## Вспышка и обломки в момент смерти.
 func _drop_fx() -> void:
 	if _laser != null:
 		_laser.queue_free()
 		_laser = null
 
+## Смерть босса: эффекты и сигнал конца комнаты.
 func _die() -> void:
 	_drop_fx()
 	var scene := get_tree().current_scene
@@ -269,6 +297,7 @@ func _die() -> void:
 		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
 	queue_free()
 
+## Собирает сетку, капсулу и лазер.
 func _build_body() -> void:
 	var scale := 1.35 if phases < 3 else 1.7
 	var shape_node := CollisionShape3D.new()
@@ -290,6 +319,7 @@ func _build_body() -> void:
 	mesh_node.material_override = material
 	add_child(mesh_node)
 
+## Красит тело. На замахе цвет другой.
 func _paint(wind: bool) -> void:
 	if _material == null:
 		return
@@ -299,15 +329,18 @@ func _paint(wind: bool) -> void:
 	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
 	Affix.apply_flash(self, _material)
 
+## Поворачивает корпус к направлению удара.
 func _face(direction: Vector3) -> void:
 	look_at(global_position + direction, Vector3.UP)
 
+## Доигрывает отбрасывание, если босса сдвинули.
 func _apply_knock(delta: float) -> void:
 	if _knock.length_squared() < 0.0001:
 		return
 	velocity += _knock
 	_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
 
+## Держит корпус на высоте пола, без провала и взлёта.
 func _lock_y() -> void:
 	Steer.unstick(self)
 	# The capsule is taller than a regular enemy. Locking to the shared

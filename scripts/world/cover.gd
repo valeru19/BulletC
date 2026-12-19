@@ -5,10 +5,15 @@ extends StaticBody3D
 
 const Config := preload("res://scripts/data/config.gd")
 
+## Колонна, а не ящик.
 var is_column: bool = false
+## Бетон, металл или дерево. От этого рикошет и пробитие.
 var material_id: StringName = &"concrete"
+## Бронебойный проходит насквозь. Дерево — да, бетон и металл — нет.
 var ap_pierces: bool = false
+## Бочка: при нуле здоровья взрывается.
 var explosive: bool = false
+## Прочность. Ноль ломает укрытие.
 var hp: int = 0
 
 var _max_hp: int = 0
@@ -16,6 +21,7 @@ var _material: StandardMaterial3D
 var _mesh: MeshInstance3D
 
 
+## Собирает ящик, колонну или бочку и встаёт в группу укрытий.
 func _ready() -> void:
 	add_to_group(&"covers")
 	collision_layer = Config.LAYER_COVER
@@ -36,6 +42,7 @@ func _ready() -> void:
 		tactics.call(&"register_cover", self)
 
 
+## Сообщает тактике, что этой клетки больше нет.
 func _exit_tree() -> void:
 	if not has_meta(&"tactics"):
 		return
@@ -44,6 +51,7 @@ func _exit_tree() -> void:
 		tactics.call(&"unregister_cover", self)
 
 
+## Снимает прочность. Ноль ломает укрытие, бочка при этом взрывается.
 func take_damage(amount: int) -> void:
 	if hp <= 0:
 		return
@@ -69,12 +77,14 @@ func take_damage(amount: int) -> void:
 	_refresh()
 
 
+## Возвращает прочность после лавки, которая чинит укрытия.
 func restore(max_hp: int) -> void:
 	_max_hp = max_hp
 	hp = max_hp
 	_refresh()
 
 
+## Шлёт сигнал уничтожения, если кто-то его слушает.
 func _emit(signal_name: StringName, args: Array) -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus == null:
@@ -84,6 +94,7 @@ func _emit(signal_name: StringName, args: Array) -> void:
 			bus.emit_signal(signal_name, args[0])
 
 
+## Меняет масштаб и цвет по оставшейся прочности.
 func _refresh() -> void:
 	if _material == null or _max_hp <= 0:
 		return
@@ -101,6 +112,7 @@ func _refresh() -> void:
 		_mesh.scale = Vector3(size, size, size)
 
 
+## Собирает колонну.
 func _build_column() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
@@ -115,6 +127,7 @@ func _build_column() -> void:
 	_add_mesh(mesh)
 
 
+## Собирает ящик.
 func _build_box() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -126,6 +139,7 @@ func _build_box() -> void:
 	_add_mesh(mesh)
 
 
+## Вешает сетку и материал.
 func _add_mesh(mesh: Mesh) -> void:
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = Config.COVER_COLOR

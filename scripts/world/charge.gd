@@ -7,6 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 var life: float = 0.0
 
 
+## Собирает заряд диверсанта и зажигает фитиль.
 func _ready() -> void:
 	add_to_group(&"charges")
 	life = Config.SABOTEUR_FUSE
@@ -23,10 +24,12 @@ func _ready() -> void:
 	add_child(mesh_node)
 
 
+## Попадание гасит заряд, он не взрывается.
 func take_damage(_amount: int) -> void:
 	queue_free()
 
 
+## Ждёт фитиль и взрывается, если его не сбили.
 func _physics_process(delta: float) -> void:
 	life -= delta
 	var mesh_node := get_child(0) as MeshInstance3D

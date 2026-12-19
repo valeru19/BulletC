@@ -8,6 +8,7 @@ const Modes := preload("res://scripts/data/modes.gd")
 var _host: Node
 
 
+## Таблица рекордов. Время и дата показаны как тире: файл их не хранит.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -62,6 +63,7 @@ func open(host: Node) -> void:
 	box.add_child(back)
 
 
+## Лучший этаж режима и сложности.
 func _floor_from(cfg: ConfigFile, mode_name: String) -> String:
 	for index: int in 8:
 		var line := String(cfg.get_value("board", "line%d" % index, ""))
@@ -74,5 +76,6 @@ func _floor_from(cfg: ConfigFile, mode_name: String) -> String:
 	return "—"
 
 
+## Назад в меню.
 func _back() -> void:
 	_host.call(&"go", &"menu")

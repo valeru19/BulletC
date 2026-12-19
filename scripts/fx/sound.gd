@@ -31,6 +31,7 @@ var _bed_started: bool = false
 const RATE: int = 22050
 
 
+## Готовит игроки выстрела, удара и интерфейса.
 func _ready() -> void:
 	add_to_group(&"sound")
 	tree_exiting.connect(_silence)
@@ -39,10 +40,12 @@ func _ready() -> void:
 	_bed = _make_player()
 
 
+## Глушит все звуки перед уходом со сцены.
 func _exit_tree() -> void:
 	_silence()
 
 
+## Глушит звук перед выходом из игры.
 func shutdown() -> void:
 	_silence()
 	_release(_sfx)
@@ -53,6 +56,7 @@ func shutdown() -> void:
 	_bed = null
 
 
+## Останавливает все игроки.
 func _silence() -> void:
 	set_process(false)
 	_bed_started = false
@@ -61,6 +65,7 @@ func _silence() -> void:
 	_drop_playback(_bed)
 
 
+## Отпускает один проигрыватель.
 func _drop_playback(player: AudioStreamPlayer) -> void:
 	if player == null or not is_instance_valid(player):
 		return
@@ -68,6 +73,7 @@ func _drop_playback(player: AudioStreamPlayer) -> void:
 	player.stream = null
 
 
+## Возвращает проигрыватель в запас.
 func _release(player: AudioStreamPlayer) -> void:
 	if player == null or not is_instance_valid(player):
 		return
@@ -76,16 +82,19 @@ func _release(player: AudioStreamPlayer) -> void:
 		player.free()
 
 
+## Применяет громкость из настроек.
 func apply(data: Dictionary) -> void:
 	master = clampf(float(data.get("master", 0.8)), 0.0, 1.0)
 	sfx = clampf(float(data.get("sfx", 0.7)), 0.0, 1.0)
 	ui_gain = clampf(float(data.get("ui", 0.6)), 0.0, 1.0)
 
 
+## Короткий сигнал: появление, сухой щелчок, интерфейс.
 func cue(hz: float) -> void:
 	_mix(_wave(hz, 0.07, 0.2, 0.28 * master * sfx))
 
 
+## Звук выстрела этого ствола.
 func shot(gun: StringName) -> void:
 	var row: Dictionary = TONES.get(gun, TONES[&"rifle"])
 	var wobble := 1.0 + randf_range(-Config.PITCH_WOBBLE, Config.PITCH_WOBBLE)
@@ -98,10 +107,12 @@ func shot(gun: StringName) -> void:
 	_mix(_wave(freq * 0.45, seconds * 1.4, 0.35, gain * 0.28))
 
 
+## Звук начала перезарядки.
 func reload() -> void:
 	reload_staged(false)
 
 
+## Звук шага перезарядки.
 func reload_staged(long_mode: bool) -> void:
 	var gain := 0.24 * master * sfx
 	var clip := PackedVector2Array()
@@ -118,6 +129,7 @@ func reload_staged(long_mode: bool) -> void:
 	_mix(clip)
 
 
+## Пауза, чтобы два звука не наложились.
 func _gap(seconds: float) -> PackedVector2Array:
 	var data := PackedVector2Array()
 	data.resize(maxi(1, int(float(RATE) * seconds)))
@@ -125,19 +137,23 @@ func _gap(seconds: float) -> PackedVector2Array:
 	return data
 
 
+## Звук смерти.
 func kill() -> void:
 	_mix(_wave(96.0, 0.09, 0.45, 0.34 * master * sfx))
 
 
+## Сухой щелчок пустого магазина.
 func dry() -> void:
 	_mix(_wave(1460.0, 0.014, 0.0, 0.18 * master * sfx))
 
 
+## Сигнал, что магазин почти пуст.
 func low_mag() -> void:
 	_ui_queue = _wave(980.0, 0.045, 0.0, 0.2 * master * ui_gain)
 	_ui_at = 0
 
 
+## Звук удара о материал укрытия.
 func material(kind: StringName) -> void:
 	var gain := 0.28 * master * sfx
 	match kind:
@@ -153,18 +169,22 @@ func material(kind: StringName) -> void:
 			_mix(_wave(210.0, 0.05, 0.45, gain * 0.9))
 
 
+## Звук попадания в тело.
 func hit() -> void:
 	material(&"enemy")
 
 
+## Звук рикошета.
 func ricochet() -> void:
 	_mix(_wave(1480.0, 0.06, 0.15, 0.32 * master * sfx))
 
 
+## Звук взрыва.
 func explode() -> void:
 	_mix(_wave(64.0, 0.26, 0.82, 0.6 * master * sfx))
 
 
+## Шаг игрока.
 func step() -> void:
 	if _step_left > 0.0:
 		return
@@ -172,10 +192,12 @@ func step() -> void:
 	_mix(_wave(120.0, 0.03, 0.95, 0.12 * master * sfx))
 
 
+## Звук ломающегося укрытия.
 func cover() -> void:
 	material(&"concrete")
 
 
+## Смешивает тон под событие.
 func _mix(extra: PackedVector2Array) -> void:
 	if extra.is_empty():
 		return
@@ -197,11 +219,13 @@ func _mix(extra: PackedVector2Array) -> void:
 	_sfx_at -= drop
 
 
+## Щелчок кнопки меню.
 func ui() -> void:
 	_ui_queue = _wave(880.0, 0.04, 0.05, 0.22 * master * ui_gain)
 	_ui_at = 0
 
 
+## Доигрывает короткие сигналы.
 func _process(delta: float) -> void:
 	_step_left = maxf(0.0, _step_left - delta)
 	_flush(_sfx, _sfx_queue)
@@ -213,6 +237,7 @@ func _process(delta: float) -> void:
 	_drone()
 
 
+## Сбрасывает очередь звуков.
 func _flush(player: AudioStreamPlayer, data: PackedVector2Array) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -222,6 +247,7 @@ func _flush(player: AudioStreamPlayer, data: PackedVector2Array) -> void:
 	player.play()
 
 
+## Низкий гул комнаты.
 func _drone() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -250,6 +276,7 @@ func _drone() -> void:
 	_bed.play()
 
 
+## Собирает короткий семпл.
 func _wav(data: PackedVector2Array, looped: bool) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -269,6 +296,7 @@ func _wav(data: PackedVector2Array, looped: bool) -> AudioStreamWAV:
 	return wav
 
 
+## Создаёт проигрыватель.
 func _make_player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE
@@ -278,6 +306,7 @@ func _make_player() -> AudioStreamPlayer:
 	return player
 
 
+## Форма волны семпла.
 func _wave(freq: float, seconds: float, noise: float, gain: float) -> PackedVector2Array:
 	var count := maxi(1, int(float(RATE) * seconds))
 	var data := PackedVector2Array()
@@ -294,6 +323,7 @@ func _wave(freq: float, seconds: float, noise: float, gain: float) -> PackedVect
 	return data
 
 
+## Щелчки интерфейса.
 func _clicks(times: int, freq: float, gain: float) -> PackedVector2Array:
 	var data := PackedVector2Array()
 	for _time: int in times:

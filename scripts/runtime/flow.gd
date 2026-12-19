@@ -6,6 +6,7 @@ static var pending_seed: int = -1
 static var pending_snapshot: Dictionary = {}
 static var pending_rules: Dictionary = {}
 
+## Встаёт в группу flow и описывает, из какого состояния куда можно перейти.
 func _ready() -> void:
 	add_to_group(&"flow")
 	_edges = {
@@ -24,6 +25,7 @@ func _ready() -> void:
 		bus.connect(&"shot_fired", _on_shot)
 		bus.connect(&"entity_hit", _on_hit)
 
+## Этот переход разрешён таблицей рёбер.
 static func accepts(current: int, next: int) -> bool:
 	var edges := {
 		State.MAIN_MENU: [State.MAP],
@@ -35,6 +37,7 @@ static func accepts(current: int, next: int) -> bool:
 	}
 	return edges.has(current) and (edges[current] as Array).has(next)
 
+## Единственная запись состояния. Никто больше state не пишет.
 func change(next: int) -> bool:
 	var allowed: Array = _edges.get(state, [])
 	if not allowed.has(next):
@@ -51,6 +54,7 @@ func change(next: int) -> bool:
 	_apply(previous)
 	return true
 
+## После сборки сцены: продолжение, новый сид или меню.
 func boot() -> void:
 	get_tree().paused = false
 	if not pending_snapshot.is_empty():
@@ -73,19 +77,23 @@ func boot() -> void:
 	state = State.MAIN_MENU
 	_apply(State.MAIN_MENU)
 
+## Заказывает комнату с этим сидом на следующую загрузку сцены.
 func request_room(requested_seed: int) -> void:
 	pending_snapshot = {}
 	pending_seed = Streams.resolve(requested_seed)
 	get_tree().reload_current_scene()
 
+## Заказывает ежедневный забег.
 func request_daily() -> void:
 	request_room(Streams.daily_seed())
 
+## Сбрасывает пакет и возвращает в меню.
 func request_menu() -> void:
 	pending_seed = -1
 	pending_snapshot = {}
 	get_tree().reload_current_scene()
 
+## Переход в комнату карты, если путь открыт.
 func travel(target: int) -> bool:
 	if not can_travel(target):
 		return false
@@ -93,6 +101,7 @@ func travel(target: int) -> bool:
 	_mark(target)
 	return change(State.ROOM)
 
+## В эту комнату можно войти: она связана с уже пройденными.
 func can_travel(target: int) -> bool:
 	var nodes := _nodes()
 	if target < 0 or target >= nodes.size():
@@ -102,17 +111,21 @@ func can_travel(target: int) -> bool:
 	var nxt: Array = nodes[node_id]["next"]
 	return nxt.has(target)
 
+## Из зачистки на карту этажа.
 func leave_to_map() -> bool:
 	return change(State.MAP)
 
+## С карты обратно в зачищенную комнату.
 func back_to_cleared() -> bool:
 	if node_id < 0:
 		return false
 	return change(State.CLEARED)
 
+## Снимает паузу и возвращает предыдущее состояние.
 func resume() -> bool:
 	return change(_resume_state)
 
+## Бой кончился, состояние CLEARED.
 func on_room_cleared() -> void:
 	if state != State.ROOM:
 		return
@@ -121,15 +134,19 @@ func on_room_cleared() -> void:
 	_mark_set(_done)
 	change(State.CLEARED)
 
+## Эта комната уже была зачищена в этом забеге.
 func room_done() -> bool:
 	return _has_set(_done)
 
+## Награда комнаты уже взята.
 func reward_taken() -> bool:
 	return _has_set(_rewarded)
 
+## Помечает, что награду взяли.
 func mark_reward() -> void:
 	_mark_set(_rewarded)
 
+## Босс этажа убит: следующий этаж или конец забега.
 func finish_floor() -> bool:
 	if state != State.CLEARED:
 		return false
@@ -156,42 +173,52 @@ func finish_floor() -> bool:
 	node_id = -1
 	return change(State.MAP)
 
+## На этом этаже стоит торговец.
 func merchant_here() -> bool:
 	return floor_index + 1 <= Config.SHOP_LAST_FLOOR
 
+## Это последний этаж с торговцем.
 func last_merchant_floor() -> bool:
 	return floor_index + 1 == Config.SHOP_LAST_FLOOR
 
+## Сейчас комната боя.
 func fighting() -> bool:
 	return state == State.ROOM
 
+## Магнит Q уже открыт реликвией.
 func magnet_open() -> bool:
 	return state == State.CLEARED
 
+## Эту комнату уже посещали.
 func seen(target: int) -> bool:
 	return _visited.get(floor_index, {}).has(target)
 
+## Текущая комната карты.
 func current_node() -> Dictionary:
 	return node_at(node_id)
 
+## Комната по номеру.
 func node_at(target: int) -> Dictionary:
 	var nodes := _nodes()
 	if target < 0 or target >= nodes.size():
 		return {}
 	return nodes[target]
 
+## Имя этажа на карте.
 func floor_title() -> String:
 	var floors: Array = run_map.get("floors", [])
 	if floor_index < 0 or floor_index >= floors.size():
 		return "Этаж"
 	return "%s, этаж %d" % [floors[floor_index]["name"], floor_index + 1]
 
+## Номер этажа 0, 1 или 2.
 func current_biome() -> int:
 	var floors: Array = run_map.get("floors", [])
 	if floor_index < 0 or floor_index >= floors.size():
 		return 0
 	return int(floors[floor_index]["biome"])
 
+## Создаёт карту и потоки от сида и входит на карту.
 func _open_run(seed: int) -> void:
 	seed_value = seed
 	streams = Streams.new()
@@ -208,18 +235,21 @@ func _open_run(seed: int) -> void:
 		board.call(&"reset_run")
 		board.call(&"prepare_kits", streams.loot)
 
+## Комнаты текущего этажа.
 func _nodes() -> Array:
 	var floors: Array = run_map.get("floors", [])
 	if floor_index < 0 or floor_index >= floors.size():
 		return []
 	return floors[floor_index]["nodes"]
 
+## Пишет сейв и перезагружает сцену в меню.
 func save_and_leave() -> void:
 	_write_run()
 	pending_seed = -1
 	pending_snapshot = {}
 	get_tree().reload_current_scene()
 
+## Читает сейв и перезагружает сцену уже в забеге.
 func continue_run() -> bool:
 	var snap := take_run()
 	if snap.is_empty():
@@ -229,6 +259,7 @@ func continue_run() -> bool:
 	get_tree().reload_current_scene()
 	return true
 
+## После смены состояния: пауза дерева, вход в комнату, карта, конец.
 func _apply(previous: int) -> void:
 	var scene := get_tree().current_scene
 	var playing := state == State.ROOM or state == State.CLEARED
@@ -263,12 +294,14 @@ func _apply(previous: int) -> void:
 	if shell != null:
 		shell.call("refresh")
 
+## Передаёт волнам генератор событий и номер пачки.
 func _arm_waves(shopping: bool, wave_index: int) -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves == null or streams == null:
 		return
 	waves.call("arm", streams.event, wave_index, shopping)
 
+## Раскладывает сейв по игроку, стволу, волнам и набору.
 func _apply_snapshot(snap: Dictionary) -> void:
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player != null:
@@ -290,6 +323,7 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	_done = _read_blob(String(snap.get("done", "")))
 	_rewarded = _read_blob(String(snap.get("rewarded", "")))
 
+## Читает user://run.cfg и сразу удаляет файл.
 static func take_run() -> Dictionary:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://run.cfg") != OK:
@@ -344,12 +378,15 @@ static func take_run() -> Dictionary:
 		folder.remove("run.cfg")
 	return snap
 
+## Запоминает режим, сложность, мутаторы и стартовый ствол до загрузки сцены.
 func arm_rules(data: Dictionary) -> void:
 	pending_rules = data.duplicate(true)
 
+## Множитель здоровья рядовых по этажу.
 func hp_mult() -> float:
 	return _floor_factor(Config.FLOOR_HP) * hard_hp_mult()
 
+## Множитель здоровья вида. Элита первого этажа слабее карточки.
 func hp_mult_for(kind: String) -> float:
 	if kind.begins_with("boss") or kind.begins_with("mini"):
 		return hard_hp_mult()
@@ -357,35 +394,44 @@ func hp_mult_for(kind: String) -> float:
 		return float(Config.ELITE_FLOOR1_HP) / float(maxi(1, Config.ELITE_HP)) * hard_hp_mult()
 	return hp_mult()
 
+## Множитель тяжёлой сложности для здоровья.
 func hard_hp_mult() -> float:
 	return Config.HARD_HP if difficulty == &"hard" else 1.0
 
+## Множитель урона врагов по этажу.
 func damage_mult() -> float:
 	return _floor_factor(Config.FLOOR_DAMAGE) * hard_damage_mult()
 
+## Множитель тяжёлой сложности для урона.
 func hard_damage_mult() -> float:
 	return Config.HARD_DAMAGE if difficulty == &"hard" else 1.0
 
+## Берёт множитель из таблицы этажа.
 func _floor_factor(table: Array) -> float:
 	if table.is_empty():
 		return 1.0
 	var index := clampi(floor_index, 0, table.size() - 1)
 	return float(table[index])
 
+## Цена с множителем этажа и сложности.
 func priced(base: int) -> int:
 	if base <= 0 or difficulty != &"hard":
 		return base
 	return maxi(1, int(round(float(base) * Config.HARD_PRICE)))
 
+## Этот мутатор включён.
 func has_mutator(id: StringName) -> bool:
 	return mutators.has(id)
 
+## Включён тактический режим.
 func tactical_on() -> bool:
 	return mode == &"tactical" or has_mutator(&"tactical")
 
+## В комнатах могут быть случайные события.
 func wants_events() -> bool:
 	return difficulty == &"hard"
 
+## Готовит бесконечный режим: открывает концы этажей.
 func _settle_map() -> void:
 	if mode != &"endless":
 		var count := (run_map.get("floors", []) as Array).size()
@@ -397,6 +443,7 @@ func _settle_map() -> void:
 		Layout.grow(run_map, streams.map, floors.size())
 	floor_index = clampi(floor_index, 0, maxi(0, floors.size() - 1))
 
+## Применяет пакет правил после загрузки сцены.
 func _adopt_rules() -> void:
 	if pending_rules.is_empty():
 		mode = &"run"
@@ -410,6 +457,7 @@ func _adopt_rules() -> void:
 	_set_mutators(String(pending_rules.get("mutators", "")))
 	pending_rules = {}
 
+## Читает список мутаторов из строки сейва.
 func _set_mutators(packed: String) -> void:
 	mutators.clear()
 	if packed == "":
@@ -418,6 +466,7 @@ func _set_mutators(packed: String) -> void:
 		if piece != "":
 			mutators.append(StringName(piece))
 
+## Строка итога забега.
 func summary() -> String:
 	var elapsed := 0
 	if started_msec > 0:
@@ -429,21 +478,25 @@ func summary() -> String:
 		floor_index + 1, _room_text(), kills, elapsed, accuracy, reason, seed_value
 	]
 
+## Подпись текущей комнаты.
 func _room_text() -> String:
 	var row := current_node()
 	if row.is_empty():
 		return "карта"
 	return Layout.room_title(StringName(row["type"]), false)
 
+## Счётчик убийств.
 func _on_kill(kind: StringName, _place: Vector3, _by_ap: bool) -> void:
 	kills += 1
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		board.call(&"note_enemy", kind)
 
+## Счётчик выстрелов.
 func _on_shot(_is_ap: bool, _place: Vector3, _direction: Vector3) -> void:
 	shots += 1
 
+## Счётчик попаданий, если источник — игрок.
 func _on_hit(_victim: StringName, source: StringName, _place: Vector3, _damage: int) -> void:
 	if source == &"player_bullet":
 		hits += 1

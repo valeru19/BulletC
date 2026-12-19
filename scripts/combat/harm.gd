@@ -5,6 +5,7 @@ extends Object
 const Config := preload("res://scripts/data/config.gd")
 
 
+## Урон падает с дистанцией.
 static func falloff(distance: float, start: float, end_at: float, min_mult: float) -> float:
 	if distance <= start:
 		return 1.0
@@ -16,6 +17,7 @@ static func falloff(distance: float, start: float, end_at: float, min_mult: floa
 	return lerpf(1.0, min_mult, span)
 
 
+## Доля урона, которую съедает броня цели.
 static func resist(armor: float, kind: StringName) -> float:
 	var plate := clampf(armor, 0.0, Config.ARMOR_CAP)
 	if kind == &"ap":
@@ -27,6 +29,7 @@ static func resist(armor: float, kind: StringName) -> float:
 	return 1.0 - plate
 
 
+## Множитель, пока у цели жива пластина.
 static func plate_factor(kind: StringName) -> float:
 	if kind == &"ap":
 		return Config.PLATE_AP
@@ -37,6 +40,7 @@ static func plate_factor(kind: StringName) -> float:
 	return Config.PLATE_FMJ
 
 
+## Множитель урона от реликвий, не выше потолка.
 static func relic_multiplier(parts: Array[float]) -> float:
 	if parts.is_empty():
 		return 1.0
@@ -53,12 +57,14 @@ static func relic_multiplier(parts: Array[float]) -> float:
 	return minf(Config.DAMAGE_MULT_CAP, 1.0 + bonus)
 
 
+## Потолок одного удара по боссу. Ослабленный босс получает потолок выше.
 static func boss_cap(amount: int, max_hp: int, weak: bool) -> int:
 	var frac := Config.BOSS_HIT_CAP_WEAK if weak else Config.BOSS_HIT_CAP
 	var limit := maxi(1, int(floor(float(max_hp) * frac)))
 	return mini(amount, limit)
 
 
+## Считает итог удара: дистанция, броня, пластина, потолок, огонь.
 static func strike(body: Node, amount: int, travel: Vector3, kind: StringName) -> int:
 	if amount <= 0:
 		return 0
@@ -87,6 +93,7 @@ static func strike(body: Node, amount: int, travel: Vector3, kind: StringName) -
 	return dealt
 
 
+## Урон горения за этот кадр. Броню обходит наполовину.
 static func burn_tick(body: Node, delta: float) -> void:
 	var left := float(body.get_meta(&"burn", 0.0))
 	if left <= 0.0:
@@ -104,11 +111,13 @@ static func burn_tick(body: Node, delta: float) -> void:
 	body.set_meta(&"burn_bucket", bucket)
 
 
+## Вешает горение на цель.
 static func ignite(body: Node) -> void:
 	body.set_meta(&"burn", Config.BURN_TIME)
 	body.set_meta(&"heal_lock", Config.BURN_HEAL_LOCK)
 
 
+## Сколько удара съедает щит до тела.
 static func _shield(body: Node, amount: int, zone: StringName, kind: StringName) -> int:
 	if zone != &"front" or _int(body, &"shield_hp") <= 0:
 		return amount
@@ -125,6 +134,7 @@ static func _shield(body: Node, amount: int, zone: StringName, kind: StringName)
 	return amount - soak
 
 
+## Живая пластина забирает удар целиком.
 static func _plate(body: Node, amount: int, zone: StringName, kind: StringName) -> int:
 	var field := &""
 	if zone == &"front":
@@ -146,6 +156,7 @@ static func _plate(body: Node, amount: int, zone: StringName, kind: StringName) 
 	return 0
 
 
+## Попадание в верх, середину или низ капсулы.
 static func _zone(body: Node, travel: Vector3) -> StringName:
 	var spatial := body as Node3D
 	if spatial == null:
@@ -163,6 +174,7 @@ static func _zone(body: Node, travel: Vector3) -> StringName:
 	return &"side"
 
 
+## У цели нет брони, обычный и зажигательный идут как есть.
 static func _open(body: Node, zone: StringName) -> bool:
 	if zone == &"front":
 		return bool(body.get(&"front_open"))
@@ -171,6 +183,7 @@ static func _open(body: Node, zone: StringName) -> bool:
 	return false
 
 
+## Оставшийся урон после доли брони.
 static func _armor(body: Node) -> float:
 	var raw: Variant = body.get(&"armor")
 	if raw == null:
@@ -178,6 +191,7 @@ static func _armor(body: Node) -> float:
 	return float(raw)
 
 
+## Округляет урон в целое здоровье и не оставляет отрицательным.
 static func _int(body: Node, field: StringName) -> int:
 	var raw: Variant = body.get(field)
 	if raw == null:
@@ -185,11 +199,13 @@ static func _int(body: Node, field: StringName) -> int:
 	return int(raw)
 
 
+## Цель — босс или мини-босс, для неё есть потолок удара.
 static func _bossy(body: Node) -> bool:
 	var kind := String(body.get(&"kind"))
 	return kind.begins_with("boss") or kind.begins_with("mini")
 
 
+## У цели ещё есть щит или пластина.
 static func _guarded(body: Node) -> bool:
 	if _bossy(body):
 		return true

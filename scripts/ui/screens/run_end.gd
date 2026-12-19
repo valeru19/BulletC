@@ -9,6 +9,7 @@ const Layout := preload("res://scripts/world/layout.gd")
 var _host: Node
 
 
+## Конец забега: комнаты, время, точность, ствол, реликвии.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -76,6 +77,7 @@ func open(host: Node) -> void:
 	buttons.add_child(menu)
 
 
+## Сколько комнат пройдено.
 func _rooms(flow: Node) -> String:
 	var raw: Variant = flow.get(&"run_map")
 	if typeof(raw) != TYPE_DICTIONARY:
@@ -98,6 +100,7 @@ func _rooms(flow: Node) -> String:
 	return "%d / %d, сейчас %s" % [seen_n, nodes.size(), here]
 
 
+## Время забега.
 func _clock(flow: Node) -> String:
 	var started := int(flow.get(&"started_msec"))
 	if started <= 0:
@@ -106,6 +109,7 @@ func _clock(flow: Node) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
+## Доля попаданий.
 func _accuracy(flow: Node) -> String:
 	var shots := int(flow.get(&"shots"))
 	if shots <= 0:
@@ -114,6 +118,7 @@ func _accuracy(flow: Node) -> String:
 	return "%d%%" % int(round(float(hits) / float(shots) * 100.0))
 
 
+## Ствол в руках на момент конца.
 func _gun() -> String:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null or not weapon.has_method(&"active_gun"):
@@ -121,6 +126,7 @@ func _gun() -> String:
 	return Relics.gun_name(StringName(weapon.call(&"active_gun")))
 
 
+## Список реликвий. Длинные имена переносятся, не обрезаются.
 func _relics() -> String:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board == null:
@@ -139,13 +145,16 @@ func _relics() -> String:
 	return ", ".join(names)
 
 
+## Копирует сид.
 func _copy() -> void:
 	_host.call(&"copy_seed")
 
 
+## Тот же сид заново.
 func _again() -> void:
 	_host.call(&"open_new_run")
 
 
+## В главное меню.
 func _menu() -> void:
 	_host.call(&"to_menu")

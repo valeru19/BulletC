@@ -9,8 +9,11 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 
+## Вид. Бегун — runner.
 var kind: StringName = &"runner"
+## Текущее здоровье.
 var hp: int = 0
+## Шаг. Отрицательное — взять из карточки.
 var speed: float = -1.0
 var hunt_speed: float = -1.0
 var color: Color = Color.BLACK
@@ -18,6 +21,7 @@ var melee_damage: int = 0
 var melee_range: float = -1.0
 var melee_cooldown: float = -1.0
 var killed_by_ap: bool = false
+## Метки, которые висят на этом теле.
 var affixes: Array = []
 var _max_hp: int = 1
 var _melee_wait: float = 0.0
@@ -28,6 +32,7 @@ var _base_color: Color = Color.WHITE
 var _material: StandardMaterial3D
 
 
+## Собирает бегуна и регистрирует его в тактике.
 func _ready() -> void:
 	if speed < 0.0:
 		hp = Config.RUNNER_HP
@@ -48,6 +53,7 @@ func _ready() -> void:
 	Squad.attach(self)
 
 
+## Бежит к игроку. На перезарядке игрока быстрее, в упор бьёт после замаха.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not _match_running():
 		return
@@ -111,10 +117,12 @@ func _physics_process(delta: float) -> void:
 	_paint(hunting or _wind > 0.0, false)
 
 
+## Снимает бегуна с тактики.
 func _exit_tree() -> void:
 	Squad.detach(self)
 
 
+## Обычный удар отбрасывает и оглушает.
 func apply_raw_hit(from_position: Vector3) -> void:
 	var away: Vector3 = global_position - from_position
 	away.y = 0.0
@@ -126,6 +134,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 	_stagger = Config.RAW_STAGGER_TIME
 
 
+## Входящий урон после меток.
 func take_damage(amount: int) -> void:
 	if hp <= 0:
 		return
@@ -137,6 +146,7 @@ func take_damage(amount: int) -> void:
 		_die()
 
 
+## Смерть роняет патроны ствола, который сейчас в руках.
 func _die() -> void:
 	Affix.on_death(self)
 	var scene := get_tree().current_scene
@@ -149,6 +159,7 @@ func _die() -> void:
 	queue_free()
 
 
+## Поворот к направлению бега.
 func _face(direction: Vector3) -> void:
 	var aim := global_position + direction
 	aim.y = global_position.y
@@ -157,6 +168,7 @@ func _face(direction: Vector3) -> void:
 	look_at(aim, Vector3.UP)
 
 
+## Собирает капсулу бегуна.
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -190,28 +202,33 @@ func _build_body(color: Color) -> void:
 	add_child(nose)
 
 
+## Звук появления.
 func _spawn_cue() -> void:
 	_cue(float(Config.SPAWN_HZ.get(kind, 180.0)))
 
 
+## Короткий звук.
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
 
 
+## Сообщает шине, что бегун получил урон.
 func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: int) -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.emit_signal(&"entity_hit", victim, source, place, amount)
 
 
+## Сообщает шине, что бегун умер и чем его убили.
 func _emit_killed() -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
 
 
+## Красит тело: охота на перезарядке, оглушение, обычный бег.
 func _paint(hunting: bool, staggered: bool) -> void:
 	if _material == null:
 		return
@@ -233,6 +250,7 @@ func _paint(hunting: bool, staggered: bool) -> void:
 	Affix.apply_flash(self, _material)
 
 
+## Игрок сейчас на долгой перезарядке, бегун ускоряется.
 func _reload_danger() -> float:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:
@@ -240,5 +258,6 @@ func _reload_danger() -> float:
 	return float(weapon.get("reload_danger"))
 
 
+## Бой идёт, а не меню и не пауза.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

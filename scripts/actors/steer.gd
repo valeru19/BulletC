@@ -6,6 +6,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 
 
+## Скорость шага с учётом замедления и оглушения.
 static func pace(tree: SceneTree, base: float) -> float:
 	var board := tree.get_first_node_in_group(&"loadout")
 	if board == null:
@@ -13,10 +14,12 @@ static func pace(tree: SceneTree, base: float) -> float:
 	return base * float(board.call(&"enemy_speed_mult"))
 
 
+## Взгляд доходит до цели. Один ящик пропускает, второй и стена закрывают.
 static func sees(body: Node3D, target: Vector3) -> bool:
 	return sees_from(body, body.global_position, target)
 
 
+## Тот же взгляд, но из заданной точки, не из глаз тела.
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	var eye := from
 	eye.y = Config.ENEMY_EYE_HEIGHT
@@ -31,6 +34,7 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	return _ray(body, eye, to, [blocker]).is_empty()
 
 
+## Луч взгляда и что он встретил первым.
 static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array) -> Dictionary:
 	var world := body.get_world_3d()
 	if world == null:
@@ -47,6 +51,7 @@ static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array) -> Dicti
 	return world.direct_space_state.intersect_ray(params)
 
 
+## Куда шагнуть в этот кадр: к цели, в обход ящика.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 	var from := body.global_position
 	var flat_goal := goal
@@ -75,6 +80,7 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 	return from + dir * step + side * 0.9
 
 
+## Точка глаз над полом.
 static func _eye(body: Node3D) -> Vector3:
 	var from := body.global_position
 	from.y = Config.ENEMY_EYE_HEIGHT
@@ -85,6 +91,7 @@ static var _probe: SphereShape3D
 static var _core: SphereShape3D
 
 
+## Держит тело на полу и защёлкивает его внутрь, если оно уже за стеной.
 static func keep_height(body: CharacterBody3D, height: float) -> void:
 	body.velocity.y = 0.0
 	_stay_inside(body)
@@ -93,11 +100,13 @@ static func keep_height(body: CharacterBody3D, height: float) -> void:
 	body.global_position.y = height
 
 
+## Точка внутри арены с отступом от стены.
 static func inside(at: Vector3, pad: float) -> Vector3:
 	var limit := Config.ARENA_HALF_EXTENT - pad
 	return Vector3(clampf(at.x, -limit, limit), at.y, clampf(at.z, -limit, limit))
 
 
+## Точка свиты. Если кольцо вылезает за стену, шаг сдвигается к центру.
 static func muster(origin: Vector3, offset: Vector3, pad: float) -> Vector3:
 	var wanted := origin + offset
 	var spot := inside(wanted, pad)
@@ -111,6 +120,7 @@ static func muster(origin: Vector3, offset: Vector3, pad: float) -> Vector3:
 	return inside(origin + inward.normalized() * maxf(offset.length(), 1.2), pad)
 
 
+## Обнуляет скорость наружу, если корпус уже у стены.
 static func _stay_inside(body: CharacterBody3D) -> void:
 	var pad := Config.ENEMY_RADIUS
 	var shape_node := body.get_child(0) as CollisionShape3D
@@ -136,6 +146,7 @@ static func _stay_inside(body: CharacterBody3D) -> void:
 	body.global_position = Vector3(held.x, pos.y, held.z)
 
 
+## Выталкивает тело, которое застряло в ящике.
 static func unstick(body: CharacterBody3D) -> void:
 	_release(body)
 	if float(body.get_meta(&"buried", 0.0)) > 0.0:
@@ -165,6 +176,7 @@ static func unstick(body: CharacterBody3D) -> void:
 	body.velocity = best * wanted.length()
 
 
+## Отпускает тело после выталкивания.
 static func _release(body: CharacterBody3D) -> void:
 	if body.get_world_3d() == null:
 		return
@@ -183,6 +195,7 @@ static func _release(body: CharacterBody3D) -> void:
 		body.call(&"take_damage", 1)
 
 
+## Форма капсулы, которой тело упирается в мир.
 static func _core_shape() -> SphereShape3D:
 	if _core == null:
 		_core = SphereShape3D.new()
@@ -190,6 +203,7 @@ static func _core_shape() -> SphereShape3D:
 	return _core
 
 
+## Корпус оказался внутри твёрдого.
 static func _buried(body: CharacterBody3D) -> bool:
 	var world := body.get_world_3d()
 	if world == null:
@@ -202,6 +216,7 @@ static func _buried(body: CharacterBody3D) -> bool:
 	return not world.direct_space_state.intersect_shape(params, 1).is_empty()
 
 
+## Сдвигает корпус из твёрдого по нормали.
 static func _push_out(body: CharacterBody3D) -> Vector3:
 	var world := body.get_world_3d()
 	if world == null:
@@ -226,6 +241,7 @@ static func _push_out(body: CharacterBody3D) -> Vector3:
 	return push.normalized()
 
 
+## Форма пробы для выталкивания.
 static func _probe_shape() -> SphereShape3D:
 	if _probe == null:
 		_probe = SphereShape3D.new()
@@ -233,6 +249,7 @@ static func _probe_shape() -> SphereShape3D:
 	return _probe
 
 
+## Проба формы по направлению шага.
 static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 	var world := body.get_world_3d()
 	if world == null:

@@ -11,5 +11,6 @@ signal cover_destroyed(position: Vector3)
 signal reserve_changed(delta: int, reserve_after: int, reason: StringName)
 
 
+## Встаёт в группу bus. Сигналы: выстрел, попадание, убийство, сломанное укрытие.
 func _ready() -> void:
 	add_to_group(&"bus")

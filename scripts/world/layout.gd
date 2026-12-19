@@ -16,29 +16,36 @@ const ROOM_MINIBOSS: StringName = FloorMap.ROOM_MINIBOSS
 const ROOM_BOSS: StringName = FloorMap.ROOM_BOSS
 
 
+## Просит карту этажей у floor_map.
 static func make_map(rng: RandomNumberGenerator) -> Dictionary:
 	return FloorMap.make_map(rng)
 
 
+## Проверяет, что карта доходит до босса.
 static func map_reaches_boss(map: Dictionary) -> bool:
 	return FloorMap.map_reaches_boss(map)
 
 
+## В комнате этого типа есть бой.
 static func fights(room_type: StringName) -> bool:
 	return FloorMap.fights(room_type)
 
 
+## Подпись комнаты для двери и карты.
 static func room_title(room_type: StringName, hidden: bool) -> String:
 	return FloorMap.room_title(room_type, hidden)
 
 
+## Переписывает концы этажей под бесконечный режим.
 static func open_endless(map: Dictionary) -> void:
 	FloorMap.open_endless(map)
 
 
+## Добавляет этаж бесконечного режима.
 static func grow(map: Dictionary, rng: RandomNumberGenerator, floor_index: int) -> void:
 	FloorMap.grow(map, rng, floor_index)
 
 
+## Просит сетку комнаты у arena_stamp.
 static func make_arena(rng: RandomNumberGenerator, biome: int, radius: int, exits: int) -> Dictionary:
 	return ArenaStamp.make_arena(rng, biome, radius, exits)

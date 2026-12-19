@@ -12,20 +12,24 @@ var _idle: Array[Node] = []
 var _resolving: Node = null
 
 
+## Готовит склад пуль и заранее кладёт в него тела.
 func setup(limit: int, factory: Callable) -> void:
 	_limit = limit
 	_factory = factory
 
 
+## Пуля сейчас в разборе попадания, её нельзя выдать снова.
 func mark_resolving(body: Node) -> void:
 	_resolving = body
 
 
+## Разбор попадания кончился.
 func clear_resolving(body: Node) -> void:
 	if _resolving == body:
 		_resolving = null
 
 
+## Берёт свободную пулю или создаёт новую, пока склад не полон.
 func acquire() -> Node:
 	var body: Node = null
 	if not _idle.is_empty():
@@ -44,6 +48,7 @@ func acquire() -> Node:
 	return body
 
 
+## Сколько чужих пуль сейчас в полёте.
 func enemy_live() -> int:
 	var count := 0
 	for body: Node in _live:
@@ -52,12 +57,14 @@ func enemy_live() -> int:
 	return count
 
 
+## Гасит все летящие пули, когда комната или забег кончились.
 func disarm() -> void:
 	var live: Array[Node] = _live.duplicate()
 	for body: Node in live:
 		release(body)
 
 
+## Возвращает пулю на стоянку склада.
 func release(body: Node) -> void:
 	if body == null or body == _resolving:
 		return
@@ -69,6 +76,7 @@ func release(body: Node) -> void:
 	_park_now.call_deferred(body)
 
 
+## Создаёт пачку пуль заранее, чтобы первый выстрел не собирал сетку.
 func prewarm(count: int) -> void:
 	for _i: int in count:
 		if _idle.size() + _live.size() >= _limit:
@@ -80,10 +88,12 @@ func prewarm(count: int) -> void:
 		_park_now(body)
 
 
+## Прячет пулю далеко под ареной.
 func _park(body: Node) -> void:
 	_park_now(body)
 
 
+## Прячет сразу, не дожидаясь конца кадра.
 func _park_now(body: Node) -> void:
 	if body == null or _live.has(body):
 		return

@@ -23,6 +23,7 @@ const _TEMPLATES: Array = [
 
 const _KINDS: Array[StringName] = [&"column", &"box", &"wood"]
 
+## Собирает одну комнату: укрытия, двери, спавн. Если шаблон плох, берёт запасной.
 static func make_arena(
 	rng: RandomNumberGenerator,
 	biome: int,
@@ -50,12 +51,14 @@ static func make_arena(
 	_spread(fallback, rng)
 	return fallback
 
+## Выбирает шаблон укрытий. Этаж чаще берёт свой набор.
 static func _pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 	var prefer: Array = Biomes.templates(biome)
 	if not prefer.is_empty() and rng.randf() < 0.8:
 		return int(prefer[rng.randi() % prefer.size()])
 	return rng.randi() % _TEMPLATES.size()
 
+## Раскладывает ловушки, рубильник и турель по свободным клеткам.
 static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var biome := int(built.get("biome", 0))
 	var radius := int(built.get("radius", 6))
@@ -103,6 +106,7 @@ static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["switch"] = {"x": switch_cell.x, "z": switch_cell.y}
 	built["turret"] = {"x": turret_cell.x, "z": turret_cell.y}
 
+## Накладывает шаблоны, зеркало и бочку, пока комната принимается.
 static func _compose(
 	rng: RandomNumberGenerator,
 	biome: int,
@@ -152,6 +156,7 @@ static func _compose(
 		blocked = with_barrel
 	return _pack(blocked, biome, radius, exits, names)
 
+## Простая комната, если ни один шаблон не прошёл проверку.
 static func _fallback(biome: int, radius: int, exits: int) -> Dictionary:
 	var blocked: Dictionary = {}
 	for z: int in [-2, 0, 2]:
@@ -162,6 +167,7 @@ static func _fallback(biome: int, radius: int, exits: int) -> Dictionary:
 	_barrel(blocked, radius, null)
 	return _pack(blocked, biome, radius, exits, PackedStringArray(["запасной"]))
 
+## Ставит клетки шаблона со сдвигом и поворотом.
 static func _stamp(
 	blocked: Dictionary,
 	cells: Array,
@@ -177,6 +183,7 @@ static func _stamp(
 		var placed := Vector2i(origin.x + point.x, origin.y + point.y)
 		_put(blocked, placed.x, placed.y, radius, _KINDS[absi(placed.x + placed.y) % _KINDS.size()])
 
+## Отражает укрытия на другую сторону, не залезая в проходы.
 static func _mirror(blocked: Dictionary, radius: int) -> void:
 	var copies: Array[Vector2i] = []
 	var kinds: Array[StringName] = []
@@ -193,6 +200,7 @@ static func _mirror(blocked: Dictionary, radius: int) -> void:
 	for index: int in copies.size():
 		blocked[copies[index]] = kinds[index]
 
+## Ставит одну клетку укрытия, если она не в двери и не в спавне.
 static func _put(blocked: Dictionary, x: int, z: int, radius: int, kind: StringName) -> void:
 	if absi(x) > radius or absi(z) > radius:
 		return
@@ -203,6 +211,7 @@ static func _put(blocked: Dictionary, x: int, z: int, radius: int, kind: StringN
 		return
 	blocked[cell] = kind
 
+## Эта клетка занята точкой выхода врагов.
 static func _spawn_cell(x: int, z: int, radius: int) -> bool:
 	return (
 		Vector2i(x, z) == Vector2i(-radius + 2, -radius + 2)
@@ -210,6 +219,7 @@ static func _spawn_cell(x: int, z: int, radius: int) -> bool:
 		or Vector2i(x, z) == Vector2i(-radius + 2, -radius + 4)
 	)
 
+## Шаблон проходит проверку прохода, плотности и видимости.
 static func _accepts(
 	blocked: Dictionary,
 	biome: int,
@@ -219,6 +229,7 @@ static func _accepts(
 ) -> bool:
 	return _valid(_pack(blocked, biome, radius, exits, names), radius)
 
+## Ставит одну бочку рядом с уже стоящим укрытием.
 static func _barrel(blocked: Dictionary, radius: int, rng: RandomNumberGenerator) -> bool:
 	var keys: Array = blocked.keys()
 	if keys.is_empty():
@@ -238,6 +249,7 @@ static func _barrel(blocked: Dictionary, radius: int, rng: RandomNumberGenerator
 			return true
 	return false
 
+## Складывает клетки в словарь, который читает main: укрытия, двери, игрок, спавн.
 static func _pack(
 	blocked: Dictionary,
 	biome: int,
@@ -273,6 +285,7 @@ static func _pack(
 		"attempts": 1,
 	}
 
+## Клетка занята коридором игрока или дверью, укрытие туда не встаёт.
 static func _reserved(x: int, z: int, radius: int) -> bool:
 	if x == 0 or x == 1:
 		return true
@@ -286,6 +299,7 @@ static func _reserved(x: int, z: int, radius: int) -> bool:
 		return true
 	return false
 
+## Поворачивает клетку шаблона на четверти круга.
 static func _rot(x: int, z: int, turns: int) -> Vector2i:
 	var rx := x
 	var rz := z
@@ -296,6 +310,7 @@ static func _rot(x: int, z: int, turns: int) -> Vector2i:
 		rz = next_z
 	return Vector2i(rx, rz)
 
+## Комната связана, двери открыты, спавн не виден напрямую и плотность в допуске.
 static func _valid(built: Dictionary, radius: int) -> bool:
 	var blocked: Dictionary = built["blocked"]
 	var width := radius * 2 + 1
@@ -353,6 +368,7 @@ static func _valid(built: Dictionary, radius: int) -> bool:
 		return false
 	return true
 
+## Порог двери свободен от укрытий.
 static func _pad_clear(blocked: Dictionary, x: int, z: int, radius: int) -> bool:
 	for dz: int in range(-1, 2):
 		for dx: int in range(-1, 2):
@@ -363,6 +379,7 @@ static func _pad_clear(blocked: Dictionary, x: int, z: int, radius: int) -> bool
 				return false
 	return true
 
+## Какие клетки достижимы от игрока.
 static func _flood(blocked: Dictionary, radius: int, sx: int, sz: int) -> Dictionary:
 	var seen: Dictionary = {}
 	var queue: Array[Vector2i] = [Vector2i(sx, sz)]
@@ -379,6 +396,7 @@ static func _flood(blocked: Dictionary, radius: int, sx: int, sz: int) -> Dictio
 			queue.append(nxt)
 	return seen
 
+## Прямая по клеткам не упирается в укрытие.
 static func _sees(blocked: Dictionary, x0: int, z0: int, x1: int, z1: int) -> bool:
 	var dx := absi(x1 - x0)
 	var dz := absi(z1 - z0)
@@ -402,6 +420,7 @@ static func _sees(blocked: Dictionary, x0: int, z0: int, x1: int, z1: int) -> bo
 			z += sz
 	return true
 
+## Сколько отдельных куч укрытий.
 static func _clusters(blocked: Dictionary) -> int:
 	var seen: Dictionary = {}
 	var count := 0
@@ -420,6 +439,7 @@ static func _clusters(blocked: Dictionary) -> int:
 					queue.append(nxt)
 	return count
 
+## Какая доля укрытий имеет пару на другой стороне.
 static func _symmetry(blocked: Dictionary) -> float:
 	if blocked.is_empty():
 		return 0.0

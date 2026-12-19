@@ -10,10 +10,13 @@ const Streams := preload("res://scripts/runtime/streams.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 
+## Состояния забега. REWARD оставлен, чтобы номера дальше не сдвинулись.
 enum State { MAIN_MENU, MAP, ROOM, CLEARED, REWARD, PAUSED, RUN_END }
 
 
+## Текущее состояние забега.
 var state: int = State.MAIN_MENU
+## Сид забега.
 var seed_value: int = 0
 var streams: RefCounted
 var reason: String = ""
@@ -22,8 +25,11 @@ var started_msec: int = 0
 var kills: int = 0
 var shots: int = 0
 var hits: int = 0
+## Карта этажей.
 var run_map: Dictionary = {}
+## Номер этажа, с нуля.
 var floor_index: int = 0
+## Номер комнаты на этаже.
 var node_id: int = -1
 var mode: StringName = &"run"
 var start_gun: StringName = &"revolver"
@@ -36,15 +42,19 @@ var _done: Dictionary = {}
 var _rewarded: Dictionary = {}
 var _resume_state: int = State.ROOM
 
+## Помечает комнату посещённой.
 func _mark(target: int) -> void:
 	_put(_visited, floor_index, target)
 
+## Помечает комнату в выбранной книге: посещена, зачищена, награда взята.
 func _mark_set(book: Dictionary) -> void:
 	_put(book, floor_index, node_id)
 
+## Комната есть в этой книге.
 func _has_set(book: Dictionary) -> bool:
 	return book.get(floor_index, {}).has(node_id)
 
+## Пишет этаж и номер комнаты в книгу.
 func _put(book: Dictionary, floor_key: int, room_key: int) -> void:
 	if room_key < 0:
 		return
@@ -52,6 +62,7 @@ func _put(book: Dictionary, floor_key: int, room_key: int) -> void:
 		book[floor_key] = {}
 	book[floor_key][room_key] = true
 
+## Книга в строку сейва.
 func _blob(book: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for floor_key in book:
@@ -60,6 +71,7 @@ func _blob(book: Dictionary) -> String:
 			parts.append("%s:%s" % [floor_key, room_key])
 	return ",".join(parts)
 
+## Строка сейва в книгу.
 func _read_blob(text: String) -> Dictionary:
 	var book: Dictionary = {}
 	if text == "":
@@ -71,9 +83,11 @@ func _read_blob(text: String) -> Dictionary:
 		_put(book, int(bits[0]), int(bits[1]))
 	return book
 
+## На диске есть незакрытый забег.
 func has_run_file() -> bool:
 	return FileAccess.file_exists("user://run.cfg")
 
+## Читает видео и звук из user://settings.cfg.
 func load_settings() -> Dictionary:
 	var data := {
 		"fullscreen": true,
@@ -102,6 +116,7 @@ func load_settings() -> Dictionary:
 	data["ui"] = float(cfg.get_value("audio", "ui", 0.6))
 	return data
 
+## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом.
 func store_settings(data: Dictionary) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("video", "fullscreen", bool(data["fullscreen"]))
@@ -114,6 +129,7 @@ func store_settings(data: Dictionary) -> void:
 	cfg.set_value("audio", "ui", float(data.get("ui", 0.6)))
 	cfg.save("user://settings.cfg")
 
+## Строки рекордов для экрана. Времени и даты в файле нет.
 func load_records() -> PackedStringArray:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
@@ -135,6 +151,7 @@ func load_records() -> PackedStringArray:
 			lines.append(line)
 	return lines
 
+## Пишет текущий забег в user://run.cfg.
 func _write_run() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("run", "seed", seed_value)
@@ -190,6 +207,7 @@ func _write_run() -> void:
 		cfg.set_value("run", "barrel_level", int(waves.get("barrel_level")))
 	cfg.save("user://run.cfg")
 
+## Короткая строка режима и сложности.
 func rules_line() -> String:
 	var text := "%s, %s" % [Modes.mode_name(mode), Modes.difficulty_name(difficulty)]
 	for id: StringName in mutators:
@@ -198,6 +216,7 @@ func rules_line() -> String:
 				text += ", %s" % String(row["name"])
 	return text
 
+## Дописывает итог забега в рекорды.
 func _write_record() -> void:
 	var elapsed := 0
 	if started_msec > 0:
