@@ -631,7 +631,7 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		if not is_instance_valid(node):
 			continue
 		var hazard_kind: Variant = node.get(&"kind")
-		if hazard_kind == &"plate" or hazard_kind == &"belt":
+		if hazard_kind == &"plate":
 			if node.has_method(&"disarm"):
 				node.call(&"disarm")
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -705,8 +705,6 @@ func _place_fixtures(layout: Dictionary) -> void:
 		var body := StaticBody3D.new()
 		body.set_script(HazardScript)
 		body.set(&"kind", StringName(hazard.get("kind", &"plate")))
-		body.set(&"push", float(hazard.get("push", 1.0)))
-		body.set(&"axis", float(hazard.get("axis", 0.0)))
 		body.position = Vector3(float(hazard["x"]) * Config.GRID_STEP, 0.0, float(hazard["z"]) * Config.GRID_STEP)
 		add_child(body)
 	_add_fixture(&"gate", layout.get("gate", {}))

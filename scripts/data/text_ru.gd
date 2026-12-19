@@ -128,8 +128,6 @@ static func hazard(kind: StringName) -> String:
 		return "Сейчас взорвётся"
 	if kind == &"debris":
 		return "Уйди с тени"
-	if kind == &"belt":
-		return "Лента столкнёт"
 	if kind == &"fire":
 		return "Огонь жжёт"
 	return "Плита вспыхнет"

@@ -6,8 +6,6 @@ const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 
 var kind: StringName = &"plate"
-var push: float = 1.0
-var axis: float = 0.0
 var armed: bool = true
 var _clock: float = 0.0
 var _fuse: float = 0.0
@@ -39,7 +37,7 @@ func take_damage(_amount: int) -> void:
 		_arm_fuse()
 
 
-## Крутит плиту, газ, обломок или ленту.
+## Крутит плиту, газ, лужу или обломок.
 func _physics_process(delta: float) -> void:
 	if not armed or not RunState.is_running(get_tree()):
 		return
@@ -55,8 +53,6 @@ func _physics_process(delta: float) -> void:
 			_gas(delta)
 		&"debris":
 			_debris()
-		&"belt":
-			_belt()
 
 
 ## Плита бьёт того, кто на ней стоит.
@@ -98,21 +94,6 @@ func _debris() -> void:
 		_shadow.visible = falling
 	if falling and at - get_physics_process_delta_time() < Config.HAZARD_DEBRIS_GAP:
 		_hurt(Config.HAZARD_DEBRIS_DAMAGE, "обломок")
-
-
-## Лента толкает того, кто на ней стоит.
-func _belt() -> void:
-	var along := Vector3(push, 0.0, 0.0) if axis < 0.5 else Vector3(0.0, 0.0, push)
-	var step := along * Config.HAZARD_BELT_PUSH * get_physics_process_delta_time()
-	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
-		var actor := body as CharacterBody3D
-		if actor != null:
-			actor.move_and_collide(step)
-		else:
-			body.global_position += step
-	if _clock >= Config.HAZARD_BELT_TICK:
-		_clock = 0.0
-		_hurt(Config.HAZARD_BELT_DAMAGE, "лента")
 
 
 ## Заводит таймер до удара.
@@ -198,12 +179,6 @@ func _build() -> void:
 		chip.size = Vector3(0.35, 0.15, 0.35)
 		_mesh.mesh = chip
 		_mesh.position.y = 0.1
-	elif kind == &"belt":
-		var box := BoxMesh.new()
-		box.size = Vector3(1.6, 0.06, 0.7)
-		_mesh.mesh = box
-		_mesh.position.y = 0.04
-		_paint(Color(0.85, 0.65, 0.15), 0.6)
 	elif kind == &"fire":
 		var disc := CylinderMesh.new()
 		disc.top_radius = 0.75

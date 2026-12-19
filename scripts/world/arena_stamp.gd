@@ -84,8 +84,6 @@ static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 			"x": spot.x,
 			"z": spot.y,
 			"kind": kinds[index % kinds.size()],
-			"push": 1.0 if rng.randf() < 0.5 else -1.0,
-			"axis": 0.0 if index % 2 == 0 else 1.0,
 		})
 	var gate_z := -radius + 2
 	var switch_cell := Vector2i(3, gate_z + 2)

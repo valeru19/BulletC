@@ -182,7 +182,7 @@ func _throw() -> void:
 func take_damage(amount: int, source_name: String = "арена", ranked: bool = true) -> void:
 	if hp <= 0 or _iframe > 0.0:
 		return
-	if source_name != "плита" and source_name != "лужа" and source_name != "обломок" and source_name != "лента":
+	if source_name != "плита" and source_name != "лужа" and source_name != "обломок":
 		var rules := get_tree().get_first_node_in_group(&"flow")
 		if rules != null:
 			var mult := float(rules.call(&"damage_mult")) if ranked else float(rules.call(&"hard_damage_mult"))
