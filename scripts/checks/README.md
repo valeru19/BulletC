@@ -13,7 +13,8 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `ammo_check.gd` | Колесо патрона и буквы магазина |
 | `arena_check.gd` | Тысячи сидов: карта доходит до босса, комната собирается |
 | `armor_check.gd` | Броня, пластина, обычный и бронебойный удар |
-| `audit_combat.gd` | Замер боя, с которого писался `docs/AUDIT_COMBAT.md` |
+| `text_check.gd` | Кириллические литералы без запрещённых стеблей |
+| `removed_check.gd` | Иглы удалённых функций, 1000 карт без event |
 | `balance_check.gd` | Одна комната против текущего среза `docs/BALANCE.md` |
 | `boss_check.gd` | Фазы босса и удары после замаха |
 | `brute_check.gd` | Громила обходит ящики и не застревает |
@@ -49,3 +50,8 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `beam_check.gd` | Луч фонаря не проходит стену и укрытие |
 | `ui_text_dump_check.gd` | Видимые строки меню и HUD без запрещённых терминов |
 | `user_guard_check.gd` | Проверка не меняет `records.cfg` игрока |
+| `seed_check.gd` | Повтор кода 42/7/999999: карта, свет, зоны осады, потоки |
+| `siege_interval_check.gd` | 1000 сидов: первая 20 с, остальные 40–60 с |
+| `cover_check.gd` | Цвет и масштаб укрытия от hp, queue_free, нет полоски |
+
+На диске нет: `audit_combat.gd` (исторический `docs/AUDIT_COMBAT.md`), `sim_check.gd`, `kit_check.gd` (старты — `start_check.gd`).
