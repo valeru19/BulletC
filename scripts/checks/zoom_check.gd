@@ -1,43 +1,63 @@
-## Шаги зума камеры: границы массива и луч мыши в мир.
+## Шаги зума: пять значений, зажим, луч мыши, пауза игнорирует.
 ## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Binds := preload("res://scripts/boot/binds.gd")
 
-var _ran := false
+var _scene: Node
+var _phase := 0
+var _bad := 0
+var _wait := 0
 
 
 func _process(_delta: float) -> bool:
-	if _ran:
-		return true
-	_ran = true
-	Binds.register()
-	var bad := 0
-	bad += _steps()
-	bad += _binds()
-	bad += _rays()
-	print("ZOOM bad=%d" % bad)
-	if bad > 0:
-		push_error("зум камеры не сошёлся")
+	_wait += 1
+	if _wait > 200:
+		push_error("zoom_check не закончился")
 		quit(1)
 		return true
-	print("ZOOM_EXIT 0")
-	quit(0)
-	return true
+	if _phase == 0:
+		Binds.register()
+		_bad += _steps()
+		_bad += _binds()
+		_bad += _rays()
+		var packed: PackedScene = load("res://scenes/main.tscn")
+		_scene = packed.instantiate()
+		root.add_child(_scene)
+		current_scene = _scene
+		_phase = 1
+		return false
+	if _phase == 1:
+		var flow := get_first_node_in_group(&"flow")
+		if flow == null:
+			return false
+		flow.call(&"boot")
+		_phase = 2
+		return false
+	if _phase == 2:
+		_bad += _pause_live()
+		print("ZOOM bad=%d" % _bad)
+		if _bad > 0:
+			push_error("зум камеры не сошёлся")
+			quit(1)
+			return true
+		print("ZOOM_EXIT 0")
+		quit(0)
+		return true
+	return false
 
 
-## Массив шагов и зажим индекса.
 func _steps() -> int:
 	var bad := 0
 	var steps: Array = Config.CAMERA_ZOOM_STEPS
-	if steps.size() < 3:
-		push_error("мало шагов зума")
+	if steps.size() != 5:
+		push_error("шагов зума не 5")
 		bad += 1
 	if float(steps[steps.size() - 1]) > Config.CAMERA_DISTANCE + 0.01:
 		push_error("дальний зум дальше текущего вида")
 		bad += 1
-	if Config.CAMERA_ZOOM_START < 0 or Config.CAMERA_ZOOM_START >= steps.size() - 1:
+	if Config.CAMERA_ZOOM_START != steps.size() - 2:
 		push_error("старт зума не на шаг ближе дальнего")
 		bad += 1
 	if Config.zoom_index(-8) != 0 or Config.zoom_index(99) != steps.size() - 1:
@@ -48,10 +68,10 @@ func _steps() -> int:
 	if start >= far:
 		push_error("старт не ближе дальнего шага")
 		bad += 1
+	print("ZOOM steps=%d start=%d dist=%.1f far=%.1f" % [steps.size(), Config.CAMERA_ZOOM_START, start, far])
 	return bad
 
 
-## Клавиши зума, колесо остаётся на патроне.
 func _binds() -> int:
 	var bad := 0
 	if not InputMap.has_action(&"zoom_in") or not InputMap.has_action(&"zoom_out"):
@@ -78,7 +98,6 @@ func _binds() -> int:
 	return bad
 
 
-## Луч из центра экрана на пол совпадает на ближнем и дальнем шаге.
 func _rays() -> int:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1280, 720)
@@ -87,20 +106,51 @@ func _rays() -> int:
 	var camera := Camera3D.new()
 	vp.add_child(camera)
 	camera.current = true
-	var mouse := Vector2(640, 360)
-	var near_hit := _aim(camera, Config.zoom_distance(0), mouse)
-	var far_hit := _aim(camera, Config.zoom_distance(Config.CAMERA_ZOOM_STEPS.size() - 1), mouse)
+	var center := Vector2(640, 360)
+	var first := _aim(camera, Config.zoom_distance(0), center)
 	var bad := 0
-	if near_hit.distance_to(far_hit) > 0.05:
-		push_error("прицел центра не совпадает на шагах зума")
-		bad += 1
-	if near_hit.distance_to(Vector3.ZERO) > 0.2:
+	for index: int in Config.CAMERA_ZOOM_STEPS.size():
+		var hit := _aim(camera, Config.zoom_distance(index), center)
+		if hit.distance_to(first) > 0.05:
+			push_error("центр мыши разошёлся на шаге %d" % index)
+			bad += 1
+	if first.distance_to(Vector3.ZERO) > 0.2:
 		push_error("центр экрана не в точке взгляда")
 		bad += 1
 	return bad
 
 
-## Ставит камеру на дистанцию и бьёт лучом в плоскость пола.
+func _pause_live() -> int:
+	var world := _scene
+	if world == null or not world.has_method(&"set_playing"):
+		push_error("нет мира для зума")
+		return 1
+	var flow := get_first_node_in_group(&"flow")
+	var shell := get_first_node_in_group(&"shell")
+	if flow == null:
+		push_error("нет flow для зума")
+		return 1
+	world.call(&"set_playing", true)
+	flow.set(&"state", flow.State.ROOM)
+	if shell != null and shell.has_method(&"_hide"):
+		shell.call(&"_hide")
+	var start := int(world.get(&"_zoom_index"))
+	paused = true
+	world.call(&"_nudge_zoom", -1)
+	var paused_i := int(world.get(&"_zoom_index"))
+	paused = false
+	if paused_i != start:
+		push_error("зум сдвинулся на паузе")
+		return 1
+	world.call(&"_nudge_zoom", -1)
+	var after := int(world.get(&"_zoom_index"))
+	print("ZOOM pause_hold=%d after=%d start=%d" % [paused_i, after, start])
+	if after == start:
+		push_error("зум не сдвинулся после паузы")
+		return 1
+	return 0
+
+
 func _aim(camera: Camera3D, distance: float, mouse: Vector2) -> Vector3:
 	camera.global_position = Config.camera_offset_at(distance)
 	camera.look_at(Vector3.ZERO, Vector3.UP)
@@ -112,7 +162,6 @@ func _aim(camera: Camera3D, distance: float, mouse: Vector2) -> Vector3:
 	return origin + ray * flight
 
 
-## Действие содержит физическую клавишу.
 func _has_key(action: StringName, code: Key) -> bool:
 	for event: InputEvent in InputMap.action_get_events(action):
 		if event is InputEventKey and (event as InputEventKey).physical_keycode == code:
