@@ -46,3 +46,6 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `night_enemies_check.gd` | Патруль стрелка, прерывание зарядки, ослепление |
 | `siege_check.gd` | Три помещения, проход, двери 3/3/2, следование, потолок |
 | `siege_full_check.gd` | Живые 12/16 волн, сиды 2 и 7, стоять и ходить, эвакуация |
+| `beam_check.gd` | Луч фонаря не проходит стену и укрытие |
+| `ui_text_dump_check.gd` | Видимые строки меню и HUD без запрещённых терминов |
+| `user_guard_check.gd` | Проверка не меняет `records.cfg` игрока |
