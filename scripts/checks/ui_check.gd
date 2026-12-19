@@ -163,6 +163,7 @@ func _kits_layout(shell: Node) -> void:
 		_fail("нет сетки 8 карточек в двух колонках")
 		return
 	var view := Rect2(Vector2.ZERO, Vector2(1280, 720))
+	var frame := _kit_frame(shell, grid)
 	var long_btn: Button = null
 	for child in _all(grid):
 		if child is Button and (child as Button).text == long_name:
@@ -174,6 +175,8 @@ func _kits_layout(shell: Node) -> void:
 			_fail("длинное имя обрезается clip_text")
 		if long_btn.get_minimum_size().x > long_btn.size.x + 4.0 and long_btn.autowrap_mode == TextServer.AUTOWRAP_OFF:
 			_fail("длинное имя обрезано без переноса")
+		if long_btn.get_minimum_size().y > long_btn.size.y + 4.0:
+			_fail("длинное имя обрезано по высоте")
 	if not _slot_visible(shell):
 		_fail("нет строки слотов")
 	for text: String in ["Назад", "В бой"]:
@@ -183,9 +186,35 @@ func _kits_layout(shell: Node) -> void:
 			continue
 		if not view.encloses(btn.get_global_rect().grow(-0.5)):
 			_fail("%s выходит из окна" % text)
+		if frame.size.x > 1.0 and not frame.encloses(btn.get_global_rect().grow(-0.5)):
+			_fail("%s выходит из рамки шага" % text)
 	var slots := _label_named(shell, "Слот 1:")
-	if slots != null and not view.intersects(slots.get_global_rect()):
+	if slots == null or not slots.visible:
+		_fail("строка слотов скрыта")
+	elif not view.intersects(slots.get_global_rect()):
 		_fail("строка слотов вне окна")
+	elif frame.size.x > 1.0 and not frame.encloses(slots.get_global_rect().grow(-0.5)):
+		_fail("строка слотов вне рамки шага")
+	if grid.get_child_count() == 8:
+		for card in grid.get_children():
+			if card is Control and frame.size.x > 1.0:
+				var rect := (card as Control).get_global_rect()
+				if rect.size.y > 1.0 and not frame.intersects(rect):
+					_fail("карточка старта вне рамки")
+					break
+	print("KITS_OK cards=8 cols=2 frame=%.0fx%.0f" % [frame.size.x, frame.size.y])
+
+
+func _kit_frame(shell: Node, grid: GridContainer) -> Rect2:
+	var stage: Variant = shell.get(&"_stage")
+	if stage is Control and (stage as Control).visible:
+		return (stage as Control).get_global_rect()
+	var page := grid.get_parent()
+	while page != null and page != shell:
+		if page is PanelContainer:
+			return (page as Control).get_global_rect()
+		page = page.get_parent()
+	return Rect2(Vector2.ZERO, Vector2(1280, 720))
 
 
 func _slot_visible(root: Node) -> bool:
@@ -475,8 +504,10 @@ func _fps(shell: Node) -> void:
 	shell.call(&"open_page", &"menu")
 	shell.call(&"_tick_fps", 0.3)
 	var box := _fps_box(shell)
-	if box != null and box.is_inside_tree() and box.visible:
-		_fail("скрытый FPS занимает место")
+	if box != null and box.is_inside_tree():
+		_fail("скрытый FPS остаётся в дереве")
+	if _has_fps_label(shell):
+		_fail("скрытый FPS оставляет подпись")
 	if menu != null and menu.size != before:
 		_fail("выключение FPS меняет меню")
 	data["fps"] = true
@@ -497,8 +528,9 @@ func _fps(shell: Node) -> void:
 	data["fps"] = false
 	shell.call(&"_tick_fps", 0.3)
 	box = _fps_box(shell)
-	if box != null and box.visible:
-		_fail("FPS снова виден после выключения")
+	if box != null and box.is_inside_tree():
+		_fail("FPS снова в дереве после выключения")
+	print("FPS_OFF detached")
 
 
 func _crate() -> void:
@@ -524,6 +556,7 @@ func _crate() -> void:
 				_fail("зазор ящика над слотами мал")
 		elif not left:
 			_fail("ящик не над слотами и не слева")
+		print("CRATE_OK %dx%d offer=%.0f,%.0f" % [int(view.x), int(view.y), offer.position.x, offer.position.y])
 
 
 func _fps_int(box: Control) -> bool:
@@ -536,6 +569,14 @@ func _fps_int(box: Control) -> bool:
 			if tail.contains(".") or tail.contains(",") or not tail.is_valid_int():
 				return false
 			return true
+	return false
+
+
+func _has_fps_label(root: Node) -> bool:
+	for child in _all(root):
+		if child is Label and (child as Label).is_inside_tree() and (child as Label).visible:
+			if (child as Label).text.begins_with("FPS:"):
+				return true
 	return false
 
 
