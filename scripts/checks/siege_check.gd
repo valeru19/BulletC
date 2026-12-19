@@ -1,4 +1,4 @@
-## Волны, ящики, следование, потолок живых и эвакуация осады.
+## Геометрия трёх помещений, двери 3/3/2, следование только из другого помещения.
 ## Док: docs/GLOSSARY.md. Проверка, в игру не входит
 extends SceneTree
 
@@ -78,6 +78,14 @@ func _layout(siege: Node) -> int:
 		return _bad("промежуточное не центр")
 	if siege.call(&"room_at", Vector3(12, 0, 0)) != 2:
 		return _bad("последнее не справа")
+	var walls: Array = layout.get("walls", [])
+	if walls.size() < 8:
+		return _bad("нет перегородок комплекса")
+	var doors: Array = layout.get("doors", [])
+	if doors.size() != 8:
+		return _bad("дверей спавна не 8")
+	if Config.SIEGE_PASS < 3.0:
+		return _bad("проход уже 3 м")
 	return 0
 
 
@@ -125,6 +133,34 @@ func _follow(siege: Node) -> int:
 	siege.set(&"follow_left", 0.0)
 	if bool(siege.call(&"holding")):
 		return _bad("после паузы все ещё стоят")
+	var here := Node3D.new()
+	var other := Node3D.new()
+	root.add_child(here)
+	root.add_child(other)
+	here.add_to_group(&"enemies")
+	other.add_to_group(&"enemies")
+	here.global_position = Vector3(0.0, 0.9, 0.0)
+	other.global_position = Vector3(-16.0, 0.9, 0.0)
+	siege.set(&"room", 0)
+	siege.call(&"_track_room")
+	var player := Node3D.new()
+	player.add_to_group(&"player")
+	root.add_child(player)
+	player.global_position = Vector3(0.0, 0.9, 0.0)
+	siege.call(&"_track_room")
+	if bool(siege.call(&"held", here)):
+		here.free()
+		other.free()
+		player.free()
+		return _bad("враг в помещении игрока замер")
+	if not bool(siege.call(&"held", other)):
+		here.free()
+		other.free()
+		player.free()
+		return _bad("враг в другом помещении не задержан")
+	here.free()
+	other.free()
+	player.free()
 	if not bool(siege.call(&"can_spawn")):
 		return _bad("потолок пустой арены")
 	if Config.SIEGE_ALIVE_CAP < 90:
