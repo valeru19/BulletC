@@ -30,6 +30,8 @@ var _started: bool = false
 var _done: bool = false
 var _static_mid: bool = false
 var _static_last: bool = false
+## Сдвиг прохода по Z, метры. Пишет make_layout из того же потока.
+var _pass_shift: float = 0.0
 
 
 ## Группа siege.
@@ -73,24 +75,17 @@ static func third(wave: int, wave_max: int) -> int:
 	return 2
 
 
-## Сетка трёх помещений, перегородки с проходом ≥ 3 м, двери спавна 3/3/2.
+## Сетка трёх помещений. Укрытия, проход и спавн 3/3/2 — из переданного потока.
 func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 	biome = biome_id
 	_rng = rng
+	_pass_shift = float(rng.randi_range(-1, 1)) * Config.GRID_STEP
+	var taken: Dictionary = {Vector2i(-8, 0): true}
+	_spawns = _stamp_spawns(rng, taken)
 	var covers: Array = []
-	_stamp_start(covers)
-	_stamp_mid(covers)
-	_stamp_last(covers)
-	_spawns = [
-		{"x": -12, "z": -2, "room": 0},
-		{"x": -12, "z": 0, "room": 0},
-		{"x": -12, "z": 2, "room": 0},
-		{"x": -2, "z": -4, "room": 1},
-		{"x": 0, "z": -4, "room": 1},
-		{"x": 2, "z": -4, "room": 1},
-		{"x": 12, "z": -2, "room": 2},
-		{"x": 12, "z": 2, "room": 2},
-	]
+	_stamp_start(covers, rng, taken)
+	_stamp_mid(covers, rng, taken)
+	_stamp_last(covers, rng, taken)
 	var blocked: Dictionary = {}
 	_block_wall(blocked, -4)
 	_block_wall(blocked, 4)
@@ -109,39 +104,62 @@ func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 	return _layout
 
 
-## Стартовое: много укрытий.
-func _stamp_start(covers: Array) -> void:
-	for cell: Array in [[-11, -2], [-11, 2], [-10, 0], [-9, -2], [-9, 2], [-8, 0], [-7, -2], [-7, 2]]:
-		covers.append({"kind": &"box", "x": int(cell[0]), "z": int(cell[1])})
-	covers.append({"kind": &"column", "x": -10, "z": -3})
-	covers.append({"kind": &"column", "x": -10, "z": 3})
+## Двери спавна на внешних стенах: 3 / 3 / 2.
+func _stamp_spawns(rng: RandomNumberGenerator, taken: Dictionary) -> Array:
+	var rows: Array = []
+	for z: int in _pick_ints([-3, -2, -1, 0, 1, 2, 3], 3, rng):
+		rows.append({"x": -12, "z": z, "room": 0})
+		taken[Vector2i(-12, z)] = true
+	var mid_z := -4 if rng.randi_range(0, 1) == 0 else 4
+	for x: int in _pick_ints([-2, -1, 0, 1, 2], 3, rng):
+		rows.append({"x": x, "z": mid_z, "room": 1})
+		taken[Vector2i(x, mid_z)] = true
+	for z: int in _pick_ints([-3, -2, -1, 0, 1, 2, 3], 2, rng):
+		rows.append({"x": 12, "z": z, "room": 2})
+		taken[Vector2i(12, z)] = true
+	return rows
 
 
-## Промежуточное: среднее число, выше прочность.
-func _stamp_mid(covers: Array) -> void:
-	for cell: Array in [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0]]:
-		covers.append({"kind": &"box", "x": int(cell[0]), "z": int(cell[1]), "hp": Config.SIEGE_COVER_MID_HP})
-	covers.append({"kind": &"column", "x": 0, "z": -3, "hp": Config.SIEGE_COVER_MID_HP})
+## Стартовое: 8 ящиков и 2 колонны.
+func _stamp_start(covers: Array, rng: RandomNumberGenerator, taken: Dictionary) -> void:
+	var cells: Array = _pick_cells(-11, -7, -3, 3, 10, rng, taken)
+	_emit_covers(covers, cells, 8, false)
 
 
-## Последнее: мало укрытий.
-func _stamp_last(covers: Array) -> void:
-	covers.append({"kind": &"box", "x": 8, "z": 0})
-	covers.append({"kind": &"box", "x": 10, "z": -2})
-	covers.append({"kind": &"column", "x": 10, "z": 3})
+## Промежуточное: 5 ящиков и колонна, прочность mid.
+func _stamp_mid(covers: Array, rng: RandomNumberGenerator, taken: Dictionary) -> void:
+	var cells: Array = _pick_cells(-2, 2, -3, 3, 6, rng, taken)
+	_emit_covers(covers, cells, 5, true)
 
 
-## Клетки перегородки, кроме широкого прохода.
+## Последнее: 2 ящика и колонна.
+func _stamp_last(covers: Array, rng: RandomNumberGenerator, taken: Dictionary) -> void:
+	var cells: Array = _pick_cells(7, 11, -3, 3, 3, rng, taken)
+	_emit_covers(covers, cells, 2, false)
+
+
+## Ящики, затем колонны. Mid пишет прочность, тип набора тот же.
+func _emit_covers(covers: Array, cells: Array, boxes: int, mid: bool) -> void:
+	for index: int in cells.size():
+		var cell: Vector2i = cells[index]
+		var row: Dictionary = {"kind": &"box" if index < boxes else &"column", "x": cell.x, "z": cell.y}
+		if mid:
+			row["hp"] = Config.SIEGE_COVER_MID_HP
+		covers.append(row)
+
+
+## Клетки перегородки, кроме прохода ширины SIEGE_PASS со сдвигом _pass_shift.
 func _block_wall(blocked: Dictionary, grid_x: int) -> void:
 	var half := int(round(Config.SIEGE_HALF_Z / Config.GRID_STEP))
-	var gap := int(round((Config.SIEGE_PASS * 0.5) / Config.GRID_STEP))
+	var half_open := Config.SIEGE_PASS * 0.5
 	for z in range(-half, half + 1):
-		if absi(z) <= gap:
+		var zm := float(z) * Config.GRID_STEP
+		if absf(zm - _pass_shift) <= half_open:
 			continue
 		blocked[Vector2i(grid_x, z)] = "W"
 
 
-## Ящики стен комплекса в метрах: внешний контур и две перегородки с проходом.
+## Ящики стен: контур и перегородки. Проход той же ширины, сдвиг по потоку.
 func _wall_boxes() -> Array:
 	var t := Config.WALL_THICKNESS
 	var h := Config.WALL_HEIGHT
@@ -151,18 +169,60 @@ func _wall_boxes() -> Array:
 	var lift := h * 0.5
 	var along_x := hx * 2.0 + t
 	var side := hz * 2.0
-	var stub := (side - opening) * 0.5
-	var off := (opening + stub) * 0.5
+	var half_open := opening * 0.5
+	var south := clampf(_pass_shift - half_open + hz, t, side - t)
+	var north := clampf(hz - (_pass_shift + half_open), t, side - t)
+	var south_z := -hz + south * 0.5
+	var north_z := hz - north * 0.5
 	return [
 		{"size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, -hz - t * 0.5)},
 		{"size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, hz + t * 0.5)},
 		{"size": Vector3(t, h, side), "pos": Vector3(-hx - t * 0.5, lift, 0.0)},
 		{"size": Vector3(t, h, side), "pos": Vector3(hx + t * 0.5, lift, 0.0)},
-		{"size": Vector3(t, h, stub), "pos": Vector3(-8.0, lift, -off)},
-		{"size": Vector3(t, h, stub), "pos": Vector3(-8.0, lift, off)},
-		{"size": Vector3(t, h, stub), "pos": Vector3(8.0, lift, -off)},
-		{"size": Vector3(t, h, stub), "pos": Vector3(8.0, lift, off)},
+		{"size": Vector3(t, h, south), "pos": Vector3(-8.0, lift, south_z)},
+		{"size": Vector3(t, h, north), "pos": Vector3(-8.0, lift, north_z)},
+		{"size": Vector3(t, h, south), "pos": Vector3(8.0, lift, south_z)},
+		{"size": Vector3(t, h, north), "pos": Vector3(8.0, lift, north_z)},
 	]
+
+
+## Берёт count клеток из прямоугольника, без занятых.
+func _pick_cells(x0: int, x1: int, z0: int, z1: int, count: int, rng: RandomNumberGenerator, taken: Dictionary) -> Array:
+	var pool: Array = []
+	for x: int in range(x0, x1 + 1):
+		for z: int in range(z0, z1 + 1):
+			var cell := Vector2i(x, z)
+			if taken.has(cell):
+				continue
+			pool.append(cell)
+	_shuffle(pool, rng)
+	var out: Array = []
+	var want := mini(count, pool.size())
+	for index: int in want:
+		var cell: Vector2i = pool[index]
+		taken[cell] = true
+		out.append(cell)
+	return out
+
+
+## n различных значений из списка.
+func _pick_ints(pool: Array, count: int, rng: RandomNumberGenerator) -> Array:
+	var copy: Array = pool.duplicate()
+	_shuffle(copy, rng)
+	var out: Array = []
+	var want := mini(count, copy.size())
+	for index: int in want:
+		out.append(int(copy[index]))
+	return out
+
+
+## Перемешивает массив потоком кода.
+func _shuffle(items: Array, rng: RandomNumberGenerator) -> void:
+	for index: int in range(items.size() - 1, 0, -1):
+		var slot := rng.randi_range(0, index)
+		var hold: Variant = items[index]
+		items[index] = items[slot]
+		items[slot] = hold
 
 
 ## Старт боя осады.
