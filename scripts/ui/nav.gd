@@ -47,11 +47,7 @@ static func focus_id(page: StringName) -> StringName:
 ## Крошка над экраном.
 static func crumbs(page: StringName, step: int) -> String:
 	if page == &"new_run":
-		var steps: PackedStringArray = ["Сценарий", "Код и сложность"]
-		var name := "Код и сложность"
-		if step >= 0 and step < steps.size():
-			name = steps[step]
-		return "Меню  ›  Новая операция  ›  %s" % name
+		return "Новая операция  ›  шаг %d из 2" % (step + 1)
 	if page == &"settings":
 		return "Меню  ›  Настройки"
 	if page == &"codex":

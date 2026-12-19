@@ -320,6 +320,10 @@ func apply_esc() -> StringName:
 	var state := Nav.MENU
 	if flow != null:
 		state = int(flow.get(&"state"))
+	if page == &"new_run" and step > 0:
+		step -= 1
+		refresh()
+		return &"new_run"
 	var target := Nav.esc_target(page, state)
 	if target == &"resume":
 		if flow != null:
