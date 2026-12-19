@@ -47,23 +47,7 @@ func _stall_title() -> String:
 
 ## Ряды, которые сейчас можно купить.
 func trade_rows() -> Array:
-	var list: Array = rows.duplicate()
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	if weapon == null:
-		return list
-	list.append({
-		"id": &"sell_ammo",
-		"amount": 0,
-		"price": 0,
-		"text": "Сдать %d патронов активного ствола за 1 скрап." % Config.AMMO_PER_SCRAP,
-	})
-	list.append({
-		"id": &"sell_special",
-		"amount": 0,
-		"price": 0,
-		"text": "Сдать %d спецпатронов за 1 скрап." % Config.SPECIAL_PER_SCRAP,
-	})
-	return list
+	return rows.duplicate()
 
 
 ## Рядом с игроком открывает боковую панель рядов.

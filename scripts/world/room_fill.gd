@@ -12,11 +12,9 @@ const MerchantScript := preload("res://scripts/world/merchant.gd")
 ## Узел сцены. Через него группы и постановка тумбы.
 var host: Node
 
-## Игрок выбрал ряд. Продажа, ствол или бесплатная выдача.
+## Игрок выбрал ряд. Ствол или бесплатная выдача.
 func apply_offer(offer: Dictionary) -> bool:
 	var offer_id := StringName(offer.get("id", &""))
-	if offer_id == &"sell_ammo" or offer_id == &"sell_special":
-		return _sell_offer(offer)
 	if offer_id == &"gun" or offer_id == &"shotgun":
 		return _buy_gun(offer)
 	if not _can_give(offer):
@@ -31,18 +29,6 @@ func apply_offer(offer: Dictionary) -> bool:
 		if rules != null:
 			rules.call(&"mark_reward")
 	return given
-
-## Продажа патронов или ствола из ряда лавки.
-func _sell_offer(offer: Dictionary) -> bool:
-	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
-	if weapon == null:
-		return false
-	var offer_id := StringName(offer.get("id", &""))
-	if offer_id == &"sell_ammo":
-		return int(weapon.call(&"sell_bundle")) > 0
-	if offer_id == &"sell_special":
-		return int(weapon.call(&"sell_special")) > 0
-	return false
 
 ## Покупка ствола в свободный слот или вопрос замены.
 func _buy_gun(offer: Dictionary) -> bool:
