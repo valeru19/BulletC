@@ -6,7 +6,6 @@ extends Node
 const Config = preload("res://scripts/data/config.gd")
 const Relics = preload("res://scripts/data/relics.gd")
 const Modes = preload("res://scripts/data/modes.gd")
-const GadgetScript = preload("res://scripts/world/gadget.gd")
 const Harm = preload("res://scripts/combat/harm.gd")
 const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
@@ -116,6 +115,8 @@ func note_weapon(id: StringName) -> void:
 
 ## Ставит гаджет в единственный слот.
 func set_gadget(id: StringName) -> void:
+	if id != &"grenade" and id != &"medkit":
+		return
 	gadget = id
 	_remember_gadget(id)
 
@@ -128,28 +129,22 @@ func try_dodge() -> bool:
 	return true
 
 
-## Q: магнит, мина, турель или аптечка.
+## Q: граната или аптечка из единственного слота расходника.
 func use_gadget(from: Vector3, aim: Vector3) -> bool:
-	if gadget == &"":
+	if gadget != &"grenade" and gadget != &"medkit":
+		gadget = &""
 		return false
 	var spent := gadget
 	gadget = &""
-	match spent:
-		&"grenade":
-			var shell := Node3D.new()
-			shell.set_script(GrenadeScript)
-			get_tree().current_scene.add_child(shell)
-			shell.call("launch", from + Vector3(0.0, 1.1, 0.0), aim)
-		&"mine", &"turret":
-			var body := Node3D.new()
-			body.set_script(GadgetScript)
-			body.set("mode", spent)
-			get_tree().current_scene.add_child(body)
-			body.global_position = from
-		&"medkit":
-			var player := get_tree().get_first_node_in_group(&"player")
-			if player != null:
-				player.call("heal", Config.GADGET_HEAL)
+	if spent == &"grenade":
+		var shell := Node3D.new()
+		shell.set_script(GrenadeScript)
+		get_tree().current_scene.add_child(shell)
+		shell.call("launch", from + Vector3(0.0, 1.1, 0.0), aim)
+		return true
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player != null:
+		player.call("heal", Config.GADGET_HEAL)
 	return true
 
 
@@ -362,7 +357,8 @@ func import_state(data: Dictionary) -> void:
 	owned.clear()
 	for piece: String in String(data.get("relics", "")).split(",", false):
 		add_relic(StringName(piece))
-	gadget = StringName(String(data.get("gadget", "")))
+	var packed := StringName(String(data.get("gadget", "")))
+	gadget = packed if packed == &"grenade" or packed == &"medkit" else &""
 	kit_chosen = bool(data["kit"]) if data.has("kit") else true
 	plates = int(data.get("plates", 0))
 

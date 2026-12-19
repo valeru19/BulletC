@@ -545,10 +545,6 @@ func _gadget_name(id: StringName) -> String:
 	match id:
 		&"grenade":
 			return "граната"
-		&"mine":
-			return "мина"
-		&"turret":
-			return "турель"
 		&"medkit":
 			return "аптечка"
 	return "гаджет"

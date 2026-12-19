@@ -311,8 +311,8 @@ func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
 
 ## Ряд с гаджетом в единственный слот.
 func _gadget_row(loot: RandomNumberGenerator) -> Dictionary:
-	var ids: Array[StringName] = [&"grenade", &"mine", &"turret", &"medkit"]
-	var names := {&"grenade": "Граната", &"mine": "Мина", &"turret": "Турель", &"medkit": "Аптечка"}
+	var ids: Array[StringName] = [&"grenade", &"medkit"]
+	var names := {&"grenade": "Граната", &"medkit": "Аптечка"}
 	var pick: StringName = ids[loot.randi() % ids.size()]
 	return {
 		"id": &"gadget",
