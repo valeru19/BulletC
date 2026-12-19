@@ -194,8 +194,9 @@ func _slider(grid: GridContainer, title: String, key: String, value: float, body
 ## Название параметра.
 func _caption(grid: GridContainer, title: String, body_px: int) -> void:
 	var caption := UiTheme.label(title, body_px)
-	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption.autowrap_mode = TextServer.AUTOWRAP_OFF
 	caption.clip_text = false
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption.custom_minimum_size = Vector2(0, UiTheme.ROW_H)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	caption.size_flags_stretch_ratio = 1.4
@@ -207,6 +208,7 @@ func _value(text: String, size: int) -> Label:
 	var node := UiTheme.label(text, size, UiTheme.MUTED)
 	node.autowrap_mode = TextServer.AUTOWRAP_OFF
 	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	node.custom_minimum_size = Vector2(UiTheme.VALUE_W, UiTheme.ROW_H)
 	node.size_flags_horizontal = Control.SIZE_SHRINK_END
 	return node

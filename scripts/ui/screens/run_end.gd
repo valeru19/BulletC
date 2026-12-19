@@ -98,14 +98,26 @@ func open(host: Node) -> void:
 func _reason(flow: Node) -> String:
 	if flow == null:
 		return "Причина: потеря боеспособности."
-	var raw := String(flow.get(&"reason"))
-	if raw != "" and raw != "Операция выполнена":
-		return raw
 	var object_n := int(flow.get(&"floor_index")) + 1
 	var room_n := 1
 	if flow.get(&"node_id") != null:
 		room_n = maxi(int(flow.get(&"node_id")), 0) + 1
+	var raw := String(flow.get(&"reason"))
+	if raw.begins_with("Причина:"):
+		return raw
+	if raw != "" and raw != "Операция выполнена":
+		return Text.abort_reason(StringName(String(flow.get(&"mode"))), object_n, room_n, _wave_n(flow))
 	return Text.fail_reason(object_n, room_n, "")
+
+
+## Номер волны осады.
+func _wave_n(flow: Node) -> int:
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege != null:
+		return int(siege.get(&"wave"))
+	if flow.get(&"wave") != null:
+		return int(flow.get(&"wave"))
+	return 0
 
 
 ## Волна осады.

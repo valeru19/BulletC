@@ -3,13 +3,14 @@
 extends CanvasLayer
 
 ## Тонкий маршрутизатор меню. Экраны лежат в scripts/ui/screens.
-## Esc: из паузы продолжить, со «Сдаться?» назад, в меню на главный список.
+## Esc: из паузы продолжить, с подтверждения назад, в меню на главный список.
 
 const Config := preload("res://scripts/data/config.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Nav := preload("res://scripts/ui/nav.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Modes := preload("res://scripts/data/modes.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
 const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
 const MapScreen := preload("res://scripts/ui/screens/map.gd")
@@ -236,7 +237,7 @@ func save_leave() -> void:
 		flow.call(&"save_and_leave")
 
 
-## Сдаётся: забег стирается.
+## Прерывает операцию и открывает итог.
 func surrender() -> void:
 	_click()
 	var folder := DirAccess.open("user://")
@@ -246,8 +247,22 @@ func surrender() -> void:
 	if flow == null:
 		return
 	flow.set(&"victory", false)
-	flow.set(&"reason", "Сдача")
+	flow.set(&"reason", _abort_reason(flow))
 	flow.call(&"change", flow.State.RUN_END)
+
+
+## Текст причины при прерывании из паузы.
+func _abort_reason(flow: Node) -> String:
+	var mode := Modes.migrate(StringName(String(flow.get(&"mode"))))
+	var object_n := int(flow.get(&"floor_index")) + 1
+	var room_n := 1
+	if flow.get(&"node_id") != null:
+		room_n = maxi(int(flow.get(&"node_id")), 0) + 1
+	var wave_n := 0
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege != null:
+		wave_n = int(siege.get(&"wave"))
+	return Text.abort_reason(mode, object_n, room_n, wave_n)
 
 
 ## В главное меню.

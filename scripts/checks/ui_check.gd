@@ -4,6 +4,7 @@ extends SceneTree
 
 const Nav := preload("res://scripts/ui/nav.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 
 var _scene: Node
 var _phase := 0
@@ -54,8 +55,10 @@ func _run(shell: Node, flow: Node) -> void:
 	_codex(shell)
 	_pause(shell, flow)
 	_end(shell, flow)
+	_abort(shell, flow)
 	_settings(shell, flow)
 	_fps(shell)
+	_wide(shell, flow)
 
 
 func _menu(shell: Node, flow: Node) -> void:
@@ -184,6 +187,33 @@ func _end(shell: Node, flow: Node) -> void:
 		_fail("подпись копирования меняет панель")
 
 
+func _abort(shell: Node, flow: Node) -> void:
+	flow.set(&"state", Nav.END)
+	flow.set(&"victory", false)
+	flow.set(&"mode", &"operation")
+	flow.set(&"floor_index", 0)
+	flow.set(&"node_id", 1)
+	var line := String(shell.call(&"_abort_reason", flow))
+	if line != "Причина: операция прервана. Объект 1, помещение 2.":
+		_fail("шаблон прерывания операции")
+	flow.set(&"reason", line)
+	shell.call(&"open_page", &"end")
+	if not _has_label(shell, line):
+		_fail("нет причины прерывания")
+	if _has_forbidden_abort(shell):
+		_fail("старое слово прерывания на итоге")
+	if not _has_label(shell, "Операция провалена"):
+		_fail("нет статуса провала")
+	line = Text.abort_reason(&"siege", 1, 1, 5)
+	if line != "Причина: операция прервана. Волна 5.":
+		_fail("шаблон прерывания осады")
+	flow.set(&"mode", &"siege")
+	flow.set(&"reason", line)
+	shell.call(&"open_page", &"end")
+	if not _has_label(shell, line):
+		_fail("нет причины прерывания осады")
+
+
 func _settings(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.MENU)
 	shell.call(&"open_page", &"settings")
@@ -209,7 +239,58 @@ func _settings(shell: Node, flow: Node) -> void:
 			_fail("положение настроек плывёт")
 		if absf(heights[index] - heights[0]) > 1.0:
 			_fail("высота области настроек плывёт")
+	if not _button_texts(shell).has("Сбросить раздел"):
+		_fail("нет сброса раздела")
+	_one_line_captions(shell)
+	_scale_comma(shell)
 	_sliders(shell)
+
+
+func _one_line_captions(shell: Node) -> void:
+	shell.set(&"settings_tab", 1)
+	shell.call(&"open_page", &"settings")
+	_assert_one_line(shell, "Звуковые эффекты")
+	shell.set(&"settings_tab", 2)
+	shell.call(&"open_page", &"settings")
+	_assert_one_line(shell, "Прозрачность панели")
+	_assert_one_line(shell, "Масштаб интерфейса")
+
+
+func _assert_one_line(root: Node, text: String) -> void:
+	for child in _all(root):
+		if child is Label and (child as Label).text == text:
+			var label := child as Label
+			if label.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				_fail("%s переносится" % text)
+			if label.get_minimum_size().x > label.size.x + 2.0:
+				_fail("%s обрезается" % text)
+			return
+	_fail("нет подписи %s" % text)
+
+
+func _scale_comma(shell: Node) -> void:
+	var data: Dictionary = shell.get(&"settings")
+	data["ui_scale"] = 0.9
+	shell.set(&"settings_tab", 2)
+	shell.call(&"open_page", &"settings")
+	if not _has_label(shell, "×0,9"):
+		_fail("масштаб не ×0,9")
+	data["ui_scale"] = 1.0
+
+
+func _wide(shell: Node, flow: Node) -> void:
+	flow.set(&"state", Nav.MENU)
+	shell.call(&"layout_view", Vector2(1920, 1200))
+	shell.call(&"open_page", &"settings")
+	var panel := _meta(shell, &"settings_panel") as Control
+	if panel == null:
+		_fail("нет панели на 1920x1200")
+		return
+	if panel.global_position.x < 0.0 or panel.global_position.y < 0.0:
+		_fail("настройки вне 1920x1200")
+	if panel.global_position.x + panel.size.x > 1920.0 + 1.0:
+		_fail("настройки шире 1920x1200")
+	shell.call(&"layout_view", Vector2(1280, 720))
 
 
 func _interface_tab(panel: Control) -> void:
@@ -352,6 +433,16 @@ func _walk(node: Node, out: Array[Node]) -> void:
 	for child in node.get_children():
 		out.append(child)
 		_walk(child, out)
+
+
+func _has_forbidden_abort(root: Node) -> bool:
+	var needle := "Сда" + "ча"
+	for child in _all(root):
+		if child is Label and (child as Label).text.contains(needle):
+			return true
+		if child is Button and (child as Button).text.contains(needle):
+			return true
+	return false
 
 
 func _fail(text: String) -> void:

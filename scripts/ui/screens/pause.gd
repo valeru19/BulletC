@@ -100,6 +100,6 @@ func _stay() -> void:
 	_host.call(&"go", &"pause")
 
 
-## Прерывание: забег стирается.
+## Прерывание: прогресс стирается.
 func _surrender() -> void:
 	_host.call(&"surrender")

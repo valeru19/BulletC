@@ -15,6 +15,7 @@ var _sizes: Array[Vector2] = [
 	Vector2(1024, 600),
 	Vector2(1280, 720),
 	Vector2(1920, 1080),
+	Vector2(1920, 1200),
 	Vector2(2560, 1080),
 ]
 
