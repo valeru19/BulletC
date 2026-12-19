@@ -602,7 +602,7 @@ func _tick_fps(delta: float) -> void:
 		return
 	_fps_acc = 0.0
 	if _fps_num != null:
-		_fps_num.text = str(Engine.get_frames_per_second())
+		_fps_num.text = str(int(Engine.get_frames_per_second()))
 	_place_fps()
 
 

@@ -5,6 +5,9 @@ extends SceneTree
 const Nav := preload("res://scripts/ui/nav.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
+const HudView := preload("res://scripts/ui/hud_view.gd")
+const Offers := preload("res://scripts/ui/side_panel.gd")
+const Cfg := preload("res://scripts/data/config.gd")
 
 var _scene: Node
 var _phase := 0
@@ -58,6 +61,7 @@ func _run(shell: Node, flow: Node) -> void:
 	_abort(shell, flow)
 	_settings(shell, flow)
 	_fps(shell)
+	_crate()
 	_wide(shell, flow)
 
 
@@ -330,6 +334,7 @@ func _fps(shell: Node) -> void:
 	var data: Dictionary = shell.get(&"settings")
 	data["fps"] = false
 	shell.call(&"open_page", &"menu")
+	shell.call(&"_tick_fps", 0.3)
 	if _fps_box(shell) != null and _fps_box(shell).visible:
 		_fail("скрытый FPS занимает место")
 	data["fps"] = true
@@ -340,6 +345,8 @@ func _fps(shell: Node) -> void:
 		return
 	if _line_count_fps(box) != 1:
 		_fail("счётчик FPS не одна строка")
+	if not _fps_int(box):
+		_fail("счётчик FPS не целое")
 	var menu := _first_panel(shell)
 	var before := Vector2.ZERO
 	if menu != null:
@@ -349,6 +356,44 @@ func _fps(shell: Node) -> void:
 		_fail("FPS меняет меню")
 	data["fps"] = false
 	shell.call(&"_tick_fps", 0.3)
+
+
+func _crate() -> void:
+	for view: Vector2 in [Vector2(1280, 720), Vector2(1920, 1200)]:
+		var hud: Dictionary = HudView.measure(view, 1.0, 0)
+		var size := Vector2(Cfg.OFFER_PANEL_WIDTH, 400.0)
+		var offer: Rect2 = Offers.place_rect(view, hud, size)
+		if offer.position.x < 16.0 or offer.position.y < 16.0:
+			_fail("панель ящика за краем")
+		if offer.end.x > view.x - 16.0 + 0.5 or offer.end.y > view.y - 16.0 + 0.5:
+			_fail("панель ящика выходит из экрана")
+		for key: String in ["weapon", "vitals", "status"]:
+			var zone: Rect2 = hud[key]
+			if offer.intersects(zone):
+				_fail("панель ящика пересекает %s" % key)
+		if offer.intersects(Offers.fps_rect(view)):
+			_fail("панель ящика пересекает FPS")
+		var weapon: Rect2 = hud["weapon"]
+		var above := offer.end.y <= weapon.position.y + 0.5
+		var left := offer.end.x <= weapon.position.x + 0.5
+		if above:
+			if weapon.position.y - offer.end.y < 16.0 - 0.5:
+				_fail("зазор ящика над слотами мал")
+		elif not left:
+			_fail("ящик не над слотами и не слева")
+
+
+func _fps_int(box: Control) -> bool:
+	for child in _all(box):
+		if child is Label:
+			var text := (child as Label).text
+			if text == "FPS:" or text == "":
+				continue
+			if text.contains(".") or text.contains(","):
+				return false
+			if not text.is_valid_int():
+				return false
+	return true
 
 
 func _fps_box(shell: Node) -> Control:
