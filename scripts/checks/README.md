@@ -54,4 +54,4 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `siege_interval_check.gd` | 1000 сидов: первая 20 с, остальные 40–60 с |
 | `cover_check.gd` | Цвет и масштаб укрытия от hp, queue_free, нет полоски |
 
-На диске нет: `audit_combat.gd` (исторический `docs/AUDIT_COMBAT.md`), `sim_check.gd`, `kit_check.gd` (старты — `start_check.gd`).
+На диске нет замера боя (исторический `docs/AUDIT_COMBAT.md`), бота симуляции и отдельной проверки стартов (старты — `start_check.gd`).
