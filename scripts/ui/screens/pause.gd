@@ -7,7 +7,7 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 var _host: Node
 
 
-## Карточка паузы. Esc из списка продолжает бой.
+## Карточка паузы. Esc из списка продолжает бой. В осаде сохранения нет.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)

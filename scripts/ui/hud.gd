@@ -391,7 +391,7 @@ func _refresh_text() -> void:
 	_paint_battery(night, bat)
 	_show_boss_bar()
 
-## Левая панель: этаж, тип комнаты, сколько врагов.
+## Левая панель: этаж, тип комнаты, сколько врагов. В осаде — волна и следующая группа.
 func _paint_status(floor_n: int, node_id: int, kind: String, enemies: int, wave: int, biome: String, hp: int, scrap: int = 0, siege: Node = null) -> void:
 	var place := biome if biome != "" else "—"
 	if siege != null and bool(siege.call(&"active")):

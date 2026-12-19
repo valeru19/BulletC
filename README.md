@@ -1,6 +1,6 @@
 # BulletCurrency
 
-Вид сверху, рогалик-шутер на три этажа. Смерть постоянная, комнаты собираются заново каждый забег. Игрок начинает с револьвера, подбирает стволы в три свободных слота и тратит скрап в лавке. Скрап копится с убийств, с продажи ствола и с обмена патронов. Враги выходят пачками и не ждут, пока предыдущая пачка умрёт.
+Вид сверху, рогалик-шутер на три этажа. Смерть постоянная, комнаты собираются заново каждый забег. Три сценария: Операция, Ночная операция, Осада. Игрок начинает с револьвера, подбирает стволы в три свободных слота и тратит скрап в лавке. Скрап копится с убийств, с продажи ствола и с обмена патронов. Враги выходят пачками и не ждут, пока предыдущая пачка умрёт.
 
 Одна сцена `scenes/main.tscn`. Мир строится кодом. Числа забега лежат в `scripts/data/config.gd`. Скрипты подключаются через `preload`, автозагрузок нет.
 
@@ -57,7 +57,7 @@ godot --headless --path . --quit
 godot --headless --path . --script res://scripts/checks/ammo_check.gd
 ```
 
-Так же запускаются `armor_check`, `balance_check`, `boss_check`, `brute_check`, `caps_check`, `director_check`, `drop_check`, `enemy_check`, `feel_check`, `fight_check`, `gore_check`, `hazard_check`, `horde_check`, `start_check`, `mode_check`, `pressure_check`, `relic_check`, `reload_check`, `room_check`, `streams_check`, `tactics_check`, `telegraph_check`, `weapon_check`, `arena_check`.
+Так же запускаются `armor_check`, `balance_check`, `boss_check`, `brute_check`, `caps_check`, `director_check`, `drop_check`, `enemy_check`, `feel_check`, `fight_check`, `gore_check`, `hazard_check`, `horde_check`, `start_check`, `mode_check`, `pressure_check`, `relic_check`, `reload_check`, `room_check`, `streams_check`, `tactics_check`, `telegraph_check`, `weapon_check`, `arena_check`, `score_check`, `night_check`, `night_enemies_check`, `siege_check`, `siege_full_check`.
 
 `peak_check` гоняют отдельно, не вместе с остальными: он мерит кадр и рядом с другими процессами Godot врёт.
 
