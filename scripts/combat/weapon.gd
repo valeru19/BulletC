@@ -1,4 +1,4 @@
-## One state machine for every slotted gun, including the launcher (stage 26). The wheel
+﻿## One state machine for every slotted gun, including the launcher (stage 26). The wheel
 ## picks FMJ, AP, or incendiary. R loads that pick; an empty special falls back to FMJ.
 ## Tap is the short reload, hold is the long one. The magazine is a string: left is the
 ## bottom, right is the next shot. Letters: r FMJ, a AP, f incendiary. The launcher has no AP.
@@ -115,7 +115,7 @@ func _index_of(id: StringName) -> int:
 func _set_slot(index: int, id: StringName) -> void:
 	_write_slot(index, id)
 
-## Делает слот активным и досылает его магазин в руки.
+## Делает слот активным и досылает его обойма в руки.
 func _focus(index: int) -> void:
 	if index < 0 or index == active_slot:
 		_transition(State.READY)
@@ -126,7 +126,7 @@ func _focus(index: int) -> void:
 	active_slot = index
 	_transition(State.READY)
 
-## Записывает магазин и запас ствола. Пустой запас добирается из карточки.
+## Записывает обойма и запас ствола. Пустой запас добирается из карточки.
 func _write_gun(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int, shrap_n: int = 0) -> void:
 	var letters := rounds
 	if letters.is_empty() or letters == ".":
@@ -264,7 +264,7 @@ func _ensure_prompt() -> void:
 	column.add_child(_prompt_box)
 	_prompt.visible = false
 
-## Просит лавку обновить кнопки после покупки.
+## Просит пункт снабжения обновить кнопки после покупки.
 func _ping_shop() -> void:
 	var panel := get_tree().get_first_node_in_group(&"offers")
 	if panel == null or not bool(panel.get("visible")):
@@ -349,7 +349,7 @@ func clear_slot(index: int) -> void:
 				active_slot = slot
 				break
 
-## Новый забег: револьвер в руках, остальные слоты пустые.
+## Новая операция: револьвер в руках, остальные слоты пустые.
 func reset_slots() -> void:
 	slot_a = &"revolver"
 	slot_b = &""
@@ -393,7 +393,7 @@ func missing_gun() -> StringName:
 			return id
 	return &""
 
-## Половина магазина строкой букв для ствола с пола.
+## Половина обоймы строкой букв для ствола с пола.
 func partial_rounds(id: StringName) -> String:
 	var count := maxi(1, int(_cap(id) / 2))
 	return _letter(id, false).repeat(count)
@@ -501,7 +501,7 @@ func accept_swap(index: int) -> Dictionary:
 func slot_gun(index: int) -> StringName:
 	return _slot_id(index)
 
-## Сколько в магазине и в запасе у слота. Пустой слот отдаёт минус.
+## Сколько в обойме и в запасе у слота. Пустой слот отдаёт минус.
 func slot_rounds(index: int) -> Vector2i:
 	var id := _slot_id(index)
 	if id == &"":
@@ -518,7 +518,7 @@ func add_gun_ammo(id: StringName, amount: int) -> void:
 		return
 	_set_stock(id, _stock(id) + amount)
 
-## Строка сейва: каждый ствол, его запас и буквы магазина.
+## Строка сейва: каждый ствол, его запас и буквы обоймы.
 func guns_blob() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for id: Variant in _guns.keys():
@@ -624,7 +624,7 @@ func add_special(id: StringName, pool: StringName, amount: int) -> void:
 func special_stock(id: StringName, pool: StringName) -> int:
 	return _side(id, pool)
 
-## Сколько патронов этой буквы влезет в текущий магазин.
+## Сколько патронов этой буквы влезет в текущий обойма.
 func preview_shell(letter: String) -> Vector2i:
 	if active_gun() == &"shotgun":
 		return _pellet_pack(letter)

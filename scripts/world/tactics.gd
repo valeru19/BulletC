@@ -1,6 +1,6 @@
-## Roles, tokens, and grid paths. One walk every 0.4 s, at most four paths.
+﻿## Roles, tokens, and grid paths. One walk every 0.4 s, at most four paths.
 ## Bosses stay out. A shot still needs a clear line of sight.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и комнаты
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics_grid.gd"
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -18,7 +18,7 @@ func _process(delta: float) -> void:
 	_clock = 0.0
 	step()
 
-## Принимает сетку комнаты: где стены и ящики. В осаде span из layout, не квадрат арены.
+## Принимает сетку помещения: где стены и ящики. В осаде span из layout, не квадрат арены.
 func bind(layout: Dictionary) -> void:
 	_paths.clear()
 	_wish.clear()

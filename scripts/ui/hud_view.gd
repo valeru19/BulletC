@@ -1,4 +1,4 @@
-## Сборка панелей интерфейса боя: статус, ствол, жизнь, подсказки.
+﻿## Сборка панелей интерфейса боя: статус, ствол, жизнь, подсказки.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends CanvasLayer
 
@@ -360,7 +360,7 @@ func _column(panel: Control) -> VBoxContainer:
 	panel.add_child(box)
 	return box
 
-## Собирает панель ствола: имя, клетки магазина, три вида патрона, слоты.
+## Собирает панель ствола: имя, клетки обоймы, три вида патрона, слоты.
 func _build_weapon(panel: Panel) -> void:
 	panel.set_meta(&"hud_zone", &"weapon")
 	var box := _column(panel)
@@ -748,7 +748,7 @@ func _hint_state() -> int:
 		return 2
 	return 1
 
-## Сколько комнат пройдено.
+## Сколько помещений пройдено.
 func _rooms() -> int:
 	if _rooms_lock >= 0:
 		return _rooms_lock
@@ -852,7 +852,7 @@ func _apply_fonts() -> void:
 	if _ammo != null:
 		_ammo.add_theme_font_size_override(&"font_size", _ammo_px)
 
-## Цифры одной ширины, чтобы магазин не прыгал.
+## Цифры одной ширины, чтобы обойма не прыгал.
 func _tabular(label: Label) -> void:
 	var variation := FontVariation.new()
 	variation.base_font = ThemeDB.fallback_font

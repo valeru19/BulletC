@@ -1,4 +1,4 @@
-## Общие цвета и стили меню. Бой этот файл не читает.
+﻿## Общие цвета и стили меню. Бой этот файл не читает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
@@ -276,7 +276,7 @@ static func _switch_box(fill: Color, border: Color, thickness: int) -> StyleBoxF
 	return style
 
 
-## Точка шага в цепочке нового забега.
+## Точка шага в цепочке нового операции.
 class Mark extends Control:
 	var gun: StringName = &"revolver"
 

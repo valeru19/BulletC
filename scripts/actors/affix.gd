@@ -1,4 +1,4 @@
-## Аффиксы элиты и поздних волн. Ореол и подпись видны до первого удара.
+﻿## Аффиксы элиты и поздних волн. Ореол и подпись видны до первого удара.
 ## Цифры лежат в config.gd. На боссах аффиксов нет: у них фазы.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/AUDIT_COMBAT.md › 4. Враги
 extends RefCounted
@@ -9,7 +9,7 @@ const Harm := preload("res://scripts/combat/harm.gd")
 const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
 
 
-## Выбирает метки рядовому. На первом этаже вычёркивает raw: обычная пуля и так почти ничего не снимает.
+## Выбирает метки рядовому. На первом объекте вычёркивает raw: обычная пуля и так почти ничего не снимает.
 static func roll(rng: RandomNumberGenerator, kind: StringName, floor_index: int, room: StringName) -> PackedStringArray:
 	if kind == &"swarm" or String(kind).begins_with("boss") or String(kind).begins_with("mini"):
 		return PackedStringArray()
@@ -24,7 +24,7 @@ static func roll(rng: RandomNumberGenerator, kind: StringName, floor_index: int,
 	if count <= 0:
 		return PackedStringArray()
 	var bag: Array[StringName] = ORDER.duplicate()
-	# На первом этаже бронебойных ещё нет: метка «сырой» режет обычную пулю до 1.
+	# На первом объекте бронебойных ещё нет: метка «сырой» режет обычную пулю до 1.
 	if floor_index <= 0:
 		bag.erase(&"raw")
 	var picked := PackedStringArray()

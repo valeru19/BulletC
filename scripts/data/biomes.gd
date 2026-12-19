@@ -1,6 +1,6 @@
-## Три объекта: палитра, свет, любимые шаблоны, опасности и пул противника.
+﻿## Три объекта: палитра, свет, любимые шаблоны, опасности и пул противника.
 ## Туман не включается. Ночной двор темнее, пока не щёлкнут рубильник.
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
+## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 extends RefCounted
 
 const ROWS: Array = [
@@ -40,27 +40,27 @@ const ROWS: Array = [
 ]
 
 
-## Карточка этажа: имя, настроение, шаблоны и ловушки.
+## Карточка объекта: имя, настроение, шаблоны и ловушки.
 static func row(index: int) -> Dictionary:
 	return ROWS[clampi(index, 0, ROWS.size() - 1)]
 
 
-## Цвет и свет этажа.
+## Цвет и свет объекта.
 static func mood(index: int) -> String:
 	return preload("res://scripts/data/text_ru.gd").briefing(index)
 
 
-## Какие шаблоны комнат этаж предпочитает.
+## Какие шаблоны помещений объект предпочитает.
 static func templates(index: int) -> Array:
 	return row(index)["templates"]
 
 
-## Какие ловушки ставить на этом этаже.
+## Какие ловушки ставить на этом объекте.
 static func hazards(index: int) -> Array:
 	return row(index)["hazards"]
 
 
-## Какие рядовые виды встречаются на этаже.
+## Какие рядовые виды встречаются на объекте.
 static func enemies(index: int) -> Array[StringName]:
 	var copy: Array[StringName] = []
 	for id: StringName in row(index)["enemies"]:

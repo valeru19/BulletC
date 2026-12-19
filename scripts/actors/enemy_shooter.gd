@@ -1,4 +1,4 @@
-## Стрелок. Ведёт цель по скорости игрока и отступает после попадания.
+﻿## Стрелок. Ведёт цель по скорости игрока и отступает после попадания.
 ## Пока игрок перезаряжается, стреляет чаще. Смерть роняет патроны оружия в руках.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
@@ -366,7 +366,7 @@ func note_blast() -> void:
 	_roll_box(Config.DROP_BOX_BLAST)
 
 
-## Начинает перезарядку магазина стрелка.
+## Начинает перезарядку обоймы стрелка.
 func _begin_reload() -> void:
 	_own_reload = Config.SHOOTER_RELOAD
 	_roll_box(Config.DROP_BOX_RELOAD)

@@ -1,4 +1,4 @@
-## Вход в карту объекта и в сетку помещения. Сами шаги лежат в floor_map.gd и arena_stamp.gd.
+﻿## Вход в карту объекта и в сетку помещения. Сами шаги лежат в floor_map.gd и arena_stamp.gd.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
@@ -15,7 +15,7 @@ const ROOM_MINIBOSS: StringName = FloorMap.ROOM_MINIBOSS
 const ROOM_BOSS: StringName = FloorMap.ROOM_BOSS
 
 
-## Просит карту этажей у floor_map.
+## Просит карту объектов у floor_map.
 static func make_map(rng: RandomNumberGenerator) -> Dictionary:
 	return FloorMap.make_map(rng)
 
@@ -25,16 +25,16 @@ static func map_reaches_boss(map: Dictionary) -> bool:
 	return FloorMap.map_reaches_boss(map)
 
 
-## В комнате этого типа есть бой.
+## В помещении этого типа есть бой.
 static func fights(room_type: StringName) -> bool:
 	return FloorMap.fights(room_type)
 
 
-## Подпись комнаты для двери и карты.
+## Подпись помещения для двери и карты.
 static func room_title(room_type: StringName, hidden: bool) -> String:
 	return FloorMap.room_title(room_type, hidden)
 
 
-## Просит сетку комнаты у arena_stamp.
+## Просит сетку помещения у arena_stamp.
 static func make_arena(rng: RandomNumberGenerator, biome: int, radius: int, exits: int) -> Dictionary:
 	return ArenaStamp.make_arena(rng, biome, radius, exits)

@@ -1,5 +1,5 @@
-## Опасность биома. Сначала предупреждает, потом бьёт и игрока, и врагов.
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
+﻿## Опасность биома. Сначала предупреждает, потом бьёт и игрока, и врагов.
+## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 extends StaticBody3D
 
 const Config := preload("res://scripts/data/config.gd")
@@ -16,7 +16,7 @@ var _material: StandardMaterial3D
 var _shadow: MeshInstance3D
 
 
-## Собирает ловушку этажа и включает её вид.
+## Собирает ловушку объекта и включает её вид.
 func _ready() -> void:
 	add_to_group(&"hazards")
 	collision_layer = 0

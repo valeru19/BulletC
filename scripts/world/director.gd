@@ -1,4 +1,4 @@
-## Бюджет угрозы. Ранние волны не шире трёх типов, у каждого вида свой потолок.
+﻿## Бюджет угрозы. Ранние волны не шире трёх типов, у каждого вида свой потолок.
 ## Снайпер не остаётся без ближнего боя, медик не выходит один.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб
 extends RefCounted
@@ -25,7 +25,7 @@ static func plan_siege(wave: int, wave_max: int, rng: RandomNumberGenerator) -> 
 	return _pair(_repair(_fill(budget, pool, floor, Layout.ROOM_COMBAT, rng), floor), budget, pool, floor)
 
 
-## Список видов на эту комнату: сколько волн и кто в каждой.
+## Список видов на эту помещение: сколько волн и кто в каждой.
 static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGenerator) -> Array:
 	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
 	var pool := _pool(room_type, floor)
@@ -52,7 +52,7 @@ static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGener
 	return waves
 
 
-## Какие виды вообще можно ставить на этом этаже и в этом типе комнаты.
+## Какие виды вообще можно ставить на этом объекте и в этом типе помещения.
 static func _pool(room_type: StringName, floor_index: int) -> Array[StringName]:
 	var pool: Array[StringName] = Biomes.enemies(floor_index)
 	if room_type == Layout.ROOM_ELITE or room_type == Layout.ROOM_BOSS or room_type == Layout.ROOM_MINIBOSS:

@@ -1,4 +1,4 @@
-## Удары босса: луч, таран, миномёт, свита. Фазы считает boss.gd.
+﻿## Удары босса: луч, таран, миномёт, свита. Фазы считает boss.gd.
 ## Док: docs/DESIGN_BIBLE.md › 8. Боссы
 extends CharacterBody3D
 
@@ -9,7 +9,7 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 
-## Какой это босс этажа.
+## Какой это босс объекта.
 var kind: StringName = &"boss_0"
 ## Какой набор ударов: склад, сварщик, смотритель.
 var behavior: StringName = &"stock"
@@ -283,7 +283,7 @@ func _drop_fx() -> void:
 		_laser.queue_free()
 		_laser = null
 
-## Смерть босса: эффекты и сигнал конца комнаты.
+## Смерть босса: эффекты и сигнал конца помещения.
 func _die() -> void:
 	_drop_fx()
 	var scene := get_tree().current_scene

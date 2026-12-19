@@ -1,4 +1,4 @@
-## Выстрел, перезарядка и буквы магазина. Слоты — в weapon.gd.
+﻿## Выстрел, перезарядка и буквы обоймы. Слоты — в weapon.gd.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
 extends Node
 
@@ -10,11 +10,11 @@ const GrenadeScript := preload("res://scripts/world/grenade.gd")
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State { READY, RELOADING, COOLDOWN }
 
-## Патронов в магазине активного ствола. Зеркало для сейва.
+## Патронов в обойме активного ствола. Зеркало для сейва.
 var mag: int = 0
 ## Запас активного ствола. Зеркало для сейва.
 var reserve: int = 0
-## Скрап. Тратится в лавке и у торговца.
+## Средства. Тратятся в пункте снабжения и у снабженца.
 var scrap: int = 0
 var mag_size: int = 0
 var reload_time: float = 0.0
@@ -131,7 +131,7 @@ func move_scale() -> float:
 func chamber() -> String:
 	return _rounds(active_gun())
 
-## Строка магазина для клеток на панели.
+## Строка обоймы для клеток на панели.
 func mag_markup() -> String:
 	var id := active_gun()
 	var text := _rounds(id)
@@ -160,7 +160,7 @@ func abort_arm() -> void:
 func set_pool(pool: Node) -> void:
 	_pool = pool
 
-## Тратит скрап. Не хватает — покупка не проходит.
+## Тратит Средства. Не хватает — покупка не проходит.
 func spend_reserve(amount: int) -> bool:
 	if scrap < amount:
 		return false
@@ -169,7 +169,7 @@ func spend_reserve(amount: int) -> bool:
 	_popup(-amount)
 	return true
 
-## Кладёт скрап и показывает прибавку.
+## Кладёт Средства и показывает прибавку.
 func add_scrap(amount: int) -> void:
 	if amount == 0:
 		return
@@ -327,7 +327,7 @@ func _commit(held_long: bool) -> void:
 	_transition(State.RELOADING)
 	reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
 
-## Кладёт в магазин одну порцию патронов текущего шага перезарядки.
+## Кладёт в обойма одну порцию патронов текущего шага перезарядки.
 func _feed_step() -> void:
 	var id := active_gun()
 	var prof := Relics.slot(id)
@@ -513,7 +513,7 @@ func _begin_draw() -> void:
 	_queued_shot = false
 	_low_sent = false
 
-## Один раз сообщает, что магазин почти пуст.
+## Один раз сообщает, что обойма почти пуст.
 func _warn_low() -> void:
 	if _low_sent:
 		return
@@ -641,14 +641,14 @@ func _write_slot(index: int, id: StringName) -> void:
 		3:
 			slot_d = id
 
-## Сколько патронов влезает в магазин ствола в руках.
+## Сколько патронов влезает в обойма ствола в руках.
 func active_cap() -> int:
 	var id := active_gun()
 	if id == &"":
 		return maxi(1, mag_size)
 	return maxi(1, _cap(id))
 
-## Ёмкость магазина штурмовой с купленными ступенями.
+## Ёмкость обоймы штурмовой с купленными ступенями.
 func mag_cap() -> int:
 	var bonus := 0
 	var board := get_tree().get_first_node_in_group(&"loadout")
@@ -663,14 +663,14 @@ func _paced(duration: float) -> float:
 		return duration
 	return duration * float(board.call(&"reload_mult"))
 
-## Сообщает, что магазин пуст.
+## Сообщает, что обойма пуст.
 func _tell_empty() -> void:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	var shooter := get_parent() as Node3D
 	if board != null and shooter != null:
 		board.call(&"on_mag_empty", shooter.global_position)
 
-## Запись ствола в словаре: буквы магазина и запас.
+## Запись ствола в словаре: буквы обоймы и запас.
 func _row(id: StringName) -> Dictionary:
 	if not _guns.has(id):
 		_guns[id] = _blank(id)
@@ -680,7 +680,7 @@ func _row(id: StringName) -> Dictionary:
 func _blank(id: StringName) -> Dictionary:
 	return {"rounds": "r".repeat(_fresh_count(id)), "reserve": _fresh_stock(id), "ap": 0, "fire": 0, "shrap": 0}
 
-## Сколько патронов новый ствол получает в магазин.
+## Сколько патронов новый ствол получает в обойма.
 func _fresh_count(id: StringName) -> int:
 	if id == &"rifle":
 		return mag_cap()
@@ -696,15 +696,15 @@ func _fresh_stock(id: StringName) -> int:
 		return Config.SHOTGUN_RESERVE - Config.SHOTGUN_START_TUBE
 	return int(Relics.gun(id).get("reserve", 0))
 
-## Буквы магазина этого ствола. Левый край — дно, правый — следующий выстрел.
+## Буквы обоймы этого ствола. Левый край — дно, правый — следующий выстрел.
 func _rounds(id: StringName) -> String:
 	return String(_row(id).get("rounds", ""))
 
-## Запас этого ствола вне магазина.
+## Запас этого ствола вне обоймы.
 func _stock(id: StringName) -> int:
 	return int(_row(id).get("reserve", 0))
 
-## Переписывает буквы магазина.
+## Переписывает буквы обоймы.
 func _set_rounds(id: StringName, text: String) -> void:
 	var row := _row(id)
 	row["rounds"] = text
@@ -736,7 +736,7 @@ func _mirror() -> void:
 		tube = 0
 		shotgun_reserve = 0
 
-## Ёмкость магазина конкретного ствола, не обязательно того, что в руках.
+## Ёмкость обоймы конкретного ствола, не обязательно того, что в руках.
 func _cap(id: StringName) -> int:
 	if id == &"rifle":
 		return mag_cap()
@@ -746,7 +746,7 @@ func _cap(id: StringName) -> int:
 		return int(Relics.gun(&"smg").get("mag", 24)) + mag_cap() - mag_size
 	return int(Relics.gun(id).get("mag", 1))
 
-## Сколько патронов забрать из запаса: треть на коротком R, весь магазин на длинном.
+## Сколько патронов забрать из запаса: треть на коротком R, весь обойма на длинном.
 func _take_count(id: StringName, long_mode: bool) -> int:
 	var room := _cap(id) - _rounds(id).length()
 	var pool := _feed_pool(id, long_mode)
@@ -759,7 +759,7 @@ func _take_count(id: StringName, long_mode: bool) -> int:
 	var ceiling := listed if listed > 0 else Config.fast_rounds(_cap(id))
 	return mini(ceiling, mini(room, stock))
 
-## Из какого запаса кормить магазин. Пустой спецзапас падает на обычные.
+## Из какого запаса кормить обойма. Пустой спецзапас падает на обычные.
 func _feed_pool(id: StringName, _long_mode: bool) -> StringName:
 	if id == &"launcher":
 		if wheel == &"shrap" and _side(id, &"shrap") > 0:
@@ -781,7 +781,7 @@ func _mark(pool: StringName) -> String:
 		return "s"
 	return "r"
 
-## Какую букву класть в магазин на этом шаге перезарядки.
+## Какую букву класть в обойма на этом шаге перезарядки.
 func _letter(id: StringName, long_mode: bool) -> String:
 	return _mark(_feed_pool(id, long_mode))
 
@@ -863,7 +863,7 @@ func _digits(text: String) -> bool:
 			return false
 	return true
 
-## Оставляет в магазине только буквы r, a и f.
+## Оставляет в обойме только буквы r, a и f.
 func _letters(text: String) -> String:
 	if text == ".":
 		return ""

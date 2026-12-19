@@ -1,4 +1,4 @@
-## Дверь в соседнюю комнату. Та же связь, что и ребро карты.
+﻿## Дверь в соседнюю помещение. Та же связь, что и ребро карты.
 ## Близкий шаг или E переносят в выбранный узел.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends Node3D
@@ -10,7 +10,7 @@ var target_id: int = -1
 var title: String = ""
 
 
-## Собирает дверь и подпись комнаты за ней.
+## Собирает дверь и подпись помещения за ней.
 func _ready() -> void:
 	add_to_group(&"doors")
 	var body := MeshInstance3D.new()
@@ -27,7 +27,7 @@ func _ready() -> void:
 	add_child(body)
 
 
-## Рядом с игроком и по E переходит в эту комнату, если дверь открыта.
+## Рядом с игроком и по E переходит в эту помещение, если дверь открыта.
 func _physics_process(_delta: float) -> void:
 	if not RunState.is_running(get_tree()):
 		return

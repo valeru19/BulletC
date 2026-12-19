@@ -1,4 +1,4 @@
-## Процедурный звук без файлов. Выстрелы, удары и фон играются короткими семплами.
+﻿## Процедурный звук без файлов. Выстрелы, удары и фон играются короткими семплами.
 ## Док: docs/IMPLEMENTED.md › Эффекты
 extends Node
 
@@ -142,12 +142,12 @@ func kill() -> void:
 	_mix(_wave(96.0, 0.09, 0.45, 0.34 * master * sfx))
 
 
-## Сухой щелчок пустого магазина.
+## Сухой щелчок пустого обоймы.
 func dry() -> void:
 	_mix(_wave(1460.0, 0.014, 0.0, 0.18 * master * sfx))
 
 
-## Сигнал, что магазин почти пуст.
+## Сигнал, что обойма почти пуст.
 func low_mag() -> void:
 	_ui_queue = _wave(980.0, 0.045, 0.0, 0.2 * master * ui_gain)
 	_ui_at = 0
@@ -247,7 +247,7 @@ func _flush(player: AudioStreamPlayer, data: PackedVector2Array) -> void:
 	player.play()
 
 
-## Низкий гул комнаты.
+## Низкий гул помещения.
 func _drone() -> void:
 	if DisplayServer.get_name() == "headless":
 		return

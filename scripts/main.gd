@@ -1,4 +1,4 @@
-## Корень сборки. Одна сцена, арена строится в _ready, автозагрузки нет.
+﻿## Корень сборки. Одна сцена, арена строится в _ready, автозагрузки нет.
 ## Пул пуль создаётся после менеджера волн.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; README.md › Запуск
 extends Node3D
@@ -111,7 +111,7 @@ func _on_close() -> void:
 		sound.call(&"shutdown")
 	get_tree().quit()
 
-## Забег в комнате или на зачистке, камера следует за игроком.
+## Забег в помещении или на зачистке, камера следует за игроком.
 func is_running() -> bool:
 	return _running
 
@@ -548,7 +548,7 @@ func _build_player() -> void:
 	add_child(player)
 	_player = player
 
-## Укрытия с карты комнаты.
+## Укрытия с карты помещения.
 func _build_covers() -> void:
 	for kind: String in ["column", "box", "wood", "barrel"]:
 		var row: Dictionary = Catalog.COVERS[StringName(kind)]
@@ -566,7 +566,7 @@ func present_map() -> void:
 	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
 	_apply_layout(_layout)
 
-## Собирает комнату по узлу карты: сетка, враги, награды.
+## Собирает помещение по узлу карты: сетка, враги, награды.
 func enter_room() -> void:
 	_free_group(&"doors")
 	_free_group(&"goods")
@@ -643,7 +643,7 @@ func enter_room() -> void:
 	if _debug != null and _debug.visible:
 		_debug.text = _debug_text()
 
-## В комнате босса выдаёт гранаты.
+## В помещении босса выдаёт гранаты.
 func _grant_boss_grenades() -> void:
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player == null:
@@ -732,13 +732,13 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	if hud != null:
 		hud.call(&"show_event", "Турель охраны отключена. Ворота открыты.")
 
-## Турели комнаты больше не стреляют.
+## Турели помещения больше не стреляют.
 func _calm_turrets() -> void:
 	for node in get_tree().get_nodes_in_group(&"fixtures"):
 		if is_instance_valid(node) and node.has_method(&"calm"):
 			node.call(&"calm")
 
-## Ставит укрытия, двери и ловушки из словаря комнаты. В осаде hp ящика может быть в stamp.
+## Ставит укрытия, двери и ловушки из словаря помещения. В осаде hp ящика может быть в stamp.
 func _apply_layout(layout: Dictionary) -> void:
 	_free_group(&"covers")
 	_free_group(&"hazards")
@@ -816,7 +816,7 @@ func _add_fixture(mode: StringName, cell: Dictionary) -> void:
 	body.position = Vector3(float(cell["x"]) * Config.GRID_STEP, 0.0, float(cell["z"]) * Config.GRID_STEP)
 	add_child(body)
 
-## Ставит игрока в точку входа комнаты.
+## Ставит игрока в точку входа помещения.
 func _move_player() -> void:
 	var cell: Dictionary = _layout.get("player", {"x": 0, "z": 0})
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
@@ -831,7 +831,7 @@ func _spawn_points() -> Array:
 		points.append(Vector3(float(spawn["x"]) * Config.GRID_STEP, 0.9, float(spawn["z"]) * Config.GRID_STEP))
 	return points
 
-## Боковая панель рядов тумбы и торговца.
+## Боковая панель рядов тумбы и снабженца.
 func _build_side() -> void:
 	var panel := CanvasLayer.new()
 	panel.name = "Offers"
@@ -850,7 +850,7 @@ func _cycle_window() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(next)
 
-## Подсказка после зачистки. На последней лавке пишет, что торговец последний.
+## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
 func _cleared_hint() -> String:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var Text := preload("res://scripts/data/text_ru.gd")
@@ -865,11 +865,11 @@ func _cleared_hint() -> String:
 			text += " Последний пункт снабжения."
 	return text
 
-## Выбор ряда тумбы или лавки. Счёт ведёт room_fill.
+## Выбор ряда тумбы или пункта снабжения. Счёт ведёт room_fill.
 func apply_offer(offer: Dictionary) -> bool:
 	return _fill.apply_offer(offer)
 
-## Отладка: пересобирает комнату другим сидом.
+## Отладка: пересобирает помещение другим сидом.
 func _preview_arena() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null or _layout.is_empty():

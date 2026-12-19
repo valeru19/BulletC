@@ -1,4 +1,4 @@
-## Интерфейс, который считается даже на паузе. Показывает ствол в руках, его патроны и второй ствол.
+﻿## Интерфейс, который считается даже на паузе. Показывает ствол в руках, его патроны и второй ствол.
 ## Esc ставит дерево на паузу. Этот слой остаётся живым, чтобы поймать повторный Esc.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends "res://scripts/ui/hud_view.gd"
@@ -85,7 +85,7 @@ func _ease_chroma(delta: float) -> void:
 		_chroma_left = maxf(0.0, _chroma_left - delta)
 	_chroma_mat.set_shader_parameter(&"amount", _chroma_left / 0.28)
 
-## Баннер события комнаты.
+## Баннер события помещения.
 func show_event(text: String) -> void:
 	if text == "":
 		_banners.clear()
@@ -222,7 +222,7 @@ func _tick_banners(delta: float) -> void:
 	if changed:
 		_sync_banners()
 
-## Согласует текст баннеров с комнатой.
+## Согласует текст баннеров с помещением.
 func _sync_banners() -> void:
 	for label: Label in _banner_nodes:
 		if is_instance_valid(label):

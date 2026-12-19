@@ -1,6 +1,6 @@
 # Аудит PHASE5
 
-Промптов PHASE5 (сокращение, A, C, B) в контексте этого агента нет целиком. Сверка: `docs/GLOSSARY.md`, `docs/BACKLOG.md`, `docs/IMPLEMENTED.md`, код, `scripts/checks/*_check.gd`, измерения `scripts/checks/audit_*.gd`. Игра интерактивно не запускалась.
+Сверка после F4: `docs/GLOSSARY.md`, `docs/BACKLOG.md`, `docs/IMPLEMENTED.md`, код, `scripts/checks/*_check.gd`. Скрипты `audit_*` удалены.
 
 Правило статусов: «СДЕЛАНО» только при вызове из игры или при выводе проверки/измерения.
 
@@ -282,4 +282,4 @@
 9. Доиграть ночь/осаду живьём (чеклист §8).
 10. peak_check pop после queue_free.
 
-Измерения оставлены: `scripts/checks/audit_dump.gd`, `audit_ui.gd`, `audit_beam.gd`, `audit_night_run.gd`, `audit_siege_run.gd`.
+Измерения F4 заменены постоянными проверками: `beam_check.gd`, `night_enemies_check.gd`, `siege_full_check.gd`, `score_check.gd`, `ui_text_dump_check.gd`, `user_guard_check.gd`. Скрипты `audit_*` удалены.

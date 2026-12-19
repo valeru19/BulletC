@@ -1,5 +1,5 @@
-## Сетка комнаты и путь врага в обход ящиков.
-## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной комнате
+﻿## Сетка помещения и путь врага в обход ящиков.
+## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
@@ -155,7 +155,7 @@ func _solid(cell: Vector2i) -> void:
 	if _grid != null and _inside(cell):
 		_grid.set_point_solid(cell, true)
 
-## Клетка внутри сетки комнаты.
+## Клетка внутри сетки помещения.
 func _inside(cell: Vector2i) -> bool:
 	return _grid != null and _grid.region.has_point(cell)
 

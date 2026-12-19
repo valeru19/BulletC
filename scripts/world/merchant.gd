@@ -1,5 +1,5 @@
-## Торговец в комнате. Панель сбоку, арена не встаёт на паузу.
-## На последнем этаже вместо него табличка.
+﻿## Снабженец в помещении. Панель сбоку, арена не встаёт на паузу.
+## На последнем объекте вместо него табличка.
 ## Док: docs/BALANCE.md › Деньги и модель склада
 extends Node3D
 
@@ -11,7 +11,7 @@ var open: bool = true
 var rows: Array = []
 
 
-## Собирает торговца и его ряды.
+## Собирает снабженца и его ряды.
 func _ready() -> void:
 	add_to_group(&"goods")
 	var mesh := MeshInstance3D.new()
@@ -36,7 +36,7 @@ func refresh_rows() -> void:
 	panel.call(&"show_rows", _stall_title(), trade_rows(), self)
 
 
-## Заголовок лавки. На последнем этаже он другой.
+## Заголовок пункта снабжения. На последнем объекте он другой.
 func _stall_title() -> String:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	var purse := 0

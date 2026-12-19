@@ -1,4 +1,4 @@
-## Состояние забега: реликвии, гаджет и стартовый набор.
+﻿## Состояние операции: реликвии, гаджет и стартовый набор.
 ## Узел сцены, не автозагрузка. Цифры предметов лежат в data/relics.gd.
 ## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки; docs/IMPLEMENTED.md › Прокачка
 extends Node
@@ -9,7 +9,7 @@ const Text = preload("res://scripts/data/text_ru.gd")
 const Harm = preload("res://scripts/combat/harm.gd")
 const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
-## Реликвии на этом забеге.
+## Снаряжение в этой операции.
 var owned: Array[StringName] = []
 ## Гаджет в единственном слоте.
 var gadget: StringName = &""
@@ -137,7 +137,7 @@ func pierce_extra() -> int:
 	return mini(Config.PIERCE_CAP, _sum(&"pierce"))
 
 
-## Сколько патронов реликвии добавляют к магазину.
+## Сколько патронов реликвии добавляют к обойме.
 func mag_bonus() -> int:
 	return _sum(&"mag")
 
@@ -174,7 +174,7 @@ func absorb_plate() -> bool:
 	return true
 
 
-## Пустой магазин: часть реликвий срабатывает здесь.
+## Пустая обойма: часть снаряжения срабатывает здесь.
 func on_mag_empty(place: Vector3) -> void:
 	if _sum(&"empty_blast") <= 0:
 		return

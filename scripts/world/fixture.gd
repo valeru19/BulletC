@@ -1,5 +1,5 @@
-## Рубильник, створ коридора и турель арены.
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
+﻿## Рубильник, створ коридора и турель арены.
+## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 extends StaticBody3D
 
 const Config := preload("res://scripts/data/config.gd")
@@ -16,7 +16,7 @@ var _aim: Vector3 = Vector3.FORWARD
 var _laser: MeshInstance3D
 
 
-## Собирает рубильник или турель комнаты.
+## Собирает рубильник или турель помещения.
 func _ready() -> void:
 	if mode == &"gate":
 		add_to_group(&"gates")
@@ -62,7 +62,7 @@ func _physics_process(delta: float) -> void:
 		_turret(delta)
 
 
-## Игрок дёрнул рубильник: дверь или событие комнаты.
+## Игрок дёрнул рубильник: дверь или событие помещения.
 func _switch() -> void:
 	if _used:
 		return

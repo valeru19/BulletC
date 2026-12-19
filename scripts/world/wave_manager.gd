@@ -1,6 +1,6 @@
-## Спавнит группу из каталога. В операции по карте одна стычка на боевое помещение,
+﻿## Спавнит группу из каталога. В операции по карте одна стычка на боевое помещение,
 ## точки берёт у генератора.
-## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и комнаты
+## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и помещения
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
@@ -54,7 +54,7 @@ func fight_waves(plan: Array, points: Array) -> void:
 	_begin_room_wave()
 
 
-## Выпускает первую пачку комнаты.
+## Выпускает первую пачку помещения.
 func _begin_room_wave() -> void:
 	if _pending_waves.is_empty():
 		return
@@ -143,7 +143,7 @@ func _restore_covers() -> void:
 		node.call("restore", Config.COVER_HP)
 
 
-## Сколько врагов этой комнаты ещё живы.
+## Сколько врагов этой помещения ещё живы.
 func remaining() -> int:
 	return _alive + _queue.size()
 
@@ -247,7 +247,7 @@ func _spawn(kind: String, at: Variant = null) -> Node:
 		night.call(&"arm_patrol", body)
 	_mark_courier(body, base)
 	if _pool != null:
-		# Считаются раньше пуль, чтобы убийство в этом кадре ещё не открыло магазин.
+		# Считаются раньше пуль, чтобы убийство в этом кадре ещё не открыло обойма.
 		parent.move_child(body, _pool.get_index())
 	_alive += 1
 	return body
@@ -263,7 +263,7 @@ func _mark_courier(body: Node, base: String) -> void:
 	body.set_meta(&"courier", true)
 
 
-## Точка у края комнаты для фланга.
+## Точка у края помещения для фланга.
 func _edge_position() -> Vector3:
 	var limit: float = Config.ARENA_HALF_EXTENT - Config.SPAWN_EDGE_INSET
 	var height: float = Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE

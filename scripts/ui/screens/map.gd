@@ -1,4 +1,4 @@
-## Карта этажа слева направо и выбор стартового набора.
+﻿## Карта объекта слева направо и выбор стартового набора.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
@@ -10,7 +10,7 @@ const Biomes := preload("res://scripts/data/biomes.gd")
 var _host: Node
 
 
-## Рисует карту этажа или выбор набора, если забег ещё не начат.
+## Рисует карту объекта или выбор набора, если операция ещё не начата.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -19,7 +19,7 @@ func open(host: Node) -> void:
 	_build_map()
 
 
-## Узлы комнат слева направо и линии между ними.
+## Узлы помещений слева направо и линии между ними.
 func _build_map() -> void:
 	var view: Vector2 = _host.call(&"view_size")
 	var user := float(_host.call(&"user_scale"))
@@ -63,7 +63,7 @@ func _build_map() -> void:
 	graph.setup(flow, cap_px)
 
 
-## Строка этажа и пройденных комнат.
+## Строка объекта и пройденных помещений.
 func _progress(flow: Node) -> String:
 	var pack := _nodes(flow)
 	var here := int(flow.get(&"node_id"))
@@ -71,7 +71,7 @@ func _progress(flow: Node) -> String:
 	return "Помещение %d из %d" % [current, pack.size()]
 
 
-## Здоровье и скрап на карте.
+## Здоровье и Средства на карте.
 func _vitals() -> String:
 	var player := get_tree().get_first_node_in_group(&"player")
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -87,14 +87,14 @@ func _vitals() -> String:
 	return "Здоровье: %d. Средства: %d\n%s" % [hp, scrap, loadout]
 
 
-## С карты обратно в зачищенную комнату.
+## С карты обратно в зачищенную помещение.
 func _back_room() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
 		flow.call(&"back_to_cleared")
 
 
-## Комнаты текущего этажа.
+## Комнаты текущего объекта.
 static func _nodes(flow: Node) -> Array:
 	var raw: Variant = flow.get(&"run_map")
 	if typeof(raw) != TYPE_DICTIONARY:
@@ -108,7 +108,7 @@ static func _nodes(flow: Node) -> Array:
 	return floor.get("nodes", [])
 
 
-## Граф комнат этажа: слои слева направо и линии между ними.
+## Граф помещений объекта: слои слева направо и линии между ними.
 class Graph extends Control:
 	const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 	const Layout := preload("res://scripts/world/layout.gd")
@@ -117,7 +117,7 @@ class Graph extends Control:
 	var _tip: Label
 	var _buttons: Array[Button] = []
 
-	## Собирает граф комнат.
+	## Собирает граф помещений.
 	func setup(flow: Node, cap_px: int) -> void:
 		_flow = flow
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -160,13 +160,13 @@ class Graph extends Control:
 		_place()
 		resized.connect(_place)
 
-	## Вход в выбранную комнату.
+	## Вход в выбранную помещение.
 	func _travel(index: int) -> void:
 		if _flow == null or not bool(_flow.call(&"can_travel", index)):
 			return
 		_flow.call(&"travel", index)
 
-	## Подпись комнаты под курсором.
+	## Подпись помещения под курсором.
 	func _hover(index: int) -> void:
 		if _flow == null:
 			return
@@ -178,7 +178,7 @@ class Graph extends Control:
 		var kind := StringName(node.get("type", &"combat"))
 		_tip.text = _blurb(kind, hidden)
 
-	## Раскладывает кнопки комнат по слоям.
+	## Раскладывает кнопки помещений по слоям.
 	func _place() -> void:
 		if _buttons.is_empty() or _flow == null:
 			return
@@ -231,7 +231,7 @@ class Graph extends Control:
 		if not open and not here:
 			button.modulate = Color(0.45, 0.48, 0.52)
 
-	## Рисует линии между комнатами.
+	## Рисует линии между помещениями.
 	func _link(order: Array[int], layers: Dictionary) -> void:
 		for layer_index: int in order.size():
 			var layer: int = order[layer_index]
@@ -271,7 +271,7 @@ class Graph extends Control:
 		return floor.get("nodes", [])
 
 
-	## Текст подсказки комнаты.
+	## Текст подсказки помещения.
 	func _blurb(kind: StringName, hidden: bool) -> String:
 		if hidden:
 			return "Тип помещения откроется при входе."
@@ -295,7 +295,7 @@ class Graph extends Control:
 			_:
 				return "Помещение"
 
-	## Рисует линии графа или иконку комнаты.
+	## Рисует линии графа или иконку помещения.
 	func _draw() -> void:
 		if _flow == null or _buttons.is_empty():
 			return
@@ -324,17 +324,17 @@ class Graph extends Control:
 				button.modulate.a = pulse
 
 
-## Иконка типа комнаты на карте.
+## Иконка типа помещения на карте.
 class Icon extends Control:
 	const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 	var kind: String = "combat"
 
-	## Готовит иконку комнаты.
+	## Готовит иконку помещения.
 	func _ready() -> void:
 		custom_minimum_size = Vector2(18, 18)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	## Рисует линии графа или иконку комнаты.
+	## Рисует линии графа или иконку помещения.
 	func _draw() -> void:
 		match kind:
 			"boss", "miniboss":

@@ -1,4 +1,4 @@
-## Карта объекта: слои помещений слева направо и тип каждого помещения.
+﻿## Карта объекта: слои помещений слева направо и тип каждого помещения.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 
 extends RefCounted
@@ -29,14 +29,14 @@ const _PATTERNS: Array = [
 	[1, 2, 3, 2, 1, 1],
 ]
 
-## Три этажа: на каждом слои комнат слева направо и босс в конце.
+## Три объекта: на каждом слои помещений слева направо и босс в конце.
 static func make_map(rng: RandomNumberGenerator) -> Dictionary:
 	var floors: Array = []
 	for biome: int in Config.MAP_FLOOR_COUNT:
 		floors.append(_floor(rng, biome))
 	return {"floors": floors}
 
-## Из первой комнаты можно дойти до каждой, и последняя — босс.
+## Из первой помещения можно дойти до каждой, и последняя — босс.
 static func map_reaches_boss(map: Dictionary) -> bool:
 	for floor_row: Dictionary in map["floors"]:
 		var nodes: Array = floor_row["nodes"]
@@ -60,7 +60,7 @@ static func map_reaches_boss(map: Dictionary) -> bool:
 				return false
 	return true
 
-## В этой комнате есть бой: обычная, элита, мини-босс или босс.
+## В этой помещении есть бой: обычная, элита, мини-босс или босс.
 static func fights(room_type: StringName) -> bool:
 	return (
 		room_type == ROOM_COMBAT
@@ -69,7 +69,7 @@ static func fights(room_type: StringName) -> bool:
 		or room_type == ROOM_BOSS
 	)
 
-## Подпись комнаты.
+## Подпись помещения.
 static func room_title(room_type: StringName, hidden: bool) -> String:
 	if hidden:
 		return "?"
@@ -92,7 +92,7 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 			return "Командир объекта"
 	return "Помещение"
 
-## Один этаж: слои, связи и тип каждой комнаты.
+## Один объект: слои, связи и тип каждой помещения.
 static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 	var pattern: Array = _PATTERNS[rng.randi() % _PATTERNS.size()]
 	var nodes: Array = []
@@ -146,7 +146,7 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 		"nodes": nodes,
 	}
 
-## Случайный тип комнаты. Ближние слои проще, дальние чаще с элитой и тайником.
+## Случайный тип помещения. Ближние слои проще, дальние чаще с элитой и тайником.
 static func _roll_type(rng: RandomNumberGenerator, layer: int) -> StringName:
 	var roll := rng.randi() % 10
 	if layer <= 1:

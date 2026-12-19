@@ -1,4 +1,4 @@
-## Клетки одной комнаты: укрытия, двери, точки выхода врагов.
+﻿## Клетки одной помещения: укрытия, двери, точки выхода врагов.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 
 extends RefCounted
@@ -23,7 +23,7 @@ const _TEMPLATES: Array = [
 
 const _KINDS: Array[StringName] = [&"column", &"box", &"wood"]
 
-## Собирает одну комнату: укрытия, двери, спавн. Если шаблон плох, берёт запасной.
+## Собирает одну помещение: укрытия, двери, спавн. Если шаблон плох, берёт запасной.
 static func make_arena(
 	rng: RandomNumberGenerator,
 	biome: int,
@@ -104,7 +104,7 @@ static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["switch"] = {"x": switch_cell.x, "z": switch_cell.y}
 	built["turret"] = {"x": turret_cell.x, "z": turret_cell.y}
 
-## Накладывает шаблоны, зеркало и бочку, пока комната принимается.
+## Накладывает шаблоны, зеркало и бочку, пока помещение принимается.
 static func _compose(
 	rng: RandomNumberGenerator,
 	biome: int,
@@ -154,7 +154,7 @@ static func _compose(
 		blocked = with_barrel
 	return _pack(blocked, biome, radius, exits, names)
 
-## Простая комната, если ни один шаблон не прошёл проверку.
+## Простая помещение, если ни один шаблон не прошёл проверку.
 static func _fallback(biome: int, radius: int, exits: int) -> Dictionary:
 	var blocked: Dictionary = {}
 	for z: int in [-2, 0, 2]:

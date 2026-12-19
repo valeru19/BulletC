@@ -1,4 +1,4 @@
-## Здесь лежат все числа игры.
+﻿## Здесь лежат все числа игры.
 ## Скрипты подключают файл через preload. На холодном запуске class_name Config ещё не в кэше.
 ## Док: docs/BALANCE.md › Баланс по коду; docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 class_name Config
@@ -315,7 +315,7 @@ const FX_LIFETIME: float = 0.45
 const CASING_LIFETIME: float = 2.5
 const DEBRIS_LIFETIME: float = 4.0
 const DECAL_LIFETIME: float = 8.0
-## Этап 26, 1.3: лужи и расчленение — декор без таймера, живут до конца комнаты, пул с
+## Этап 26, 1.3: лужи и расчленение — декор без таймера, живут до конца помещения, пул с
 ## лимитом вытесняет самый старый след, когда лимит исчерпан (см. combat/pool.gd).
 const BLOOD_POOL_LIMIT: int = 40
 const GORE_POOL_LIMIT: int = 24

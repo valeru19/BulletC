@@ -1,4 +1,4 @@
-## Осада: три помещения в ряд, волны по таймеру, эвакуация.
+﻿## Осада: три помещения в ряд, волны по таймеру, эвакуация.
 ## Фонарь не активен. Командиров объекта нет. Гарнизонов нет.
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Мир и состояния
 extends Node
@@ -194,7 +194,7 @@ func begin() -> void:
 		waves.call(&"fight_siege")
 
 
-## Точки спавна комнаты, где сейчас игрок.
+## Точки спавна помещения, где сейчас игрок.
 func spawn_points() -> Array:
 	var points: Array = []
 	for row: Dictionary in _spawns:
@@ -587,7 +587,7 @@ func _evacuate() -> void:
 	flow.call(&"change", flow.State.RUN_END)
 
 
-## Бой идёт: сцена в комнате, не пауза меню.
+## Бой идёт: сцена в помещении, не пауза меню.
 func _match_running() -> bool:
 	var scene := get_tree().current_scene
 	return scene != null and bool(scene.call(&"is_running"))

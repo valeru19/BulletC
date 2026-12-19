@@ -1,4 +1,4 @@
-## Награды комнаты, ряды лавки и выдача покупки со скрапа.
+﻿## Награды помещения, ряды пункта снабжения и выдача покупки со Средств.
 ## Ходит по группам weapon, player, loadout и flow через host, саму сцену не собирает.
 ## Док: docs/IMPLEMENTED.md › Прокачка; docs/BALANCE.md › Деньги
 extends RefCounted
@@ -125,7 +125,7 @@ func _give_offer(offer: Dictionary) -> bool:
 		return true
 	return false
 
-## Ставит тумбу, торговца или ничего, смотря какой это тип комнаты.
+## Ставит тумбу, снабженца или ничего, смотря какой это тип помещения.
 func _furnish(flow: Node, node: Dictionary) -> void:
 	host._free_group(&"goods")
 	var room_type := StringName(node.get("type", &""))
@@ -170,7 +170,7 @@ func _place_pedestal(title: String, rows: Array, spot: Vector3) -> void:
 	pedestal.position = spot
 	host.add_child(pedestal)
 
-## Ставит торговца. На этаже, где его нет, ряды пустые.
+## Ставит снабженца. На объекте, где его нет, ряды пустые.
 func _place_merchant(flow: Node, spot: Vector3, loot: RandomNumberGenerator) -> void:
 	var merchant := Node3D.new()
 	merchant.set_script(MerchantScript)
@@ -181,7 +181,7 @@ func _place_merchant(flow: Node, spot: Vector3, loot: RandomNumberGenerator) -> 
 	merchant.position = spot + Vector3(2.2, 0.0, 0.0)
 	host.add_child(merchant)
 
-## Точка награды на сетке комнаты.
+## Точка награды на сетке помещения.
 func _reward_spot() -> Vector3:
 	var cell: Dictionary = host._layout.get("reward", {"x": 0, "z": 0})
 	return Vector3(float(cell.get("x", 0)) * Config.GRID_STEP, 0.0, float(cell.get("z", 0)) * Config.GRID_STEP)
@@ -259,7 +259,7 @@ func _rest_rows(loot: RandomNumberGenerator) -> Array:
 		{"id": &"heal", "amount": heal, "price": 0, "text": "Здоровье: +%d" % heal},
 	]
 
-## Ряды торговца за скрап.
+## Ряды снабженца за Средства.
 func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 	var ammo_cost := _priced(Config.MERCHANT_AMMO_COST)
 	var heal_cost := _priced(Config.MERCHANT_HEAL_COST)
@@ -318,7 +318,7 @@ func _open_cache() -> bool:
 		return true
 	return false
 
-## Цена с множителем этажа.
+## Цена с множителем объекта.
 func _priced(base: int) -> int:
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
