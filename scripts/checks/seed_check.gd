@@ -65,7 +65,7 @@ func _snap(code: int, mode: StringName, gun: StringName) -> Dictionary:
 		var floors: Array = map.get("floors", [])
 		if not floors.is_empty():
 			biome = int(floors[0].get("biome", 0))
-		var layout: Dictionary = siege.call(&"make_layout", biome, streams.event)
+		var layout: Dictionary = siege.call(&"make_layout", biome, streams.arena)
 		siege_hash = _siege_key(layout)
 		siege.free()
 	if gun != &"":
@@ -116,10 +116,15 @@ func _map_key(map: Dictionary) -> String:
 
 
 func _siege_key(layout: Dictionary) -> String:
-	var covers: Array = layout.get("covers", [])
-	var spawns: Array = layout.get("spawns", [])
-	var walls: Array = layout.get("walls", [])
-	return "c=%d s=%d w=%d r=%s" % [covers.size(), spawns.size(), walls.size(), str(layout.get("radius", 0))]
+	var bits: PackedStringArray = PackedStringArray()
+	for row: Dictionary in layout.get("covers", []):
+		bits.append("c:%s:%d:%d" % [String(row.get("kind", "")), int(row["x"]), int(row["z"])])
+	for row: Dictionary in layout.get("spawns", []):
+		bits.append("s:%d:%d:%d" % [int(row["x"]), int(row["z"]), int(row.get("room", 0))])
+	for wall: Dictionary in layout.get("walls", []):
+		var pos: Vector3 = wall["pos"]
+		bits.append("w:%.2f:%.2f" % [pos.x, pos.z])
+	return "|".join(bits)
 
 
 func _stream_seeds(streams: RefCounted) -> String:

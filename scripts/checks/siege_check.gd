@@ -25,6 +25,7 @@ func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _numbers()
 	bad += _layout(siege)
+	bad += _codes(siege)
 	bad += _waves()
 	bad += _crates()
 	bad += _follow(siege)
@@ -87,6 +88,96 @@ func _layout(siege: Node) -> int:
 	if Config.SIEGE_PASS < 3.0:
 		return _bad("проход уже 3 м")
 	return 0
+
+
+func _codes(siege: Node) -> int:
+	var codes: Array = [42, 7, 999999]
+	var hashes: Dictionary = {}
+	var bad := 0
+	for code: int in codes:
+		var a := _build(siege, code)
+		var b := _build(siege, code)
+		if String(a["hash"]) != String(b["hash"]):
+			bad += _bad("код %d не воспроизводится" % code)
+		bad += int(a["bad"])
+		hashes[String(a["hash"])] = code
+		print("SIEGE_LAYOUT code=%d covers=%d hash=%s" % [code, int(a["covers"]), String(a["hash"]).substr(0, 48)])
+	print("SIEGE_LAYOUT unique=%d of %d" % [hashes.size(), codes.size()])
+	if hashes.size() != codes.size():
+		bad += _bad("раскладки кодов совпали")
+	return bad
+
+
+func _build(siege: Node, code: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = code
+	var layout: Dictionary = siege.call(&"make_layout", 1, rng)
+	var pack := _invariants(siege, layout)
+	pack["hash"] = _hash(layout)
+	pack["covers"] = (layout.get("covers", []) as Array).size()
+	return pack
+
+
+func _invariants(siege: Node, layout: Dictionary) -> Dictionary:
+	var bad := 0
+	var covers: Array = layout.get("covers", [])
+	if covers.size() < 17 or covers.size() > 21:
+		bad += _bad("укрытий %d, ждут около 19" % covers.size())
+	var spawns: Array = layout.get("spawns", [])
+	var rooms := {0: 0, 1: 0, 2: 0}
+	var taken: Dictionary = {}
+	for row: Dictionary in covers:
+		taken[Vector2i(int(row["x"]), int(row["z"]))] = true
+	for row: Dictionary in spawns:
+		var room_n := int(row.get("room", -1))
+		if rooms.has(room_n):
+			rooms[room_n] = int(rooms[room_n]) + 1
+		var gx := int(row["x"])
+		var gz := int(row["z"])
+		if taken.has(Vector2i(gx, gz)):
+			bad += _bad("спавн на укрытии")
+		var world := Vector3(float(gx) * Config.GRID_STEP, 0.0, float(gz) * Config.GRID_STEP)
+		if int(siege.call(&"room_at", world)) != room_n:
+			bad += _bad("спавн не в своём помещении")
+	if int(rooms[0]) != 3 or int(rooms[1]) != 3 or int(rooms[2]) != 2:
+		bad += _bad("спавн не 3/3/2")
+	var blocked: Dictionary = layout.get("blocked", {})
+	for row: Dictionary in covers:
+		var cell := Vector2i(int(row["x"]), int(row["z"]))
+		if blocked.has(cell):
+			bad += _bad("укрытие в стене")
+		if not _cover_clear(row, layout.get("walls", [])):
+			bad += _bad("укрытие пересекает стену")
+	if Config.SIEGE_PASS < 3.0:
+		bad += _bad("проход уже 3 м")
+	return {"bad": bad}
+
+
+func _cover_clear(cover: Dictionary, walls: Array) -> bool:
+	var step := Config.GRID_STEP
+	var cx := float(cover["x"]) * step
+	var cz := float(cover["z"]) * step
+	var half := step * 0.4
+	var cover_rect := Rect2(cx - half, cz - half, half * 2.0, half * 2.0)
+	for wall: Dictionary in walls:
+		var pos: Vector3 = wall["pos"]
+		var size: Vector3 = wall["size"]
+		var rect := Rect2(pos.x - size.x * 0.5, pos.z - size.z * 0.5, size.x, size.z)
+		if cover_rect.intersects(rect):
+			return false
+	return true
+
+
+func _hash(layout: Dictionary) -> String:
+	var bits: PackedStringArray = PackedStringArray()
+	for row: Dictionary in layout.get("covers", []):
+		bits.append("c:%s:%d:%d" % [String(row.get("kind", "")), int(row["x"]), int(row["z"])])
+	for row: Dictionary in layout.get("spawns", []):
+		bits.append("s:%d:%d:%d" % [int(row["x"]), int(row["z"]), int(row.get("room", 0))])
+	for wall: Dictionary in layout.get("walls", []):
+		var pos: Vector3 = wall["pos"]
+		bits.append("w:%.2f:%.2f" % [pos.x, pos.z])
+	return "|".join(bits)
 
 
 func _waves() -> int:
