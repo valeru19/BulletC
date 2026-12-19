@@ -5,6 +5,7 @@ extends SceneTree
 const Layout := preload("res://scripts/world/layout.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Flow := preload("res://scripts/runtime/flow.gd")
+const Config := preload("res://scripts/data/config.gd")
 
 var _ran := false
 
@@ -34,6 +35,12 @@ func _process(_delta: float) -> bool:
 	if Modes.migrate(&"night") != &"night":
 		bad += 1
 		push_error("ночная операция потеряна")
+	if Config.SCORE_KILL != 10 or Config.SCORE_ROOM != 50 or Config.SCORE_OBJECT != 300:
+		bad += 1
+		push_error("формула счёта не B1")
+	if Config.SCORE_WAVE != 50 or Config.SCORE_WIN != 1000 or Config.TIME_BONUS_MAX != 500:
+		bad += 1
+		push_error("победа, волны или время не B1")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var map: Dictionary = Layout.make_map(rng)

@@ -760,5 +760,35 @@ const BOSS_PLATE: int = 300
 const HARD_PRICE: float = 1.4
 const THREAT_DEPTH_CAP: int = 9
 const SCORE_KILL: int = 10
-const SCORE_FLOOR: int = 100
-const SCORE_WIN: int = 500
+const SCORE_ROOM: int = 50
+const SCORE_OBJECT: int = 300
+const SCORE_WAVE: int = 50
+const SCORE_WIN: int = 1000
+const TIME_BONUS_MAX: int = 500
+const TIME_BONUS_FULL: int = 1200
+const TIME_BONUS_SPAN: int = 3600
+const SEED_MAX: int = 2147483646
+const SEED_DIGITS: int = 10
+
+
+## Бонус за время: 500 до 20 мин, линейно до 0 к 60 мин. Уточняется разделом H.
+static func time_bonus(elapsed: int) -> int:
+	if elapsed <= TIME_BONUS_FULL:
+		return TIME_BONUS_MAX
+	if elapsed >= TIME_BONUS_SPAN:
+		return 0
+	var span: float = float(TIME_BONUS_SPAN - TIME_BONUS_FULL)
+	return int(round(float(TIME_BONUS_MAX) * float(TIME_BONUS_SPAN - elapsed) / span))
+
+
+## Пустой код допустим. Иначе только цифры 1…SEED_MAX, не длиннее SEED_DIGITS.
+static func seed_text_ok(text: String) -> bool:
+	var raw := text.strip_edges()
+	if raw == "":
+		return true
+	if raw.length() > SEED_DIGITS:
+		return false
+	if not raw.is_valid_int():
+		return false
+	var value := int(raw)
+	return value >= 1 and value <= SEED_MAX

@@ -36,6 +36,10 @@ var start_gun: StringName = &""
 var start_solo: bool = false
 var last_score: int = 0
 var difficulty: StringName = &"normal"
+## Для проверки счёта: число волн осады, −1 значит взять узел siege.
+var score_waves: int = -1
+## Для проверки счёта: секунды операции, −1 значит время с старта.
+var score_elapsed: int = -1
 
 var _edges: Dictionary = {}
 var _visited: Dictionary = {}
@@ -178,6 +182,7 @@ func _best_entry(cfg: ConfigFile, scenario: StringName, difficulty_id: StringNam
 		"time": 0,
 		"progress": "",
 		"seed": 0,
+		"solo": false,
 	}
 	for entry: Dictionary in _read_entries(cfg):
 		if StringName(entry.get("mode", "")) != scenario:
@@ -214,6 +219,7 @@ func _read_entries(cfg: ConfigFile) -> Array:
 			"time": int(cfg.get_value("result", "e%d_time" % index, 0)),
 			"progress": String(cfg.get_value("result", "e%d_progress" % index, "")),
 			"seed": int(cfg.get_value("result", "e%d_seed" % index, 0)),
+			"solo": bool(cfg.get_value("result", "e%d_solo" % index, false)),
 		})
 	return out
 
@@ -276,15 +282,56 @@ func _write_run() -> void:
 		cfg.set_value("run", "wave", int(waves.get("wave")))
 	cfg.save("user://run.cfg")
 
-## Счёт операции. Сложность на счёт не влияет. Множитель старта — в конце.
+## Счёт операции по B1. Сложность не влияет. Множитель старта — в конце.
 func compute_score() -> int:
-	var score := kills * Config.SCORE_KILL + (floor_index + 1) * Config.SCORE_FLOOR
+	var score := kills * Config.SCORE_KILL
+	if mode == &"siege":
+		score += _waves_cleared() * Config.SCORE_WAVE
+	else:
+		score += _rooms_cleared() * Config.SCORE_ROOM
+		score += _objects_cleared() * Config.SCORE_OBJECT
+		score += Config.time_bonus(_elapsed_sec())
 	if victory:
 		score += Config.SCORE_WIN
 	if start_solo:
 		score = int(round(float(score) * Config.START_REVOLVER_SCORE_MULT))
 	last_score = score
 	return score
+
+
+## Зачищенные помещения в книге _done.
+func _rooms_cleared() -> int:
+	var n := 0
+	for floor_key: Variant in _done.keys():
+		var rooms: Dictionary = _done[floor_key]
+		n += rooms.size()
+	return n
+
+
+## Пройденные объекты: при победе все, иначе уже оставленные этажи.
+func _objects_cleared() -> int:
+	if victory:
+		return Config.MAP_FLOOR_COUNT
+	return clampi(floor_index, 0, Config.MAP_FLOOR_COUNT)
+
+
+## Пережитые волны осады.
+func _waves_cleared() -> int:
+	if score_waves >= 0:
+		return score_waves
+	var siege := get_tree().get_first_node_in_group(&"siege") if is_inside_tree() else null
+	if siege != null:
+		return int(siege.get(&"wave"))
+	return 0
+
+
+## Секунды операции для бонуса времени.
+func _elapsed_sec() -> int:
+	if score_elapsed >= 0:
+		return score_elapsed
+	if started_msec <= 0:
+		return 0
+	return int((Time.get_ticks_msec() - started_msec) / 1000.0)
 
 
 ## Короткая строка режима и сложности.
@@ -313,6 +360,7 @@ func _write_record() -> void:
 		"time": elapsed,
 		"progress": progress_line(),
 		"seed": seed_value,
+		"solo": start_solo,
 	})
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if String(a.get("mode", "")) != String(b.get("mode", "")):
@@ -340,3 +388,4 @@ func _write_entries(cfg: ConfigFile, entries: Array) -> void:
 		cfg.set_value("result", "e%d_time" % index, int(row.get("time", 0)))
 		cfg.set_value("result", "e%d_progress" % index, String(row.get("progress", "")))
 		cfg.set_value("result", "e%d_seed" % index, int(row.get("seed", 0)))
+		cfg.set_value("result", "e%d_solo" % index, bool(row.get("solo", false)))

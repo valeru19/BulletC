@@ -170,10 +170,11 @@ func _score() -> int:
 	flow.set("floor_index", 0)
 	flow.set("victory", false)
 	flow.set("start_solo", false)
+	flow.set("score_elapsed", Config.TIME_BONUS_SPAN)
 	var base := int(flow.call(&"compute_score"))
-	if base != Config.SCORE_KILL + Config.SCORE_FLOOR:
+	if base != Config.SCORE_KILL:
 		flow.free()
-		return _bad("базовый счёт не убийства и объект")
+		return _bad("базовый счёт не убийства")
 	flow.set("start_solo", true)
 	var solo := int(flow.call(&"compute_score"))
 	var want := int(round(float(base) * Config.START_REVOLVER_SCORE_MULT))
