@@ -228,33 +228,6 @@ func offer_relic(rng: RandomNumberGenerator) -> Dictionary:
 	return {"id": &"relic", "relic": pick, "amount": 0, "price": 0, "text": preview(pick)}
 
 
-## Ряды алтаря: здоровье или обмен ствола.
-func altar_rows(rng: RandomNumberGenerator, has_second: bool) -> Array:
-	var gift := offer_relic(rng)
-	var guns: Array[StringName] = [&"smg", &"revolver", &"machine_gun", &"rifle", &"shotgun", &"launcher"]
-	var gun: StringName = guns[rng.randi() % guns.size()]
-	var rows: Array = []
-	if gift.is_empty():
-		rows.append({"id": &"noop", "text": "Предметы этого забега уже у вас", "amount": 0, "price": 0})
-	else:
-		rows.append({
-			"id": &"altar_hp",
-			"relic": gift["relic"],
-			"amount": Config.ALTAR_HP_COST,
-			"price": 0,
-			"text": "Отдать %d здоровья.\n%s" % [Config.ALTAR_HP_COST, preview(StringName(gift["relic"]))],
-		})
-	if has_second:
-		rows.append({
-			"id": &"altar_swap",
-			"gun": gun,
-			"amount": 0,
-			"price": 0,
-			"text": "Отдать второй ствол.\nПолучить: %s" % Relics.gun_name(gun),
-		})
-	else:
-		rows.append({"id": &"noop", "text": "Жертва ствола: второго оружия нет", "amount": 0, "price": 0})
-	return rows
 
 
 ## Снимок набора в сейв.

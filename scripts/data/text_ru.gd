@@ -90,8 +90,8 @@ static func room_kind(kind: String) -> String:
 			return "Привал"
 		"chest":
 			return "Сундук"
-		"altar":
-			return "Алтарь"
+		"cache":
+			return "Тайник"
 		"miniboss":
 			return "Мини-босс"
 		"mini":

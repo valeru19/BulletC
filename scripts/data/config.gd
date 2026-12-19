@@ -508,7 +508,8 @@ const DODGE_COOLDOWN: float = 4.0
 const DODGE_SPEED: float = 18.0
 const DODGE_IFRAME: float = 0.28
 const GADGET_HEAL: int = 40
-const ALTAR_HP_COST: int = 20
+const CACHE_AMMO_CHANCE: float = 0.6
+const CACHE_SPECIAL_STACK: int = 8
 const OFFER_PANEL_WIDTH: float = 280.0
 ## Bodies per combat room, summed across waves. A wave is still THREAT_BASE.
 ## The next wave starts on WAVE_PERIOD even if the previous one is alive.

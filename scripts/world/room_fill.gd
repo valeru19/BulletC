@@ -87,10 +87,8 @@ func _can_give(offer: Dictionary) -> bool:
 		return weapon != null and not one_gun and not bool(weapon.get("has_shotgun"))
 	if offer_id == &"relic" or offer_id == &"gadget":
 		return host.get_tree().get_first_node_in_group(&"loadout") != null
-	if offer_id == &"altar_hp":
-		return player != null and int(player.get("hp")) > int(offer.get("amount", 0))
-	if offer_id == &"altar_swap":
-		return weapon != null and bool(weapon.call(&"has_second"))
+	if offer_id == &"cache":
+		return weapon != null or player != null
 	if offer_id == &"gun":
 		return weapon != null and not one_gun
 	return false
@@ -124,13 +122,8 @@ func _give_offer(offer: Dictionary) -> bool:
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
 	if offer_id == &"relic":
 		return board != null and bool(board.call(&"add_relic", StringName(offer.get("relic", &""))))
-	if offer_id == &"altar_hp":
-		if player == null or board == null:
-			return false
-		player.set("hp", maxi(1, int(player.get("hp")) - amount))
-		return bool(board.call(&"add_relic", StringName(offer.get("relic", &""))))
-	if offer_id == &"altar_swap":
-		return weapon != null and bool(weapon.call(&"swap_second", StringName(offer.get("gun", &""))))
+	if offer_id == &"cache":
+		return _open_cache()
 	if offer_id == &"gun":
 		if weapon == null:
 			return false
@@ -161,16 +154,15 @@ func _furnish(flow: Node, node: Dictionary) -> void:
 		if not bool(flow.call(&"reward_taken")):
 			_place_pedestal("Привал", _rest_rows(loot), spot)
 		return
-	if room_type == Layout.ROOM_ALTAR:
+	if room_type == Layout.ROOM_CACHE:
 		if bool(flow.call(&"reward_taken")):
 			return
-		var board := host.get_tree().get_first_node_in_group(&"loadout")
-		var weapon := host.get_tree().get_first_node_in_group(&"weapon")
-		var rows: Array = []
-		if board != null:
-			var second := weapon != null and bool(weapon.call(&"has_second"))
-			rows = board.call(&"altar_rows", loot, second)
-		_place_pedestal("Алтарь", rows, spot)
+		_place_pedestal("Тайник", [{
+			"id": &"cache",
+			"amount": 0,
+			"price": 0,
+			"text": "Обыскать. Один раз: патроны к стволу или находка.",
+		}], spot)
 		return
 	if bool(flow.call(&"reward_taken")):
 		return
@@ -308,6 +300,43 @@ func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 			relic_row["price"] = _priced(Config.MERCHANT_HEAL_COST)
 			rows.append(relic_row)
 	return rows
+
+## Один раз: спецпатроны к носимому стволу или аптечка/снаряжение.
+func _open_cache() -> bool:
+	var flow := host.get_tree().get_first_node_in_group(&"flow")
+	var loot := RandomNumberGenerator.new()
+	if flow != null:
+		var streams: Object = flow.get(&"streams")
+		if streams != null:
+			loot = streams.get(&"loot")
+	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
+	var guns: Array[StringName] = []
+	if weapon != null:
+		for slot: StringName in [&"slot_a", &"slot_b", &"slot_c"]:
+			var id := StringName(String(weapon.get(slot)))
+			if id != &"" and not guns.has(id):
+				guns.append(id)
+	var want_ammo := loot.randf() < Config.CACHE_AMMO_CHANCE
+	if want_ammo and not guns.is_empty():
+		var pick: StringName = guns[loot.randi() % guns.size()]
+		var pool: StringName = &"fire" if pick == &"launcher" or loot.randf() < 0.5 else &"ap"
+		if pick == &"launcher":
+			pool = &"fire"
+		weapon.call(&"add_special", pick, pool, Config.CACHE_SPECIAL_STACK)
+		return true
+	var board := host.get_tree().get_first_node_in_group(&"loadout")
+	if loot.randf() < 0.5 and board != null:
+		board.call(&"set_gadget", &"medkit")
+		return true
+	if board != null:
+		var gift: Dictionary = board.call(&"offer_relic", loot)
+		if not gift.is_empty():
+			return bool(board.call(&"add_relic", StringName(gift.get("relic", &""))))
+	var player := host.get_tree().get_first_node_in_group(&"player")
+	if player != null:
+		player.call(&"heal", Config.MERCHANT_PACK_HEAL)
+		return true
+	return false
 
 ## Цена с множителем этажа.
 func _priced(base: int) -> int:

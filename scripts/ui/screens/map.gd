@@ -329,8 +329,8 @@ class Graph extends Control:
 				return "Лавка. Покупка и сдача за скрап."
 			&"chest":
 				return "Сундук. Награда без боя."
-			&"altar":
-				return "Алтарь. Один предмет."
+			&"cache":
+				return "Тайник. Один раз: патроны или находка."
 			&"rest":
 				return "Привал. Лечение или улучшение."
 			&"miniboss":
@@ -388,7 +388,7 @@ class Icon extends Control:
 				draw_rect(Rect2(2, 4, 14, 10), UiTheme.CYAN)
 			"chest":
 				draw_rect(Rect2(3, 6, 12, 8), UiTheme.TEXT)
-			"altar":
+			"cache":
 				draw_line(Vector2(9, 2), Vector2(9, 16), UiTheme.AMBER, 2)
 			"unknown":
 				draw_arc(Vector2(9, 9), 7, 0, TAU, 12, UiTheme.MUTED, 2.0)

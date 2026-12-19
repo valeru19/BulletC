@@ -13,7 +13,7 @@ const ROOM_SHOP := &"shop"
 
 const ROOM_CHEST := &"chest"
 
-const ROOM_ALTAR := &"altar"
+const ROOM_CACHE := &"cache"
 
 const ROOM_REST := &"rest"
 
@@ -82,8 +82,8 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 			return "Лавка"
 		ROOM_CHEST:
 			return "Сундук"
-		ROOM_ALTAR:
-			return "Алтарь"
+		ROOM_CACHE:
+			return "Тайник"
 		ROOM_REST:
 			return "Привал"
 		ROOM_MINIBOSS:
@@ -183,5 +183,5 @@ static func _roll_type(rng: RandomNumberGenerator, layer: int) -> StringName:
 	if roll < 8:
 		return ROOM_CHEST
 	if roll < 9:
-		return ROOM_ALTAR
+		return ROOM_CACHE
 	return ROOM_MINIBOSS
