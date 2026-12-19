@@ -41,7 +41,9 @@ var _crumb: Label
 var _stage: Control
 var _hint_box: Control
 var _hints: Label
-var _fps: Label
+var _fps: Control
+var _fps_num: Label
+var _fps_acc: float = 0.25
 var _view := Vector2(1280, 720)
 var _lock_view := false
 var _queued := false
@@ -93,8 +95,7 @@ func _ready() -> void:
 	_hints.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hints.remove_meta(&"nav_item")
 	_hint_box.add_child(_hints)
-	_fps = UiTheme.label("", 16, UiTheme.TEXT)
-	_fps.visible = false
+	_fps = _make_fps()
 	_root.add_child(_fps)
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
@@ -111,10 +112,8 @@ func _ready() -> void:
 
 
 ## Подгоняет раскладку, если окно изменилось.
-func _process(_delta: float) -> void:
-	_fps.visible = bool(settings.get("fps", false))
-	if _fps.visible:
-		_fps.text = "%d FPS" % Engine.get_frames_per_second()
+func _process(delta: float) -> void:
+	_tick_fps(delta)
 	if _lock_view:
 		return
 	var view := get_viewport().get_visible_rect().size
@@ -533,7 +532,73 @@ func _place() -> void:
 	var height := maxf(40.0, _view.y - pad - cap - 6.0 - top)
 	_stage.position = Vector2(pad, top)
 	_stage.size = Vector2(maxf(40.0, _view.x - pad * 2.0), height)
-	_fps.position = Vector2(pad, pad)
+	_place_fps()
+
+
+## Счётчик FPS в правом верхнем углу. Не входит в раскладку страниц.
+func _make_fps() -> Control:
+	var box := PanelContainer.new()
+	box.visible = false
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.z_index = 20
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.13, 0.14, 0.72)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	style.set_corner_radius_all(2)
+	box.add_theme_stylebox_override(&"panel", style)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 6)
+	box.add_child(row)
+	var prefix := Label.new()
+	prefix.text = "FPS:"
+	prefix.autowrap_mode = TextServer.AUTOWRAP_OFF
+	prefix.clip_text = false
+	prefix.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prefix.add_theme_font_size_override(&"font_size", 16)
+	prefix.add_theme_color_override(&"font_color", UiTheme.TEXT)
+	row.add_child(prefix)
+	_fps_num = Label.new()
+	_fps_num.text = "0"
+	_fps_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fps_num.custom_minimum_size = Vector2(36, 0)
+	_fps_num.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_fps_num.clip_text = false
+	_fps_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps_num.add_theme_font_size_override(&"font_size", 16)
+	_fps_num.add_theme_color_override(&"font_color", UiTheme.SAND)
+	row.add_child(_fps_num)
+	return box
+
+
+## Обновляет число не чаще четырёх раз в секунду.
+func _tick_fps(delta: float) -> void:
+	var on := bool(settings.get("fps", false))
+	if _fps == null:
+		return
+	_fps.visible = on
+	if not on:
+		return
+	_fps_acc += delta
+	if _fps_acc < 0.25:
+		return
+	_fps_acc = 0.0
+	if _fps_num != null:
+		_fps_num.text = str(Engine.get_frames_per_second())
+	_place_fps()
+
+
+## Ставит счётчик в правый верхний угол.
+func _place_fps() -> void:
+	if _fps == null or not _fps.visible:
+		return
+	var sz := _fps.get_combined_minimum_size()
+	sz.x = maxf(sz.x, 88.0)
+	_fps.size = sz
+	_fps.position = Vector2(_view.x - sz.x - 24.0, 24.0)
 
 
 ## Показывает оболочку.
