@@ -1,5 +1,5 @@
-## Счёт B1 и правила кода операции. Не пишет user://.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+## Счёт B1: таблица вход → ожидание → факт. Не пишет user://.
+## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Решения по верификации
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
@@ -16,9 +16,8 @@ func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _data()
 	bad += _time()
-	bad += _operation()
-	bad += _night()
-	bad += _siege()
+	bad += _round_rule()
+	bad += _table()
 	bad += _siege_waves()
 	bad += _seed()
 	print("SCORE bad=%d" % bad)
@@ -31,6 +30,7 @@ func _process(_delta: float) -> bool:
 
 
 func _data() -> int:
+	print("TIME_BONUS max=%d full=%d span=%d" % [Config.TIME_BONUS_MAX, Config.TIME_BONUS_FULL, Config.TIME_BONUS_SPAN])
 	if Config.SCORE_KILL != 10 or Config.SCORE_ROOM != 50 or Config.SCORE_OBJECT != 300:
 		return _bad("поля убийств, помещений или объектов")
 	if Config.SCORE_WAVE != 50 or Config.SCORE_WIN != 1000:
@@ -52,82 +52,220 @@ func _time() -> int:
 	return 0
 
 
-func _operation() -> int:
-	var flow := _flow(&"operation")
-	flow.set(&"kills", 3)
-	flow.set(&"score_elapsed", Config.TIME_BONUS_SPAN)
-	var n := int(flow.call(&"compute_score"))
-	if n != 30:
-		flow.free()
-		return _bad("убийства операции %d" % n)
-	flow.call(&"_put", flow.get(&"_done"), 0, 0)
-	flow.call(&"_put", flow.get(&"_done"), 0, 1)
-	n = int(flow.call(&"compute_score"))
-	if n != 130:
-		flow.free()
-		return _bad("помещения операции %d" % n)
-	flow.set(&"floor_index", 1)
-	n = int(flow.call(&"compute_score"))
-	if n != 430:
-		flow.free()
-		return _bad("объекты операции %d" % n)
-	flow.set(&"victory", true)
-	n = int(flow.call(&"compute_score"))
-	if n != 2030:
-		flow.free()
-		return _bad("победа операции %d" % n)
-	flow.set(&"score_elapsed", 0)
-	n = int(flow.call(&"compute_score"))
-	if n != 2530:
-		flow.free()
-		return _bad("время операции %d" % n)
-	flow.set(&"start_solo", true)
-	n = int(flow.call(&"compute_score"))
-	var want := int(round(2530.0 * Config.START_REVOLVER_SCORE_MULT))
-	flow.free()
-	if n != want or n != 3163:
-		return _bad("множитель операции %d" % n)
+## ×1,25 в конце: int(round(float)). 0.5 от нуля вверх для положительных.
+func _round_rule() -> int:
+	var half := int(round(2.5))
+	print("ROUND rule=int(round) half_2.5=%d sample_3162.5=%d" % [half, int(round(3162.5))])
+	if half != 3:
+		return _bad("округление 2.5 не 3")
+	if int(round(3162.5)) != 3163:
+		return _bad("округление 3162.5 не 3163")
 	return 0
 
 
-func _night() -> int:
-	var flow := _flow(&"night")
-	flow.set(&"kills", 2)
-	flow.set(&"score_elapsed", 1200)
-	flow.call(&"_put", flow.get(&"_done"), 0, 0)
-	var n := int(flow.call(&"compute_score"))
-	if n != 570:
+func _table() -> int:
+	var bad := 0
+	var rows: Array = [
+		{
+			"name": "op_kills",
+			"mode": &"operation",
+			"kills": 3,
+			"rooms": [],
+			"floor": 0,
+			"elapsed": Config.TIME_BONUS_SPAN,
+			"waves": 0,
+			"win": false,
+			"solo": false,
+			"want": 30,
+		},
+		{
+			"name": "op_rooms",
+			"mode": &"operation",
+			"kills": 3,
+			"rooms": [[0, 0], [0, 1]],
+			"floor": 0,
+			"elapsed": Config.TIME_BONUS_SPAN,
+			"waves": 0,
+			"win": false,
+			"solo": false,
+			"want": 130,
+		},
+		{
+			"name": "op_object",
+			"mode": &"operation",
+			"kills": 3,
+			"rooms": [[0, 0], [0, 1]],
+			"floor": 1,
+			"elapsed": Config.TIME_BONUS_SPAN,
+			"waves": 0,
+			"win": false,
+			"solo": false,
+			"want": 430,
+		},
+		{
+			"name": "op_win",
+			"mode": &"operation",
+			"kills": 3,
+			"rooms": [[0, 0], [0, 1]],
+			"floor": 1,
+			"elapsed": Config.TIME_BONUS_SPAN,
+			"waves": 0,
+			"win": true,
+			"solo": false,
+			"want": 2030,
+		},
+		{
+			"name": "op_time",
+			"mode": &"operation",
+			"kills": 3,
+			"rooms": [[0, 0], [0, 1]],
+			"floor": 1,
+			"elapsed": 0,
+			"waves": 0,
+			"win": true,
+			"solo": false,
+			"want": 2530,
+		},
+		{
+			"name": "op_solo",
+			"mode": &"operation",
+			"kills": 3,
+			"rooms": [[0, 0], [0, 1]],
+			"floor": 1,
+			"elapsed": 0,
+			"waves": 0,
+			"win": true,
+			"solo": true,
+			"want": 3163,
+		},
+		{
+			"name": "night_mid",
+			"mode": &"night",
+			"kills": 2,
+			"rooms": [[0, 0]],
+			"floor": 0,
+			"elapsed": 1200,
+			"waves": 0,
+			"win": false,
+			"solo": false,
+			"want": 570,
+		},
+		{
+			"name": "night_win",
+			"mode": &"night",
+			"kills": 2,
+			"rooms": [[0, 0]],
+			"floor": 0,
+			"elapsed": 1200,
+			"waves": 0,
+			"win": true,
+			"solo": false,
+			"want": 2470,
+		},
+		{
+			"name": "night_win_no_time",
+			"mode": &"night",
+			"kills": 2,
+			"rooms": [[0, 0]],
+			"floor": 0,
+			"elapsed": Config.TIME_BONUS_SPAN,
+			"waves": 0,
+			"win": true,
+			"solo": false,
+			"want": 1970,
+		},
+		{
+			"name": "siege_mid",
+			"mode": &"siege",
+			"kills": 4,
+			"rooms": [[0, 0]],
+			"floor": 2,
+			"elapsed": 0,
+			"waves": 8,
+			"win": false,
+			"solo": false,
+			"want": 440,
+		},
+		{
+			"name": "siege_win",
+			"mode": &"siege",
+			"kills": 4,
+			"rooms": [[0, 0]],
+			"floor": 2,
+			"elapsed": 0,
+			"waves": 8,
+			"win": true,
+			"solo": false,
+			"want": 1440,
+		},
+		{
+			"name": "siege_solo",
+			"mode": &"siege",
+			"kills": 4,
+			"rooms": [[0, 0]],
+			"floor": 2,
+			"elapsed": 0,
+			"waves": 8,
+			"win": true,
+			"solo": true,
+			"want": 1800,
+		},
+		{
+			"name": "siege_ignores_time",
+			"mode": &"siege",
+			"kills": 0,
+			"rooms": [],
+			"floor": 0,
+			"elapsed": 0,
+			"waves": 0,
+			"win": false,
+			"solo": false,
+			"want": 0,
+		},
+	]
+	print("SCORE_TABLE name mode want got parts")
+	for row: Dictionary in rows:
+		var flow := _apply(row)
+		var got := int(flow.call(&"compute_score"))
+		var want := int(row["want"])
+		var parts := _parts(flow)
+		print("SCORE_ROW %s mode=%s want=%d got=%d %s" % [String(row["name"]), String(row["mode"]), want, got, parts])
+		if got != want:
+			bad += _bad("%s want %d got %d" % [String(row["name"]), want, got])
 		flow.free()
-		return _bad("ночь убийства и помещение %d" % n)
-	flow.set(&"victory", true)
-	n = int(flow.call(&"compute_score"))
-	flow.free()
-	if n != 2470:
-		return _bad("ночь победа %d" % n)
-	return 0
+	return bad
 
 
-func _siege() -> int:
-	var flow := _flow(&"siege")
-	flow.set(&"kills", 4)
-	flow.set(&"score_waves", 8)
-	flow.set(&"score_elapsed", 0)
-	flow.set(&"floor_index", 2)
-	flow.call(&"_put", flow.get(&"_done"), 0, 0)
-	var n := int(flow.call(&"compute_score"))
-	if n != 440:
-		flow.free()
-		return _bad("осада без времени и помещений %d" % n)
-	flow.set(&"victory", true)
-	n = int(flow.call(&"compute_score"))
-	flow.set(&"start_solo", true)
-	var solo := int(flow.call(&"compute_score"))
-	flow.free()
-	if n != 1440:
-		return _bad("осада победа %d" % n)
-	if solo != 1800:
-		return _bad("осада множитель %d" % solo)
-	return 0
+func _parts(flow: Node) -> String:
+	var kills := int(flow.get(&"kills")) * Config.SCORE_KILL
+	var rooms := int(flow.call(&"_rooms_cleared")) * Config.SCORE_ROOM
+	var objects := int(flow.call(&"_objects_cleared")) * Config.SCORE_OBJECT
+	var waves := int(flow.call(&"_waves_cleared")) * Config.SCORE_WAVE
+	var time_n := Config.time_bonus(int(flow.call(&"_elapsed_sec")))
+	if StringName(flow.get(&"mode")) == &"siege":
+		time_n = 0
+		rooms = 0
+		objects = 0
+	else:
+		waves = 0
+	var win_n := Config.SCORE_WIN if bool(flow.get(&"victory")) else 0
+	return "kills=%d rooms=%d objects=%d waves=%d time=%d win=%d solo=%s" % [
+		kills, rooms, objects, waves, time_n, win_n, str(bool(flow.get(&"start_solo"))),
+	]
+
+
+func _apply(row: Dictionary) -> Node:
+	var flow := _flow(StringName(row["mode"]))
+	flow.set(&"kills", int(row["kills"]))
+	flow.set(&"floor_index", int(row["floor"]))
+	flow.set(&"score_elapsed", int(row["elapsed"]))
+	flow.set(&"score_waves", int(row["waves"]))
+	flow.set(&"victory", bool(row["win"]))
+	flow.set(&"start_solo", bool(row["solo"]))
+	for pair: Variant in row["rooms"]:
+		var cell: Array = pair
+		flow.call(&"_put", flow.get(&"_done"), int(cell[0]), int(cell[1]))
+	return flow
 
 
 func _siege_waves() -> int:
