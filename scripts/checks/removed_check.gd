@@ -1,0 +1,301 @@
+## После сокращения функций: идентификаторы удалённого пусты, карта без комнат-событий,
+## тайник один раз, лавка без продажи и прокачки, досье открыто, upgrades пустой словарь.
+## Док: docs/BACKLOG.md. Проверка, в игру не входит
+extends SceneTree
+
+const Config := preload("res://scripts/data/config.gd")
+const Relics := preload("res://scripts/data/relics.gd")
+const Layout := preload("res://scripts/world/layout.gd")
+const FloorMap := preload("res://scripts/world/floor_map.gd")
+const RoomFill := preload("res://scripts/world/room_fill.gd")
+const WeaponScript := preload("res://scripts/combat/weapon.gd")
+const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
+const Flow := preload("res://scripts/runtime/flow.gd")
+const CodexScreen := preload("res://scripts/ui/screens/codex.gd")
+
+const NEEDLES: PackedStringArray = [
+	"synerg",
+	"curse",
+	"mine",
+	"turret_gadget",
+	"sell",
+	"belt",
+	"conveyor",
+	"_arm_event",
+	"EVENT_",
+	"blackout",
+	"LOCKS",
+	"codex.cfg",
+	"panel_corner",
+	"sim_check",
+]
+
+
+func _process(_delta: float) -> bool:
+	var bad := 0
+	bad += _scan()
+	bad += _items()
+	bad += _maps()
+	bad += _cache()
+	bad += _shop()
+	bad += _codex()
+	bad += _upgrades()
+	print("REMOVED bad=%d" % bad)
+	if bad > 0:
+		push_error("следы удалённых функций остались")
+		quit(1)
+		return true
+	print("REMOVED_EXIT 0")
+	quit(0)
+	return true
+
+
+func _scan() -> int:
+	var hits := 0
+	hits += _walk("res://scripts")
+	hits += _walk("res://docs")
+	return hits
+
+
+func _walk(root: String) -> int:
+	var dir := DirAccess.open(root)
+	if dir == null:
+		push_error("нет папки %s" % root)
+		return 1
+	var bad := 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name == "." or name == "..":
+			name = dir.get_next()
+			continue
+		var child := root.path_join(name)
+		if dir.current_is_dir():
+			bad += _walk(child)
+		else:
+			bad += _file(child)
+		name = dir.get_next()
+	dir.list_dir_end()
+	return bad
+
+
+func _file(path: String) -> int:
+	var base := path.get_file()
+	if base == "removed_check.gd" or base == "BACKLOG.md" or base == "DEBATES.md":
+		return 0
+	if not (path.ends_with(".gd") or path.ends_with(".md") or path.ends_with(".cfg") or path.ends_with(".tscn")):
+		return 0
+	var text := FileAccess.get_file_as_string(path)
+	if text == "":
+		return 0
+	var bad := 0
+	for needle: String in NEEDLES:
+		if text.find(needle) >= 0:
+			push_error("%s содержит %s" % [path, needle])
+			bad += 1
+	if path.ends_with("floor_map.gd") or path.ends_with("layout.gd"):
+		if text.find("ROOM_EVENT") >= 0 or text.find("\"event\"") >= 0 or text.find("&\"event\"") >= 0:
+			push_error("%s ещё знает комнату event" % path)
+			bad += 1
+	return bad
+
+
+func _items() -> int:
+	var count := Relics.ITEMS.size()
+	if count < 20 or count > 25:
+		push_error("снаряжения %d, нужно 20–25" % count)
+		return 1
+	return 0
+
+
+func _maps() -> int:
+	var bad := 0
+	for seed_index: int in 1000:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_index + 1
+		var map: Dictionary = Layout.make_map(rng)
+		if not Layout.map_reaches_boss(map):
+			push_error("карта сида %d не доходит до босса" % seed_index)
+			bad += 1
+			continue
+		var floors: Array = map.get("floors", [])
+		if floors.size() != Config.MAP_FLOOR_COUNT:
+			push_error("сид %d дал %d этажей" % [seed_index, floors.size()])
+			bad += 1
+		for floor_row: Dictionary in floors:
+			for node: Dictionary in floor_row.get("nodes", []):
+				if StringName(node.get("type", &"")) == &"event":
+					push_error("сид %d построил комнату event" % seed_index)
+					bad += 1
+	return mini(bad, 8)
+
+
+func _cache() -> int:
+	var host := Node.new()
+	root.add_child(host)
+	var flow_src := GDScript.new()
+	flow_src.source_code = """
+extends Node
+var taken := false
+func _ready() -> void:
+	add_to_group(&\"flow\")
+func reward_taken() -> bool:
+	return taken
+func mark_reward() -> void:
+	taken = true
+func has_mutator(_id: StringName) -> bool:
+	return false
+"""
+	flow_src.reload()
+	var flow := Node.new()
+	flow.set_script(flow_src)
+	host.add_child(flow)
+	var weapon := Node.new()
+	weapon.set_script(WeaponScript)
+	host.add_child(weapon)
+	weapon.set_physics_process(false)
+	weapon.call(&"reset_slots")
+	var board := Node.new()
+	board.set_script(LoadoutScript)
+	host.add_child(board)
+	var player_src := GDScript.new()
+	player_src.source_code = """
+extends Node
+var hp := 80
+func _ready() -> void:
+	add_to_group(&\"player\")
+func heal(amount: int) -> void:
+	hp += amount
+func clamp_to_max() -> void:
+	pass
+"""
+	player_src.reload()
+	var player := Node.new()
+	player.set_script(player_src)
+	host.add_child(player)
+	var fill := RoomFill.new()
+	fill.host = host
+	var offer := {"id": &"cache", "amount": 0, "price": 0, "text": "cache"}
+	var first := bool(fill.apply_offer(offer))
+	var second := bool(fill.apply_offer(offer))
+	var ap := int(weapon.call(&"special_stock", &"revolver", &"ap"))
+	var fire := int(weapon.call(&"special_stock", &"revolver", &"fire"))
+	var gadget := StringName(board.get(&"gadget"))
+	var relics: Array = board.get(&"owned")
+	var healed := int(player.get(&"hp")) > 80
+	var got := ap + fire > 0 or gadget != &"" or not relics.is_empty() or healed
+	host.free()
+	if not first or second or not got:
+		push_error("тайник не один результат или повторяется")
+		return 1
+	return 0
+
+
+func _shop() -> int:
+	var host := Node.new()
+	root.add_child(host)
+	var flow_src := GDScript.new()
+	flow_src.source_code = """
+extends Node
+func _ready() -> void:
+	add_to_group(&\"flow\")
+func has_mutator(_id: StringName) -> bool:
+	return false
+func priced(base: int) -> int:
+	return base
+"""
+	flow_src.reload()
+	var flow := Node.new()
+	flow.set_script(flow_src)
+	host.add_child(flow)
+	var weapon := Node.new()
+	weapon.set_script(WeaponScript)
+	host.add_child(weapon)
+	weapon.set_physics_process(false)
+	weapon.call(&"reset_slots")
+	var board := Node.new()
+	board.set_script(LoadoutScript)
+	host.add_child(board)
+	var fill := RoomFill.new()
+	fill.host = host
+	var loot := RandomNumberGenerator.new()
+	loot.seed = 7
+	var rows: Array = fill.call(&"_merchant_rows", loot)
+	host.free()
+	if rows.size() < 3 or rows.size() > 5:
+		push_error("лавка даёт %d рядов" % rows.size())
+		return 1
+	var allowed: Dictionary = {&"ammo": true, &"heal": true, &"noop": true, &"shell": true, &"shotgun": true, &"relic": true}
+	for row: Dictionary in rows:
+		var id := StringName(row.get("id", &""))
+		if not allowed.has(id):
+			push_error("лавка ещё продаёт %s" % String(id))
+			return 1
+		var blob := String(row.get("text", "")).to_lower()
+		if blob.find("улучш") >= 0 or blob.find("сдать") >= 0 or blob.find("продать") >= 0:
+			push_error("лавка пишет про улучшение или продажу")
+			return 1
+	return 0
+
+
+func _codex() -> int:
+	var text := FileAccess.get_file_as_string("res://scripts/ui/screens/codex.gd")
+	if text.find("KITS") >= 0 or text.find("LOCKS") >= 0 or text.find("Условие") >= 0 or text.find("Нет данных") >= 0:
+		push_error("досье всё ещё закрывает записи")
+		return 1
+	var screen := CodexScreen.new()
+	var items: Array = screen.call(&"_items")
+	var guns: Array = screen.call(&"_guns")
+	screen.free()
+	if items.size() != Relics.ITEMS.size() or guns.size() != Relics.GUNS.size():
+		push_error("досье скрывает карточки")
+		return 1
+	return 0
+
+
+func _upgrades() -> int:
+	var path := "user://run.cfg"
+	var had := FileAccess.file_exists(path)
+	var backup := ""
+	if had:
+		backup = FileAccess.get_file_as_string(path)
+	var cfg := ConfigFile.new()
+	cfg.set_value("run", "seed", 11)
+	cfg.set_value("run", "upgrades", {})
+	cfg.set_value("run", "curse_legacy", 1)
+	cfg.set_value("run", "unknown_field", "x")
+	cfg.save(path)
+	var snap: Dictionary = Flow.take_run()
+	var failed := 0
+	if not snap.has("upgrades") or not (snap["upgrades"] is Dictionary) or not (snap["upgrades"] as Dictionary).is_empty():
+		push_error("upgrades не пустой словарь после чтения")
+		failed = 1
+	if snap.has("curse_legacy") or snap.has("unknown_field"):
+		push_error("старое поле попало в снимок")
+		failed = 1
+	if int(snap.get("seed", 0)) != 11:
+		push_error("сейв с лишними полями не прочитался")
+		failed = 1
+	var weapon := Node.new()
+	weapon.set_script(WeaponScript)
+	root.add_child(weapon)
+	weapon.set_physics_process(false)
+	weapon.call(&"reset_slots")
+	weapon.set("upgrades", {"ghost": 1})
+	var packed: Variant = weapon.get("upgrades")
+	if not (packed is Dictionary) or int((packed as Dictionary).get("ghost", 0)) != 1:
+		push_error("upgrades не читается в состоянии оружия")
+		failed = 1
+	weapon.set("upgrades", {})
+	if not (weapon.get("upgrades") is Dictionary) or not (weapon.get("upgrades") as Dictionary).is_empty():
+		push_error("пустое upgrades нельзя записать")
+		failed = 1
+	weapon.free()
+	if had:
+		var out := FileAccess.open(path, FileAccess.WRITE)
+		if out != null:
+			out.store_string(backup)
+			out.close()
+	elif FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return failed
