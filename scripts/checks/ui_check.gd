@@ -1,0 +1,359 @@
+## Инварианты меню: порядок, Esc, настройки, FPS. Не сравнивает пиксели.
+## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
+extends SceneTree
+
+const Nav := preload("res://scripts/ui/nav.gd")
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+
+var _scene: Node
+var _phase := 0
+var _bad := 0
+var _wait := 0
+
+
+func _process(_delta: float) -> bool:
+	_wait += 1
+	if _wait > 400:
+		push_error("ui_check не закончился")
+		quit(1)
+		return true
+	if _scene == null:
+		var packed: PackedScene = load("res://scenes/main.tscn")
+		_scene = packed.instantiate()
+		root.add_child(_scene)
+		current_scene = _scene
+		return false
+	var shell := get_first_node_in_group(&"shell")
+	var flow := get_first_node_in_group(&"flow")
+	if shell == null or flow == null:
+		return false
+	if _phase == 0:
+		flow.set(&"pending_seed", 4)
+		flow.call(&"boot")
+		_phase = 1
+		return false
+	if _phase == 1:
+		_phase = 2
+		return false
+	_run(shell, flow)
+	print("UI bad=%d" % _bad)
+	if _bad > 0:
+		push_error("инварианты интерфейса не сошлись")
+		quit(1)
+		return true
+	print("UI_EXIT 0")
+	quit(0)
+	return true
+
+
+func _run(shell: Node, flow: Node) -> void:
+	shell.call(&"layout_view", Vector2(1280, 720))
+	_menu(shell, flow)
+	_new_run(shell)
+	_records(shell)
+	_codex(shell)
+	_pause(shell, flow)
+	_end(shell, flow)
+	_settings(shell, flow)
+	_fps(shell)
+
+
+func _menu(shell: Node, flow: Node) -> void:
+	shell.call(&"open_page", &"menu")
+	var names := _button_texts(shell)
+	var saved := bool(flow.call(&"has_run_file"))
+	if saved:
+		if names.is_empty() or names[0] != "Продолжить операцию":
+			_fail("продолжить не первое при сохранении")
+	else:
+		if names.has("Продолжить операцию"):
+			_fail("продолжить видно без сохранения")
+		if names.is_empty() or names[0] != "Новая операция":
+			_fail("новая операция не первое без сохранения")
+	var want: PackedStringArray = ["Новая операция", "Результаты", "Досье", "Настройки", "Выход"]
+	var start := 1 if saved else 0
+	for index: int in want.size():
+		var at := start + index
+		if at >= names.size() or names[at] != want[index]:
+			_fail("порядок меню %s" % want[index])
+			break
+
+
+func _new_run(shell: Node) -> void:
+	var flow := get_first_node_in_group(&"flow")
+	if flow != null:
+		flow.set(&"state", Nav.MENU)
+	shell.set(&"mode", &"night")
+	shell.set(&"seed_text", "42")
+	shell.set(&"difficulty", &"hard")
+	shell.set(&"kit_index", 3)
+	shell.set(&"step", 0)
+	shell.call(&"open_page", &"new_run")
+	shell.set(&"step", 1)
+	shell.call(&"open_page", &"new_run")
+	if StringName(shell.get(&"mode")) != &"night":
+		_fail("сценарий не сохранился")
+	if String(shell.get(&"seed_text")) != "42":
+		_fail("код не сохранился")
+	if StringName(shell.get(&"difficulty")) != &"hard":
+		_fail("сложность не сохранилась")
+	if int(shell.get(&"kit_index")) != 3:
+		_fail("оружие не сохранилось")
+	if String(shell.call(&"apply_esc")) != "new_run":
+		_fail("Esc шага 2 не вернул шаг 1")
+	if int(shell.get(&"step")) != 0:
+		_fail("шаг после Esc не 1")
+	if String(shell.call(&"apply_esc")) != "menu":
+		_fail("Esc шага 1 не вернул меню")
+
+
+func _records(shell: Node) -> void:
+	shell.call(&"open_page", &"records")
+	if not _has_label(shell, "Результаты"):
+		_fail("нет заголовка результатов")
+	if not _has_label(shell, "Нет результатов") and _row_count(shell) <= 1:
+		pass
+
+
+func _codex(shell: Node) -> void:
+	shell.call(&"open_page", &"codex")
+	var tabs := _tab_texts(shell)
+	if tabs != PackedStringArray(["Противник", "Оружие", "Снаряжение"]):
+		_fail("досье не три вкладки")
+	var panel := _meta(shell, &"codex_panel")
+	var a := Vector2.ZERO
+	if panel != null:
+		a = (panel as Control).size
+	shell.set(&"codex_tab", 1)
+	shell.call(&"open_page", &"codex")
+	var b := Vector2.ZERO
+	panel = _meta(shell, &"codex_panel")
+	if panel != null:
+		b = (panel as Control).size
+	if a != Vector2.ZERO and b != Vector2.ZERO and a != b:
+		_fail("досье меняет размер вкладки")
+
+
+func _pause(shell: Node, flow: Node) -> void:
+	flow.set(&"state", Nav.PAUSED)
+	flow.set(&"mode", &"siege")
+	shell.call(&"open_page", &"pause")
+	if _button_texts(shell).has("Сохранить и выйти"):
+		_fail("сохранить видно в осаде")
+	flow.set(&"mode", &"operation")
+	shell.call(&"open_page", &"pause")
+	shell.call(&"open_page", &"confirm")
+	if String(shell.call(&"apply_esc")) != "pause":
+		_fail("подтверждение не отменяется")
+	shell.call(&"open_page", &"settings")
+	if String(shell.call(&"apply_esc")) != "pause":
+		_fail("настройки паузы не вернули паузу")
+	flow.set(&"state", Nav.MENU)
+	shell.call(&"open_page", &"settings")
+	if String(shell.call(&"apply_esc")) != "menu":
+		_fail("настройки меню не вернули меню")
+
+
+func _end(shell: Node, flow: Node) -> void:
+	flow.set(&"state", Nav.END)
+	flow.set(&"victory", true)
+	flow.set(&"start_solo", false)
+	flow.set(&"reason", "Операция выполнена")
+	shell.call(&"open_page", &"end")
+	if _has_label(shell, "Причина:"):
+		_fail("причина на победе")
+	flow.set(&"victory", false)
+	flow.set(&"start_solo", true)
+	flow.set(&"reason", "Причина: потеря боеспособности. Объект 1, помещение 1.")
+	shell.call(&"open_page", &"end")
+	if not _has_label(shell, "Причина: потеря боеспособности. Объект 1, помещение 1."):
+		_fail("нет причины провала")
+	if not _has_label(shell, "Множитель старта: ×1,25"):
+		_fail("нет множителя старта")
+	shell.call(&"copy_seed")
+	if String(shell.get(&"last_copied")) != str(int(flow.get(&"seed_value"))):
+		_fail("буфер не код")
+	if not bool(shell.call(&"copy_flash_on")):
+		_fail("нет отметки скопировано")
+	var before := Vector2.ZERO
+	var panel := _first_panel(shell)
+	if panel != null:
+		before = panel.size
+	shell.call(&"_set_copy_flash", "Скопировано")
+	if panel != null and panel.size != before:
+		_fail("подпись копирования меняет панель")
+
+
+func _settings(shell: Node, flow: Node) -> void:
+	flow.set(&"state", Nav.MENU)
+	shell.call(&"open_page", &"settings")
+	var sizes: Array[Vector2] = []
+	var pos: Array[Vector2] = []
+	var heights: Array[float] = []
+	for tab: int in 4:
+		shell.set(&"settings_tab", tab)
+		shell.call(&"open_page", &"settings")
+		var panel := _meta(shell, &"settings_panel") as Control
+		if panel == null:
+			_fail("нет панели настроек")
+			return
+		sizes.append(panel.size)
+		pos.append(panel.global_position)
+		heights.append(_body_h(panel))
+		if tab == 2:
+			_interface_tab(panel)
+	for index: int in range(1, sizes.size()):
+		if sizes[index] != sizes[0]:
+			_fail("размер настроек плывёт")
+		if pos[index] != pos[0]:
+			_fail("положение настроек плывёт")
+		if absf(heights[index] - heights[0]) > 1.0:
+			_fail("высота области настроек плывёт")
+	_sliders(shell)
+
+
+func _interface_tab(panel: Control) -> void:
+	for child in _all(panel):
+		if child is Button and (child as Button).text == "Интерфейс":
+			var button := child as Button
+			if button.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				_fail("интерфейс переносится")
+			if button.get_minimum_size().x > button.size.x + 2.0:
+				_fail("интерфейс обрезается")
+			if button.size.y > UiTheme.button_h(720, 1.0) * 1.4:
+				_fail("интерфейс не в одну строку")
+
+
+func _sliders(shell: Node) -> void:
+	shell.set(&"settings_tab", 1)
+	shell.call(&"open_page", &"settings")
+	var widths: Array[float] = []
+	var switches: Array[Vector2] = []
+	for child in _all(shell):
+		if child is HSlider:
+			widths.append((child as HSlider).size.x)
+		if child is Button and (child as Button).toggle_mode and (child as Button).text == "":
+			switches.append((child as Control).custom_minimum_size)
+	if widths.size() >= 2:
+		for index: int in range(1, widths.size()):
+			if absf(widths[index] - widths[0]) > 1.0:
+				_fail("ползунки разной ширины")
+				break
+	for size: Vector2 in switches:
+		if size != Vector2(48, 26):
+			_fail("переключатели разного размера")
+			break
+
+
+func _fps(shell: Node) -> void:
+	var data: Dictionary = shell.get(&"settings")
+	data["fps"] = false
+	shell.call(&"open_page", &"menu")
+	if _fps_box(shell) != null and _fps_box(shell).visible:
+		_fail("скрытый FPS занимает место")
+	data["fps"] = true
+	shell.call(&"_tick_fps", 0.3)
+	var box := _fps_box(shell)
+	if box == null or not box.visible:
+		_fail("счётчик FPS скрыт при включении")
+		return
+	if _line_count_fps(box) != 1:
+		_fail("счётчик FPS не одна строка")
+	var menu := _first_panel(shell)
+	var before := Vector2.ZERO
+	if menu != null:
+		before = menu.size
+	shell.call(&"_place_fps")
+	if menu != null and menu.size != before:
+		_fail("FPS меняет меню")
+	data["fps"] = false
+	shell.call(&"_tick_fps", 0.3)
+
+
+func _fps_box(shell: Node) -> Control:
+	for child in _all(shell):
+		if child is Label and (child as Label).text == "FPS:":
+			return (child as Control).get_parent().get_parent() as Control
+	return null
+
+
+func _line_count_fps(box: Control) -> int:
+	for child in _all(box):
+		if child is Label:
+			var label := child as Label
+			if label.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				return 99
+	return 1
+
+
+func _tab_texts(root: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	for child in _all(root):
+		if child is Button:
+			var text := (child as Button).text
+			if text == "Противник" or text == "Оружие" or text == "Снаряжение":
+				out.append(text)
+	return out
+
+
+func _button_texts(root: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	for child in _all(root):
+		if child is Button and (child as Button).visible:
+			out.append((child as Button).text)
+	return out
+
+
+func _has_label(root: Node, text: String) -> bool:
+	for child in _all(root):
+		if child is Label and (child as Label).visible and (child as Label).text == text:
+			return true
+		if child is Button and (child as Button).visible and (child as Button).text == text:
+			return true
+	return false
+
+
+func _row_count(root: Node) -> int:
+	var n := 0
+	for child in _all(root):
+		if child is HBoxContainer:
+			n += 1
+	return n
+
+
+func _meta(root: Node, key: StringName) -> Node:
+	for child in _all(root):
+		if child.has_meta(key):
+			return child
+	return null
+
+
+func _first_panel(root: Node) -> Control:
+	for child in _all(root):
+		if child is PanelContainer:
+			return child as Control
+	return null
+
+
+func _body_h(panel: Control) -> float:
+	for child in _all(panel):
+		if child is ScrollContainer:
+			return (child as Control).size.y
+	return panel.size.y
+
+
+func _all(node: Node) -> Array[Node]:
+	var out: Array[Node] = []
+	_walk(node, out)
+	return out
+
+
+func _walk(node: Node, out: Array[Node]) -> void:
+	for child in node.get_children():
+		out.append(child)
+		_walk(child, out)
+
+
+func _fail(text: String) -> void:
+	_bad += 1
+	push_error(text)
