@@ -93,9 +93,9 @@ func _can_give(offer: Dictionary) -> bool:
 		return weapon != null and bool(weapon.call(&"has_second"))
 	if offer_id == &"gun":
 		return weapon != null and not one_gun
-	return weapon != null and not bool(weapon.call(&"offer_closed", offer_id))
+	return false
 
-## Кладёт патроны, лечение, реликвию, гаджет или улучшение.
+## Кладёт патроны, лечение, реликвию или гаджет.
 func _give_offer(offer: Dictionary) -> bool:
 	var offer_id := StringName(offer.get("id", &""))
 	var amount := int(offer.get("amount", 0))
@@ -147,9 +147,7 @@ func _give_offer(offer: Dictionary) -> bool:
 			return false
 		board.call(&"set_gadget", StringName(offer.get("gadget", &"")))
 		return true
-	if weapon == null:
-		return false
-	return bool(weapon.call(&"grant_offer", offer_id))
+	return false
 
 ## Три ряда события: патроны, лечение или риск.
 func _event_rows(flow: Node) -> Array:
@@ -258,11 +256,7 @@ func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = f
 		{"id": &"ammo", "amount": Config.REWARD_AMMO * scale, "price": 0, "text": "Патроны винтовки +%d" % (Config.REWARD_AMMO * scale)},
 		{"id": &"heal", "amount": Config.REWARD_HEAL * scale, "price": 0, "text": "Лечение +%d" % (Config.REWARD_HEAL * scale)},
 	]
-	var upgrade := _open_upgrade(loot)
-	if upgrade != &"":
-		rows.append({"id": upgrade, "amount": 0, "price": 0, "text": _upgrade_name(upgrade)})
-	else:
-		rows.append({"id": &"shell", "amount": Config.REWARD_SHELLS * scale, "price": 0, "text": "Патроны дробовика +%d" % (Config.REWARD_SHELLS * scale)})
+	rows.append({"id": &"shell", "amount": Config.REWARD_SHELLS * scale, "price": 0, "text": "Патроны дробовика +%d" % (Config.REWARD_SHELLS * scale)})
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
 	if board == null:
 		return rows
@@ -320,7 +314,7 @@ func _gadget_row(loot: RandomNumberGenerator) -> Dictionary:
 		"text": "Гаджет: %s. Один слот, подбор меняет его. Q в бою." % String(names[pick]),
 	}
 
-## Привал: лечение и одно улучшение. Мутатор лечение закрывает.
+## Привал: лечение. Мутатор лечение закрывает.
 func _rest_rows(loot: RandomNumberGenerator) -> Array:
 	var heal := int(Config.PLAYER_MAX_HP * Config.REST_HEAL_FRACTION)
 	var heal_text := "Полечиться +%d" % heal
@@ -330,13 +324,9 @@ func _rest_rows(loot: RandomNumberGenerator) -> Array:
 		heal_text = "Мутатор: лечение закрыто"
 		heal_id = &"noop"
 		heal = 0
-	var rows: Array = [
+	return [
 		{"id": heal_id, "amount": heal, "price": 0, "text": heal_text},
 	]
-	var upgrade := _open_upgrade(loot)
-	if upgrade != &"":
-		rows.append({"id": upgrade, "amount": 0, "price": 0, "text": "Улучшить: %s" % _upgrade_name(upgrade)})
-	return rows
 
 ## Ряды торговца за скрап.
 func _merchant_rows(loot: RandomNumberGenerator) -> Array:
@@ -355,27 +345,13 @@ func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 	if weapon != null and not one_gun and not bool(weapon.get("has_shotgun")):
 		var gun_cost := _priced(Config.MERCHANT_SHOTGUN_COST)
 		rows.append({"id": &"shotgun", "amount": 0, "price": gun_cost, "text": "Дробовик — %d" % gun_cost})
-	var upgrade := _open_upgrade(loot)
-	if upgrade != &"" and rows.size() < 5:
-		var weapon_node := host.get_tree().get_first_node_in_group(&"weapon")
-		var label := String(weapon_node.call(&"describe_offer", upgrade)) if weapon_node != null else _upgrade_name(upgrade)
-		rows.append({"id": upgrade, "amount": 0, "price": _offer_price(upgrade), "text": label})
+	var board := host.get_tree().get_first_node_in_group(&"loadout")
+	if board != null:
+		var relic_row: Dictionary = board.call(&"offer_relic", loot)
+		if not relic_row.is_empty() and rows.size() < 5:
+			relic_row["price"] = _priced(Config.MERCHANT_HEAL_COST)
+			rows.append(relic_row)
 	return rows
-
-## Случайное улучшение, которое ещё не куплено до потолка.
-func _open_upgrade(loot: RandomNumberGenerator) -> StringName:
-	var deck: Array[StringName] = [
-		&"reload", &"cover", &"magazine", &"spread", &"pierce", &"ricochet", &"barrel", &"reload_move"
-	]
-	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
-	var open: Array[StringName] = []
-	for offer_id: StringName in deck:
-		if weapon != null and bool(weapon.call(&"offer_closed", offer_id)):
-			continue
-		open.append(offer_id)
-	if open.is_empty():
-		return &""
-	return open[loot.randi() % open.size()]
 
 ## Цена с множителем этажа.
 func _priced(base: int) -> int:
@@ -383,49 +359,3 @@ func _priced(base: int) -> int:
 	if flow == null:
 		return base
 	return int(flow.call(&"priced", base))
-
-## Цена этого улучшения.
-func _offer_price(offer_id: StringName) -> int:
-	return _priced(_raw_price(offer_id))
-
-## Цена улучшения до множителя этажа.
-func _raw_price(offer_id: StringName) -> int:
-	match offer_id:
-		&"reload":
-			return Config.SHOP_RELOAD_COST
-		&"cover":
-			return Config.SHOP_COVER_COST
-		&"magazine":
-			return Config.SHOP_MAG_COST
-		&"spread":
-			return Config.SHOP_SPREAD_COST
-		&"pierce":
-			return Config.SHOP_PIERCE_COST
-		&"ricochet":
-			return Config.SHOP_RICOCHET_COST
-		&"barrel":
-			return Config.SHOP_BARREL_COST
-		&"reload_move":
-			return Config.SHOP_RELOAD_MOVE_COST
-	return 0
-
-## Короткое имя улучшения на тумбе.
-func _upgrade_name(offer_id: StringName) -> String:
-	match offer_id:
-		&"reload":
-			return "Быстрее перезарядка"
-		&"cover":
-			return "Крепче укрытия"
-		&"magazine":
-			return "Больше магазин"
-		&"spread":
-			return "Ровнее ствол"
-		&"pierce":
-			return "Глубже пробитие"
-		&"ricochet":
-			return "Ещё рикошет"
-		&"barrel":
-			return "Толще бочки"
-		&"reload_move":
-			return "Быстрее на перезарядке"
-	return "Улучшение"

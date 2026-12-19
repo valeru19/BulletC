@@ -1,5 +1,5 @@
 ## Спавнит волну из каталога. В забеге по карте одна стычка на боевую комнату,
-## точки берёт у генератора. Старый магазин между волнами остаётся для arm().
+## точки берёт у генератора.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и комнаты
 extends Node
 
@@ -10,11 +10,6 @@ const Steer := preload("res://scripts/actors/steer.gd")
 
 ## Номер пачки.
 var wave: int = 1
-## Открыта лавка между пачками.
-var shopping: bool = false
-var cover_level: int = 0
-var cover_bonus: int = 0
-var barrel_level: int = 0
 var run_seed: int = 0
 
 var _queue: Array[String] = []
@@ -40,19 +35,15 @@ func _ready() -> void:
 	add_to_group(&"waves")
 
 
-## Включает волны комнаты: сид, номер пачки и открыта ли лавка.
-func arm(events: RandomNumberGenerator, wave_index: int, shopping_flag: bool) -> void:
+## Включает волны комнаты: сид и номер пачки.
+func arm(events: RandomNumberGenerator, wave_index: int) -> void:
 	_armed = true
 	_rng = events
 	wave = maxi(1, wave_index)
 	run_seed = int(events.seed)
-	shopping = false
 	_queue.clear()
 	_spawn_wait = 0.0
 	_alive = 0
-	if shopping_flag:
-		_open_shop()
-		return
 	_queue = _compose(wave)
 	if wave > 1:
 		_arm_event()
@@ -62,7 +53,6 @@ func arm(events: RandomNumberGenerator, wave_index: int, shopping_flag: bool) ->
 func fight_waves(plan: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
-	shopping = false
 	_event = &""
 	_event_wait = 0.0
 	_points.clear()
@@ -111,7 +101,6 @@ func _begin_room_wave() -> void:
 func fight(kinds: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
-	shopping = false
 	_event = &""
 	_event_wait = 0.0
 	_queue.clear()
@@ -129,7 +118,6 @@ func fight(kinds: Array, points: Array) -> void:
 func stop_fight() -> void:
 	_armed = false
 	_room_mode = false
-	shopping = false
 	_event = &""
 	_event_wait = 0.0
 	if _blackout_left > 0.0:
@@ -144,37 +132,17 @@ func stop_fight() -> void:
 
 ## Добавляет тела сверху плана, так босс зовёт свиту.
 func reinforce() -> void:
-	if cover_bonus > 0:
-		_restore_covers()
-	if barrel_level <= 0:
-		return
-	for node in get_tree().get_nodes_in_group(&"covers"):
-		if not bool(node.get("explosive")):
-			continue
-		node.set("hp", int(node.get("hp")) + Config.BARREL_PLATE_HP)
-		node.set("_max_hp", int(node.get("_max_hp")) + Config.BARREL_PLATE_HP)
-		node.call("_refresh")
-
-
-## Читает из сейва номер волны и уровни укрытий.
-func apply_run(snap: Dictionary) -> void:
-	cover_level = int(snap.get("cover_level", 0))
-	cover_bonus = int(snap.get("cover_bonus", 0))
-	barrel_level = int(snap.get("barrel_level", 0))
 	_restore_covers()
-	if barrel_level <= 0:
-		return
-	for node in get_tree().get_nodes_in_group(&"covers"):
-		if not bool(node.get("explosive")):
-			continue
-		node.set("hp", int(node.get("hp")) + Config.BARREL_PLATE_HP)
-		node.set("_max_hp", int(node.get("_max_hp")) + Config.BARREL_PLATE_HP)
-		node.call("_refresh")
+
+
+## Читает из сейва номер волны. Старые уровни укрытий и бочек игнорируются.
+func apply_run(_snap: Dictionary) -> void:
+	_restore_covers()
 
 
 ## По таймеру выпускает следующую пачку, даже если прошлая жива, и возвращает тех, кто за стеной.
 func _physics_process(delta: float) -> void:
-	if not _armed or not _match_running() or shopping:
+	if not _armed or not _match_running():
 		return
 	_leash += delta
 	if _leash >= 0.5:
@@ -226,70 +194,15 @@ func _physics_process(delta: float) -> void:
 		if scene != null:
 			scene.call("end_game", true)
 		return
-	_open_shop()
-
-
-## Закрывает лавку и запускает следующую пачку.
-func start_next_wave() -> void:
-	if not shopping:
-		return
-	_restore_covers()
-	shopping = false
 	wave += 1
 	_spawn_wait = 0.0
 	_queue = _compose(wave)
-	_arm_event()
-	var shop := get_tree().get_first_node_in_group(&"shop")
-	if shop != null:
-		shop.call("close_shop")
 
 
-## Бесплатное улучшение укрытий или бочек с тумбы.
-func grant_offer(offer_id: StringName) -> bool:
-	if offer_id == &"cover":
-		if cover_level >= 1:
-			return false
-		cover_level = 1
-		cover_bonus = Config.COVER_BONUS_HP
-		_restore_covers()
-		return true
-	if offer_id != &"barrel" or barrel_level >= 1:
-		return false
-	barrel_level = 1
-	for node in get_tree().get_nodes_in_group(&"covers"):
-		if bool(node.get("explosive")):
-			node.set("hp", int(node.get("hp")) + Config.BARREL_PLATE_HP)
-			node.set("_max_hp", int(node.get("_max_hp")) + Config.BARREL_PLATE_HP)
-			node.call("_refresh")
-	return true
-
-
-## Покупает чинку укрытий.
-func try_buy_cover() -> bool:
-	if cover_level >= 1:
-		return false
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	if weapon == null or not bool(weapon.call("spend_reserve", _priced(Config.SHOP_COVER_COST))):
-		return false
-	cover_level = 1
-	cover_bonus = Config.COVER_BONUS_HP
-	_restore_covers()
-	return true
-
-
-## Открывает лавку между пачками.
-func _open_shop() -> void:
-	shopping = true
-	var shop := get_tree().get_first_node_in_group(&"shop")
-	if shop != null:
-		shop.call("open_shop")
-
-
-## Возвращает прочность укрытиям после чинки.
+## Возвращает прочность укрытиям.
 func _restore_covers() -> void:
-	var max_hp: int = Config.COVER_HP + cover_bonus
 	for node in get_tree().get_nodes_in_group(&"covers"):
-		node.call("restore", max_hp)
+		node.call("restore", Config.COVER_HP)
 
 
 ## Сколько врагов этой комнаты ещё живы.
@@ -307,33 +220,6 @@ func enemy_died() -> void:
 ## Куда враги сдают свои пули.
 func set_pool(pool: Node) -> void:
 	_pool = pool
-
-
-## Платное улучшение волны за скрап.
-func try_buy_offer(offer_id: StringName) -> bool:
-	if offer_id == &"cover":
-		return try_buy_cover()
-	if offer_id != &"barrel" or barrel_level >= 1:
-		return false
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	if weapon == null or not bool(weapon.call("spend_reserve", _priced(Config.SHOP_BARREL_COST))):
-		return false
-	barrel_level = 1
-	for node in get_tree().get_nodes_in_group(&"covers"):
-		if bool(node.get("explosive")):
-			node.set("hp", int(node.get("hp")) + Config.BARREL_PLATE_HP)
-			node.set("_max_hp", int(node.get("_max_hp")) + Config.BARREL_PLATE_HP)
-			node.call("_refresh")
-	return true
-
-
-## Улучшение волны уже на потолке.
-func offer_closed(offer_id: StringName) -> bool:
-	if offer_id == &"cover":
-		return cover_level >= 1
-	if offer_id == &"barrel":
-		return barrel_level >= 1
-	return false
 
 
 ## Заводит случайное событие комнаты.
@@ -520,14 +406,6 @@ func _mark_courier(body: Node, base: String) -> void:
 		return
 	_couriers -= 1
 	body.set_meta(&"courier", true)
-
-
-## Цена улучшения волны с множителем этажа.
-func _priced(base: int) -> int:
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null:
-		return base
-	return int(flow.call(&"priced", base))
 
 
 ## Точка у края комнаты для фланга.

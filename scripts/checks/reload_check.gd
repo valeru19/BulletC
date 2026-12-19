@@ -127,16 +127,6 @@ func _fast_fill(weapon: Node) -> int:
 	_step(weapon, Config.RIFLE_FAST_TIME + 0.05)
 	if String(weapon.call(&"chamber")) != "rr":
 		return _bad("запас 2 взял не два патрона")
-	_idle(weapon)
-	weapon.set("mag_level", 1)
-	weapon.set("mag_size", Config.MAG_SIZE + Config.MAG_BONUS)
-	_load(weapon, &"rifle", "", 40)
-	_run_fast(weapon)
-	var bigger := Config.fast_rounds(Config.MAG_SIZE + Config.MAG_BONUS)
-	if int(weapon.get("_pending")) != bigger:
-		return _bad("ёмкость с бонусом взяла не %d патронов" % bigger)
-	weapon.set("mag_level", 0)
-	weapon.set("mag_size", Config.MAG_SIZE)
 	return 0
 
 
@@ -300,9 +290,7 @@ func _switch(weapon: Node) -> int:
 		"slot_c": &"launcher",
 		"active_slot": 1,
 		"guns": "rifle:9:aaa|smg:10:aaaa",
-		"mag_level": int(weapon.get("mag_level")),
 		"mag_size": int(weapon.get("mag_size")),
-		"reload_level": int(weapon.get("reload_level")),
 	})
 	var rifle := String(weapon.call(&"chamber"))
 	weapon.call(&"select_slot", 0)
@@ -530,9 +518,7 @@ func _load(weapon: Node, id: StringName, rounds: String, stock: int, other: Stri
 		"active_slot": 0,
 		"guns": guns,
 		"has_shotgun": id == &"shotgun" or other == &"shotgun",
-		"mag_level": int(weapon.get("mag_level")),
 		"mag_size": int(weapon.get("mag_size")),
-		"reload_level": int(weapon.get("reload_level")),
 	})
 
 

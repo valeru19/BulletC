@@ -157,7 +157,6 @@ func _write_run() -> void:
 	cfg.set_value("run", "seed", seed_value)
 	cfg.set_value("run", "floor", floor_index)
 	cfg.set_value("run", "wave", 1)
-	cfg.set_value("run", "shopping", false)
 	var player := get_tree().get_first_node_in_group(&"player")
 	cfg.set_value("run", "hp", Config.PLAYER_MAX_HP if player == null else int(player.get("hp")))
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -167,12 +166,8 @@ func _write_run() -> void:
 		cfg.set_value("run", "scrap", int(weapon.get("scrap")))
 		cfg.set_value("run", "scale_v2", true)
 		cfg.set_value("run", "mag_size", int(weapon.get("mag_size")))
-		cfg.set_value("run", "reload_level", int(weapon.get("reload_level")))
-		cfg.set_value("run", "mag_level", int(weapon.get("mag_level")))
-		cfg.set_value("run", "spread_level", int(weapon.get("spread_level")))
-		cfg.set_value("run", "pierce_bonus", int(weapon.get("pierce_bonus")))
-		cfg.set_value("run", "ricochet_bonus", int(weapon.get("ricochet_bonus")))
-		cfg.set_value("run", "reload_move_level", int(weapon.get("reload_move_level")))
+		var packed: Variant = weapon.get("upgrades")
+		cfg.set_value("run", "upgrades", packed if packed is Dictionary else {})
 		cfg.set_value("run", "using_shotgun", bool(weapon.get("using_shotgun")))
 		cfg.set_value("run", "has_shotgun", bool(weapon.get("has_shotgun")))
 		cfg.set_value("run", "tube", int(weapon.get("tube")))
@@ -201,10 +196,6 @@ func _write_run() -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		cfg.set_value("run", "wave", int(waves.get("wave")))
-		cfg.set_value("run", "shopping", bool(waves.get("shopping")))
-		cfg.set_value("run", "cover_level", int(waves.get("cover_level")))
-		cfg.set_value("run", "cover_bonus", int(waves.get("cover_bonus")))
-		cfg.set_value("run", "barrel_level", int(waves.get("barrel_level")))
 	cfg.save("user://run.cfg")
 
 ## Короткая строка режима и сложности.

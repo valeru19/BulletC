@@ -271,9 +271,7 @@ func _load(weapon: Node, id: StringName, rounds: String, stock: int) -> void:
 		"slot_b": &"",
 		"active_slot": 0,
 		"guns": "%s:%d:%s" % [String(id), stock, shown],
-		"mag_level": int(weapon.get("mag_level")),
 		"mag_size": int(weapon.get("mag_size")),
-		"reload_level": int(weapon.get("reload_level")),
 	})
 
 

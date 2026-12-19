@@ -77,7 +77,7 @@ func take_damage(amount: int) -> void:
 	_refresh()
 
 
-## Возвращает прочность после лавки, которая чинит укрытия.
+## Возвращает прочность укрытию.
 func restore(max_hp: int) -> void:
 	_max_hp = max_hp
 	hp = max_hp

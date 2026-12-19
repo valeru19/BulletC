@@ -17,9 +17,9 @@ func _ready() -> void:
 	_guns[&"launcher"] = _blank(&"launcher")
 	_mirror()
 
-## Крутит выстрел и перезарядку, пока бой идёт и лавка закрыта.
+## Крутит выстрел и перезарядку, пока бой идёт.
 func _physics_process(delta: float) -> void:
-	if not _match_running() or _shop_open():
+	if not _match_running():
 		return
 	_draw_left = maxf(_draw_left - delta, 0.0)
 	if _draw_left <= 0.0:
@@ -84,125 +84,9 @@ func _refund_pending() -> void:
 			_announce_reserve(_pending, &"reload_hold")
 	_pending = 0
 
-## Бесплатное улучшение с тумбы. Платное уходит в лавку волн.
-func grant_offer(offer_id: StringName) -> bool:
-	if offer_closed(offer_id):
-		return false
-	match offer_id:
-		&"reload":
-			reload_level += 1
-			reload_time = Config.RELOAD_TIME * pow(Config.RELOAD_LEVEL_SCALE, reload_level)
-			return true
-		&"magazine":
-			mag_level += 1
-			mag_size = Config.MAG_SIZE + Config.MAG_BONUS * mag_level
-			return true
-		&"spread":
-			spread_level += 1
-			return true
-		&"pierce":
-			pierce_bonus += 1
-			return true
-		&"ricochet":
-			ricochet_bonus += 1
-			return true
-		&"reload_move":
-			reload_move_level += 1
-			return true
-		&"cover", &"barrel":
-			var waves := get_tree().get_first_node_in_group(&"waves")
-			if waves == null:
-				return false
-			return bool(waves.call(&"grant_offer", offer_id))
-	return false
-
-## Покупает улучшение за скрап, если оно ещё открыто.
-func try_buy_offer(offer_id: StringName) -> bool:
-	match offer_id:
-		&"reload":
-			return try_buy_faster_reload()
-		&"magazine":
-			return try_buy_magazine()
-		&"spread":
-			if spread_level >= Config.SPREAD_MAX_LEVEL or not spend_reserve(_priced(Config.SHOP_SPREAD_COST)):
-				return false
-			spread_level += 1
-			return true
-		&"pierce":
-			if pierce_bonus >= Config.PIERCE_MAX_LEVEL or not spend_reserve(_priced(Config.SHOP_PIERCE_COST)):
-				return false
-			pierce_bonus += 1
-			return true
-		&"ricochet":
-			if ricochet_bonus >= Config.RICOCHET_MAX_LEVEL or not spend_reserve(_priced(Config.SHOP_RICOCHET_COST)):
-				return false
-			ricochet_bonus += 1
-			return true
-		&"reload_move":
-			if reload_move_level >= Config.RELOAD_MOVE_MAX_LEVEL or not spend_reserve(_priced(Config.SHOP_RELOAD_MOVE_COST)):
-				return false
-			reload_move_level += 1
-			return true
-		&"cover", &"barrel":
-			var waves := get_tree().get_first_node_in_group(&"waves")
-			if waves == null:
-				return false
-			return bool(waves.call("try_buy_offer", offer_id))
-	return false
-
-## Строка цены и смысла улучшения для лавки.
-func describe_offer(offer_id: StringName) -> String:
-	match offer_id:
-		&"reload":
-			return "Быстрее перезарядка — %d" % _priced(Config.SHOP_RELOAD_COST)
-		&"cover":
-			return "Крепче укрытия — %d" % _priced(Config.SHOP_COVER_COST)
-		&"magazine":
-			return "Больше магазин — %d" % _priced(Config.SHOP_MAG_COST)
-		&"spread":
-			return "Ровнее ствол — %d" % _priced(Config.SHOP_SPREAD_COST)
-		&"pierce":
-			return "Глубже пробитие — %d" % _priced(Config.SHOP_PIERCE_COST)
-		&"ricochet":
-			return "Ещё рикошет — %d" % _priced(Config.SHOP_RICOCHET_COST)
-		&"barrel":
-			return "Толще бочки — %d" % _priced(Config.SHOP_BARREL_COST)
-		&"reload_move":
-			return "Быстрее на перезарядке — %d" % _priced(Config.SHOP_RELOAD_MOVE_COST)
-	return ""
-
-## Это улучшение уже куплено до потолка.
-func offer_closed(offer_id: StringName) -> bool:
-	match offer_id:
-		&"reload":
-			return reload_level >= Config.RELOAD_MAX_LEVEL
-		&"magazine":
-			return mag_level >= Config.MAG_MAX_LEVEL
-		&"spread":
-			return spread_level >= Config.SPREAD_MAX_LEVEL
-		&"pierce":
-			return pierce_bonus >= Config.PIERCE_MAX_LEVEL
-		&"ricochet":
-			return ricochet_bonus >= Config.RICOCHET_MAX_LEVEL
-		&"reload_move":
-			return reload_move_level >= Config.RELOAD_MOVE_MAX_LEVEL
-		&"cover", &"barrel":
-			var waves := get_tree().get_first_node_in_group(&"waves")
-			if waves == null:
-				return true
-			return bool(waves.call("offer_closed", offer_id))
-	return true
-
 ## Бой идёт, спуск и перезарядка имеют смысл.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())
-
-## Лавка между волнами открыта, стрелять нельзя.
-func _shop_open() -> bool:
-	var waves := get_tree().get_first_node_in_group(&"waves")
-	if waves == null:
-		return false
-	return bool(waves.get("shopping"))
 
 ## Сколько слотов уже занято стволами.
 func _filled_count() -> int:

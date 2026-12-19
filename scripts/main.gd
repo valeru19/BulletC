@@ -1,6 +1,5 @@
 ## Корень сборки. Одна сцена, арена строится в _ready, автозагрузки нет.
-## Пул пуль создаётся после менеджера волн. Появившиеся враги встают
-## перед этим пулом, чтобы убийство в том же кадре не открыло магазин.
+## Пул пуль создаётся после менеджера волн.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; README.md › Запуск
 extends Node3D
 
@@ -8,7 +7,6 @@ const Config := preload("res://scripts/data/config.gd")
 const Binds := preload("res://scripts/boot/binds.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const WaveScript := preload("res://scripts/world/wave_manager.gd")
-const ShopScript := preload("res://scripts/ui/shop.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const BusScript := preload("res://scripts/runtime/event_bus.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
@@ -80,7 +78,6 @@ func _ready() -> void:
 	_build_waves()
 	_build_pool()
 	_build_hud()
-	_build_shop()
 	_build_side()
 	spawn_floor_gun(&"smg", Vector3(6.0, 0.4, 6.0), "rrrrrr", 40)
 	var flow := Node.new()
@@ -457,7 +454,7 @@ func _build_bus() -> void:
 	bus.set_script(BusScript)
 	add_child(bus)
 
-## Склад пуль. Создаётся после волн, чтобы смерть в том же кадре не открыла лавку.
+## Склад пуль. Создаётся после волн.
 func _build_pool() -> void:
 	var pool := Node.new()
 	pool.name = "BulletPool"
@@ -876,12 +873,6 @@ func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(HudScript)
 	add_child(hud)
-
-## Лавка между пачками.
-func _build_shop() -> void:
-	var shop := CanvasLayer.new()
-	shop.set_script(ShopScript)
-	add_child(shop)
 
 ## Пол арены.
 func _build_floor() -> void:

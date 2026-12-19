@@ -237,23 +237,13 @@ const SPAWN_EDGE_INSET: float = 1.5
 const SPAWN_MIN_PLAYER_DISTANCE: float = 8.0
 const SPAWN_ATTEMPTS: int = 4
 const ARENA_SIDE_COUNT: int = 4
-const COVER_BONUS_HP: int = 1
-const RELOAD_LEVEL_SCALE: float = 0.8
-const RELOAD_MAX_LEVEL: int = 2
-const MAG_BONUS: int = 2
-const MAG_MAX_LEVEL: int = 1
-const SHOP_RELOAD_COST: int = 4
-const SHOP_COVER_COST: int = 6
-const SHOP_MAG_COST: int = 8
 const SHOP_PANEL_WIDTH: float = 540.0
 const SHOP_PANEL_HEIGHT: float = 640.0
 const SHOP_PANEL_PADDING: float = 16.0
 const SHOP_ROW_GAP: float = 8.0
 const SHOP_BUTTON_HEIGHT: float = 40.0
-const SHOP_TITLE_FONT_SIZE: int = 28
 const SHOP_PANEL_COLOR: Color = Color(0.08, 0.09, 0.12, 0.94)
 const HUD_END_FONT_SIZE: int = 48
-const SHOP_CANVAS_LAYER: int = 10
 
 # Интерфейс.
 const HUD_CANVAS_LAYER: int = 20
@@ -512,12 +502,6 @@ const SUPPLY_LIFE: float = 12.0
 const SWITCH_AMMO: int = 6
 const COURIER_AMMO: int = 8
 
-const SHOP_OFFER_COUNT: int = 3
-const SHOP_SPREAD_COST: int = 5
-const SHOP_PIERCE_COST: int = 6
-const SHOP_RICOCHET_COST: int = 6
-const SHOP_BARREL_COST: int = 4
-const SHOP_RELOAD_MOVE_COST: int = 5
 const SHOP_LAST_FLOOR: int = 2
 const MERCHANT_AMMO_COST: int = 4
 const MERCHANT_HEAL_COST: int = 5
@@ -640,12 +624,6 @@ const STOCK_CALL_GAP: float = 12.0
 const STOCK_ADD_HARM: float = 1.5
 const STOCK_ADD_PACE: float = 1.25
 const STOCK_ADD_WAIT: float = 0.7
-const SPREAD_LEVEL_SCALE: float = 0.7
-const SPREAD_MAX_LEVEL: int = 2
-const PIERCE_MAX_LEVEL: int = 2
-const RICOCHET_MAX_LEVEL: int = 1
-const RELOAD_MOVE_MAX_LEVEL: int = 2
-const RELOAD_MOVE_STEP: float = 0.15
 const BARREL_PLATE_HP: int = 1
 
 # Меню этапа 14. Боевые числа выше не менялись.

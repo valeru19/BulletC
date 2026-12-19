@@ -266,10 +266,6 @@ func _apply(previous: int) -> void:
 	if scene != null and scene.has_method(&"set_playing"):
 		scene.call("set_playing", playing)
 	get_tree().paused = state == State.PAUSED or state == State.RUN_END
-	if state == State.MAIN_MENU or state == State.RUN_END:
-		var shop := get_tree().get_first_node_in_group(&"shop")
-		if shop != null:
-			shop.call("close_shop")
 	if state == State.ROOM and previous != State.PAUSED:
 		if started_msec == 0:
 			started_msec = Time.get_ticks_msec()
@@ -293,13 +289,6 @@ func _apply(previous: int) -> void:
 	var shell := get_tree().get_first_node_in_group(&"shell")
 	if shell != null:
 		shell.call("refresh")
-
-## Передаёт волнам генератор событий и номер пачки.
-func _arm_waves(shopping: bool, wave_index: int) -> void:
-	var waves := get_tree().get_first_node_in_group(&"waves")
-	if waves == null or streams == null:
-		return
-	waves.call("arm", streams.event, wave_index, shopping)
 
 ## Раскладывает сейв по игроку, стволу, волнам и набору.
 func _apply_snapshot(snap: Dictionary) -> void:
@@ -335,18 +324,12 @@ static func take_run() -> Dictionary:
 		"seed": seed_found,
 		"floor": int(cfg.get_value("run", "floor", 0)),
 		"wave": int(cfg.get_value("run", "wave", 1)),
-		"shopping": bool(cfg.get_value("run", "shopping", false)),
 		"hp": int(cfg.get_value("run", "hp", 100)),
 		"mag": int(cfg.get_value("run", "mag", 6)),
 		"reserve": int(cfg.get_value("run", "reserve", 12)),
 		"scale_v2": bool(cfg.get_value("run", "scale_v2", false)),
 		"mag_size": int(cfg.get_value("run", "mag_size", 6)),
-		"reload_level": int(cfg.get_value("run", "reload_level", 0)),
-		"mag_level": int(cfg.get_value("run", "mag_level", 0)),
-		"spread_level": int(cfg.get_value("run", "spread_level", 0)),
-		"pierce_bonus": int(cfg.get_value("run", "pierce_bonus", 0)),
-		"ricochet_bonus": int(cfg.get_value("run", "ricochet_bonus", 0)),
-		"reload_move_level": int(cfg.get_value("run", "reload_move_level", 0)),
+		"upgrades": {},
 		"using_shotgun": bool(cfg.get_value("run", "using_shotgun", false)),
 		"has_shotgun": bool(cfg.get_value("run", "has_shotgun", false)),
 		"tube": int(cfg.get_value("run", "tube", 0)),
@@ -355,9 +338,6 @@ static func take_run() -> Dictionary:
 		"gadget": String(cfg.get_value("run", "gadget", "")),
 		"kit": bool(cfg.get_value("run", "kit", true)),
 		"plates": int(cfg.get_value("run", "plates", 0)),
-		"cover_level": int(cfg.get_value("run", "cover_level", 0)),
-		"cover_bonus": int(cfg.get_value("run", "cover_bonus", 0)),
-		"barrel_level": int(cfg.get_value("run", "barrel_level", 0)),
 		"mode": String(cfg.get_value("run", "mode", "run")),
 		"difficulty": String(cfg.get_value("run", "difficulty", "normal")),
 		"mutators": String(cfg.get_value("run", "mutators", "")),
@@ -366,6 +346,9 @@ static func take_run() -> Dictionary:
 		"done": String(cfg.get_value("run", "done", "")),
 		"rewarded": String(cfg.get_value("run", "rewarded", "")),
 	}
+	var packed: Variant = cfg.get_value("run", "upgrades", {})
+	if packed is Dictionary:
+		snap["upgrades"] = (packed as Dictionary).duplicate(true)
 	if cfg.has_section_key("run", "scrap"):
 		snap["scrap"] = int(cfg.get_value("run", "scrap", 0))
 	if cfg.has_section_key("run", "slot_a"):

@@ -18,8 +18,8 @@ var reserve: int = 0
 var scrap: int = 0
 var mag_size: int = 0
 var reload_time: float = 0.0
-var reload_level: int = 0
-var mag_level: int = 0
+## Задел на будущую прокачку. Сейчас пустой словарь, только пишется и читается.
+var upgrades: Dictionary = {}
 
 var _state: State = State.READY
 var _reload_elapsed: float = 0.0
@@ -30,10 +30,8 @@ var has_shotgun: bool = false
 var shotgun_reserve: int = 0
 var tube: int = 0
 var spread: float = 0.0
-var spread_level: int = 0
 var pierce_bonus: int = 0
 var ricochet_bonus: int = 0
-var reload_move_level: int = 0
 ## Лёгкий слот: револьвер или ПП.
 var slot_a: StringName = &""
 ## Основной слот: штурмовая, дробовик, марксман, снайперская.
@@ -120,8 +118,7 @@ func recoil_yaw() -> float:
 func move_scale() -> float:
 	if _state != State.RELOADING:
 		return 1.0
-	var bonus: float = float(reload_move_level) * Config.RELOAD_MOVE_STEP
-	var scaled: float = minf(_move_mult + bonus, 1.0)
+	var scaled: float = minf(_move_mult, 1.0)
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		scaled *= float(board.call(&"reload_move_mult"))
@@ -176,26 +173,6 @@ func add_scrap(amount: int) -> void:
 	scrap += amount
 	_popup(amount)
 
-## Покупает ступень более быстрой перезарядки.
-func try_buy_faster_reload() -> bool:
-	if reload_level >= Config.RELOAD_MAX_LEVEL:
-		return false
-	if not spend_reserve(_priced(Config.SHOP_RELOAD_COST)):
-		return false
-	reload_level += 1
-	reload_time = Config.RELOAD_TIME * pow(Config.RELOAD_LEVEL_SCALE, reload_level)
-	return true
-
-## Покупает ступень более ёмкого магазина.
-func try_buy_magazine() -> bool:
-	if mag_level >= Config.MAG_MAX_LEVEL:
-		return false
-	if not spend_reserve(_priced(Config.SHOP_MAG_COST)):
-		return false
-	mag_level += 1
-	mag_size = Config.MAG_SIZE + Config.MAG_BONUS * mag_level
-	return true
-
 ## Кладёт обычные патроны в запас штурмовой.
 func add_reserve(amount: int) -> void:
 	_set_stock(&"rifle", _stock(&"rifle") + amount)
@@ -214,16 +191,15 @@ func add_shells(amount: int) -> void:
 ## "fan" выбрасывается из строки магазина — оба относятся к удалённым механикам этапа 26.
 
 func apply_run(data: Dictionary) -> void:
-	reload_level = int(data.get("reload_level", 0))
-	mag_level = int(data.get("mag_level", 0))
-	reload_time = Config.RELOAD_TIME * pow(Config.RELOAD_LEVEL_SCALE, reload_level)
-	mag_size = Config.MAG_SIZE + Config.MAG_BONUS * mag_level
+	reload_time = Config.RELOAD_TIME
+	mag_size = Config.MAG_SIZE
+	upgrades = {}
+	if data.has("upgrades") and data["upgrades"] is Dictionary:
+		upgrades = (data["upgrades"] as Dictionary).duplicate(true)
 	mag = int(data.get("mag", mag_size))
 	reserve = int(data.get("reserve", 0))
-	spread_level = int(data.get("spread_level", 0))
-	pierce_bonus = int(data.get("pierce_bonus", 0))
-	ricochet_bonus = int(data.get("ricochet_bonus", 0))
-	reload_move_level = int(data.get("reload_move_level", 0))
+	pierce_bonus = 0
+	ricochet_bonus = 0
 	if data.has("scrap"):
 		scrap = int(data.get("scrap", 0))
 	else:
@@ -559,8 +535,6 @@ func _recover_spread(delta: float) -> void:
 ## Потолок разброса этого ствола.
 func _spread_cap() -> float:
 	var cap := float(Relics.feel(active_gun()).get("spread_max", Config.SPREAD_MAX))
-	if active_gun() == &"rifle":
-		cap *= pow(Config.SPREAD_LEVEL_SCALE, spread_level)
 	return maxf(cap, 0.001)
 
 ## Начинает доставание ствола после смены слота.
@@ -856,8 +830,6 @@ func _set_side(id: StringName, pool: StringName, amount: int) -> void:
 func _step_time(id: StringName, long_mode: bool) -> float:
 	var prof := Relics.slot(id)
 	var duration := float(prof.get("long", 1.0)) if long_mode or _cap(id) <= 1 else float(prof.get("fast", 1.0))
-	if id == &"rifle":
-		duration *= pow(Config.RELOAD_LEVEL_SCALE, reload_level)
 	return _paced(duration)
 
 ## Урон одной пули этого ствола и этой буквы.
@@ -1000,10 +972,3 @@ func clamp_reserve(limit: int) -> void:
 		row["reserve"] = mini(int(row.get("reserve", 0)), limit)
 		_guns[id] = row
 	_mirror()
-
-## Цена с множителем этажа и сложности.
-func _priced(base: int) -> int:
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null:
-		return base
-	return int(flow.call(&"priced", base))
