@@ -15,8 +15,6 @@ const ROOM_CHEST := &"chest"
 
 const ROOM_ALTAR := &"altar"
 
-const ROOM_EVENT := &"event"
-
 const ROOM_REST := &"rest"
 
 const ROOM_MINIBOSS := &"miniboss"
@@ -71,7 +69,7 @@ static func fights(room_type: StringName) -> bool:
 		or room_type == ROOM_BOSS
 	)
 
-## Подпись комнаты. Скрытое событие показывает вопрос.
+## Подпись комнаты.
 static func room_title(room_type: StringName, hidden: bool) -> String:
 	if hidden:
 		return "?"
@@ -86,8 +84,6 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 			return "Сундук"
 		ROOM_ALTAR:
 			return "Алтарь"
-		ROOM_EVENT:
-			return "Событие"
 		ROOM_REST:
 			return "Привал"
 		ROOM_MINIBOSS:
@@ -143,7 +139,7 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 			continue
 		var layer: int = int(nodes[index]["layer"])
 		nodes[index]["type"] = _roll_type(rng, layer)
-		nodes[index]["hidden"] = nodes[index]["type"] == ROOM_EVENT
+		nodes[index]["hidden"] = false
 	return {
 		"biome": biome,
 		"name": Config.BIOME_NAMES[biome],
@@ -175,21 +171,17 @@ static func grow(map: Dictionary, rng: RandomNumberGenerator, floor_index: int) 
 static func _roll_type(rng: RandomNumberGenerator, layer: int) -> StringName:
 	var roll := rng.randi() % 10
 	if layer <= 1:
-		if roll < 4:
+		if roll < 5:
 			return ROOM_COMBAT
-		if roll < 6:
-			return ROOM_CHEST
 		if roll < 8:
-			return ROOM_EVENT
+			return ROOM_CHEST
 		return ROOM_ELITE
-	if roll < 3:
+	if roll < 4:
 		return ROOM_COMBAT
-	if roll < 5:
-		return ROOM_ELITE
-	if roll < 6:
-		return ROOM_CHEST
 	if roll < 7:
-		return ROOM_ALTAR
+		return ROOM_ELITE
+	if roll < 8:
+		return ROOM_CHEST
 	if roll < 9:
-		return ROOM_EVENT
+		return ROOM_ALTAR
 	return ROOM_MINIBOSS

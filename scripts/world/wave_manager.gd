@@ -17,9 +17,6 @@ var _alive: int = 0
 var _spawn_wait: float = 0.0
 var _pool: Node = null
 var _rng := RandomNumberGenerator.new()
-var _event: StringName = &""
-var _event_wait: float = 0.0
-var _blackout_left: float = 0.0
 var _armed: bool = false
 var _room_mode: bool = false
 var _points: Array[Vector3] = []
@@ -45,16 +42,12 @@ func arm(events: RandomNumberGenerator, wave_index: int) -> void:
 	_spawn_wait = 0.0
 	_alive = 0
 	_queue = _compose(wave)
-	if wave > 1:
-		_arm_event()
 
 
 ## Принимает план пачек и точки спавна на этот бой.
 func fight_waves(plan: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
-	_event = &""
-	_event_wait = 0.0
 	_points.clear()
 	for point: Vector3 in points:
 		_points.append(point)
@@ -68,7 +61,6 @@ func fight_waves(plan: Array, points: Array) -> void:
 			_rng = streams.get(&"event")
 	_couriers = 1
 	_leash = 0.0
-	_arm_event(true)
 	_alive = 0
 	_wave_gap = 0.0
 	_begin_room_wave()
@@ -101,8 +93,6 @@ func _begin_room_wave() -> void:
 func fight(kinds: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
-	_event = &""
-	_event_wait = 0.0
 	_queue.clear()
 	for kind: Variant in kinds:
 		_queue.append(String(kind))
@@ -118,13 +108,6 @@ func fight(kinds: Array, points: Array) -> void:
 func stop_fight() -> void:
 	_armed = false
 	_room_mode = false
-	_event = &""
-	_event_wait = 0.0
-	if _blackout_left > 0.0:
-		_blackout_left = 0.0
-		var scene := get_tree().current_scene
-		if scene != null:
-			scene.call("set_blackout", false)
 	_queue.clear()
 	_pending_waves.clear()
 	_wave_gap = 0.0
@@ -148,16 +131,6 @@ func _physics_process(delta: float) -> void:
 	if _leash >= 0.5:
 		_leash = 0.0
 		_corral()
-	if _event_wait > 0.0:
-		_event_wait -= delta
-		if _event_wait <= 0.0:
-			_fire_event()
-	if _blackout_left > 0.0:
-		_blackout_left -= delta
-		if _blackout_left <= 0.0:
-			var scene := get_tree().current_scene
-			if scene != null:
-				scene.call("set_blackout", false)
 	if not _queue.is_empty():
 		_spawn_wait -= delta
 		if _spawn_wait <= 0.0:
@@ -171,15 +144,10 @@ func _physics_process(delta: float) -> void:
 			if _wave_gap >= Config.WAVE_PERIOD:
 				_begin_room_wave()
 			return
-		if not _queue.is_empty() or _alive > 0 or _event_wait > 0.0:
+		if not _queue.is_empty() or _alive > 0:
 			return
 		_armed = false
 		_room_mode = false
-		if _blackout_left > 0.0:
-			_blackout_left = 0.0
-			var dark := get_tree().current_scene
-			if dark != null:
-				dark.call("set_blackout", false)
 		var hud := get_tree().get_first_node_in_group(&"hud")
 		if hud != null:
 			hud.call("show_event", "")
@@ -187,7 +155,7 @@ func _physics_process(delta: float) -> void:
 		if room != null:
 			room.call(&"room_cleared")
 		return
-	if not _queue.is_empty() or _alive > 0 or _event_wait > 0.0:
+	if not _queue.is_empty() or _alive > 0:
 		return
 	if wave >= Config.WAVE_COUNT:
 		var scene := get_tree().current_scene
@@ -220,81 +188,6 @@ func enemy_died() -> void:
 ## Куда враги сдают свои пули.
 func set_pool(pool: Node) -> void:
 	_pool = pool
-
-
-## Заводит случайное событие комнаты.
-func _arm_event(force: bool = false) -> void:
-	if not force and wave <= 1:
-		return
-	_event = _pick_event()
-	_event_wait = Config.EVENT_WARN_TIME
-	var hud := get_tree().get_first_node_in_group(&"hud")
-	if hud != null:
-		hud.call("show_event", _event_label(true))
-
-
-## Включает событие: темнота, фланги или другая помеха.
-func _fire_event() -> void:
-	var hud := get_tree().get_first_node_in_group(&"hud")
-	if hud != null:
-		hud.call("show_event", _event_label(false))
-	var scene := get_tree().current_scene
-	if _event == &"blackout" and scene != null:
-		scene.call("set_blackout", true)
-		_blackout_left = Config.BLACKOUT_TIME
-	elif _event == &"breach":
-		var extra := 3 if _hard_room() else 2
-		for _i: int in extra:
-			_spawn_flank("runner")
-		if scene != null:
-			scene.call("add_shake", Config.SHAKE_BREAK)
-	elif _event == &"supply" and scene != null:
-		scene.call("spawn_pickup", &"ammo", Vector3(0, 0.4, -6), Config.SUPPLY_AMMO, Config.SUPPLY_LIFE)
-	elif _event == &"cache" and scene != null:
-		scene.call("spawn_pickup", &"ammo", Vector3(0, 0.4, 0), Config.SUPPLY_AMMO, Config.SUPPLY_LIFE)
-		var rules := get_tree().get_first_node_in_group(&"flow")
-		if rules == null or not bool(rules.call(&"has_mutator", &"no_heal")):
-			scene.call("spawn_pickup", &"heal", Vector3(0.7, 0.4, 0.4), Config.DROP_HEAL_AMOUNT, Config.SUPPLY_LIFE)
-		_spawn_flank("charger")
-	elif _event == &"flank":
-		_spawn_flank("runner")
-		_spawn_flank("shooter")
-	elif _event == &"ambush":
-		_spawn_flank("runner")
-		_spawn_flank("sapper")
-	_event = &""
-
-
-## Строка события на панель.
-func _event_label(warning: bool) -> String:
-	var lines := preload("res://scripts/data/text_ru.gd")
-	return lines.event_line(_event, warning)
-
-
-## Какое событие выпало.
-func _pick_event() -> StringName:
-	var table: Array[StringName] = [&"supply", &"breach", &"flank", &"cache"]
-	if _hard_room():
-		table.append(&"ambush")
-		table.append(&"blackout")
-	return table[_rng.randi() % table.size()]
-
-
-## Комната элиты, мини-босса или босса.
-func _hard_room() -> bool:
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	return flow != null and flow.get(&"difficulty") == &"hard"
-
-
-## Ставит врага сбоку, не на обычной точке.
-func _spawn_flank(kind: String) -> void:
-	var side := 7.0 if _rng.randf() < 0.5 else -7.0
-	var at := Vector3(side, 0.9, -2.0)
-	var player := get_tree().get_first_node_in_group(&"player") as Node3D
-	if player != null:
-		at = player.global_position + Vector3(side, 0.0, -3.0)
-		at.y = 0.9
-	_spawn(kind, at)
 
 
 ## Телепортирует врага внутрь стен и обнуляет его скорость.

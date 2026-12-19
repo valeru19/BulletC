@@ -10,7 +10,6 @@ const ROOM_ELITE: StringName = FloorMap.ROOM_ELITE
 const ROOM_SHOP: StringName = FloorMap.ROOM_SHOP
 const ROOM_CHEST: StringName = FloorMap.ROOM_CHEST
 const ROOM_ALTAR: StringName = FloorMap.ROOM_ALTAR
-const ROOM_EVENT: StringName = FloorMap.ROOM_EVENT
 const ROOM_REST: StringName = FloorMap.ROOM_REST
 const ROOM_MINIBOSS: StringName = FloorMap.ROOM_MINIBOSS
 const ROOM_BOSS: StringName = FloorMap.ROOM_BOSS

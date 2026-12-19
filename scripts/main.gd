@@ -340,12 +340,6 @@ func micro_slow() -> void:
 		return
 	Engine.time_scale = Config.BOSS_SLOW_SCALE
 
-## Гасит свет на событии темноты.
-func set_blackout(enabled: bool) -> void:
-	if _environment == null:
-		return
-	_environment.ambient_light_energy = Config.BLACKOUT_AMBIENT if enabled else Config.AMBIENT_ENERGY
-
 ## Роняет патроны с трупа. Вид и число зависят от убитого и ствола в руках.
 func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 	var rules := get_tree().get_first_node_in_group(&"flow")

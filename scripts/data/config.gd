@@ -489,16 +489,10 @@ const SHOTGUN_COLOR: Color = Color(0.95, 0.82, 0.28)
 const SHELL_COLOR: Color = Color(0.92, 0.55, 0.16)
 
 const RUN_SEED: int = 0
-const EVENT_WARN_TIME: float = 1.2
-const EVENT_RISK_HURT: int = 18
-const BLACKOUT_TIME: float = 8.0
-const BLACKOUT_AMBIENT: float = 0.02
 const DROP_AMMO_CHANCE: float = 0.12
 const DROP_HEAL_CHANCE: float = 0.08
 const DROP_AMMO_AMOUNT: int = 2
 const DROP_HEAL_AMOUNT: int = 25
-const SUPPLY_AMMO: int = 6
-const SUPPLY_LIFE: float = 12.0
 const SWITCH_AMMO: int = 6
 const COURIER_AMMO: int = 8
 

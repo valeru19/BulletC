@@ -331,8 +331,6 @@ class Graph extends Control:
 				return "Сундук. Награда без боя."
 			&"altar":
 				return "Алтарь. Один предмет."
-			&"event":
-				return "Событие. Выбор, в одной строке есть риск."
 			&"rest":
 				return "Привал. Лечение или улучшение."
 			&"miniboss":
@@ -392,7 +390,7 @@ class Icon extends Control:
 				draw_rect(Rect2(3, 6, 12, 8), UiTheme.TEXT)
 			"altar":
 				draw_line(Vector2(9, 2), Vector2(9, 16), UiTheme.AMBER, 2)
-			"event", "unknown":
+			"unknown":
 				draw_arc(Vector2(9, 9), 7, 0, TAU, 12, UiTheme.MUTED, 2.0)
 			"rest":
 				draw_rect(Rect2(4, 4, 10, 10), UiTheme.TEXT)

@@ -207,5 +207,3 @@ const WAVES: Array[Dictionary] = [
 	{"runner": 4, "shooter": 2, "grenadier": 1, "sapper": 2},
 	{"runner": 4, "shooter": 2, "elite": 1, "grenadier": 1, "shield": 1},
 ]
-
-const EVENTS: Array = [&"blackout", &"breach", &"supply", &"ambush"]

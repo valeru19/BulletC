@@ -88,8 +88,6 @@ static func room_kind(kind: String) -> String:
 			return "Лавка"
 		"rest":
 			return "Привал"
-		"event":
-			return "Событие"
 		"chest":
 			return "Сундук"
 		"altar":
@@ -100,26 +98,6 @@ static func room_kind(kind: String) -> String:
 			return "Мини-босс"
 		_:
 			return "Комната"
-
-
-## Текст случайного события.
-static func event_line(event_id: StringName, warning: bool) -> String:
-	var name := "Событие в комнате"
-	if event_id == &"blackout":
-		name = "Погаснет свет, стреляй по вспышкам"
-	elif event_id == &"breach":
-		name = "Сбоку выбегут ещё"
-	elif event_id == &"supply":
-		name = "В зале появится ящик патронов"
-	elif event_id == &"ambush":
-		name = "Засада сбоку"
-	elif event_id == &"flank":
-		name = "Сбоку ударят двое"
-	elif event_id == &"cache":
-		name = "В центре ящик, к нему бежит враг"
-	if warning:
-		return "Скоро: %s" % name
-	return name
 
 
 ## Имя ловушки.

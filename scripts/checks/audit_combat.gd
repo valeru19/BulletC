@@ -149,9 +149,6 @@ class World extends Node3D:
 	func add_kick(_dir: Vector3, _time: float) -> void:
 		pass
 
-	func set_blackout(_on: bool) -> void:
-		pass
-
 	var drops: Array[Vector3] = []
 	var drop_amounts: Array[int] = []
 	var dropped := 0

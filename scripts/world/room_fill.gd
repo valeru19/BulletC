@@ -79,7 +79,7 @@ func _can_give(offer: Dictionary) -> bool:
 		return false
 	if offer_id == &"ammo" or offer_id == &"shell":
 		return weapon != null
-	if offer_id == &"heal" or offer_id == &"event_risk":
+	if offer_id == &"heal":
 		return player != null
 	var rules := host.get_tree().get_first_node_in_group(&"flow")
 	var one_gun := rules != null and bool(rules.call(&"has_mutator", &"one_gun"))
@@ -116,12 +116,6 @@ func _give_offer(offer: Dictionary) -> bool:
 			return false
 		player.call(&"heal", amount)
 		return true
-	if offer_id == &"event_risk":
-		if player == null or weapon == null:
-			return false
-		player.set(&"hp", maxi(1, int(player.get(&"hp")) - Config.EVENT_RISK_HURT))
-		weapon.call(&"add_reserve", amount)
-		return true
 	if offer_id == &"shotgun":
 		if weapon == null:
 			return false
@@ -149,40 +143,6 @@ func _give_offer(offer: Dictionary) -> bool:
 		return true
 	return false
 
-## Три ряда события: патроны, лечение или риск.
-func _event_rows(flow: Node) -> Array:
-	var ammo := Config.REWARD_AMMO
-	var heal := int(Config.PLAYER_MAX_HP * 0.25)
-	var risky := ammo * 2
-	var second := {
-		"id": &"heal",
-		"amount": heal,
-		"price": 0,
-		"text": "Чужая аптечка. +%d здоровья." % heal,
-	}
-	if bool(flow.call(&"has_mutator", &"no_heal")):
-		second = {
-			"id": &"ammo",
-			"amount": ammo,
-			"price": 0,
-			"text": "Ещё патроны, %d. Лечиться здесь нельзя." % ammo,
-		}
-	return [
-		{
-			"id": &"ammo",
-			"amount": ammo,
-			"price": 0,
-			"text": "Ящик. Патроны лежат открыто, %d." % ammo,
-		},
-		second,
-		{
-			"id": &"event_risk",
-			"amount": risky,
-			"price": 0,
-			"text": "Сигнал. +%d патронов и удар на %d. Ниже 1 здоровья не упадёте." % [risky, Config.EVENT_RISK_HURT],
-		},
-	]
-
 ## Ставит тумбу, торговца или ничего, смотря какой это тип комнаты.
 func _furnish(flow: Node, node: Dictionary) -> void:
 	host._free_group(&"goods")
@@ -194,10 +154,6 @@ func _furnish(flow: Node, node: Dictionary) -> void:
 		or room_type == Layout.ROOM_MINIBOSS
 		or room_type == Layout.ROOM_BOSS
 	)
-	if room_type == Layout.ROOM_EVENT:
-		if not bool(flow.call(&"reward_taken")):
-			_place_pedestal("Событие", _event_rows(flow), spot)
-		return
 	if room_type == Layout.ROOM_SHOP:
 		_place_merchant(flow, spot, loot)
 		return

@@ -98,7 +98,7 @@ func _threat_over(room: StringName, floor_index: int, rng: RandomNumberGenerator
 	return false
 
 
-func _fight(plan: Array, event_rng: RandomNumberGenerator) -> Dictionary:
+func _fight(plan: Array, _event_rng: RandomNumberGenerator) -> Dictionary:
 	var waves: Array = plan.duplicate(true)
 	var queue: Array = []
 	if not waves.is_empty():
@@ -106,8 +106,6 @@ func _fight(plan: Array, event_rng: RandomNumberGenerator) -> Dictionary:
 	var alive: Array = []
 	var spawn_wait := 0.35
 	var gap := 0.0
-	var event_wait := Config.EVENT_WARN_TIME
-	var event_name := _event_name(event_rng)
 	# Local belt, not the live magazine. The floor-0 gate is "a standing shooter
 	# survives the warehouse", and a reload every magazine would measure the pause.
 	var mag := 15
@@ -119,10 +117,6 @@ func _fight(plan: Array, event_rng: RandomNumberGenerator) -> Dictionary:
 	var dry := false
 	while time < 80.0 and hurt < Config.PLAYER_MAX_HP:
 		time += STEP
-		if event_wait > 0.0:
-			event_wait -= STEP
-			if event_wait <= 0.0:
-				_spawn_event(alive, event_name)
 		if not queue.is_empty():
 			spawn_wait -= STEP
 			if spawn_wait <= 0.0:
@@ -166,22 +160,6 @@ func _fight(plan: Array, event_rng: RandomNumberGenerator) -> Dictionary:
 		"dead": hurt >= Config.PLAYER_MAX_HP,
 		"dry": dry or (time >= 80.0 and not alive.is_empty() and mag <= 0 and reserve <= 0),
 	}
-
-
-func _event_name(rng: RandomNumberGenerator) -> String:
-	var table: PackedStringArray = PackedStringArray(["supply", "breach", "flank", "cache"])
-	return table[rng.randi() % table.size()]
-
-
-func _spawn_event(alive: Array, event_name: String) -> void:
-	if event_name == "breach":
-		alive.append(_make("runner", 7.6))
-		alive.append(_make("runner", 7.6))
-	elif event_name == "flank":
-		alive.append(_make("runner", 7.6))
-		alive.append(_make("shooter", 7.6))
-	elif event_name == "cache":
-		alive.append(_make("charger", 7.6))
 
 
 func _advance(alive: Array, delta: float, reloading: bool, player_speed: float) -> int:
