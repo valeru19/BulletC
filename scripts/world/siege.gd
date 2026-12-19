@@ -242,6 +242,9 @@ func _release_wave() -> void:
 	for kind: Variant in pack:
 		_wait.append({"kind": String(kind), "wave": wave})
 	_flush_wait()
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	if waves != null:
+		waves.set(&"wave", wave)
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
 		hud.call(&"show_event", "Волна %d из %d" % [wave, wave_max])

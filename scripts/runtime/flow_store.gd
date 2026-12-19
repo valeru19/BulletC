@@ -221,10 +221,10 @@ func _read_entries(cfg: ConfigFile) -> Array:
 ## Прогресс для строки результатов.
 func progress_line() -> String:
 	if mode == &"siege":
-		var waves := get_tree().get_first_node_in_group(&"waves")
+		var siege := get_tree().get_first_node_in_group(&"siege")
 		var wave := 0
-		if waves != null:
-			wave = int(waves.get("wave"))
+		if siege != null:
+			wave = int(siege.get(&"wave"))
 		return "Волна %d" % wave
 	return "Объект %d, помещение %d" % [floor_index + 1, maxi(node_id, 0) + 1]
 
