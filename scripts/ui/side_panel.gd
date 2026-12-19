@@ -9,6 +9,8 @@ var source: Node = null
 var _title: Label
 var _list: VBoxContainer
 var _rows: Array = []
+var _panel: PanelContainer
+const HudView := preload("res://scripts/ui/hud_view.gd")
 
 
 ## Боковая панель рядов тумбы и торговца.
@@ -21,15 +23,10 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	var panel := PanelContainer.new()
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -(Config.OFFER_PANEL_WIDTH + 16.0)
-	panel.offset_right = -16.0
-	panel.offset_top = -200.0
-	panel.offset_bottom = 200.0
+	_panel = panel
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.set_meta(&"hud_zone", &"offer")
 	var style := StyleBoxFlat.new()
 	style.bg_color = Config.UI_PANEL
 	style.content_margin_left = 12
@@ -71,6 +68,7 @@ func show_rows(title: String, rows: Array, who: Node) -> void:
 		button.pressed.connect(_pick.bind(index))
 		_list.add_child(button)
 	visible = true
+	call_deferred(&"layout_view", Vector2.ZERO)
 
 
 ## Прячет панель.
@@ -100,3 +98,79 @@ func _after_pick() -> void:
 		who.queue_free()
 	if source == null:
 		visible = false
+
+
+## Ставит панель над слотами или слева от них.
+func layout_view(view: Vector2) -> void:
+	if _panel == null or not visible:
+		return
+	var size := view
+	if size.x < 8.0 or size.y < 8.0:
+		if is_inside_tree():
+			size = get_viewport().get_visible_rect().size
+	if size.x < 8.0 or size.y < 8.0:
+		return
+	var need := _panel.get_combined_minimum_size()
+	need.x = maxf(need.x, Config.OFFER_PANEL_WIDTH)
+	need.y = maxf(need.y, 160.0)
+	var hud: Dictionary = HudView.measure(size, 1.0, 0)
+	var rect := place_rect(size, hud, need)
+	_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_panel.anchor_right = 0.0
+	_panel.anchor_bottom = 0.0
+	_panel.offset_left = 0.0
+	_panel.offset_top = 0.0
+	_panel.offset_right = 0.0
+	_panel.offset_bottom = 0.0
+	_panel.position = rect.position
+	_panel.size = rect.size
+
+
+## Прямоугольник панели ящика без пересечения HUD.
+static func place_rect(view: Vector2, hud: Dictionary, size: Vector2) -> Rect2:
+	var pad := 16.0
+	var weapon: Rect2 = hud["weapon"]
+	var blocked: Array[Rect2] = [
+		hud["weapon"],
+		hud["vitals"],
+		hud["status"],
+		fps_rect(view),
+	]
+	var hints: Rect2 = hud["hints"]
+	if hints.size.x > 1.0 and hints.size.y > 1.0:
+		blocked.append(hints)
+	var right := view.x - pad - size.x
+	var above := Rect2(right, weapon.position.y - pad - size.y, size.x, size.y)
+	if _fits(above, view, blocked, pad):
+		return above
+	var fps := fps_rect(view)
+	var shifted := above
+	shifted.position.x = minf(right, fps.position.x - pad - size.x)
+	if _fits(shifted, view, blocked, pad):
+		return shifted
+	var left := Rect2(weapon.position.x - pad - size.x, weapon.end.y - size.y, size.x, size.y)
+	if _fits(left, view, blocked, pad):
+		return left
+	left.position.y = clampf(left.position.y, pad, view.y - pad - size.y)
+	if _fits(left, view, blocked, pad):
+		return left
+	return Rect2(pad, pad, size.x, size.y)
+
+
+## Счётчик FPS в правом верхнем углу.
+static func fps_rect(view: Vector2) -> Rect2:
+	return Rect2(view.x - 112.0, 24.0, 88.0, 28.0)
+
+
+## Панель внутри экрана и не пересекает чужие зоны.
+static func _fits(rect: Rect2, view: Vector2, blocked: Array[Rect2], pad: float) -> bool:
+	if rect.position.x < pad or rect.position.y < pad:
+		return false
+	if rect.end.x > view.x - pad or rect.end.y > view.y - pad:
+		return false
+	for zone: Rect2 in blocked:
+		if zone.size.x < 1.0 or zone.size.y < 1.0:
+			continue
+		if rect.intersects(zone):
+			return false
+	return true

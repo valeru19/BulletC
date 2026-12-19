@@ -685,6 +685,10 @@ func apply_layout(view: Vector2) -> void:
 	_fill_hints()
 	_fit_side()
 	_signature = ""
+	if is_inside_tree():
+		var offers := get_tree().get_first_node_in_group(&"offers")
+		if offers != null and offers.has_method(&"layout_view"):
+			offers.call(&"layout_view", view)
 
 ## Подгоняет ширину боковой панели.
 func _fit_side() -> void:
