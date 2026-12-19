@@ -579,6 +579,9 @@ func enter_room() -> void:
 	_free_group(&"gates")
 	_free_group(&"fixtures")
 	_free_group(&"siege_crates")
+	_free_group(&"siege_shell")
+	_free_group(&"siege_doors")
+	_set_arena_shell(true)
 	var panel := get_tree().get_first_node_in_group(&"offers")
 	if panel != null:
 		panel.call(&"hide_offers")
@@ -609,6 +612,9 @@ func enter_room() -> void:
 		if night != null:
 			night.call(&"enter_room")
 		_apply_layout(_layout)
+		if siege.has_method(&"build_shell"):
+			siege.call(&"build_shell", self)
+		_set_arena_shell(false)
 		_move_player()
 		siege.call(&"begin")
 		return
@@ -732,7 +738,7 @@ func _calm_turrets() -> void:
 		if is_instance_valid(node) and node.has_method(&"calm"):
 			node.call(&"calm")
 
-## Ставит укрытия, двери и ловушки из словаря комнаты.
+## Ставит укрытия, двери и ловушки из словаря комнаты. В осаде hp ящика может быть в stamp.
 func _apply_layout(layout: Dictionary) -> void:
 	_free_group(&"covers")
 	_free_group(&"hazards")
@@ -746,9 +752,11 @@ func _apply_layout(layout: Dictionary) -> void:
 	_apply_look(biome)
 	for cover: Dictionary in layout.get("covers", []):
 		var kind := StringName(cover["kind"])
-		var row: Dictionary = Catalog.COVERS.get(kind, {})
+		var row: Dictionary = Catalog.COVERS.get(kind, {}).duplicate(true)
 		if row.is_empty():
 			continue
+		if cover.has("hp"):
+			row["hp"] = int(cover["hp"])
 		var spot := Vector3(float(cover["x"]) * Config.GRID_STEP, 0.0, float(cover["z"]) * Config.GRID_STEP)
 		_add_cover(spot, row)
 	_place_fixtures(layout)
@@ -990,10 +998,21 @@ func _build_walls() -> void:
 	_place_wall(along_z, Vector3(-inset, lift, 0.0))
 	_place_wall(along_z, Vector3(inset, lift, 0.0))
 
-## Одна стена.
+## Квадрат арены: в осаде выключается, стены комплекса ставит siege.build_shell.
+func _set_arena_shell(on: bool) -> void:
+	for node in get_tree().get_nodes_in_group(&"arena_shell"):
+		var body := node as CollisionObject3D
+		if body == null:
+			continue
+		body.visible = on
+		body.collision_layer = Config.LAYER_WORLD if on else 0
+
+
+## Одна стена квадрата арены, группа arena_shell.
 func _place_wall(size: Vector3, position: Vector3) -> void:
 	var body := _make_static_box(size, Config.WALL_COLOR)
 	body.position = position
+	body.add_to_group(&"arena_shell")
 	add_child(body)
 	var mesh := body.get_child(1) as MeshInstance3D
 	if mesh != null and mesh.material_override is StandardMaterial3D:

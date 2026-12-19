@@ -97,10 +97,17 @@ static func keep_height(body: CharacterBody3D, height: float) -> void:
 	body.global_position.y = height
 
 
-## Точка внутри арены с отступом от стены.
+## Точка внутри арены с отступом от стены. В осаде — весь комплекс из трёх помещений.
 static func inside(at: Vector3, pad: float) -> Vector3:
-	var limit := Config.ARENA_HALF_EXTENT - pad
-	return Vector3(clampf(at.x, -limit, limit), at.y, clampf(at.z, -limit, limit))
+	var hx := Config.ARENA_HALF_EXTENT - pad
+	var hz := hx
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		var siege := tree.get_first_node_in_group(&"siege")
+		if siege != null and bool(siege.call(&"active")):
+			hx = Config.SIEGE_HALF_X - pad
+			hz = Config.SIEGE_HALF_Z - pad
+	return Vector3(clampf(at.x, -hx, hx), at.y, clampf(at.z, -hz, hz))
 
 
 ## Точка свиты. Если кольцо вылезает за стену, шаг сдвигается к центру.

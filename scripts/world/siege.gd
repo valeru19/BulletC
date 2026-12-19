@@ -1,4 +1,4 @@
-## Осада: три помещения без перезагрузки, волны по таймеру, эвакуация.
+## Осада: три помещения в ряд, волны по таймеру, эвакуация.
 ## Фонарь не активен. Командиров объекта нет. Гарнизонов нет.
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Мир и состояния
 extends Node
@@ -6,8 +6,7 @@ extends Node
 const Config := preload("res://scripts/data/config.gd")
 const Director := preload("res://scripts/world/director.gd")
 const CrateScript := preload("res://scripts/world/siege_crate.gd")
-const Relics := preload("res://scripts/data/relics.gd")
-const PickupScript := preload("res://scripts/world/pickup.gd")
+const DoorScript := preload("res://scripts/world/siege_door.gd")
 
 ## Проверка без flow.
 var test_on: bool = false
@@ -25,6 +24,8 @@ var _wait: Array = []
 var _looter: int = 0
 var _loot_left: float = 0.0
 var _rng := RandomNumberGenerator.new()
+var _loot := RandomNumberGenerator.new()
+var _hold: Dictionary = {}
 var _started: bool = false
 var _done: bool = false
 var _static_mid: bool = false
@@ -72,43 +73,96 @@ static func third(wave: int, wave_max: int) -> int:
 	return 2
 
 
-## Сетка трёх помещений и точек в дверях.
+## Сетка трёх помещений, перегородки с проходом ≥ 3 м, двери спавна 3/3/2.
 func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 	biome = biome_id
 	_rng = rng
 	var covers: Array = []
-	_stamp(covers, -6, 0)
-	_stamp(covers, 0, 1)
-	_stamp(covers, 6, 2)
+	_stamp_start(covers)
+	_stamp_mid(covers)
+	_stamp_last(covers)
 	_spawns = [
-		{"x": -8, "z": -4, "room": 0},
-		{"x": -8, "z": 0, "room": 0},
-		{"x": -8, "z": 4, "room": 0},
-		{"x": -2, "z": -5, "room": 1},
-		{"x": 0, "z": -5, "room": 1},
-		{"x": 2, "z": -5, "room": 1},
-		{"x": 8, "z": -3, "room": 2},
-		{"x": 8, "z": 3, "room": 2},
+		{"x": -12, "z": -2, "room": 0},
+		{"x": -12, "z": 0, "room": 0},
+		{"x": -12, "z": 2, "room": 0},
+		{"x": -2, "z": -4, "room": 1},
+		{"x": 0, "z": -4, "room": 1},
+		{"x": 2, "z": -4, "room": 1},
+		{"x": 12, "z": -2, "room": 2},
+		{"x": 12, "z": 2, "room": 2},
 	]
+	var blocked: Dictionary = {}
+	_block_wall(blocked, -4)
+	_block_wall(blocked, 4)
 	_layout = {
 		"biome": biome_id,
-		"radius": Config.ARENA_SIZE_MEDIUM,
+		"radius": Config.SIEGE_GRID_SPAN,
+		"span": Config.SIEGE_GRID_SPAN,
 		"covers": covers,
 		"hazards": [],
-		"doors": [],
+		"doors": _spawns.duplicate(true),
 		"spawns": _spawns,
-		"player": {"x": -6, "z": 0},
-		"blocked": {},
+		"player": {"x": -8, "z": 0},
+		"blocked": blocked,
+		"walls": _wall_boxes(),
 	}
 	return _layout
 
 
-## Укрытия одной зоны. Опасностей нет.
-func _stamp(covers: Array, origin_x: int, _zone: int) -> void:
+## Стартовое: много укрытий.
+func _stamp_start(covers: Array) -> void:
+	for cell: Array in [[-11, -2], [-11, 2], [-10, 0], [-9, -2], [-9, 2], [-8, 0], [-7, -2], [-7, 2]]:
+		covers.append({"kind": &"box", "x": int(cell[0]), "z": int(cell[1])})
+	covers.append({"kind": &"column", "x": -10, "z": -3})
+	covers.append({"kind": &"column", "x": -10, "z": 3})
+
+
+## Промежуточное: среднее число, выше прочность.
+func _stamp_mid(covers: Array) -> void:
 	for cell: Array in [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0]]:
-		covers.append({"kind": &"box", "x": origin_x + int(cell[0]), "z": int(cell[1])})
-	covers.append({"kind": &"column", "x": origin_x, "z": -3})
-	covers.append({"kind": &"column", "x": origin_x, "z": 3})
+		covers.append({"kind": &"box", "x": int(cell[0]), "z": int(cell[1]), "hp": Config.SIEGE_COVER_MID_HP})
+	covers.append({"kind": &"column", "x": 0, "z": -3, "hp": Config.SIEGE_COVER_MID_HP})
+
+
+## Последнее: мало укрытий.
+func _stamp_last(covers: Array) -> void:
+	covers.append({"kind": &"box", "x": 8, "z": 0})
+	covers.append({"kind": &"box", "x": 10, "z": -2})
+	covers.append({"kind": &"column", "x": 10, "z": 3})
+
+
+## Клетки перегородки, кроме широкого прохода.
+func _block_wall(blocked: Dictionary, grid_x: int) -> void:
+	var half := int(round(Config.SIEGE_HALF_Z / Config.GRID_STEP))
+	var gap := int(round((Config.SIEGE_PASS * 0.5) / Config.GRID_STEP))
+	for z in range(-half, half + 1):
+		if absi(z) <= gap:
+			continue
+		blocked[Vector2i(grid_x, z)] = "W"
+
+
+## Ящики стен комплекса в метрах: внешний контур и две перегородки с проходом.
+func _wall_boxes() -> Array:
+	var t := Config.WALL_THICKNESS
+	var h := Config.WALL_HEIGHT
+	var hx := Config.SIEGE_HALF_X
+	var hz := Config.SIEGE_HALF_Z
+	var opening := Config.SIEGE_PASS
+	var lift := h * 0.5
+	var along_x := hx * 2.0 + t
+	var side := hz * 2.0
+	var stub := (side - opening) * 0.5
+	var off := (opening + stub) * 0.5
+	return [
+		{"size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, -hz - t * 0.5)},
+		{"size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, hz + t * 0.5)},
+		{"size": Vector3(t, h, side), "pos": Vector3(-hx - t * 0.5, lift, 0.0)},
+		{"size": Vector3(t, h, side), "pos": Vector3(hx + t * 0.5, lift, 0.0)},
+		{"size": Vector3(t, h, stub), "pos": Vector3(-8.0, lift, -off)},
+		{"size": Vector3(t, h, stub), "pos": Vector3(-8.0, lift, off)},
+		{"size": Vector3(t, h, stub), "pos": Vector3(8.0, lift, -off)},
+		{"size": Vector3(t, h, stub), "pos": Vector3(8.0, lift, off)},
+	]
 
 
 ## Старт боя осады.
@@ -122,8 +176,10 @@ func begin() -> void:
 		wave_max = waves_for(StringName(flow.get(&"difficulty")))
 		if flow.get("streams") != null:
 			_rng = flow.get("streams").get("event")
+			_loot = flow.get("streams").get("loot")
 	next_in = Config.SIEGE_FIRST_DELAY
 	follow_left = 0.0
+	_hold.clear()
 	final_left = -1.0
 	_wave_left.clear()
 	_wait.clear()
@@ -158,26 +214,33 @@ func can_spawn() -> bool:
 	return alive_count() < Config.SIEGE_ALIVE_CAP
 
 
-## Пауза следования 3–5 с, без гарнизона.
+## Кто-то ещё задержан после смены помещения.
 func holding() -> bool:
-	return follow_left > 0.0
+	return follow_left > 0.0 or not _hold.is_empty()
+
+
+## Это тело в другом помещении и ещё стоит.
+func held(body: Node) -> bool:
+	if body == null:
+		return false
+	return float(_hold.get(body.get_instance_id(), 0.0)) > 0.0
 
 
 ## Центр помещения.
 func room_center(index: int) -> Vector3:
-	var x := -12.0
+	var x := -16.0
 	if index == 1:
 		x = 0.0
 	elif index == 2:
-		x = 12.0
+		x = 16.0
 	return Vector3(x, 0.9, 0.0)
 
 
-## Помещение по координате.
+## Помещение по координате: перегородки на ±8 м.
 func room_at(place: Vector3) -> int:
-	if place.x < -6.0:
+	if place.x < -8.0:
 		return 0
-	if place.x < 6.0:
+	if place.x < 8.0:
 		return 1
 	return 2
 
@@ -204,6 +267,7 @@ func _process(delta: float) -> void:
 		return
 	_track_room()
 	follow_left = maxf(0.0, follow_left - delta)
+	_age_hold(delta)
 	if _loot_left > 0.0:
 		_loot_left -= delta
 	next_in -= delta
@@ -215,11 +279,11 @@ func _process(delta: float) -> void:
 		if final_left <= 0.0:
 			_evacuate()
 			return
-	if wave >= wave_max and _wave_left.is_empty() and _wait.is_empty() and alive_count() == 0:
+	if wave >= wave_max and _wait.is_empty() and alive_count() == 0:
 		_evacuate()
 
 
-## Игрок сменил помещение — все идут следом после паузы.
+## Игрок сменил помещение: задерживаются только враги в другом помещении.
 func _track_room() -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
@@ -228,9 +292,31 @@ func _track_room() -> void:
 	if now == room:
 		return
 	room = now
-	follow_left = _rng.randf_range(Config.SIEGE_FOLLOW_MIN, Config.SIEGE_FOLLOW_MAX)
+	var delay := _rng.randf_range(Config.SIEGE_FOLLOW_MIN, Config.SIEGE_FOLLOW_MAX)
+	follow_left = delay
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var body := node as Node3D
+		if body == null:
+			continue
+		if room_at(body.global_position) == room:
+			continue
+		_hold[body.get_instance_id()] = delay
 
 
+## Снимает задержку следования по телам.
+func _age_hold(delta: float) -> void:
+	var drop: Array[int] = []
+	for id: Variant in _hold.keys():
+		var left := float(_hold[id]) - delta
+		if left <= 0.0:
+			drop.append(int(id))
+		else:
+			_hold[id] = left
+	for id: int in drop:
+		_hold.erase(id)
+
+
+## Следующая группа: состав из director, очередь сверх потолка живых.
 func _release_wave() -> void:
 	wave += 1
 	var gap := _rng.randf_range(Config.SIEGE_WAVE_MIN, Config.SIEGE_WAVE_MAX)
@@ -250,6 +336,7 @@ func _release_wave() -> void:
 		hud.call(&"show_event", "Волна %d из %d" % [wave, wave_max])
 
 
+## Выпускает очередь в двери текущего помещения, пока живых меньше потолка.
 func _flush_wait() -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves == null:
@@ -265,6 +352,19 @@ func _flush_wait() -> void:
 		var body: Node = waves.call(&"spawn_extra", String(row["kind"]), spot)
 		if body != null:
 			body.set_meta(&"siege_wave", int(row["wave"]))
+		else:
+			_count_missed(int(row["wave"]))
+
+
+## Спавн не вышел: группу всё равно считаем, иначе эвакуация зависает.
+func _count_missed(index: int) -> void:
+	if not _wave_left.has(index):
+		return
+	_wave_left[index] = int(_wave_left[index]) - 1
+	if int(_wave_left[index]) <= 0:
+		_wave_left.erase(index)
+		if _group_gone(index):
+			_maybe_crate(index)
 
 
 ## Сигнал убийства: ящик после группы и Средства.
@@ -300,11 +400,13 @@ func note_death(body: Node, place: Vector3) -> void:
 		_wave_left[index] = int(_wave_left[index]) - 1
 		if int(_wave_left[index]) <= 0:
 			_wave_left.erase(index)
-			_maybe_crate(index)
+			if _group_gone(index):
+				_maybe_crate(index)
 	if wave >= wave_max and _wave_left.is_empty() and alive_count() <= 1:
 		_evacuate()
 
 
+## Средства с трупа из потока добычи. Вилка ветерана отдельная.
 func _pay_scrap(body: Node) -> void:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:
@@ -315,9 +417,10 @@ func _pay_scrap(body: Node) -> void:
 	if kind == "elite" or kind == "officer":
 		low = Config.SIEGE_ELITE_SCRAP_MIN
 		high = Config.SIEGE_ELITE_SCRAP_MAX
-	weapon.call(&"add_scrap", _rng.randi_range(low, high))
+	weapon.call(&"add_scrap", _loot.randi_range(low, high))
 
 
+## Ящик после волн 4 и 8, на повышенной ещё 12. Не после последней группы.
 func _maybe_crate(index: int) -> void:
 	if index >= wave_max:
 		return
@@ -326,6 +429,7 @@ func _maybe_crate(index: int) -> void:
 	_spawn_crate(room_center(room), &"wave", index)
 
 
+## Ящик в цехе и особый во дворе ставятся при старте, не после волн.
 func _place_static_crates() -> void:
 	if not _static_mid:
 		_spawn_crate(room_center(1), &"mid", 0)
@@ -335,21 +439,93 @@ func _place_static_crates() -> void:
 		_static_last = true
 
 
+## Ставит ящик. Содержимое крутит поток loot, не randf.
 func _spawn_crate(place: Vector3, kind: StringName, wave_n: int) -> void:
 	var crate := Node3D.new()
 	crate.set_script(CrateScript)
 	crate.set(&"crate_kind", kind)
 	crate.set(&"wave_n", wave_n)
-	crate.set(&"third", third(maxi(1, wave_n), wave_max) if kind == &"wave" else (1 if kind == &"mid" else 2))
+	var band := 2
+	if kind == &"wave":
+		band = third(maxi(1, wave_n), wave_max)
+	elif kind == &"mid":
+		band = 1
+	crate.set(&"third", band)
 	get_parent().add_child(crate)
 	crate.global_position = Vector3(place.x, 0.4, place.z)
 
 
-## Удержание у ящика: не стреляет, уязвим.
+## Бросок из потока добычи.
+func loot_roll() -> float:
+	return _loot.randf()
+
+
+## Целое из потока добычи.
+func loot_index(count: int) -> int:
+	if count <= 0:
+		return 0
+	return _loot.randi() % count
+
+
+## Группа уничтожена, в том числе тела в очереди потолка.
+func _group_gone(index: int) -> bool:
+	if int(_wave_left.get(index, 0)) > 0:
+		return false
+	for row: Dictionary in _wait:
+		if int(row.get("wave", 0)) == index:
+			return false
+	return true
+
+
+## Стены, проходы и маркеры дверей спавна. Сцену не перезагружает.
+func build_shell(host: Node) -> void:
+	if host == null:
+		return
+	for box: Dictionary in _layout.get("walls", []):
+		var body := StaticBody3D.new()
+		body.add_to_group(&"siege_shell")
+		body.collision_layer = Config.LAYER_WORLD
+		body.collision_mask = 0
+		var size: Vector3 = box["size"]
+		var shape_node := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		shape_node.shape = shape
+		body.add_child(shape_node)
+		var mesh_node := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		mesh_node.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Config.WALL_COLOR
+		mesh_node.material_override = material
+		body.add_child(mesh_node)
+		host.add_child(body)
+		body.global_position = box["pos"]
+	var floor_body := StaticBody3D.new()
+	floor_body.add_to_group(&"siege_shell")
+	floor_body.collision_layer = Config.LAYER_WORLD
+	var floor_size := Vector3(Config.SIEGE_HALF_X * 2.0 + 2.0, Config.FLOOR_THICKNESS, Config.SIEGE_HALF_Z * 2.0 + 2.0)
+	var fshape := CollisionShape3D.new()
+	var fbox := BoxShape3D.new()
+	fbox.size = floor_size
+	fshape.shape = fbox
+	floor_body.add_child(fshape)
+	host.add_child(floor_body)
+	floor_body.global_position = Vector3(0.0, -Config.FLOOR_THICKNESS * 0.5, 0.0)
+	for row: Dictionary in _spawns:
+		var door := Node3D.new()
+		door.set_script(DoorScript)
+		door.set(&"room", int(row["room"]))
+		host.add_child(door)
+		door.global_position = Vector3(float(row["x"]) * Config.GRID_STEP, 0.0, float(row["z"]) * Config.GRID_STEP)
+
+
+## Удержание у ящика: не стреляет, уязвим. Задержка следования — только чужое помещение.
 func tick_actor(body: CharacterBody3D, _player: Node3D, pace: float) -> bool:
 	if not active() or int(body.get(&"hp")) <= 0:
 		return false
-	if holding():
+	if held(body):
 		body.velocity = Vector3.ZERO
 		body.move_and_slide()
 		return true
@@ -364,7 +540,7 @@ func tick_actor(body: CharacterBody3D, _player: Node3D, pace: float) -> bool:
 		return true
 	if _looter == 0:
 		_looter = body.get_instance_id()
-		_loot_left = _rng.randf_range(Config.SIEGE_LOOT_MIN, Config.SIEGE_LOOT_MAX)
+		_loot_left = _loot.randf_range(Config.SIEGE_LOOT_MIN, Config.SIEGE_LOOT_MAX)
 	if _looter != body.get_instance_id():
 		return false
 	body.velocity = Vector3.ZERO
@@ -376,6 +552,7 @@ func tick_actor(body: CharacterBody3D, _player: Node3D, pace: float) -> bool:
 	return false
 
 
+## Ближний ящик для мародёрства.
 func _near_crate(body: Node3D) -> Node3D:
 	var best: Node3D = null
 	var best_d := 4.0
@@ -397,6 +574,7 @@ func drop_loot(place: Vector3) -> void:
 		scene.call(&"spawn_pickup", &"ammo", place, 8, 0.0)
 
 
+## Операция выполнена: эвакуация после последней группы или по таймеру.
 func _evacuate() -> void:
 	if _done:
 		return
@@ -409,6 +587,7 @@ func _evacuate() -> void:
 	flow.call(&"change", flow.State.RUN_END)
 
 
+## Бой идёт: сцена в комнате, не пауза меню.
 func _match_running() -> bool:
 	var scene := get_tree().current_scene
 	return scene != null and bool(scene.call(&"is_running"))

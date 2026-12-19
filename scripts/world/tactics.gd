@@ -18,14 +18,16 @@ func _process(delta: float) -> void:
 	_clock = 0.0
 	step()
 
-## Принимает сетку комнаты: где стены и ящики.
+## Принимает сетку комнаты: где стены и ящики. В осаде span из layout, не квадрат арены.
 func bind(layout: Dictionary) -> void:
 	_paths.clear()
 	_wish.clear()
 	_stamps.clear()
 	_covers.clear()
 	var radius := int(layout.get("radius", 12))
-	var span := int(ceil(Config.ARENA_HALF_EXTENT / Config.GRID_STEP))
+	var span := int(layout.get("span", 0))
+	if span <= 0:
+		span = int(ceil(Config.ARENA_HALF_EXTENT / Config.GRID_STEP))
 	if span < radius:
 		span = radius
 	_shift = span

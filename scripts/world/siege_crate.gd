@@ -43,7 +43,7 @@ func _physics_process(_delta: float) -> void:
 	queue_free()
 
 
-## Содержимое: оружие трети и патроны по таблице.
+## Содержимое: оружие трети и патроны по таблице. Броски из потока добычи.
 func _dump() -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
@@ -51,11 +51,11 @@ func _dump() -> void:
 	var place := global_position + Vector3(0.0, 0.0, 0.8)
 	if crate_kind == &"mid":
 		scene.call(&"spawn_pickup", &"ammo", place, 12, 0.0)
-		if randf() < 0.45:
+		if _roll() < 0.45:
 			scene.call(&"spawn_pickup", &"heal", place + Vector3(0.5, 0.0, 0.0), 25, 0.0)
 		return
 	var pool := _guns()
-	var id: StringName = pool[randi() % pool.size()]
+	var id: StringName = pool[_index(pool.size())]
 	if scene.has_method(&"spawn_floor_gun"):
 		scene.call(&"spawn_floor_gun", id, place, "rrrr", Relics.slot(id).get("reserve", 30) / 4)
 	_ammo(scene, place + Vector3(0.7, 0.0, 0.0), crate_kind == &"last")
@@ -79,7 +79,7 @@ func _ammo(scene: Node, place: Vector3, all_types: bool) -> void:
 		scene.call(&"spawn_pickup", &"grenade", place + Vector3(0.2, 0.0, 0.5), 1, 0.0)
 		scene.call(&"spawn_pickup", &"box", place + Vector3(0.6, 0.0, 0.5), 2, 0.0, &"launcher", &"shrap")
 		return
-	var roll := randf()
+	var roll := _roll()
 	if roll < 0.60:
 		scene.call(&"spawn_pickup", &"ammo", place, 16, 0.0)
 	elif roll < 0.85:
@@ -87,7 +87,23 @@ func _ammo(scene: Node, place: Vector3, all_types: bool) -> void:
 	elif roll < 0.95:
 		scene.call(&"spawn_pickup", &"box", place, 8, 0.0, &"rifle", &"fire")
 	else:
-		if randf() < 0.5:
+		if _roll() < 0.5:
 			scene.call(&"spawn_pickup", &"grenade", place, 1, 0.0)
 		else:
 			scene.call(&"spawn_pickup", &"box", place, 1, 0.0, &"launcher", &"shrap")
+
+
+## Бросок из потока loot узла осады, не randf.
+func _roll() -> float:
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege != null and siege.has_method(&"loot_roll"):
+		return float(siege.call(&"loot_roll"))
+	return 0.0
+
+
+## Индекс предмета из того же потока добычи.
+func _index(count: int) -> int:
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege != null and siege.has_method(&"loot_index"):
+		return int(siege.call(&"loot_index", count))
+	return 0
