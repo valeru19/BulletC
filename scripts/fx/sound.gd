@@ -57,6 +57,15 @@ func shutdown() -> void:
 	_bed = null
 
 
+## Останавливает бой и фон. Щелчки меню не трогает.
+func hush_game() -> void:
+	_sfx_queue = PackedVector2Array()
+	_sfx_at = 0
+	_drop_playback(_sfx)
+	_drop_playback(_bed)
+	_bed_started = false
+
+
 ## Останавливает все игроки.
 func _silence() -> void:
 	set_process(false)
@@ -235,7 +244,7 @@ func _process(delta: float) -> void:
 	_flush(_ui, _ui_queue)
 	_ui_queue = PackedVector2Array()
 	_ui_at = 0
-	_drone()
+	_stop_bed()
 
 
 ## Сбрасывает очередь звуков.
@@ -248,33 +257,14 @@ func _flush(player: AudioStreamPlayer, data: PackedVector2Array) -> void:
 	player.play()
 
 
-## Низкий гул помещения.
-func _drone() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
+## Атмосферный гул помещения. Раздел K.
+## Петля синуса 52/74 Гц слышна как дрель — не запускать, пока нет нормального ресурса.
+func _stop_bed() -> void:
 	if _bed == null or not is_instance_valid(_bed):
 		return
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	var fighting := flow != null and bool(flow.call(&"fighting"))
-	if _bed_started and _bed.playing and _bed_fighting == fighting:
-		return
-	_bed_started = true
-	_bed_fighting = fighting
-	var freq := 74.0 if fighting else 52.0
-	var gain := master * sfx * (0.07 if fighting else 0.035)
-	var count := maxi(8, int(round(float(RATE) / freq)))
-	var data := PackedVector2Array()
-	data.resize(count)
-	var phase := 0.0
-	var step := TAU * freq / float(RATE)
-	for index: int in count:
-		phase += step
-		var sample := sin(phase) * gain
-		if fighting:
-			sample += sin(phase * 2.0) * gain * 0.35
-		data[index] = Vector2(sample, sample)
-	_bed.stream = _wav(data, true)
-	_bed.play()
+	if _bed.playing or _bed.stream != null:
+		_drop_playback(_bed)
+	_bed_started = false
 
 
 ## Собирает короткий семпл.

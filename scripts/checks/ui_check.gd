@@ -62,6 +62,7 @@ func _process(_delta: float) -> bool:
 func _run(shell: Node, flow: Node) -> void:
 	shell.call(&"layout_view", Vector2(1280, 720))
 	_menu(shell, flow)
+	_menu_audio()
 	_new_run(shell)
 	_records(shell)
 	_codex(shell)
@@ -95,6 +96,27 @@ func _menu(shell: Node, flow: Node) -> void:
 		if at >= names.size() or names[at] != want[index]:
 			_fail("порядок меню %s" % want[index])
 			break
+
+
+func _menu_audio() -> void:
+	var sound := get_first_node_in_group(&"sound")
+	if sound == null:
+		_fail("нет узла звука")
+		return
+	if sound.has_method(&"_stop_bed"):
+		sound.call(&"_stop_bed")
+	var bed: Variant = sound.get(&"_bed")
+	if bed is AudioStreamPlayer:
+		var player := bed as AudioStreamPlayer
+		if player.playing:
+			_fail("в меню играет фон")
+		if player.stream is AudioStreamWAV:
+			var wav := player.stream as AudioStreamWAV
+			if wav.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+				_fail("в меню зациклен игровой звук")
+	if bool(sound.get(&"_bed_started")):
+		_fail("фон помещения не погашен в меню")
+	print("MENU_AUDIO quiet")
 
 
 func _new_run(shell: Node) -> void:

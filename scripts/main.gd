@@ -123,6 +123,10 @@ func set_playing(playing: bool) -> void:
 	if playing:
 		_zoom_index = Config.CAMERA_ZOOM_START
 		_apply_zoom(true)
+		return
+	var sound := get_node_or_null("Sound")
+	if sound != null and sound.has_method(&"hush_game"):
+		sound.call(&"hush_game")
 
 ## Конец операции: победа или смерть. Состояние пишет flow.
 func end_game(victory: bool, why: String = "") -> void:
