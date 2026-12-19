@@ -13,7 +13,7 @@ const Harm := preload("res://scripts/combat/harm.gd")
 var kind: StringName = &"boss_0"
 ## Какой набор ударов: склад, сварщик, смотритель.
 var behavior: StringName = &"stock"
-var title: String = "Громила"
+var title: String = "Командир объекта"
 ## Текущее здоровье.
 var hp: int = 36
 var speed: float = 2.4

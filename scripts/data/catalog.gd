@@ -138,12 +138,12 @@ static var ENEMIES: Dictionary = {
 		"melee_range": 1.0,
 		"melee_cooldown": 1.0,
 	},
-	&"boss_0": _boss(&"stock", "Громила склада", Config.BOSS_HP, 3, Color(0.75, 0.22, 0.16), false),
-	&"boss_1": _boss(&"weld", "Сварщик", Config.BOSS_HP_2, 3, Color(0.95, 0.7, 0.2), true),
-	&"boss_2": _boss(&"watch", "Смотритель", Config.BOSS_HP_3, 3, Color(0.35, 0.7, 0.95), true),
-	&"mini_0": _boss(&"stock", "Бригадир", Config.MINI_HP, 2, Color(0.8, 0.35, 0.22), false),
-	&"mini_1": _boss(&"weld", "Искровой", Config.MINI_HP, 2, Color(0.9, 0.6, 0.2), true),
-	&"mini_2": _boss(&"watch", "Дозорный", Config.MINI_HP, 2, Color(0.45, 0.65, 0.95), true),
+	&"boss_0": _boss(&"stock", "Начальник охраны", Config.BOSS_HP, 3, Color(0.75, 0.22, 0.16), false),
+	&"boss_1": _boss(&"weld", "Командир наёмников", Config.BOSS_HP_2, 3, Color(0.95, 0.7, 0.2), true),
+	&"boss_2": _boss(&"watch", "Командир спецгруппы", Config.BOSS_HP_3, 3, Color(0.35, 0.7, 0.95), true),
+	&"mini_0": _boss(&"stock", "Бронированный штурмовик", Config.MINI_HP, 2, Color(0.8, 0.35, 0.22), false),
+	&"mini_1": _boss(&"weld", "Снайпер-разведчик", Config.MINI_HP, 2, Color(0.9, 0.6, 0.2), true),
+	&"mini_2": _boss(&"watch", "Сапёр-подрывник", Config.MINI_HP, 2, Color(0.45, 0.65, 0.95), true),
 }
 
 

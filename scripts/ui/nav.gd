@@ -47,25 +47,25 @@ static func focus_id(page: StringName) -> StringName:
 ## Крошка над экраном.
 static func crumbs(page: StringName, step: int) -> String:
 	if page == &"new_run":
-		var steps: PackedStringArray = ["Режим", "Мутаторы", "Старт"]
-		var name := "Старт"
+		var steps: PackedStringArray = ["Режим", "Стартовое оружие"]
+		var name := "Стартовое оружие"
 		if step >= 0 and step < steps.size():
 			name = steps[step]
-		return "Меню  ›  Новый забег  ›  %s" % name
+		return "Меню  ›  Новая операция  ›  %s" % name
 	if page == &"settings":
 		return "Меню  ›  Настройки"
 	if page == &"codex":
-		return "Меню  ›  Кодекс"
+		return "Меню  ›  Досье"
 	if page == &"records":
-		return "Меню  ›  Рекорды"
+		return "Меню  ›  Результаты"
 	if page == &"confirm":
-		return "Пауза  ›  Сдаться?"
+		return "Пауза  ›  Прервать операцию?"
 	if page == &"pause":
 		return "Пауза"
 	if page == &"map" or page == &"kit":
-		return "Забег  ›  Карта"
+		return "Операция  ›  Карта"
 	if page == &"end":
-		return "Забег  ›  Конец"
+		return "Операция  ›  Итог"
 	return "Меню"
 
 
@@ -76,7 +76,7 @@ static func hints(page: StringName) -> String:
 	if page == &"confirm":
 		return "Esc — назад к паузе    Enter — кнопка в фокусе"
 	if page == &"map" or page == &"kit":
-		return "Стрелки и Enter — комната    Esc — пауза    M — карта"
+		return "Стрелки и Enter — помещение    Esc — пауза    M — карта"
 	if page == &"new_run":
 		return "Esc — в меню    Enter — далее"
 	if page == &"end":

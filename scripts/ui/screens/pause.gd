@@ -50,7 +50,7 @@ func open(host: Node) -> void:
 	var save := UiTheme.button("Сохранить и выйти", "", "normal", height)
 	save.pressed.connect(_save)
 	box.add_child(save)
-	var give := UiTheme.button("Сдаться и выйти", "", "danger", height)
+	var give := UiTheme.button("Прервать операцию", "", "danger", height)
 	give.pressed.connect(_ask)
 	box.add_child(give)
 	row.add_child(_summary(section_px, body_px, wide))
@@ -64,9 +64,9 @@ func _confirm(section_px: int, body_px: int, height: float, wide: float) -> Pane
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", UiTheme.gap)
 	card.add_child(box)
-	box.add_child(UiTheme.label("Сдаться?", section_px, UiTheme.DANGER))
-	box.add_child(UiTheme.label("Забег сотрётся. Сохранение продолжения тоже.", body_px, UiTheme.MUTED))
-	var yes := UiTheme.button("Да", "", "danger", height)
+	box.add_child(UiTheme.label("Прервать операцию?", section_px, UiTheme.DANGER))
+	box.add_child(UiTheme.label("Прогресс будет потерян.", body_px, UiTheme.MUTED))
+	var yes := UiTheme.button("Прервать", "", "danger", height)
 	yes.pressed.connect(_surrender)
 	box.add_child(yes)
 	var no := UiTheme.button("Отмена", "Esc", "primary", height)
@@ -85,14 +85,14 @@ func _summary(section_px: int, body_px: int, wide: float) -> PanelContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", UiTheme.gap)
 	card.add_child(box)
-	box.add_child(UiTheme.label("Забег", section_px))
+	box.add_child(UiTheme.label("Операция", section_px))
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		box.add_child(UiTheme.label("Нет данных", body_px, UiTheme.MUTED))
 		return card
 	box.add_child(UiTheme.label(str(flow.call(&"floor_title")), body_px))
-	box.add_child(UiTheme.label("Убийства %d" % int(flow.get(&"kills")), body_px))
-	box.add_child(UiTheme.label("Время %s" % _clock(flow), body_px))
+	box.add_child(UiTheme.label("Уничтожено: %d" % int(flow.get(&"kills")), body_px))
+	box.add_child(UiTheme.label("Время: %s" % _clock(flow), body_px))
 	return card
 
 
@@ -102,7 +102,7 @@ func _clock(flow: Node) -> String:
 	if started <= 0:
 		return "0:00"
 	var seconds := int((Time.get_ticks_msec() - started) / 1000.0)
-	return "%d:%02d" % [seconds / 60, seconds % 60]
+	return preload("res://scripts/data/text_ru.gd").clock(seconds)
 
 
 ## Продолжить бой.

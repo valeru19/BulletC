@@ -70,17 +70,17 @@ func open(host: Node) -> void:
 func _video(rows: VBoxContainer, body_px: int, _cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_switch(rows, "Полный экран", bool(data.get("fullscreen", true)), "fullscreen")
-	_switch(rows, "V-Sync", bool(data.get("vsync", true)), "vsync")
+	_switch(rows, "Вертикальная синхронизация", bool(data.get("vsync", true)), "vsync")
 	_switch(rows, "Счётчик FPS", bool(data.get("fps", false)), "fps")
-	_choice(rows, "Эффекты", body_px, _fx_button(data))
+	_choice(rows, "Качество эффектов", body_px, _fx_button(data))
 	_choice(rows, "Жестокость", body_px, _gore_button(data))
 
 
 ## Громкость.
 func _sound(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
-	_slider(rows, "Общая", "master", float(data.get("master", 0.8)), body_px, cap_px, true)
-	_slider(rows, "Эффекты", "sfx", float(data.get("sfx", 0.7)), body_px, cap_px, true)
+	_slider(rows, "Общая громкость", "master", float(data.get("master", 0.8)), body_px, cap_px, true)
+	_slider(rows, "Звуковые эффекты", "sfx", float(data.get("sfx", 0.7)), body_px, cap_px, true)
 	_slider(rows, "Интерфейс", "ui", float(data.get("ui", 0.6)), body_px, cap_px, true)
 
 
@@ -114,9 +114,9 @@ func _choice(rows: VBoxContainer, title: String, body_px: int, picker: OptionBut
 ## Качество эффектов.
 func _fx_button(data: Dictionary) -> OptionButton:
 	var fx := OptionButton.new()
-	fx.add_item("Низкие", 0)
-	fx.add_item("Средние", 1)
-	fx.add_item("Высокие", 2)
+	fx.add_item("Низкое", 0)
+	fx.add_item("Среднее", 1)
+	fx.add_item("Высокое", 2)
 	fx.selected = clampi(int(data.get("fx", 1)), 0, 2)
 	fx.item_selected.connect(_fx)
 	UiTheme.tag(fx)
@@ -126,9 +126,9 @@ func _fx_button(data: Dictionary) -> OptionButton:
 ## Жестокость.
 func _gore_button(data: Dictionary) -> OptionButton:
 	var gore := OptionButton.new()
-	gore.add_item("Выкл", 0)
+	gore.add_item("Без крови", 0)
 	gore.add_item("Кровь", 1)
-	gore.add_item("Кровь и куски", 2)
+	gore.add_item("Кровь и расчленение", 2)
 	gore.selected = clampi(int(data.get("gore", 1)), 0, 2)
 	gore.item_selected.connect(_gore)
 	UiTheme.tag(gore)
@@ -138,7 +138,7 @@ func _gore_button(data: Dictionary) -> OptionButton:
 ## Режим подсказок.
 func _hints_button(data: Dictionary) -> OptionButton:
 	var hints := OptionButton.new()
-	hints.add_item("Первые комнаты", 0)
+	hints.add_item("Первые помещения", 0)
 	hints.add_item("Всегда", 1)
 	hints.add_item("Скрыты", 2)
 	var mode := String(data.get("hints", "auto"))

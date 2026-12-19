@@ -75,22 +75,22 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 		return "?"
 	match room_type:
 		ROOM_COMBAT:
-			return "Бой"
+			return "Зачистка"
 		ROOM_ELITE:
-			return "Элита"
+			return "Усиленная зачистка"
 		ROOM_SHOP:
-			return "Лавка"
+			return "Пункт снабжения"
 		ROOM_CHEST:
-			return "Сундук"
+			return "Ящик снабжения"
 		ROOM_CACHE:
 			return "Тайник"
 		ROOM_REST:
-			return "Привал"
+			return "Медпункт"
 		ROOM_MINIBOSS:
-			return "Мини-босс"
+			return "Командир группы"
 		ROOM_BOSS:
-			return "Босс"
-	return "Комната"
+			return "Командир объекта"
+	return "Помещение"
 
 ## Один этаж: слои, связи и тип каждой комнаты.
 static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:

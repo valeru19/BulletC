@@ -1,48 +1,41 @@
-## Режимы, сложность и мутаторы. Постоянных бонусов к урону героя нет.
+## Режимы и сложность. Имена Бесконечный, Тактический, Ежедневный трогает раздел B.
 ## Док: docs/IMPLEMENTED.md › Навигация; docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
 extends RefCounted
 
+const Text := preload("res://scripts/data/text_ru.gd")
+
 const MODES: Array = [
-	{"id": &"run", "name": "Забег", "blurb": "Три этажа, на каждом свой босс."},
-	{"id": &"endless", "name": "Бесконечный", "blurb": "Этажи не кончаются. Босс на каждом третьем."},
-	{"id": &"tactical", "name": "Тактический", "blurb": "В покое время почти стоит. Три этажа.", "starts": [&"revolver", &"smg", &"rifle"]},
-	{"id": &"daily", "name": "Ежедневный", "blurb": "Один сид на день. Рекорд пишется отдельно."},
+	{"id": &"run", "name": "Операция", "blurb": "Три объекта. На каждом свой командир объекта."},
+	{"id": &"endless", "name": "Бесконечный", "blurb": "Объекты не кончаются. Командир на каждом третьем."},
+	{"id": &"tactical", "name": "Тактический", "blurb": "В покое время почти стоит. Три объекта.", "starts": [&"revolver", &"smg", &"rifle"]},
+	{"id": &"daily", "name": "Ежедневный", "blurb": "Один код операции на день. Результат пишется отдельно."},
 ]
 
 const DIFFICULTIES: Array = [
-	{"id": &"normal", "name": "Обычный"},
-	{"id": &"hard", "name": "Тяжёлый"},
-]
-
-const MUTATORS: Array = [
-	{"id": &"scarce", "name": "Мало патронов", "bonus": 150, "line": "С пола ничего не падает, запас урезан."},
-	{"id": &"dark", "name": "Темнота", "bonus": 80, "line": "Свет слабее. Тумана нет."},
-	{"id": &"twins", "name": "Двойные враги", "bonus": 200, "line": "Обычная волна выходит дважды. Босс один."},
-	{"id": &"no_heal", "name": "Без лечения", "bonus": 180, "line": "Аптечки, привал и предметы не лечат."},
-	{"id": &"one_gun", "name": "Одно оружие", "bonus": 120, "line": "Второй слот не открывается."},
-	{"id": &"tactical", "name": "Тактика", "bonus": 100, "line": "В покое время почти стоит."},
+	{"id": &"normal", "name": "Стандартная"},
+	{"id": &"hard", "name": "Повышенная"},
 ]
 
 const ENEMY_NAMES: Dictionary = {
-	&"runner": "Бегун",
+	&"runner": "Боевик",
 	&"shooter": "Стрелок",
-	&"heavy": "Тяжёлый",
-	&"shield": "Щит",
+	&"heavy": "Тяжёлый штурмовик",
+	&"shield": "Боец со щитом",
 	&"grenadier": "Гранатомётчик",
 	&"sapper": "Подрывник",
-	&"elite": "Элита",
-	&"swarm": "Рой",
-	&"charger": "Рывок",
+	&"elite": "Ветеран",
+	&"swarm": "Служебные собаки",
+	&"charger": "Штурмовик-таранщик",
 	&"sniper": "Снайпер",
-	&"medic": "Медик",
-	&"saboteur": "Саботажник",
-	&"summoner": "Призыватель",
-	&"boss_0": "Громила склада",
-	&"boss_1": "Сварщик",
-	&"boss_2": "Смотритель",
-	&"mini_0": "Мини-босс склада",
-	&"mini_1": "Мини-босс цеха",
-	&"mini_2": "Мини-босс двора",
+	&"medic": "Санинструктор",
+	&"saboteur": "Сапёр-диверсант",
+	&"summoner": "Радист",
+	&"boss_0": "Начальник охраны",
+	&"boss_1": "Командир наёмников",
+	&"boss_2": "Командир спецгруппы",
+	&"mini_0": "Бронированный штурмовик",
+	&"mini_1": "Снайпер-разведчик",
+	&"mini_2": "Сапёр-подрывник",
 }
 
 
@@ -59,7 +52,7 @@ static func mode_name(id: StringName) -> String:
 	for row: Dictionary in MODES:
 		if row["id"] == id:
 			return String(row["name"])
-	return "Забег"
+	return "Операция"
 
 
 ## Короткое описание режима.
@@ -75,17 +68,9 @@ static func difficulty_name(id: StringName) -> String:
 	for row: Dictionary in DIFFICULTIES:
 		if row["id"] == id:
 			return String(row["name"])
-	return "Обычный"
+	return "Стандартная"
 
 
-## Сколько очков даёт этот мутатор.
-static func mutator_bonus(id: StringName) -> int:
-	for row: Dictionary in MUTATORS:
-		if row["id"] == id:
-			return int(row["bonus"])
-	return 0
-
-
-## Имя врага в кодексе.
+## Имя противника в Досье.
 static func enemy_name(id: StringName) -> String:
-	return String(ENEMY_NAMES.get(id, id))
+	return Text.enemy_name(id)

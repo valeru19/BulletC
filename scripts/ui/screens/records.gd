@@ -30,13 +30,13 @@ func open(host: Node) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 8)
 	panel.add_child(box)
-	box.add_child(UiTheme.label("Рекорды", section_px))
+	box.add_child(UiTheme.label("Результаты", section_px))
 	var cfg := ConfigFile.new()
 	var loaded := cfg.load("user://records.cfg") == OK
 	var any := false
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	for title: String in ["Режим", "Сложность", "Очки", "Этаж", "Время", "Дата"]:
+	for title: String in ["Режим", "Сложность", "Очки", "Объект", "Время", "Дата"]:
 		var cell := UiTheme.label(title, cap_px, UiTheme.CYAN)
 		cell.custom_minimum_size = Vector2(110, 0)
 		head.add_child(cell)
@@ -56,7 +56,7 @@ func open(host: Node) -> void:
 					cell.custom_minimum_size = Vector2(110, 0)
 					line.add_child(cell)
 	if not any:
-		box.add_child(UiTheme.label("Рекордов ещё нет. Дойдите до конца забега.", cap_px, UiTheme.MUTED))
+		box.add_child(UiTheme.label("Нет результатов.", cap_px, UiTheme.MUTED))
 	var back := UiTheme.button("Назад", "Esc", "primary", height)
 	back.set_meta(&"nav_focus", &"back")
 	back.pressed.connect(_back)
@@ -67,8 +67,8 @@ func open(host: Node) -> void:
 func _floor_from(cfg: ConfigFile, mode_name: String) -> String:
 	for index: int in 8:
 		var line := String(cfg.get_value("board", "line%d" % index, ""))
-		if line.contains(mode_name) and line.contains("этаж"):
-			var parts := line.split("этаж", false)
+		if line.contains(mode_name) and line.contains("объект"):
+			var parts := line.split("объект", false)
 			if parts.size() > 1:
 				var tail := parts[1].strip_edges().split(" ", false)
 				if tail.size() > 0:

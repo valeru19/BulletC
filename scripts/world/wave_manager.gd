@@ -61,14 +61,6 @@ func _begin_room_wave() -> void:
 	var fresh: Array[String] = []
 	for kind: Variant in kinds:
 		fresh.append(String(kind))
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	var doubled := flow != null and bool(flow.call(&"has_mutator", &"twins"))
-	if doubled and not fresh.is_empty() and not fresh[0].begins_with("boss_") and not fresh[0].begins_with("mini_"):
-		var copy: Array[String] = []
-		for queued: String in fresh:
-			copy.append(queued)
-		for kind: String in copy:
-			fresh.append(kind)
 	for kind: String in fresh:
 		_queue.append(kind)
 	if _spawn_wait <= 0.0:

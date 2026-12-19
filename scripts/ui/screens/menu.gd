@@ -38,17 +38,17 @@ func open(host: Node) -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var saved := flow != null and bool(flow.call(&"has_run_file"))
 	if saved:
-		var resume := UiTheme.button("Продолжить", "Enter", "primary", height)
+		var resume := UiTheme.button("Продолжить операцию", "Enter", "primary", height)
 		resume.set_meta(&"nav_focus", &"primary")
 		resume.pressed.connect(_go.bind(&"continue"))
 		left.add_child(resume)
-	var fresh := UiTheme.button("Новый забег", "" if saved else "Enter", "primary" if not saved else "normal", height)
+	var fresh := UiTheme.button("Новая операция", "" if saved else "Enter", "primary" if not saved else "normal", height)
 	if not saved:
 		fresh.set_meta(&"nav_focus", &"primary")
 	fresh.pressed.connect(_go.bind(&"new_run"))
 	left.add_child(fresh)
-	_menu_button(left, "Кодекс", &"codex", height)
-	_menu_button(left, "Рекорды", &"records", height)
+	_menu_button(left, "Досье", &"codex", height)
+	_menu_button(left, "Результаты", &"records", height)
 	_menu_button(left, "Настройки", &"settings", height)
 	var quit := UiTheme.button("Выход", "", "danger", height)
 	quit.pressed.connect(_go.bind(&"quit"))
@@ -58,9 +58,9 @@ func open(host: Node) -> void:
 	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	right.add_theme_constant_override(&"separation", UiTheme.gap)
 	row.add_child(right)
-	right.add_child(_card("Последний забег — %s" % _last_line(), body_px))
-	right.add_child(_card("Ежедневный сид — %s" % _daily_line(), body_px))
-	right.add_child(_card("Лучший рекорд — %s" % _best_line(), body_px))
+	right.add_child(_card("Последняя операция — %s" % _last_line(), body_px))
+	right.add_child(_card("Ежедневный код — %s" % _daily_line(), body_px))
+	right.add_child(_card("Лучший результат — %s" % _best_line(), body_px))
 
 
 ## Кнопка списка: новая игра, продолжить, кодекс, рекорды, настройки, выход.
@@ -100,10 +100,10 @@ func _card(text: String, body_px: int) -> PanelContainer:
 func _last_line() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
-		return "ещё не было"
+		return "Нет сохранённой операции"
 	var line := String(cfg.get_value("board", "line0", ""))
 	if line == "":
-		return "ещё не было"
+		return "Нет сохранённой операции"
 	return _short_board(line)
 
 
@@ -124,7 +124,7 @@ func _daily_line() -> String:
 func _best_line() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
-		return "Сыграйте забег, и здесь появится счёт."
+		return "Нет результатов."
 	var best := 0
 	var label := ""
 	for row: Dictionary in Modes.MODES:
@@ -145,12 +145,12 @@ func _short_board(line: String) -> String:
 	var score := ""
 	var parts := line.split(" ", false)
 	for index: int in parts.size():
-		if parts[index] == "этаж" and index + 1 < parts.size():
+		if parts[index] == "объект" and index + 1 < parts.size():
 			floor_n = parts[index + 1]
 		elif parts[index] == "очки" and index + 1 < parts.size():
 			score = parts[index + 1]
 	if floor_n == "":
 		return "есть запись"
 	if score == "":
-		return "этаж %s" % floor_n
-	return "этаж %s, очки %s" % [floor_n, score]
+		return "объект %s" % floor_n
+	return "объект %s, очки %s" % [floor_n, score]

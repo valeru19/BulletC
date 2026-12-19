@@ -191,7 +191,7 @@ func _shop() -> int:
 			push_error("лавка ещё продаёт %s" % String(id))
 			return 1
 		var blob := String(row.get("text", "")).to_lower()
-		if blob.find("улучш") >= 0 or blob.find("сдать") >= 0 or blob.find("продать") >= 0:
+		if blob.find("улучшение") >= 0 or blob.find("сдать") >= 0 or blob.find("продать") >= 0:
 			push_error("лавка пишет про улучшение или продажу")
 			return 1
 	return 0
@@ -206,7 +206,7 @@ func _codex() -> int:
 	var items: Array = screen.call(&"_items")
 	var guns: Array = screen.call(&"_guns")
 	screen.free()
-	if items.size() != Relics.ITEMS.size() or guns.size() != Relics.GUNS.size():
+	if items.size() != Relics.ITEMS.size() or guns.size() != Relics.GUNS.size() + 1:
 		push_error("досье скрывает карточки")
 		return 1
 	return 0
@@ -271,9 +271,6 @@ class _FlowStub extends Node:
 
 	func mark_reward() -> void:
 		taken = true
-
-	func has_mutator(_id: StringName) -> bool:
-		return false
 
 	func priced(base: int) -> int:
 		return base

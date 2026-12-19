@@ -4,6 +4,7 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
+const Binds := preload("res://scripts/boot/binds.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -47,12 +48,14 @@ func _rolls() -> int:
 
 
 func _hint() -> int:
+	Binds.register()
 	var weapon := Node.new()
 	weapon.set_script(WeaponScript)
 	root.add_child(weapon)
 	weapon.set_physics_process(false)
 	var hint := String(weapon.call(&"hud_hint"))
-	if not hint.contains("рукопаш") or not hint.contains("V") or not hint.contains("G"):
+	var low := hint.to_lower()
+	if not low.contains("рукопаш") or not low.contains("гранат"):
 		return _bad("подсказка не говорит про удар и гранату")
 	return 0
 

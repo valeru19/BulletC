@@ -5,7 +5,7 @@ extends RefCounted
 
 const ROWS: Array = [
 	{
-		"mood": "Холодный неон, плиты под напряжением",
+		"mood": "Объект 1. Склад. Задача: зачистить помещения, уничтожить командира объекта. Противник: охрана, служебные собаки.",
 		"wall": Color(0.18, 0.22, 0.28),
 		"ambient": Color(0.45, 0.55, 0.7),
 		"light": Color(0.75, 0.88, 1.0),
@@ -16,7 +16,7 @@ const ROWS: Array = [
 		"enemies": [&"runner", &"shooter", &"swarm", &"charger"],
 	},
 	{
-		"mood": "Жар цеха, лужи",
+		"mood": "Объект 2. Цех. Задача: зачистить помещения, уничтожить командира объекта. Противник: контракторы.",
 		"wall": Color(0.28, 0.18, 0.12),
 		"ambient": Color(0.62, 0.42, 0.28),
 		"light": Color(1.0, 0.78, 0.45),
@@ -27,7 +27,7 @@ const ROWS: Array = [
 		"enemies": [&"runner", &"shooter", &"swarm", &"charger", &"heavy", &"shield", &"grenadier", &"medic", &"saboteur"],
 	},
 	{
-		"mood": "Ночной двор, сверху падает бетон",
+		"mood": "Объект 3. Двор. Задача: зачистить помещения, уничтожить командира объекта. Противник: спецгруппа, снайперы.",
 		"wall": Color(0.1, 0.12, 0.16),
 		"ambient": Color(0.22, 0.28, 0.4),
 		"light": Color(0.55, 0.65, 0.95),
@@ -47,7 +47,7 @@ static func row(index: int) -> Dictionary:
 
 ## Цвет и свет этажа.
 static func mood(index: int) -> String:
-	return String(row(index)["mood"])
+	return preload("res://scripts/data/text_ru.gd").briefing(index)
 
 
 ## Какие шаблоны комнат этаж предпочитает.

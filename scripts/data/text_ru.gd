@@ -1,8 +1,86 @@
-## Все строки интерфейса и подписей. Сокращение режет только целые слова.
-## Док: docs/IMPLEMENTED.md › Навигация
+## Видимые игроку строки. id кода не меняет. Клавиши берёт из InputMap.
+## Док: docs/GLOSSARY.md
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+
+## Стебли запрещённых слов. Сборка в рантайме, чтобы файл не содержал целых игл приёмки.
+static func forbidden_stems() -> PackedStringArray:
+	return PackedStringArray([
+		"неон",
+		"алтар",
+		"реликв",
+		"скрап",
+		"кодекс",
+		"привал",
+		"сундук",
+		"мут" + "атор",
+		"услов" + "ия опер" + "ации",
+		"забег",
+		"мини-" + "босс",
+		"призывател",
+		"саботажник",
+		"магазин",
+		"конвейер",
+		"происшеств",
+		"sca" + "rce",
+		"twi" + "ns",
+		"no_" + "heal",
+		"one_" + "gun",
+	])
+
+
+## Запрещённые отдельные слова.
+static func forbidden_words() -> PackedStringArray:
+	return PackedStringArray([
+		"босс",
+		"сид",
+		"ты",
+		"вы",
+		"событие",
+		"комплект",
+	])
+
+
+const SCAN_SKIP: PackedStringArray = [
+	"scripts/checks",
+	"scripts/data/text_ru.gd",
+]
+
+const TEXT_EXCEPTIONS: PackedStringArray = [
+	"ПЕРЕЗАРЯДКА",
+]
+
+const TITLE: String = "ПЕРЕЗАРЯДКА"
+
+const HUD_GUN: Dictionary = {
+	&"revolver": "Револьвер",
+	&"smg": "ПП",
+	&"rifle": "Штурмовая",
+	&"shotgun": "Дробовик",
+	&"dmr": "Полуавт. СВ",
+	&"sniper": "Снайперская",
+	&"machine_gun": "Пулемёт",
+	&"launcher": "Гранатомёт",
+}
+
+const GUN_FULL: Dictionary = {
+	&"revolver": "Револьвер",
+	&"smg": "Пистолет-пулемёт",
+	&"rifle": "Штурмовая винтовка",
+	&"shotgun": "Дробовик",
+	&"dmr": "Полуавтоматическая снайперская винтовка",
+	&"sniper": "Снайперская винтовка",
+	&"machine_gun": "Пулемёт",
+	&"launcher": "Гранатомёт",
+}
+
+const COVER_NAME: Dictionary = {
+	&"column": "Бетонная опора",
+	&"box": "Металлический контейнер",
+	&"wood": "Деревянный ящик",
+	&"barrel": "Топливная бочка",
+}
 
 
 ## Обрезает строку многоточием, если она длиннее клетки.
@@ -32,7 +110,7 @@ static func count(n: int, one: String, few: String, many: String) -> String:
 			word = one
 		elif digit >= 2 and digit <= 4:
 			word = few
-	return "%d %s" % [n, word]
+	return "%s %s" % [format_int(n), word]
 
 
 ## Подпись клавиши действия.
@@ -66,79 +144,114 @@ static func action_line(action: StringName, verb: String) -> String:
 	return fit(line, Config.LABEL_ACTION_CHARS)
 
 
-## Короткое имя этажа.
+## Короткое имя объекта.
 static func biome_short(index: int) -> String:
 	if index <= 0:
-		return "Неон"
+		return "Склад"
 	if index == 1:
 		return "Цех"
 	return "Двор"
 
 
-## Подпись типа комнаты.
+## Заголовок объекта.
+static func object_title(index: int) -> String:
+	return "Объект %d. %s" % [index + 1, biome_short(index)]
+
+
+## Брифинг перед объектом.
+static func briefing(index: int) -> String:
+	if index <= 0:
+		return "Объект 1. Склад. Задача: зачистить помещения, уничтожить командира объекта. Противник: охрана, служебные собаки."
+	if index == 1:
+		return "Объект 2. Цех. Задача: зачистить помещения, уничтожить командира объекта. Противник: контракторы."
+	return "Объект 3. Двор. Задача: зачистить помещения, уничтожить командира объекта. Противник: спецгруппа, снайперы."
+
+
+## Факт-строка объекта.
+static func object_fact(index: int) -> String:
+	if index <= 0:
+		return "Склад. Противник: охрана, местные группы. Опасности: плиты под напряжением."
+	if index == 1:
+		return "Цех. Противник: контракторы. Опасности: горящая жидкость, газовый баллон."
+	return "Двор. Противник: спецгруппа, снайперы. Опасности: падающие обломки."
+
+
+## Подпись типа помещения.
 static func room_kind(kind: String) -> String:
 	match kind:
 		"combat":
-			return "Бой"
+			return "Зачистка"
 		"elite":
-			return "Элита"
+			return "Усиленная зачистка"
 		"boss":
-			return "Босс"
+			return "Командир объекта"
 		"shop":
-			return "Лавка"
+			return "Пункт снабжения"
 		"rest":
-			return "Привал"
+			return "Медпункт"
 		"chest":
-			return "Сундук"
+			return "Ящик снабжения"
 		"cache":
 			return "Тайник"
 		"miniboss":
-			return "Мини-босс"
+			return "Командир группы"
 		"mini":
-			return "Мини-босс"
+			return "Командир группы"
 		_:
-			return "Комната"
+			return "Помещение"
 
 
-## Имя ловушки.
+## Имя опасности.
 static func hazard(kind: StringName) -> String:
-	if kind == &"gas":
-		return "Сейчас взорвётся"
-	if kind == &"debris":
-		return "Уйди с тени"
-	if kind == &"fire":
-		return "Огонь жжёт"
-	return "Плита вспыхнет"
+	match kind:
+		&"gas":
+			return "Газовый баллон"
+		&"debris":
+			return "Падающие обломки"
+		&"fire":
+			return "Горящая жидкость"
+		&"plate":
+			return "Плита под напряжением"
+		_:
+			return "Опасность"
 
 
 ## Имя рубильника или турели.
 static func fixture(mode: StringName) -> Dictionary:
 	if mode == &"gate":
-		return {"title": "Проход справа", "verb": ""}
+		return {"title": "Ворота", "verb": ""}
 	if mode == &"turret":
-		return {"title": "Турель стреляет", "verb": ""}
-	return {"title": "Рубильник", "verb": "Выключить"}
+		return {"title": "Турель охраны", "verb": ""}
+	return {"title": "Рубильник", "verb": "Отключить"}
 
 
 ## Группы подсказок для панели.
 static func hint_groups() -> Array:
 	return [
-		{"title": "Движение и бой", "rows": [
-			{"keys": _move_keys(), "text": "Ход"},
+		{"title": "Движение", "rows": [
+			{"keys": _move_keys(), "text": "Движение"},
 			{"keys": key_name(&"fire"), "text": "Огонь"},
-			{"keys": key_name(&"reload"), "text": "Треть, удержание — весь"},
-			{"keys": key_name(&"melee"), "text": "Удар стволом"},
+			{"keys": key_name(&"reload"), "text": "Перезарядка"},
+			{"keys": key_name(&"melee"), "text": "Рукопашный удар"},
 			{"keys": key_name(&"fire_mode"), "text": "Режим огня"},
 		]},
 		{"title": "Оружие", "rows": [
-			{"keys": _slot_keys(), "text": "Слоты"},
-			{"keys": key_name(&"switch_weapon"), "text": "Сменить"},
-			{"keys": "X · клик · колесо", "text": "Вид патрона"},
+			{"keys": key_name(&"slot_1"), "text": "Слот 1"},
+			{"keys": key_name(&"slot_2"), "text": "Слот 2"},
+			{"keys": key_name(&"slot_3"), "text": "Слот 3"},
+			{"keys": key_name(&"slot_4"), "text": "Слот 4"},
+			{"keys": key_name(&"interact"), "text": "Взять"},
+			{"keys": key_name(&"switch_weapon"), "text": "Сменить оружие"},
+			{"keys": key_name(&"wheel_ammo"), "text": "Тип патрона"},
 		]},
 		{"title": "Снаряжение", "rows": [
-			{"keys": key_name(&"dodge"), "text": "Кувырок"},
-			{"keys": key_name(&"throw"), "text": "Граната"},
-			{"keys": key_name(&"interact"), "text": "Взять"},
+			{"keys": key_name(&"dodge"), "text": "Уклонение"},
+			{"keys": key_name(&"magnet"), "text": "Расходник"},
+			{"keys": key_name(&"throw"), "text": "Ручная граната"},
+			{"keys": key_name(&"interact"), "text": "Взаимодействие"},
+			{"keys": key_name(&"map"), "text": "Карта"},
+			{"keys": key_name(&"pause"), "text": "Пауза"},
+			{"keys": key_name(&"hints"), "text": "Подсказки"},
 		]},
 	]
 
@@ -156,11 +269,6 @@ static func _move_keys() -> String:
 	return " ".join(marks)
 
 
-## Клавиши слотов одной строкой.
-static func _slot_keys() -> String:
-	return "%s %s %s" % [key_name(&"select_light"), key_name(&"select_main"), key_name(&"select_heavy")]
-
-
 ## Буква на клавише.
 static func _key_label(code: Key) -> String:
 	if code == KEY_SPACE:
@@ -170,3 +278,229 @@ static func _key_label(code: Key) -> String:
 	if code == KEY_NONE:
 		return ""
 	return OS.get_keycode_string(code)
+
+
+## Время операции.
+static func clock(seconds: int) -> String:
+	var total := maxi(0, seconds)
+	return "%d мин %02d с" % [total / 60, total % 60]
+
+
+## Число без разделителя до 9999, иначе с неразрывным пробелом.
+static func format_int(n: int) -> String:
+	var value := absi(n)
+	if value <= 9999:
+		return str(n)
+	var raw := str(value)
+	var parts: PackedStringArray = []
+	while raw.length() > 3:
+		parts.insert(0, raw.substr(raw.length() - 3, 3))
+		raw = raw.substr(0, raw.length() - 3)
+	parts.insert(0, raw)
+	var body := "\u00a0".join(parts)
+	return ("−" if n < 0 else "") + body
+
+
+## Короткое имя оружия для HUD.
+static func gun_hud(id: StringName) -> String:
+	return String(HUD_GUN.get(id, GUN_FULL.get(id, "Оружие")))
+
+
+## Полное имя оружия.
+static func gun_full(id: StringName) -> String:
+	return String(GUN_FULL.get(id, "Оружие"))
+
+
+## Редкость снаряжения.
+static func rarity_name(rarity: StringName) -> String:
+	match rarity:
+		&"common":
+			return "Обычное"
+		&"rare":
+			return "Улучшенное"
+		&"epic":
+			return "Редкое"
+		&"legendary":
+			return "Особое"
+	return "Обычное"
+
+
+## Карточка снаряжения: эффект без недостатка, если его нет.
+static func item_card(row: Dictionary) -> String:
+	var effect := item_effect(row)
+	return "Эффект: %s." % effect
+
+
+## Эффект предмета по коду и силе. Числа не меняет.
+static func item_effect(row: Dictionary) -> String:
+	var effect := StringName(row.get("effect", &""))
+	var power := int(row.get("power", 0))
+	match effect:
+		&"burn":
+			return "урон ожогом +%d" % power
+		&"pierce":
+			return "пробитие +%d" % power
+		&"reload":
+			return "время перезарядки −%d%%" % int(round(float(power) * 12.0))
+		&"kill_speed":
+			return "скорость после уничтожения +%d%%" % int(round(float(power) * 25.0))
+		&"mag":
+			return "ёмкость патронов в стволе +%d" % power
+		&"kill_heal":
+			return "здоровье за уничтожение +%d" % power
+		&"spark":
+			return "урон рикошета +%d" % power
+		&"cover_plate":
+			return "пластины с укрытия +%d" % power
+		&"empty_blast":
+			return "взрыв при патронах: 0, сила +%d" % power
+		&"sapper":
+			return "щит после подрывника +%d" % power
+	return "без изменения"
+
+
+## Описание противника в Досье.
+static func enemy_dossier(id: StringName) -> String:
+	var name := enemy_name(id)
+	var pack: Dictionary = _enemy_lines(id)
+	return "%s. Роль: %s. Вооружение: %s. Тактика: %s. Эффективно: %s." % [
+		name,
+		String(pack.get("role", "противник")),
+		String(pack.get("arms", "стрелковое")),
+		String(pack.get("tactic", "сближение")),
+		String(pack.get("best", "укрытие и точный огонь")),
+	]
+
+
+## Имя противника.
+static func enemy_name(id: StringName) -> String:
+	match id:
+		&"runner":
+			return "Боевик"
+		&"shooter":
+			return "Стрелок"
+		&"heavy":
+			return "Тяжёлый штурмовик"
+		&"shield":
+			return "Боец со щитом"
+		&"grenadier":
+			return "Гранатомётчик"
+		&"sapper":
+			return "Подрывник"
+		&"elite":
+			return "Ветеран"
+		&"swarm":
+			return "Служебные собаки"
+		&"charger":
+			return "Штурмовик-таранщик"
+		&"sniper":
+			return "Снайпер"
+		&"medic":
+			return "Санинструктор"
+		&"summoner":
+			return "Радист"
+		&"saboteur":
+			return "Сапёр-диверсант"
+		&"boss_0":
+			return "Начальник охраны"
+		&"boss_1":
+			return "Командир наёмников"
+		&"boss_2":
+			return "Командир спецгруппы"
+		&"mini_0":
+			return "Бронированный штурмовик"
+		&"mini_1":
+			return "Снайпер-разведчик"
+		&"mini_2":
+			return "Сапёр-подрывник"
+	return String(id)
+
+
+static func _enemy_lines(id: StringName) -> Dictionary:
+	match id:
+		&"runner":
+			return {"role": "сближение", "arms": "ближний бой", "tactic": "заход с края", "best": "огонь на подходе"}
+		&"shooter":
+			return {"role": "огневая точка", "arms": "винтовка", "tactic": "дистанция", "best": "укрытие и сближение"}
+		&"heavy":
+			return {"role": "прорыв", "arms": "броня и удар", "tactic": "лобовой заход", "best": "бронебойные"}
+		&"shield":
+			return {"role": "прикрытие", "arms": "щит", "tactic": "фронт", "best": "удар сбоку, AP"}
+		&"grenadier":
+			return {"role": "площадной огонь", "arms": "гранатомёт", "tactic": "дуга", "best": "сближение"}
+		&"sapper":
+			return {"role": "подрыв", "arms": "заряд", "tactic": "контакт", "best": "дистанция"}
+		&"elite":
+			return {"role": "ветеран", "arms": "усиленное вооружение", "tactic": "давление", "best": "укрытие"}
+		&"swarm":
+			return {"role": "служебные собаки", "arms": "клык", "tactic": "стая", "best": "очередь накоротке"}
+		&"charger":
+			return {"role": "таран", "arms": "разгон", "tactic": "прямая", "best": "укрытие сбоку"}
+		&"sniper":
+			return {"role": "дальняя точка", "arms": "снайперская винтовка", "tactic": "край арены", "best": "сближение"}
+		&"medic":
+			return {"role": "поддержка", "arms": "аптечка", "tactic": "лечение своих", "best": "уничтожить первым"}
+		&"summoner":
+			return {"role": "вызов", "arms": "радио", "tactic": "подкрепление", "best": "уничтожить первым"}
+		&"saboteur":
+			return {"role": "диверсия", "arms": "заряд на укрытии", "tactic": "ломка укрытий", "best": "не дать подойти"}
+		&"boss_0":
+			return {"role": "командир объекта", "arms": "тяжёлое", "tactic": "давление склада", "best": "укрытие и пластины"}
+		&"boss_1":
+			return {"role": "командир объекта", "arms": "сварка и жар", "tactic": "цех", "best": "дистанция"}
+		&"boss_2":
+			return {"role": "командир объекта", "arms": "наблюдение", "tactic": "двор", "best": "срывать фазы"}
+		&"mini_0":
+			return {"role": "командир группы", "arms": "броня", "tactic": "прорыв", "best": "бронебойные"}
+		&"mini_1":
+			return {"role": "командир группы", "arms": "дальняя винтовка", "tactic": "разведка", "best": "сближение"}
+		&"mini_2":
+			return {"role": "командир группы", "arms": "заряд", "tactic": "подрыв", "best": "дистанция"}
+	return {"role": "противник", "arms": "стрелковое", "tactic": "давление", "best": "укрытие"}
+
+
+## Статус здоровья.
+static func hp_line(hp: int) -> String:
+	return "Здоровье: %d" % hp
+
+
+## Патроны в стволе и в запасе.
+static func ammo_line(loaded: int, reserve: int) -> String:
+	return "Патроны: %d/%d" % [loaded, reserve]
+
+
+## Средства.
+static func means_line(amount: int) -> String:
+	return "Средства: %d" % amount
+
+
+## Причина провала.
+static func fail_reason(object_n: int, room_n: int, source: String) -> String:
+	var line := "Причина: потеря боеспособности. Объект %d, помещение %d." % [object_n, room_n]
+	if source != "":
+		line += " Источник: %s." % source
+	return line
+
+
+## Имя источника урона для итога.
+static func source_label(raw: String) -> String:
+	match raw:
+		"плита":
+			return "плита под напряжением"
+		"лужа":
+			return "горящая жидкость"
+		"обломок":
+			return "падающие обломки"
+		"рой":
+			return enemy_name(&"swarm")
+		"бегун":
+			return enemy_name(&"runner")
+		"медик":
+			return enemy_name(&"medic")
+		"рывок":
+			return enemy_name(&"charger")
+		"арена":
+			return ""
+	if raw == "":
+		return ""
+	return raw

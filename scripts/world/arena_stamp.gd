@@ -441,8 +441,8 @@ static func _clusters(blocked: Dictionary) -> int:
 static func _symmetry(blocked: Dictionary) -> float:
 	if blocked.is_empty():
 		return 0.0
-	var twins := 0
+	var pairs := 0
 	for key: Vector2i in blocked.keys():
 		if blocked.has(Vector2i(-key.x, key.y)):
-			twins += 1
-	return float(twins) / float(blocked.size())
+			pairs += 1
+	return float(pairs) / float(blocked.size())

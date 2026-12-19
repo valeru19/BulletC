@@ -42,7 +42,7 @@ func _stall_title() -> String:
 	var purse := 0
 	if weapon != null:
 		purse = int(weapon.get(&"scrap"))
-	return "Лавка · скрап %d" % purse
+	return "Пункт снабжения. Средства: %d" % purse
 
 
 ## Ряды, которые сейчас можно купить.
