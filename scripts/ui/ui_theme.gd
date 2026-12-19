@@ -4,51 +4,71 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 
-const BG := Color("0b0f14")
-const GLASS := Color(0.09, 0.12, 0.16, 0.75)
-const CYAN := Color("29e0ff")
-const AMBER := Color("ffa22e")
-const AMBER_INK := Color("1a1004")
-const DANGER := Color("ff5d6c")
-const DANGER_INK := Color("1a0608")
-const TEXT := Color("f2f6fa")
-const MUTED := Color("b7c2ce")
-const DIM := Color("8e9bab")
-const LINE := Color(0.16, 0.2, 0.26, 1.0)
+const BG := Color("1a1c1e")
+const PANEL := Color("24282c")
+const GLASS := Color(0.14, 0.16, 0.18, 0.94)
+const SAND := Color("c4b08a")
+const SAND_INK := Color("1a1610")
+const DANGER := Color("a85a5a")
+const DANGER_INK := Color("1a1010")
+const TEXT := Color("d0d4d8")
+const MUTED := Color("8a9096")
+const DIM := Color("6e747a")
+const LINE := Color("2c3238")
+const FOCUS := Color("e4dcc8")
+const CYAN := SAND
+const AMBER := SAND
+const AMBER_INK := SAND_INK
 
-static var text_px: int = 16
-static var frame: int = 12
+const PAGE_PAD := 48.0
+const MENU_LEFT := 80.0
+const MENU_WIDTH := 340.0
+const BUTTON_H := 48.0
+const TITLE_PX := 32
+const BODY_PX := 18
+const CAPTION_PX := 16
+const STEP := 8
+const SETTINGS_SIZE := Vector2(840, 560)
+const CODEX_SIZE := Vector2(800, 520)
+const SWITCH_SIZE := Vector2(48, 26)
+const VALUE_W := 72.0
+const NAME_W := 300.0
+const ROW_H := 46.0
+const DIM_A := 0.6
+
+static var text_px: int = 18
+static var frame: int = 8
 static var gap: int = 8
 
 
 ## Считает размер шрифта, рамки и зазора от высоты окна и масштаба.
 static func bind(view_h: float, user: float) -> void:
 	text_px = font_px(view_h, user, "body")
-	frame = maxi(8, int(round(float(text_px) * 0.75)))
-	gap = maxi(6, int(round(float(text_px) * 0.5)))
+	frame = maxi(8, int(round(float(STEP) * scale_of(view_h, user))))
+	gap = maxi(8, int(round(float(STEP) * scale_of(view_h, user))))
 
 
-## Масштаб от высоты окна.
+## Масштаб от логической высоты 720.
 static func scale_of(view_h: float, user: float) -> float:
-	return maxf(0.55, view_h / 1080.0) * clampf(user, 0.8, 1.5)
+	return maxf(0.55, view_h / 720.0) * clampf(user, 0.8, 1.5)
 
 
 ## Размер шрифта роли: заголовок, раздел, тело, подпись.
 static func font_px(view_h: float, user: float, role: String) -> int:
-	var base := 16
+	var base := BODY_PX
 	if role == "title":
-		base = 22
+		base = TITLE_PX
 	elif role == "section":
-		base = 20
+		base = 24
 	elif role == "caption":
-		base = 14
+		base = CAPTION_PX
 	return maxi(12, int(round(float(base) * scale_of(view_h, user))))
 
 
-## Высота кнопки: шрифт плюс две рамки.
+## Высота кнопки.
 static func button_h(view_h: float, user: float) -> float:
 	bind(view_h, user)
-	return float(text_px + frame * 2)
+	return BUTTON_H * scale_of(view_h, user)
 
 
 ## Поле стекла.
@@ -58,8 +78,14 @@ static func margin(view: Vector2) -> float:
 
 ## Ширина колонки меню.
 static func content_width(view: Vector2, user: float) -> float:
-	var band := 1400.0 * scale_of(view.y, user)
+	var band := 1100.0 * scale_of(view.y, user)
 	return minf(band, view.x - margin(view) * 2.0)
+
+
+## Размер модального окна внутри доступной области.
+static func modal_size(want: Vector2, view: Vector2) -> Vector2:
+	var pad := margin(view) + float(STEP * 2)
+	return Vector2(minf(want.x, maxf(320.0, view.x - pad * 2.0)), minf(want.y, maxf(240.0, view.y - pad * 2.0)))
 
 
 ## Помечает узел ролью навигации.
@@ -69,7 +95,6 @@ static func tag(node: Control) -> void:
 
 ## Обычная панель.
 static func panel(node: Control) -> void:
-	node.set_meta(&"nav_panel", true)
 	if node is PanelContainer:
 		(node as PanelContainer).add_theme_stylebox_override(&"panel", glass())
 
@@ -78,9 +103,9 @@ static func panel(node: Control) -> void:
 static func glass() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = GLASS
-	style.border_color = Color(CYAN.r, CYAN.g, CYAN.b, 0.35)
+	style.border_color = Color(LINE.r, LINE.g, LINE.b, 1.0)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
+	style.set_corner_radius_all(2)
 	style.set_content_margin_all(frame)
 	return style
 
@@ -114,46 +139,87 @@ static func button(text: String, key: String, kind: String, height: float) -> Bu
 	return node
 
 
+## Вкладка одной строки без переноса.
+static func tab_button(text: String, on: bool, height: float) -> Button:
+	var node := Button.new()
+	node.text = text
+	node.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	node.clip_text = false
+	node.autowrap_mode = TextServer.AUTOWRAP_OFF
+	node.focus_mode = Control.FOCUS_ALL
+	node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	node.custom_minimum_size = Vector2(0, height)
+	tag(node)
+	paint_button(node, "tab_on" if on else "tab_off", false)
+	return node
+
+
 ## Красит кнопку.
 static func paint_button(node: Button, kind: String, _padded: bool) -> void:
 	var fill := LINE
 	var ink := TEXT
-	var border := Color(CYAN.r, CYAN.g, CYAN.b, 0.45)
-	if kind == "primary":
-		fill = AMBER
-		ink = AMBER_INK
-		border = AMBER
+	var border := Color(LINE.r, LINE.g, LINE.b, 1.0)
+	var thick := 1
+	if kind == "primary" or kind == "selected":
+		fill = Color(SAND.r, SAND.g, SAND.b, 0.22)
+		ink = TEXT
+		border = SAND
+		thick = 2
 	elif kind == "danger":
-		fill = DANGER
-		ink = DANGER_INK
+		fill = Color(DANGER.r, DANGER.g, DANGER.b, 0.22)
+		ink = TEXT
 		border = DANGER
+		thick = 2
 	elif kind == "ghost":
-		fill = Color(0.08, 0.1, 0.13, 0.4)
+		fill = Color(PANEL.r, PANEL.g, PANEL.b, 0.6)
+		border = LINE
+	elif kind == "tab_on":
+		fill = Color(SAND.r, SAND.g, SAND.b, 0.16)
+		border = SAND
+		thick = 2
+		ink = TEXT
+	elif kind == "tab_off":
+		fill = PANEL
+		border = LINE
+		ink = MUTED
 	var left := float(frame)
-	node.add_theme_stylebox_override(&"normal", _box(fill, border, 1, left))
-	node.add_theme_stylebox_override(&"hover", _box(fill.lightened(0.08), CYAN, 2, left))
-	node.add_theme_stylebox_override(&"pressed", _box(fill.darkened(0.12), border, 2, left))
-	node.add_theme_stylebox_override(&"focus", _box(fill, CYAN, 2, left))
-	node.add_theme_stylebox_override(&"disabled", _box(Color(0.1, 0.11, 0.13, 0.8), Color(0.3, 0.34, 0.38), 1, left))
+	node.add_theme_stylebox_override(&"normal", _box(fill, border, thick, left))
+	node.add_theme_stylebox_override(&"hover", _box(fill.lightened(0.06), SAND, 2, left))
+	node.add_theme_stylebox_override(&"pressed", _box(fill.darkened(0.08), border, 2, left))
+	node.add_theme_stylebox_override(&"focus", _box(fill, FOCUS, 2, left))
+	node.add_theme_stylebox_override(&"disabled", _box(Color(0.12, 0.13, 0.14, 0.8), Color(0.3, 0.32, 0.34), 1, left))
 	for key: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 		node.add_theme_color_override(key, ink)
 	node.add_theme_color_override(&"font_disabled_color", DIM)
 	node.add_theme_font_size_override(&"font_size", text_px)
 
 
+## Компактный переключатель.
+static func make_switch(on: bool) -> Button:
+	var node := Button.new()
+	node.toggle_mode = true
+	node.button_pressed = on
+	node.text = ""
+	node.focus_mode = Control.FOCUS_ALL
+	node.custom_minimum_size = SWITCH_SIZE
+	node.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tag(node)
+	paint_switch(node)
+	node.toggled.connect(func(_v: bool) -> void: paint_switch(node))
+	return node
+
+
 ## Красит переключатель.
-static func paint_switch(box: CheckButton) -> void:
+static func paint_switch(box: Button) -> void:
 	var on: bool = box.button_pressed
-	var fill := CYAN if on else LINE
-	var ink := AMBER_INK if on else TEXT
-	box.add_theme_stylebox_override(&"normal", _box(fill, CYAN if on else DIM, 1, 10.0))
-	box.add_theme_stylebox_override(&"hover", _box(fill.lightened(0.06), CYAN, 2, 10.0))
-	box.add_theme_stylebox_override(&"pressed", _box(fill.darkened(0.1), CYAN, 2, 10.0))
-	box.add_theme_stylebox_override(&"focus", _box(fill, CYAN, 2, 10.0))
-	box.add_theme_color_override(&"font_color", ink)
-	box.add_theme_color_override(&"font_hover_color", ink)
-	box.add_theme_color_override(&"font_focus_color", ink)
-	box.custom_minimum_size = Vector2(float(text_px * 4), float(text_px + frame * 2))
+	var fill := Color(SAND.r, SAND.g, SAND.b, 0.55) if on else Color(0.12, 0.13, 0.14, 1.0)
+	var border := SAND if on else DIM
+	box.add_theme_stylebox_override(&"normal", _switch_box(fill, border, 1))
+	box.add_theme_stylebox_override(&"hover", _switch_box(fill.lightened(0.06), SAND, 1))
+	box.add_theme_stylebox_override(&"pressed", _switch_box(fill, border, 1))
+	box.add_theme_stylebox_override(&"focus", _switch_box(fill, FOCUS, 2))
+	box.custom_minimum_size = SWITCH_SIZE
 	tag(box)
 
 
@@ -188,9 +254,23 @@ static func _box(fill: Color, border: Color, thickness: int, left: float) -> Sty
 	style.bg_color = fill
 	style.border_color = border
 	style.set_border_width_all(thickness)
-	style.set_corner_radius_all(6)
+	style.set_corner_radius_all(2)
 	style.content_margin_left = left
 	style.content_margin_right = left
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	return style
+
+
+## Рамка переключателя.
+static func _switch_box(fill: Color, border: Color, thickness: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(thickness)
+	style.set_corner_radius_all(13)
+	style.content_margin_left = 4.0
+	style.content_margin_right = 4.0
 	style.content_margin_top = 4.0
 	style.content_margin_bottom = 4.0
 	return style
@@ -207,7 +287,7 @@ class Mark extends Control:
 
 	## Рисует метку.
 	func _draw() -> void:
-		var ink := Color(0.86, 0.91, 0.95)
+		var ink := Color(0.82, 0.84, 0.86)
 		draw_rect(Rect2(6, 12, 46, 8), ink)
 		draw_rect(Rect2(48, 8, 22, 16), ink)
 		draw_rect(Rect2(18, 20, 8, 8), ink)

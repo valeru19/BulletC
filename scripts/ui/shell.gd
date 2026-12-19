@@ -62,7 +62,7 @@ func _ready() -> void:
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_backdrop)
 	_dim = ColorRect.new()
-	_dim.color = Color(UiTheme.BG.r, UiTheme.BG.g, UiTheme.BG.b, 0.72)
+	_dim.color = Color(0, 0, 0, UiTheme.DIM_A)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_dim)
 	_crumb_box = Control.new()
