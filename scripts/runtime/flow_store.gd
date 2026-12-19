@@ -99,7 +99,6 @@ func load_settings() -> Dictionary:
 		"sfx": 0.7,
 		"ui": 0.6,
 		"ui_scale": 1.0,
-		"weapon_side": "right",
 		"panel_alpha": 0.7,
 		"hints": "auto",
 	}

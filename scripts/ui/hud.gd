@@ -115,10 +115,9 @@ func hide_hints() -> void:
 	_signature = ""
 
 ## Перестраивает панели под размер окна и масштаб.
-func preview(view: Vector2, user_scale: float, mode: String, weapon_right: bool) -> void:
+func preview(view: Vector2, user_scale: float, mode: String) -> void:
 	_user_scale = user_scale
 	_hint_mode = mode
-	_weapon_right = weapon_right
 	_rooms_lock = 0 if mode == "auto" else 9
 	_view_size = view
 	apply_layout(view)

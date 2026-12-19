@@ -98,7 +98,7 @@ func _ready() -> void:
 	if flow != null:
 		settings = flow.call(&"load_settings")
 	if settings.is_empty():
-		settings = {"fullscreen": true, "vsync": true, "fx": 1, "shake": 1.0, "fps": false, "master": 0.8, "sfx": 0.7, "ui": 0.6, "ui_scale": 1.0, "weapon_side": "right", "panel_alpha": 0.7, "hints": "auto"}
+		settings = {"fullscreen": true, "vsync": true, "fx": 1, "shake": 1.0, "fps": false, "master": 0.8, "sfx": 0.7, "ui": 0.6, "ui_scale": 1.0, "panel_alpha": 0.7, "hints": "auto"}
 	settings["gore"] = int(settings.get("gore", 1))
 	_read_extra()
 	_push_settings()
@@ -299,7 +299,6 @@ func reset_settings_tab() -> void:
 		settings["ui"] = 0.6
 	elif settings_tab == 2:
 		settings["ui_scale"] = 1.0
-		settings["weapon_side"] = "right"
 		settings["panel_alpha"] = 0.7
 		settings["hints"] = "auto"
 	else:
@@ -556,13 +555,12 @@ func _push_settings() -> void:
 		sound.call(&"apply", settings)
 
 
-## Читает масштаб, сторону панели и жестокость.
+## Читает масштаб, прозрачность панели и жестокость.
 func _read_extra() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") != OK:
 		return
 	settings["ui_scale"] = float(cfg.get_value("ui", "scale", settings.get("ui_scale", 1.0)))
-	settings["weapon_side"] = String(cfg.get_value("ui", "weapon_side", settings.get("weapon_side", "right")))
 	settings["panel_alpha"] = float(cfg.get_value("ui", "panel_alpha", settings.get("panel_alpha", 0.7)))
 	settings["hints"] = String(cfg.get_value("ui", "hints", settings.get("hints", "auto")))
 	settings["gore"] = int(cfg.get_value("video", "gore", settings.get("gore", 1)))
@@ -573,7 +571,6 @@ func _write_extra() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load("user://settings.cfg")
 	cfg.set_value("ui", "scale", float(settings.get("ui_scale", 1.0)))
-	cfg.set_value("ui", "weapon_side", String(settings.get("weapon_side", "right")))
 	cfg.set_value("ui", "panel_alpha", float(settings.get("panel_alpha", 0.7)))
 	cfg.set_value("ui", "hints", String(settings.get("hints", "auto")))
 	cfg.set_value("video", "gore", int(settings.get("gore", 1)))

@@ -11,7 +11,6 @@ var _phase := 0
 var _bad := 0
 var _scales: Array[float] = [0.8, 1.0, 1.5]
 var _modes: Array[String] = ["on", "off"]
-var _sides: Array[bool] = [true, false]
 var _frames := 0
 
 
@@ -26,7 +25,7 @@ func _process(_delta: float) -> bool:
 		root.add_child(_hud)
 		return false
 	var sizes := Config.ui_test_sizes()
-	var total := sizes.size() * _scales.size() * _modes.size() * _sides.size()
+	var total := sizes.size() * _scales.size() * _modes.size()
 	if _case >= total:
 		print("UI bad=%d" % _bad)
 		if _bad > 0:
@@ -36,26 +35,24 @@ func _process(_delta: float) -> bool:
 		print("UI_EXIT 0")
 		quit(0)
 		return true
-	var size := sizes[_case / (_scales.size() * _modes.size() * _sides.size())]
-	var rest := _case % (_scales.size() * _modes.size() * _sides.size())
-	var scale := _scales[rest / (_modes.size() * _sides.size())]
-	rest = rest % (_modes.size() * _sides.size())
-	var mode := _modes[rest / _sides.size()]
-	var right := _sides[rest % _sides.size()]
+	var size := sizes[_case / (_scales.size() * _modes.size())]
+	var rest := _case % (_scales.size() * _modes.size())
+	var scale := _scales[rest / _modes.size()]
+	var mode := _modes[rest % _modes.size()]
 	if _phase == 0:
-		_hud.call(&"preview", Vector2(size), scale, mode, right)
+		_hud.call(&"preview", Vector2(size), scale, mode)
 		_phase = 1
 		return false
-	_bad += _check(size, scale, mode, right)
+	_bad += _check(size, scale, mode)
 	_phase = 0
 	_case += 1
 	return false
 
 
-func _check(size: Vector2i, scale: float, mode: String, right: bool) -> int:
+func _check(size: Vector2i, scale: float, mode: String) -> int:
 	var view := Vector2(size)
 	var state := 0 if mode == "off" else 2
-	var box: Dictionary = HudScript.measure(view, scale, state, right)
+	var box: Dictionary = HudScript.measure(view, scale, state)
 	var margin := float(box["margin"])
 	var safe := Rect2(margin, margin, view.x - margin * 2.0, view.y - margin * 2.0)
 	var center: Rect2 = box["center"]
@@ -67,10 +64,10 @@ func _check(size: Vector2i, scale: float, mode: String, right: bool) -> int:
 		for other: int in range(index + 1, zones.size()):
 			if zones[index].intersects(zones[other]):
 				bad += 1
-				print("%s %s пересекает %s" % [_tag(size, scale, mode, right), names[index], names[other]])
+				print("%s %s пересекает %s" % [_tag(size, scale, mode), names[index], names[other]])
 	bad += _side_gap(zones, names)
 	if bad == 0:
-		print("%s ok" % _tag(size, scale, mode, right))
+		print("%s ok" % _tag(size, scale, mode))
 	return bad
 
 
@@ -100,9 +97,8 @@ func _side_gap(zones: Array[Rect2], names: PackedStringArray) -> int:
 	return 0
 
 
-func _tag(size: Vector2i, scale: float, mode: String, right: bool) -> String:
-	var side := "справа" if right else "слева"
-	return "%dx%d x%.1f %s %s" % [size.x, size.y, scale, mode, side]
+func _tag(size: Vector2i, scale: float, mode: String) -> String:
+	return "%dx%d x%.1f %s" % [size.x, size.y, scale, mode]
 
 
 func _walk(node: Node, safe: Rect2, center: Rect2, zones: Array[Rect2], names: PackedStringArray, mode: String) -> int:

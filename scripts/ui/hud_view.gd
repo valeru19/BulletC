@@ -43,7 +43,6 @@ var _waves: Node
 var _flow: Node
 var _bus: Node
 var _user_scale: float = 1.0
-var _weapon_right: bool = true
 var _panel_alpha: float = 0.62
 var _hint_mode: String = "auto"
 var _placed: Vector2 = Vector2.ZERO
@@ -233,10 +232,9 @@ func _build_chroma(root: Control) -> void:
 	_chroma.material = _chroma_mat
 	root.add_child(_chroma)
 
-## Масштаб, сторона панели ствола и прозрачность из настроек.
+## Масштаб и прозрачность из настроек. Панель ствола всегда справа снизу.
 func apply_ui(data: Dictionary) -> void:
 	_user_scale = clampf(float(data.get("ui_scale", 1.0)), Config.UI_SCALE_MIN, Config.UI_SCALE_MAX)
-	_weapon_right = String(data.get("weapon_side", "right")) != "left"
 	_panel_alpha = clampf(float(data.get("panel_alpha", Config.UI_PANEL_ALPHA)), 0.3, 1.0)
 	_fade = _panel_alpha
 	var mode := String(data.get("hints", "auto"))
@@ -251,7 +249,7 @@ func _note_shell() -> void:
 		shell.call(&"note_hints", _hint_mode)
 
 ## Высоты панелей для раскладки.
-static func measure(view: Vector2, user_scale: float, hint_state: int, weapon_right: bool) -> Dictionary:
+static func measure(view: Vector2, user_scale: float, hint_state: int) -> Dictionary:
 	var scale := view.y / Config.UI_BASE_HEIGHT * user_scale
 	var margin := maxf(Config.UI_SAFE_MIN, view.y * Config.UI_SAFE_MARGIN)
 	var gap := maxf(8.0, 8.0 * scale)
@@ -280,9 +278,6 @@ static func measure(view: Vector2, user_scale: float, hint_state: int, weapon_ri
 		hints_h = float(hint_font) * 2.2 + 16.0
 	var weapon := Rect2(view.x - margin - side, view.y - margin - weapon_h, side, weapon_h)
 	var vitals := Rect2(margin, view.y - margin - vitals_h, side, vitals_h)
-	if not weapon_right:
-		weapon.position.x = margin
-		vitals.position.x = view.x - margin - side
 	var hints := Rect2()
 	if hint_state != 0:
 		var hint_w := minf(side * 0.86, view.x * 0.20)
@@ -326,7 +321,6 @@ func _persist_hints() -> void:
 	var data: Dictionary = flow.call(&"load_settings")
 	data["hints"] = _hint_mode
 	data["ui_scale"] = _user_scale
-	data["weapon_side"] = "right" if _weapon_right else "left"
 	data["panel_alpha"] = _panel_alpha
 	flow.call(&"store_settings", data)
 
@@ -641,7 +635,7 @@ func apply_layout(view: Vector2) -> void:
 	if _status_panel == null or view.x < 8.0 or view.y < 8.0:
 		return
 	var state := _hint_state()
-	var box := measure(view, _user_scale, state, _weapon_right)
+	var box := measure(view, _user_scale, state)
 	_font_px = int(box["font"])
 	_ammo_px = int(box["ammo"])
 	_place(_status_panel, box["status"])

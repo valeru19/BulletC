@@ -84,11 +84,10 @@ func _sound(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	_slider(rows, "Интерфейс", "ui", float(data.get("ui", 0.6)), body_px, cap_px, true)
 
 
-## Масштаб, сторона панели ствола, подсказки.
+## Масштаб, прозрачность панели, подсказки.
 func _interface(rows: VBoxContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_slider(rows, "Масштаб", "ui_scale", float(data.get("ui_scale", 1.0)), body_px, cap_px, false)
-	_choice(rows, "Угол панели оружия", body_px, _side_button(data))
 	_slider(rows, "Прозрачность панели", "panel_alpha", float(data.get("panel_alpha", 0.7)), body_px, cap_px, true)
 	_choice(rows, "Подсказки", body_px, _hints_button(data))
 
@@ -134,17 +133,6 @@ func _gore_button(data: Dictionary) -> OptionButton:
 	gore.item_selected.connect(_gore)
 	UiTheme.tag(gore)
 	return gore
-
-
-## Панель ствола слева или справа.
-func _side_button(data: Dictionary) -> OptionButton:
-	var side := OptionButton.new()
-	side.add_item("Справа", 0)
-	side.add_item("Слева", 1)
-	side.selected = 1 if String(data.get("weapon_side", "right")) == "left" else 0
-	side.item_selected.connect(_side)
-	UiTheme.tag(side)
-	return side
 
 
 ## Режим подсказок.
@@ -216,14 +204,6 @@ func _gore(index: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	data["gore"] = index
 	_host.call(&"push_settings")
-
-
-## Пишет сторону панели.
-func _side(index: int) -> void:
-	var data: Dictionary = _host.get(&"settings")
-	data["weapon_side"] = "left" if index == 1 else "right"
-	_host.call(&"push_settings")
-	_host.call(&"refresh")
 
 
 ## Пишет режим подсказок.
