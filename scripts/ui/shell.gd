@@ -98,7 +98,6 @@ func _ready() -> void:
 	_hints.remove_meta(&"nav_item")
 	_hint_box.add_child(_hints)
 	_fps = _make_fps()
-	_root.add_child(_fps)
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
 		settings = flow.call(&"load_settings")
@@ -578,18 +577,8 @@ func _make_fps() -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override(&"separation", 6)
 	box.add_child(row)
-	var prefix := Label.new()
-	prefix.text = "FPS:"
-	prefix.autowrap_mode = TextServer.AUTOWRAP_OFF
-	prefix.clip_text = false
-	prefix.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prefix.add_theme_font_size_override(&"font_size", 16)
-	prefix.add_theme_color_override(&"font_color", UiTheme.TEXT)
-	row.add_child(prefix)
 	_fps_num = Label.new()
-	_fps_num.text = "0"
-	_fps_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_fps_num.custom_minimum_size = Vector2(36, 0)
+	_fps_num.text = "FPS: 0"
 	_fps_num.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_fps_num.clip_text = false
 	_fps_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -604,15 +593,20 @@ func _tick_fps(delta: float) -> void:
 	var on := bool(settings.get("fps", false))
 	if _fps == null:
 		return
-	_fps.visible = on
 	if not on:
+		if _fps.get_parent() != null:
+			_fps.get_parent().remove_child(_fps)
+		_fps.visible = false
 		return
+	if _fps.get_parent() == null:
+		_root.add_child(_fps)
+	_fps.visible = true
 	_fps_acc += delta
 	if _fps_acc < 0.25:
 		return
 	_fps_acc = 0.0
 	if _fps_num != null:
-		_fps_num.text = str(int(Engine.get_frames_per_second()))
+		_fps_num.text = "FPS: %d" % int(Engine.get_frames_per_second())
 	_place_fps()
 
 

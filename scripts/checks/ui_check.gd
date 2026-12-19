@@ -252,6 +252,25 @@ func _abort(shell: Node, flow: Node) -> void:
 	shell.call(&"open_page", &"end")
 	if not _has_label(shell, line):
 		_fail("нет причины прерывания осады")
+	var early := Text.abort_reason(&"siege", 1, 1, 0)
+	if early.contains("Волна 0"):
+		_fail("прерывание до первой волны пишет Волна 0")
+	if early != "Причина: операция прервана.":
+		_fail("прерывание до первой волны")
+	print("ABORT_SIEGE_EARLY %s" % early)
+	flow.set(&"reason", early)
+	shell.call(&"open_page", &"end")
+	if _has_label(shell, "Волна 0") or _has_label(shell, "Причина: операция прервана. Волна 0."):
+		_fail("на итоге видна Волна 0")
+	var dummy := Node.new()
+	dummy.add_to_group(&"siege")
+	root.add_child(dummy)
+	flow.set(&"mode", &"siege")
+	var live := String(shell.call(&"_abort_reason", flow))
+	print("ABORT_SIEGE_LIVE %s" % live)
+	if live.contains("Волна 0"):
+		_fail("shell прерывание до волны пишет Волна 0")
+	dummy.free()
 
 
 func _settings(shell: Node, flow: Node) -> void:
@@ -368,14 +387,21 @@ func _sliders(shell: Node) -> void:
 
 func _fps(shell: Node) -> void:
 	var data: Dictionary = shell.get(&"settings")
+	var menu := _first_panel(shell)
+	var before := Vector2.ZERO
+	if menu != null:
+		before = menu.size
 	data["fps"] = false
 	shell.call(&"open_page", &"menu")
 	shell.call(&"_tick_fps", 0.3)
-	if _fps_box(shell) != null and _fps_box(shell).visible:
+	var box := _fps_box(shell)
+	if box != null and box.is_inside_tree() and box.visible:
 		_fail("скрытый FPS занимает место")
+	if menu != null and menu.size != before:
+		_fail("выключение FPS меняет меню")
 	data["fps"] = true
 	shell.call(&"_tick_fps", 0.3)
-	var box := _fps_box(shell)
+	box = _fps_box(shell)
 	if box == null or not box.visible:
 		_fail("счётчик FPS скрыт при включении")
 		return
@@ -383,8 +409,6 @@ func _fps(shell: Node) -> void:
 		_fail("счётчик FPS не одна строка")
 	if not _fps_int(box):
 		_fail("счётчик FPS не целое")
-	var menu := _first_panel(shell)
-	var before := Vector2.ZERO
 	if menu != null:
 		before = menu.size
 	shell.call(&"_place_fps")
@@ -392,6 +416,9 @@ func _fps(shell: Node) -> void:
 		_fail("FPS меняет меню")
 	data["fps"] = false
 	shell.call(&"_tick_fps", 0.3)
+	box = _fps_box(shell)
+	if box != null and box.visible:
+		_fail("FPS снова виден после выключения")
 
 
 func _crate() -> void:
@@ -423,18 +450,21 @@ func _fps_int(box: Control) -> bool:
 	for child in _all(box):
 		if child is Label:
 			var text := (child as Label).text
-			if text == "FPS:" or text == "":
-				continue
-			if text.contains(".") or text.contains(","):
+			if not text.begins_with("FPS: "):
 				return false
-			if not text.is_valid_int():
+			var tail := text.substr(5)
+			if tail.contains(".") or tail.contains(",") or not tail.is_valid_int():
 				return false
-	return true
+			return true
+	return false
 
 
 func _fps_box(shell: Node) -> Control:
+	var fps: Variant = shell.get(&"_fps")
+	if fps is Control:
+		return fps as Control
 	for child in _all(shell):
-		if child is Label and (child as Label).text == "FPS:":
+		if child is Label and (child as Label).text.begins_with("FPS:"):
 			return (child as Control).get_parent().get_parent() as Control
 	return null
 

@@ -131,7 +131,7 @@ func _wave_n(flow: Node) -> int:
 func _wave(flow: Node) -> String:
 	if flow.has_method(&"progress_line"):
 		return String(flow.call(&"progress_line"))
-	return "Волна 0"
+	return "До первой волны"
 
 
 ## Номер помещения.

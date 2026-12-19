@@ -232,6 +232,8 @@ func progress_line() -> String:
 		var wave := 0
 		if siege != null:
 			wave = int(siege.get(&"wave"))
+		if wave < 1:
+			return "До первой волны"
 		return "Волна %d" % wave
 	return "Объект %d, помещение %d" % [floor_index + 1, maxi(node_id, 0) + 1]
 

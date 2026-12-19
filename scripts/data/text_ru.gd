@@ -489,6 +489,8 @@ static func means_line(amount: int) -> String:
 ## Причина ручного прерывания. Без источника.
 static func abort_reason(mode: StringName, object_n: int, room_n: int, wave_n: int) -> String:
 	if mode == &"siege":
+		if wave_n < 1:
+			return "Причина: операция прервана."
 		return "Причина: операция прервана. Волна %d." % wave_n
 	return "Причина: операция прервана. Объект %d, помещение %d." % [object_n, room_n]
 
