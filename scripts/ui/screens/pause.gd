@@ -34,6 +34,9 @@ func open(host: Node) -> void:
 	box.add_theme_constant_override(&"separation", UiTheme.gap)
 	card.add_child(box)
 	box.add_child(UiTheme.label("Пауза", title_px))
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	if flow != null:
+		box.add_child(UiTheme.label("Код операции: %d" % int(flow.get(&"seed_value")), body_px, UiTheme.MUTED))
 	var resume := UiTheme.button("Продолжить", "Esc", "primary", height)
 	resume.set_meta(&"nav_focus", &"continue")
 	resume.pressed.connect(_resume)
@@ -44,7 +47,6 @@ func open(host: Node) -> void:
 	var give := UiTheme.button("Прервать операцию", "", "danger", height)
 	give.pressed.connect(_ask)
 	box.add_child(give)
-	var flow := get_tree().get_first_node_in_group(&"flow")
 	var siege_on := flow != null and StringName(flow.get(&"mode")) == &"siege"
 	if not siege_on:
 		var save := UiTheme.button("Сохранить и выйти", "", "normal", height)

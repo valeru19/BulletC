@@ -202,8 +202,10 @@ func launch() -> void:
 	})
 	pending_kit = kit_index
 	var text := seed_text.strip_edges()
+	if not Config.seed_text_ok(text):
+		return
 	var seed_n := 0
-	if text.is_valid_int():
+	if text != "" and text.is_valid_int():
 		seed_n = int(text)
 	flow.call(&"request_room", seed_n)
 

@@ -113,6 +113,20 @@ func _new_run(shell: Node) -> void:
 		_fail("шаг после Esc не 1")
 	if String(shell.call(&"apply_esc")) != "menu":
 		_fail("Esc шага 1 не вернул меню")
+	shell.set(&"step", 1)
+	shell.set(&"seed_text", "42")
+	shell.call(&"open_page", &"new_run")
+	if not _has_label(shell, "Число, из которого строится операция. Одинаковый код и настройки дают одинаковую операцию."):
+		_fail("нет пояснения кода")
+	if _button_off(shell, "В бой"):
+		_fail("В бой выключен на 42")
+	shell.set(&"seed_text", "abc")
+	shell.call(&"open_page", &"new_run")
+	if not _has_label(shell, "Код: только цифры от 1 до 2147483646"):
+		_fail("нет ошибки кода")
+	if not _button_off(shell, "В бой"):
+		_fail("В бой активен на буквах")
+	shell.set(&"seed_text", "42")
 
 
 func _records(shell: Node) -> void:
@@ -149,7 +163,10 @@ func _pause(shell: Node, flow: Node) -> void:
 	if _button_texts(shell).has("Сохранить и выйти"):
 		_fail("сохранить видно в осаде")
 	flow.set(&"mode", &"operation")
+	flow.set(&"seed_value", 42)
 	shell.call(&"open_page", &"pause")
+	if not _has_label(shell, "Код операции: 42"):
+		_fail("нет кода в паузе")
 	shell.call(&"open_page", &"confirm")
 	if String(shell.call(&"apply_esc")) != "pause":
 		_fail("подтверждение не отменяется")
@@ -447,6 +464,13 @@ func _button_texts(root: Node) -> PackedStringArray:
 		if child is Button and (child as Button).visible:
 			out.append((child as Button).text)
 	return out
+
+
+func _button_off(root: Node, text: String) -> bool:
+	for child in _all(root):
+		if child is Button and (child as Button).visible and (child as Button).text == text:
+			return (child as Button).disabled
+	return false
 
 
 func _has_label(root: Node, text: String) -> bool:

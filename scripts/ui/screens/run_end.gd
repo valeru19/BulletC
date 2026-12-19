@@ -58,7 +58,14 @@ func open(host: Node) -> void:
 		var score := 0
 		if flow.has_method(&"compute_score"):
 			score = int(flow.call(&"compute_score"))
-		box.add_child(UiTheme.label("Счёт: %d" % score, body_px))
+		var seconds := 0
+		var started := int(flow.get(&"started_msec"))
+		if started > 0:
+			seconds = int((Time.get_ticks_msec() - started) / 1000.0)
+		var progress := ""
+		if flow.has_method(&"progress_line"):
+			progress = String(flow.call(&"progress_line"))
+		box.add_child(UiTheme.label("Счёт: %d. Время: %s. %s" % [score, Text.clock(seconds), progress], body_px))
 		if bool(flow.get(&"start_solo")):
 			box.add_child(UiTheme.label("Множитель старта: ×1,25", cap_px, UiTheme.SAND))
 	var seed_row := HBoxContainer.new()

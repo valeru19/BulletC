@@ -52,10 +52,13 @@ func open(host: Node) -> void:
 		var progress := String(row.get("progress", ""))
 		if progress == "":
 			progress = "—"
+		var score_s := str(int(row.get("score", 0)))
+		if bool(row.get("solo", false)):
+			score_s += " ×1,25"
 		list.add_child(_line([
 			String(row.get("name", "")),
 			String(row.get("diff_name", "")),
-			str(int(row.get("score", 0))),
+			score_s,
 			Text.clock(int(row.get("time", 0))),
 			progress,
 		], cap_px, UiTheme.TEXT, false))

@@ -6,8 +6,12 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
+const Config := preload("res://scripts/data/config.gd")
+const Streams := preload("res://scripts/runtime/streams.gd")
 
 var _host: Node
+var _seed_error: Label
+var _go: Button
 
 
 ## Два шага в одной внешней рамке.
@@ -48,12 +52,13 @@ func open(host: Node) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	actions.add_child(spacer)
-	var forward := UiTheme.button("В бой" if step >= 1 else "Далее", "Enter", "primary", height)
-	forward.set_meta(&"nav_focus", &"next")
-	forward.size_flags_horizontal = Control.SIZE_SHRINK_END
-	forward.custom_minimum_size = Vector2(160, height)
-	forward.pressed.connect(_forward)
-	actions.add_child(forward)
+	_go = UiTheme.button("В бой" if step >= 1 else "Далее", "Enter", "primary", height)
+	_go.set_meta(&"nav_focus", &"next")
+	_go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_go.custom_minimum_size = Vector2(160, height)
+	_go.pressed.connect(_forward)
+	actions.add_child(_go)
+	_apply_seed_gate()
 
 
 ## Три карточки сценария и панель описания.
@@ -102,6 +107,7 @@ func _step_code(body: VBoxContainer, body_px: int, cap_px: int, height: float) -
 	seed.custom_minimum_size = Vector2(180, height)
 	seed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.tag(seed)
+	seed.max_length = Config.SEED_DIGITS
 	seed.text_changed.connect(_seed_changed)
 	top.add_child(seed)
 	var random := UiTheme.button("Случайный", "", "normal", height)
@@ -109,6 +115,10 @@ func _step_code(body: VBoxContainer, body_px: int, cap_px: int, height: float) -
 	random.custom_minimum_size = Vector2(140, height)
 	random.pressed.connect(_seed_random)
 	top.add_child(random)
+	body.add_child(UiTheme.label("Число, из которого строится операция. Одинаковый код и настройки дают одинаковую операцию.", cap_px, UiTheme.MUTED))
+	_seed_error = UiTheme.label("Код: только цифры от 1 до 2147483646", cap_px, UiTheme.DANGER)
+	_seed_error.visible = false
+	body.add_child(_seed_error)
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override(&"separation", 8)
 	body.add_child(diff_row)
@@ -196,12 +206,22 @@ func _difficulty(id: StringName) -> void:
 ## Игрок вписал код.
 func _seed_changed(value: String) -> void:
 	_host.set(&"seed_text", value)
+	_apply_seed_gate()
 
 
 ## Случайный код.
 func _seed_random() -> void:
-	_host.set(&"seed_text", "")
+	_host.set(&"seed_text", str(Streams.resolve(0)))
 	_host.call(&"refresh")
+
+
+## Красная подпись и блокировка «В бой» при неверном коде.
+func _apply_seed_gate() -> void:
+	var ok := Config.seed_text_ok(String(_host.get(&"seed_text")))
+	if _seed_error != null:
+		_seed_error.visible = not ok
+	if _go != null and int(_host.get(&"step")) >= 1:
+		_go.disabled = not ok
 
 
 ## Выбирает старт.
@@ -224,6 +244,8 @@ func _back() -> void:
 func _forward() -> void:
 	var step := int(_host.get(&"step"))
 	if step >= 1:
+		if not Config.seed_text_ok(String(_host.get(&"seed_text"))):
+			return
 		_host.call(&"launch")
 		return
 	_host.set(&"step", step + 1)
