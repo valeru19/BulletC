@@ -135,10 +135,6 @@ func _swap(weapon: Node) -> int:
 	weapon.call(&"decline_gun")
 	if _carries(weapon, &"sniper"):
 		return _bad("отмена всё равно взяла снайперскую")
-	weapon.call(&"select_slot", _index(weapon, &"revolver"))
-	var purse := int(weapon.get(&"scrap"))
-	if int(weapon.call(&"sell_bundle")) != 1 or int(weapon.get(&"scrap")) != purse + 1:
-		return _bad("патроны не обменялись на скрап")
 	return 0
 
 

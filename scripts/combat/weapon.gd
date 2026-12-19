@@ -2,7 +2,7 @@
 ## picks FMJ, AP, or incendiary. R loads that pick; an empty special falls back to FMJ.
 ## Tap is the short reload, hold is the long one. The magazine is a string: left is the
 ## bottom, right is the next shot. Letters: r FMJ, a AP, f incendiary. The launcher has no AP.
-## Three slots, any gun in any free one. A full belt asks which gun to replace.
+## Three slots, any gun in any free one. A full set of slots asks which gun to replace.
 ## active_slot in [0,1,2]. A new run starts on the revolver.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
 extends "res://scripts/combat/weapon_fire.gd"
@@ -516,88 +516,12 @@ func accept_swap(index: int) -> Dictionary:
 func slot_gun(index: int) -> StringName:
 	return _slot_id(index)
 
-## Можно ли продать пачку обычных патронов активного ствола.
-func sell_quote_ammo() -> int:
-	var id := _slot_id(active_slot)
-	if id == &"" or _stock(id) < Config.AMMO_PER_SCRAP:
-		return 0
-	return 1
-
 ## Сколько в магазине и в запасе у слота. Пустой слот отдаёт минус.
 func slot_rounds(index: int) -> Vector2i:
 	var id := _slot_id(index)
 	if id == &"":
 		return Vector2i(-1, -1)
 	return Vector2i(_rounds(id).length(), _stock(id))
-
-## Можно ли продать пачку спецпатронов активного ствола.
-func sell_quote_special() -> int:
-	var id := _slot_id(active_slot)
-	if id == &"":
-		return 0
-	if _side(id, &"ap") >= Config.SPECIAL_PER_SCRAP or _side(id, &"fire") >= Config.SPECIAL_PER_SCRAP:
-		return 1
-	return 0
-
-## Меняет пачку обычных патронов активного ствола на скрап.
-func sell_bundle() -> int:
-	var id := _slot_id(active_slot)
-	if id == &"" or _stock(id) < Config.AMMO_PER_SCRAP:
-		return 0
-	_set_stock(id, _stock(id) - Config.AMMO_PER_SCRAP)
-	add_scrap(1)
-	return 1
-
-## Меняет пачку спецпатронов активного ствола на скрап.
-func sell_special() -> int:
-	var id := _slot_id(active_slot)
-	if id == &"":
-		return 0
-	var pool := &"ap"
-	if _side(id, &"ap") < Config.SPECIAL_PER_SCRAP:
-		pool = &"fire"
-	if _side(id, pool) < Config.SPECIAL_PER_SCRAP:
-		return 0
-	_set_side(id, pool, _side(id, pool) - Config.SPECIAL_PER_SCRAP)
-	add_scrap(1)
-	return 1
-
-
-## Этап 26, поставка 2: обобщённый подбор-замена с земли ещё не заведён. Пока "отдать второй
-## ствол" на алтаре означает заменить тот слот, в который новый ствол и так встанет по классу.
-
-func has_second() -> bool:
-	var count := 0
-	if slot_a != &"":
-		count += 1
-	if slot_b != &"":
-		count += 1
-	if slot_c != &"":
-		count += 1
-	return count > 1
-
-## Ставит ствол во второй слот на алтаре или берёт его, если он уже на поясе.
-func swap_second(id: StringName) -> bool:
-	if id == &"" or not has_second():
-		return false
-	if carrying(id):
-		_focus(_index_of(id))
-		return true
-	if _free_index() >= 0 and not _blocked_extra(id):
-		equip_slot(id)
-		return carrying(id)
-	var index := 0 if active_slot != 0 else 1
-	if _slot_id(index) == &"":
-		index = 2
-	var old := _slot_id(index)
-	if old == &"" or old == id:
-		return false
-	_erase_gun(old)
-	_set_slot(index, &"")
-	_write_gun(id, partial_rounds(id), partial_stock(id), 0, 0)
-	_set_slot(index, id)
-	_focus(index)
-	return true
 
 ## Кладёт обычные патроны в запас названного ствола.
 func add_gun_ammo(id: StringName, amount: int) -> void:

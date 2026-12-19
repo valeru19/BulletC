@@ -106,7 +106,7 @@ func _fight(plan: Array, _event_rng: RandomNumberGenerator) -> Dictionary:
 	var alive: Array = []
 	var spawn_wait := 0.35
 	var gap := 0.0
-	# Local belt, not the live magazine. The floor-0 gate is "a standing shooter
+	# Local magazine model, not the live one. The floor-0 gate is "a standing shooter
 	# survives the warehouse", and a reload every magazine would measure the pause.
 	var mag := 15
 	var reserve := Config.START_RESERVE

@@ -167,7 +167,7 @@ static func grow(map: Dictionary, rng: RandomNumberGenerator, floor_index: int) 
 			nodes[nodes.size() - 1]["type"] = ROOM_COMBAT
 	(map["floors"] as Array).append(floor)
 
-## Случайный тип комнаты. Ближние слои проще, дальние чаще с элитой и алтарём.
+## Случайный тип комнаты. Ближние слои проще, дальние чаще с элитой и тайником.
 static func _roll_type(rng: RandomNumberGenerator, layer: int) -> StringName:
 	var roll := rng.randi() % 10
 	if layer <= 1:

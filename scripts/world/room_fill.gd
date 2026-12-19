@@ -17,6 +17,10 @@ func apply_offer(offer: Dictionary) -> bool:
 	var offer_id := StringName(offer.get("id", &""))
 	if offer_id == &"gun" or offer_id == &"shotgun":
 		return _buy_gun(offer)
+	if offer_id == &"cache":
+		var rules := host.get_tree().get_first_node_in_group(&"flow")
+		if rules != null and bool(rules.call(&"reward_taken")):
+			return false
 	if not _can_give(offer):
 		return false
 	var price := int(offer.get("price", 0))

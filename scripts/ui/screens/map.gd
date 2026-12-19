@@ -128,8 +128,8 @@ func _vitals() -> String:
 			var id := StringName(weapon.call(&"slot_gun", slot))
 			if id != &"":
 				guns.append(Relics.gun_name(id))
-	var belt := "пусто" if guns.is_empty() else ", ".join(guns)
-	return "HP %d, скрап %d\n%s" % [hp, scrap, belt]
+	var loadout := "пусто" if guns.is_empty() else ", ".join(guns)
+	return "HP %d, скрап %d\n%s" % [hp, scrap, loadout]
 
 
 ## С карты обратно в зачищенную комнату.
