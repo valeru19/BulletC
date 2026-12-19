@@ -41,6 +41,8 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `ui_label_check.gd` | Подписи панели ствола |
 | `ui_layout_check.gd` | Панели помещаются в окно |
 | `ui_nav_check.gd` | Текст меню не обрезается на четырёх размерах окна |
+| `ui_check.gd` | Меню, FPS, прерывание осады, карточки старта, ящик |
+| `zoom_check.gd` | Пять шагов зума, луч мыши, пауза |
 | `weapon_check.gd` | Слоты, продажа, чтение старого сейва ствола |
 | `score_check.gd` | Счёт B1, бонус времени, пережитые волны осады |
 | `night_check.gd` | Фонарь, слух, освещённые помещения |
