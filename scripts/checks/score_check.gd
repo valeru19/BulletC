@@ -19,6 +19,7 @@ func _process(_delta: float) -> bool:
 	bad += _operation()
 	bad += _night()
 	bad += _siege()
+	bad += _siege_waves()
 	bad += _seed()
 	print("SCORE bad=%d" % bad)
 	if bad != 0:
@@ -126,6 +127,20 @@ func _siege() -> int:
 		return _bad("осада победа %d" % n)
 	if solo != 1800:
 		return _bad("осада множитель %d" % solo)
+	return 0
+
+
+func _siege_waves() -> int:
+	if Config.siege_scored_waves(5, true, false, 12) != 4:
+		return _bad("гибель на текущей волне")
+	if Config.siege_scored_waves(5, false, false, 12) != 5:
+		return _bad("уход после прихода волны")
+	if Config.siege_scored_waves(0, true, false, 12) != 0:
+		return _bad("волны не меньше нуля")
+	if Config.siege_scored_waves(7, true, true, 12) != 12:
+		return _bad("победа стандартная не 12")
+	if Config.siege_scored_waves(3, false, true, 16) != 16:
+		return _bad("победа повышенная не 16")
 	return 0
 
 

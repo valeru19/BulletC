@@ -704,10 +704,14 @@ const CHARGE_MOVE: float = 0.7
 const BLIND_PLAIN: float = 1.5
 const BLIND_NVG: float = 2.5
 const BLIND_SPREAD: float = 0.18
+const BLIND_SPREAD_NVG: float = 0.32
 const LIT_ROOMS_MIN: int = 1
 const LIT_ROOMS_MAX: int = 2
 const PATROL_RANGE: float = 10.0
 const PATROL_HALF: float = 0.32
+const PATROL_SPEED: float = 1.2
+const PATROL_POINTS_MIN: int = 2
+const PATROL_POINTS_MAX: int = 3
 const SEARCH_TIME: float = 6.0
 const SIEGE_FIRST_DELAY: float = 20.0
 const SIEGE_WAVE_MIN: float = 40.0
@@ -779,6 +783,16 @@ static func time_bonus(elapsed: int) -> int:
 		return 0
 	var span: float = float(TIME_BONUS_SPAN - TIME_BONUS_FULL)
 	return int(round(float(TIME_BONUS_MAX) * float(TIME_BONUS_SPAN - elapsed) / span))
+
+
+## Пережитые волны осады: при победе все; иначе пришедшие минус текущая, если в ней погибли.
+static func siege_scored_waves(arrived: int, died_in_current: bool, victory: bool, wave_cap: int) -> int:
+	if victory:
+		return maxi(0, wave_cap)
+	var n := arrived
+	if died_in_current:
+		n -= 1
+	return maxi(0, n)
 
 
 ## Пустой код допустим. Иначе только цифры 1…SEED_MAX, не длиннее SEED_DIGITS.
