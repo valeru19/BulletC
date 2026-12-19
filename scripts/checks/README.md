@@ -34,7 +34,6 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `relic_check.gd` | Выдача и потолок предмета |
 | `reload_check.gd` | Короткая треть магазина и долгая перезарядка |
 | `room_check.gd` | Вход в комнату, двери, награда |
-| `sim_check.gd` | Прогон карты без отрисовки |
 | `streams_check.gd` | Шесть генераторов одного сида не мешают друг другу |
 | `tactics_check.gd` | Жетоны удара и путь в обход ящика |
 | `telegraph_check.gd` | У опасного удара есть замах |
