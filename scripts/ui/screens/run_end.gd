@@ -1,21 +1,22 @@
-## Конец забега: причина, цифры, реликвии, сид.
+## Итог операции: статус, причина, статистика, счёт, код.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Relics := preload("res://scripts/data/relics.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 
 var _host: Node
 
 
-## Конец забега: комнаты, время, точность, ствол, реликвии.
+## Шесть блоков итога.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var view: Vector2 = host.call(&"view_size")
 	var user := float(host.call(&"user_scale"))
+	var title_px := UiTheme.font_px(view.y, user, "title")
 	var body_px := UiTheme.font_px(view.y, user, "body")
 	var cap_px := UiTheme.font_px(view.y, user, "caption")
 	var height := UiTheme.button_h(view.y, user)
@@ -35,84 +36,99 @@ func open(host: Node) -> void:
 	box.add_theme_constant_override(&"separation", 8)
 	panel.add_child(box)
 	var heading := "Операция выполнена" if won else "Операция провалена"
-	var ink := Color("7dffb3") if won else UiTheme.DANGER
-	box.add_child(UiTheme.label(heading, body_px, ink))
-	var reason := "—"
-	if flow != null:
-		reason = String(flow.get(&"reason"))
-		if reason == "":
-			reason = "Операция выполнена." if won else "Причина: потеря боеспособности."
-	box.add_child(UiTheme.label(reason, body_px, UiTheme.MUTED))
+	var ink := UiTheme.TEXT if won else UiTheme.DANGER
+	box.add_child(UiTheme.label(heading, title_px, ink))
+	if not won:
+		box.add_child(UiTheme.label(_reason(flow), body_px, UiTheme.MUTED))
 	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override(&"h_separation", 8)
+	grid.columns = 2
+	grid.add_theme_constant_override(&"h_separation", 16)
 	grid.add_theme_constant_override(&"v_separation", 8)
 	box.add_child(grid)
 	if flow != null:
-		grid.add_child(UiTheme.label("Объект: %s из 3" % str(int(flow.get(&"floor_index")) + 1), cap_px))
-		grid.add_child(UiTheme.label("Помещение: %s" % _rooms(flow), cap_px))
-		grid.add_child(UiTheme.label("Уничтожено: %s" % str(int(flow.get(&"kills"))), cap_px))
+		if StringName(flow.get(&"mode")) == &"siege":
+			grid.add_child(UiTheme.label(_wave(flow), cap_px))
+		else:
+			grid.add_child(UiTheme.label("Объект: %d" % (int(flow.get(&"floor_index")) + 1), cap_px))
+			grid.add_child(UiTheme.label("Помещение: %s" % _room_n(flow), cap_px))
+		grid.add_child(UiTheme.label("Уничтожено противников: %d" % int(flow.get(&"kills")), cap_px))
 		grid.add_child(UiTheme.label("Время: %s" % _clock(flow), cap_px))
 		grid.add_child(UiTheme.label("Точность: %s" % _accuracy(flow), cap_px))
 		grid.add_child(UiTheme.label("Основное оружие: %s" % _gun(), cap_px))
 		var score := 0
 		if flow.has_method(&"compute_score"):
 			score = int(flow.call(&"compute_score"))
-		grid.add_child(UiTheme.label("Счёт: %d" % score, cap_px))
+		box.add_child(UiTheme.label("Счёт: %d" % score, body_px))
 		if bool(flow.get(&"start_solo")):
-			grid.add_child(UiTheme.label("Множитель старта: ×1,25", cap_px))
-	box.add_child(UiTheme.label("Снаряжение", body_px, UiTheme.CYAN))
-	box.add_child(UiTheme.label(_relics(), cap_px, UiTheme.MUTED))
+			box.add_child(UiTheme.label("Множитель старта: ×1,25", cap_px, UiTheme.SAND))
 	var seed_row := HBoxContainer.new()
 	seed_row.add_theme_constant_override(&"separation", 8)
 	box.add_child(seed_row)
 	var seed_n := 0 if flow == null else int(flow.get(&"seed_value"))
 	seed_row.add_child(UiTheme.label("Код операции: %d" % seed_n, body_px))
 	var copy := UiTheme.button("Скопировать", "", "normal", height * 0.75)
+	copy.custom_minimum_size = Vector2(160, height * 0.75)
+	copy.size_flags_horizontal = Control.SIZE_SHRINK_END
 	copy.pressed.connect(_copy)
 	seed_row.add_child(copy)
+	var flash := UiTheme.label(_flash_text(), cap_px, UiTheme.SAND)
+	flash.autowrap_mode = TextServer.AUTOWRAP_OFF
+	flash.custom_minimum_size = Vector2(140, 0)
+	flash.set_meta(&"copy_flash", true)
+	seed_row.add_child(flash)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override(&"separation", 8)
 	box.add_child(buttons)
-	var again := UiTheme.button("Новая операция", "Enter", "primary", height)
-	again.set_meta(&"nav_focus", &"again")
-	again.pressed.connect(_again)
-	buttons.add_child(again)
-	var menu := UiTheme.button("В меню", "", "normal", height)
+	var menu := UiTheme.button("В главное меню", "", "ghost", height)
 	menu.pressed.connect(_menu)
 	buttons.add_child(menu)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buttons.add_child(spacer)
+	var again := UiTheme.button("Новая операция", "Enter", "primary", height)
+	again.set_meta(&"nav_focus", &"again")
+	again.custom_minimum_size = Vector2(200, height)
+	again.size_flags_horizontal = Control.SIZE_SHRINK_END
+	again.pressed.connect(_again)
+	buttons.add_child(again)
 
 
-## Сколько комнат пройдено.
-func _rooms(flow: Node) -> String:
-	var raw: Variant = flow.get(&"run_map")
-	if typeof(raw) != TYPE_DICTIONARY:
+## Причина провала. Источник скрыт, если неизвестен.
+func _reason(flow: Node) -> String:
+	if flow == null:
+		return "Причина: потеря боеспособности."
+	var raw := String(flow.get(&"reason"))
+	if raw != "" and raw != "Операция выполнена":
+		return raw
+	var object_n := int(flow.get(&"floor_index")) + 1
+	var room_n := 1
+	if flow.get(&"node_id") != null:
+		room_n = maxi(int(flow.get(&"node_id")), 0) + 1
+	return Text.fail_reason(object_n, room_n, "")
+
+
+## Волна осады.
+func _wave(flow: Node) -> String:
+	if flow.has_method(&"progress_line"):
+		return String(flow.call(&"progress_line"))
+	return "Волна 0"
+
+
+## Номер помещения.
+func _room_n(flow: Node) -> String:
+	if flow.get(&"node_id") == null:
 		return "—"
-	var run_map: Dictionary = raw
-	var floors: Array = run_map.get("floors", [])
-	var floor_index := int(flow.get(&"floor_index"))
-	if floor_index < 0 or floor_index >= floors.size():
-		return "—"
-	var floor: Dictionary = floors[floor_index]
-	var nodes: Array = floor.get("nodes", [])
-	var seen_n := 0
-	for index: int in nodes.size():
-		if bool(flow.call(&"seen", index)):
-			seen_n += 1
-	var row: Dictionary = flow.call(&"current_node")
-	var here := "—"
-	if not row.is_empty():
-		here = Layout.room_title(StringName(row.get("type", &"combat")), false)
-	return "%d / %d, сейчас %s" % [seen_n, nodes.size(), here]
+	return str(maxi(int(flow.get(&"node_id")), 0) + 1)
 
 
-## Время забега.
+## Время операции.
 func _clock(flow: Node) -> String:
 	var started := int(flow.get(&"started_msec"))
 	if started <= 0:
 		return "0 мин 00 с"
 	var seconds := int((Time.get_ticks_msec() - started) / 1000.0)
-	return preload("res://scripts/data/text_ru.gd").clock(seconds)
+	return Text.clock(seconds)
 
 
 ## Доля попаданий.
@@ -132,31 +148,19 @@ func _gun() -> String:
 	return Relics.gun_name(StringName(weapon.call(&"active_gun")))
 
 
-## Список реликвий. Длинные имена переносятся, не обрезаются.
-func _relics() -> String:
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board == null:
-		return "Нет"
-	var raw: Variant = board.get(&"owned")
-	if typeof(raw) != TYPE_ARRAY:
-		return "Нет"
-	var names: PackedStringArray = []
-	var list: Array = raw
-	for item: Variant in list:
-		var row := Relics.item(StringName(String(item)))
-		if not row.is_empty():
-			names.append(String(row.get("name", item)))
-	if names.is_empty():
-		return "Нет"
-	return ", ".join(names)
+## Текст после копирования, пока не истекло 1,5 с.
+func _flash_text() -> String:
+	if bool(_host.call(&"copy_flash_on")):
+		return "Скопировано"
+	return ""
 
 
-## Копирует сид.
+## Копирует код операции.
 func _copy() -> void:
 	_host.call(&"copy_seed")
 
 
-## Тот же сид заново.
+## Новая операция: шаг 1, без запуска боя.
 func _again() -> void:
 	_host.call(&"open_new_run")
 

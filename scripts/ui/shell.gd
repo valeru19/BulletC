@@ -47,6 +47,8 @@ var _lock_view := false
 var _queued := false
 var _force: StringName = &""
 var _fade: Tween
+var last_copied: String = ""
+var _copy_until_msec: int = 0
 
 
 ## Оболочка меню: слой поверх боя, живёт на паузе, группа shell.
@@ -257,14 +259,54 @@ func to_menu() -> void:
 		flow.call(&"request_menu")
 
 
-## Копирует сид.
+## Копирует код операции. На экран пишет «Скопировано» на 1,5 с.
 func copy_seed() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		return
 	var text := str(int(flow.get(&"seed_value")))
+	last_copied = text
+	_copy_until_msec = Time.get_ticks_msec() + 1500
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.clipboard_set(text)
+	_set_copy_flash("Скопировано")
+
+
+## Пока видно «Скопировано».
+func copy_flash_on() -> bool:
+	return Time.get_ticks_msec() < _copy_until_msec
+
+
+## Ставит подпись копирования без смены размера панели.
+func _set_copy_flash(text: String) -> void:
+	var label := _find_copy_flash(_stage)
+	if label == null:
+		return
+	label.text = text
+	if text != "":
+		get_tree().create_timer(1.5).timeout.connect(_clear_copy_flash)
+
+
+## Стирает подпись копирования.
+func _clear_copy_flash() -> void:
+	if Time.get_ticks_msec() < _copy_until_msec:
+		return
+	var label := _find_copy_flash(_stage)
+	if label != null:
+		label.text = ""
+
+
+## Ищет подпись копирования.
+func _find_copy_flash(node: Node) -> Label:
+	if node == null:
+		return null
+	for child in node.get_children():
+		if child is Label and child.has_meta(&"copy_flash"):
+			return child as Label
+		var nested := _find_copy_flash(child)
+		if nested != null:
+			return nested
+	return null
 
 
 ## Из настроек: в паузу продолжает бой, из меню — на список.
