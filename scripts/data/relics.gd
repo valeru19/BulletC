@@ -4,44 +4,59 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 
 const ITEMS: Array = [
-	{"id": &"spark_round", "name": "Искровой патрон", "text": "Пули оставляют ожог.", "why": "В порох подмешана магниевая крошка.", "rarity": &"common", "effect": &"burn", "power": 1},
-	{"id": &"incendiary", "name": "Зажигательный", "text": "Пули поджигают цель.", "why": "Носик пули набит зажигательным составом.", "rarity": &"rare", "effect": &"burn", "power": 2},
-	{"id": &"soft_lead", "name": "Мягкий свинец", "text": "Пуля глубже входит в строй.", "why": "Мягкий носик не рвётся о первую цель.", "rarity": &"common", "effect": &"pierce", "power": 1},
-	{"id": &"hollow_point", "name": "Экспансивная", "text": "Пуля раскрывается и проходит дальше.", "why": "Полость в носике рвёт первую преграду.", "rarity": &"rare", "effect": &"pierce", "power": 2},
-	{"id": &"oil_spring", "name": "Масляная пружина", "text": "Затвор возвращается быстрее.", "why": "Масло снимает липкость с боевой пружины.", "rarity": &"common", "effect": &"reload", "power": 1},
-	{"id": &"hair_trigger", "name": "Мягкий спуск", "text": "Перезарядка короче.", "why": "Спуск почти не держит шептало.", "rarity": &"rare", "effect": &"reload", "power": 2},
-	{"id": &"light_bolt", "name": "Лёгкий затвор", "text": "После убийства шаг легче.", "why": "Затвор из дырявого сплава меньше тянет руки.", "rarity": &"common", "effect": &"kill_speed", "power": 1},
-	{"id": &"sprinter", "name": "Бегун", "text": "Убийство на миг ускоряет шаг.", "why": "Подошвы стёрты так, что нога сама несёт.", "rarity": &"rare", "effect": &"kill_speed", "power": 2},
-	{"id": &"extra_round", "name": "Лишний патрон", "text": "Магазин чуть длиннее.", "why": "Один патрон всегда досылают сверх счёта.", "rarity": &"common", "effect": &"mag", "power": 1},
-	{"id": &"spare_clip", "name": "Запасная обойма", "text": "В магазин влезает больше.", "why": "В подсумке лежит вторая, уже набитая.", "rarity": &"common", "effect": &"mag", "power": 2},
-	{"id": &"salt_pack", "name": "Солевой пакет", "text": "С смерти врага капает здоровье.", "why": "Соль стягивает порез, пока стреляешь.", "rarity": &"common", "effect": &"kill_heal", "power": 2},
-	{"id": &"blood_price", "name": "Кровавая цена", "text": "Чужая смерть заметно лечит.", "why": "На прикладе засохшая метка.", "rarity": &"rare", "effect": &"kill_heal", "power": 6},
-	{"id": &"lucky_case", "name": "Счастливая гильза", "text": "Убийство лечит и помнит обойму.", "why": "Эту гильзу не выкидывают.", "rarity": &"rare", "effect": &"kill_heal", "power": 3},
-	{"id": &"chalk_sight", "name": "Меловой прицел", "text": "Отскок бьёт больнее.", "why": "Мел отмечает грань, от которой пуля прыгает.", "rarity": &"common", "effect": &"spark", "power": 1},
-	{"id": &"bounce_plate", "name": "Плита отскока", "text": "Рикошет бьёт вторым жаром.", "why": "Сталь отполирована до зеркала.", "rarity": &"rare", "effect": &"spark", "power": 2},
-	{"id": &"cracked_plate", "name": "Треснувшая плита", "text": "Сломанное укрытие даёт пластину.", "why": "Осколок плиты ещё держит удар.", "rarity": &"common", "effect": &"cover_plate", "power": 1},
-	{"id": &"scrap_shield", "name": "Щит из обрезков", "text": "Сломанное укрытие даёт две пластины.", "why": "Обрезки склёпаны на скорую руку.", "rarity": &"rare", "effect": &"cover_plate", "power": 2},
-	{"id": &"loose_powder", "name": "Рассыпанный порох", "text": "Пустой магазин хлопает взрывом.", "why": "Порох сыплется на пол у ног.", "rarity": &"common", "effect": &"empty_blast", "power": 1},
-	{"id": &"barrel_tap", "name": "Кран бочки", "text": "Пустой магазин рвёт сильнее.", "why": "Кран всегда чуть открыт.", "rarity": &"rare", "effect": &"empty_blast", "power": 2},
-	{"id": &"sapper_tooth", "name": "Зуб подрывника", "text": "Смерть подрывника закрывает щитом.", "why": "Зуб ещё пахнет его запалом.", "rarity": &"rare", "effect": &"sapper", "power": 15},
-	{"id": &"ghost_load", "name": "Призрачная обойма", "text": "Магазин длинный, шаг после убийства быстрый.", "why": "Патроны легче, чем должны быть.", "rarity": &"epic", "effect": &"mag", "power": 3},
+	{"id": &"spark_round", "name": "Зажигательный состав", "text": "", "why": "", "rarity": &"common", "effect": &"burn", "power": 1},
+	{"id": &"incendiary", "name": "Зажигательная насадка", "text": "", "why": "", "rarity": &"rare", "effect": &"burn", "power": 2},
+	{"id": &"soft_lead", "name": "Бронебойный сердечник", "text": "", "why": "", "rarity": &"common", "effect": &"pierce", "power": 1},
+	{"id": &"hollow_point", "name": "Экспансивный патрон", "text": "", "why": "", "rarity": &"rare", "effect": &"pierce", "power": 2},
+	{"id": &"oil_spring", "name": "Масло затвора", "text": "", "why": "", "rarity": &"common", "effect": &"reload", "power": 1},
+	{"id": &"hair_trigger", "name": "Облегчённый спуск", "text": "", "why": "", "rarity": &"rare", "effect": &"reload", "power": 2},
+	{"id": &"light_bolt", "name": "Облегчённый затвор", "text": "", "why": "", "rarity": &"common", "effect": &"kill_speed", "power": 1},
+	{"id": &"sprinter", "name": "Беговые подмётки", "text": "", "why": "", "rarity": &"rare", "effect": &"kill_speed", "power": 2},
+	{"id": &"extra_round", "name": "Дополнительный патрон", "text": "", "why": "", "rarity": &"common", "effect": &"mag", "power": 1},
+	{"id": &"spare_clip", "name": "Запасная обойма", "text": "", "why": "", "rarity": &"common", "effect": &"mag", "power": 2},
+	{"id": &"salt_pack", "name": "Полевой бинт", "text": "", "why": "", "rarity": &"common", "effect": &"kill_heal", "power": 2},
+	{"id": &"blood_price", "name": "Полевая аптечка", "text": "", "why": "", "rarity": &"rare", "effect": &"kill_heal", "power": 6},
+	{"id": &"lucky_case", "name": "Трофейная гильза", "text": "", "why": "", "rarity": &"rare", "effect": &"kill_heal", "power": 3},
+	{"id": &"chalk_sight", "name": "Метка рикошета", "text": "", "why": "", "rarity": &"common", "effect": &"spark", "power": 1},
+	{"id": &"bounce_plate", "name": "Плита рикошета", "text": "", "why": "", "rarity": &"rare", "effect": &"spark", "power": 2},
+	{"id": &"cracked_plate", "name": "Бронепластина", "text": "", "why": "", "rarity": &"common", "effect": &"cover_plate", "power": 1},
+	{"id": &"scrap_shield", "name": "Составной щит", "text": "", "why": "", "rarity": &"rare", "effect": &"cover_plate", "power": 2},
+	{"id": &"loose_powder", "name": "Запасной заряд", "text": "", "why": "", "rarity": &"common", "effect": &"empty_blast", "power": 1},
+	{"id": &"barrel_tap", "name": "Усиленный заряд", "text": "", "why": "", "rarity": &"rare", "effect": &"empty_blast", "power": 2},
+	{"id": &"sapper_tooth", "name": "Трофей подрывника", "text": "", "why": "", "rarity": &"rare", "effect": &"sapper", "power": 15},
+	{"id": &"ghost_load", "name": "Расширенный боезапас", "text": "", "why": "", "rarity": &"epic", "effect": &"mag", "power": 3},
 ]
 
 const KITS: Array = [
-	{"name": "Стрелок", "weapon": &"rifle", "relic": &"spark_round", "blurb": "Винтовка и искровой патрон"},
-	{"name": "Окоп", "weapon": &"shotgun", "relic": &"loose_powder", "blurb": "Дробовик и рассыпанный порох"},
-	{"name": "Очередь", "weapon": &"smg", "relic": &"light_bolt", "blurb": "Пистолет-пулемёт и лёгкий затвор"},
+	{"name": "Без второго оружия", "weapon": &"", "role": "Только револьвер.", "score_mult": true},
+	{"name": "Пистолет-пулемёт", "weapon": &"smg", "role": "Ближний бой. Высокая скорострельность. Слабое против брони."},
+	{"name": "Штурмовая винтовка", "weapon": &"rifle", "role": "Универсальное. Средняя дистанция. Слабое против брони."},
+	{"name": "Дробовик", "weapon": &"shotgun", "role": "Ближний бой. Высокий урон. Неэффективен на дистанции."},
+	{"name": "Полуавтоматическая снайперская винтовка", "weapon": &"dmr", "role": "Средняя и дальняя дистанция. Точный урон. Слабое вблизи."},
+	{"name": "Снайперская винтовка", "weapon": &"sniper", "role": "Дальняя дистанция. Максимальный урон за выстрел. Долгая перезарядка."},
+	{"name": "Пулемёт", "weapon": &"machine_gun", "role": "Подавление. Большой боезапас. Тяжёлый. Медленная перезарядка."},
+	{"name": "Гранатомёт", "weapon": &"launcher", "role": "Площадной урон. Опасен вблизи. Малый боезапас."},
 ]
+
+
+## Стартовый запас ствола. Числа те же, что поле reserve.
+static func reserve_start(id: StringName) -> int:
+	if id == &"rifle":
+		return Config.START_RESERVE
+	if id == &"shotgun":
+		return Config.SHOTGUN_RESERVE - Config.SHOTGUN_START_TUBE
+	return int(gun(id).get("reserve", 0))
 
 ## Этап 33: восемь стволов. id "rifle" остаётся штурмовой (см. slot()), чтобы старый сейв
 ## не терял основной слот. "sniper" здесь — снайперская винтовка игрока, не враг-снайпер.
 const GUNS: Dictionary = {
 	&"smg": {"name": "Пистолет-пулемёт", "hold": true, "mag": 30, "reserve": 150, "interval": 0.08, "reload": 1.7, "fast": 0.8, "long": 1.7, "style": &"mag", "damage": 6, "ap_damage": 5, "fire_damage": 5, "pierce": 2, "ap_box": 30, "fire_box": 30, "bullet_speed": 32.0, "ap": false, "color": Color(0.55, 0.95, 0.55), "size": Vector3(0.07, 0.08, 0.55), "falloff_start": 5.0, "falloff_end": 14.0, "falloff_min": 0.35},
 	&"revolver": {"name": "Револьвер", "hold": false, "mag": 6, "reserve": 36, "interval": 0.40, "reload": 1.5, "fast": 0.9, "long": 1.5, "style": &"batch", "damage": 18, "ap_damage": 15, "fire_damage": 14, "pierce": 1, "ap_box": 12, "fire_box": 12, "bullet_speed": 34.0, "ap": false, "color": Color(0.82, 0.84, 0.9), "size": Vector3(0.1, 0.1, 0.42), "falloff_start": 8.0, "falloff_end": 22.0, "falloff_min": 0.5},
-	&"dmr": {"name": "Марксман", "hold": false, "mag": 10, "reserve": 60, "interval": 0.38, "reload": 2.0, "fast": 1.0, "long": 2.0, "style": &"mag", "damage": 38, "ap_damage": 32, "fire_damage": 28, "pierce": 3, "ricochet": 1, "ap_box": 10, "fire_box": 10, "bullet_speed": 46.0, "ap": false, "head": true, "color": Color(0.45, 0.62, 0.95), "size": Vector3(0.08, 0.09, 0.95), "falloff_start": 30.0, "falloff_end": 70.0, "falloff_min": 0.8},
-	&"sniper": {"name": "Снайперская", "hold": false, "mag": 4, "reserve": 24, "interval": 1.4, "reload": 2.4, "fast": 1.2, "long": 2.4, "style": &"mag", "damage": 120, "ap_damage": 105, "fire_damage": 90, "pierce": 4, "ricochet": 1, "ap_box": 5, "fire_box": 5, "bullet_speed": 70.0, "ap": false, "head": true, "color": Color(0.35, 0.4, 0.55), "size": Vector3(0.08, 0.09, 1.15), "falloff_start": 40.0, "falloff_end": 80.0, "falloff_min": 0.85},
+	&"dmr": {"name": "Полуавтоматическая снайперская винтовка", "hold": false, "mag": 10, "reserve": 60, "interval": 0.38, "reload": 2.0, "fast": 1.0, "long": 2.0, "style": &"mag", "damage": 38, "ap_damage": 32, "fire_damage": 28, "pierce": 3, "ricochet": 1, "ap_box": 10, "fire_box": 10, "bullet_speed": 46.0, "ap": false, "head": true, "color": Color(0.45, 0.62, 0.95), "size": Vector3(0.08, 0.09, 0.95), "falloff_start": 30.0, "falloff_end": 70.0, "falloff_min": 0.8},
+	&"sniper": {"name": "Снайперская винтовка", "hold": false, "mag": 4, "reserve": 24, "interval": 1.4, "reload": 2.4, "fast": 1.2, "long": 2.4, "style": &"mag", "damage": 120, "ap_damage": 105, "fire_damage": 90, "pierce": 4, "ricochet": 1, "ap_box": 5, "fire_box": 5, "bullet_speed": 70.0, "ap": false, "head": true, "color": Color(0.35, 0.4, 0.55), "size": Vector3(0.08, 0.09, 1.15), "falloff_start": 40.0, "falloff_end": 80.0, "falloff_min": 0.85},
 	&"machine_gun": {"name": "Пулемёт", "hold": true, "mag": 100, "reserve": 200, "interval": 0.09, "spool": 0.4, "spool_interval": 0.14, "reload": 4.5, "fast": 2.0, "long": 4.5, "style": &"mag", "damage": 9, "ap_damage": 8, "fire_damage": 7, "pierce": 2, "ap_box": 50, "fire_box": 50, "suppress": 0.2, "suppress_time": 0.4, "bullet_speed": 32.0, "ap": false, "color": Color(0.3, 0.5, 0.32), "size": Vector3(0.09, 0.1, 0.85), "falloff_start": 12.0, "falloff_end": 35.0, "falloff_min": 0.55},
 	&"launcher": {"name": "Гранатомёт", "hold": false, "mag": 2, "reserve": 8, "interval": 0.6, "reload": 1.8, "fast": 1.0, "long": 1.8, "style": &"lob", "damage": 90, "fire_box": 4, "bullet_speed": 18.0, "ap": false, "color": Color(0.95, 0.35, 0.15), "size": Vector3(0.16, 0.16, 0.7), "range": 25.0, "radius": 4.0, "cover": 120, "self_damage": 40},
 }
@@ -120,12 +135,7 @@ static func slot(id: StringName) -> Dictionary:
 
 ## Имя ствола на экране. id rifle — штурмовая.
 static func gun_name(id: StringName) -> String:
-	if id == &"rifle":
-		return "Штурмовая винтовка"
-	if id == &"shotgun":
-		return "Дробовик"
-	var row := gun(id)
-	return String(row.get("name", "Ствол"))
+	return Text.gun_full(id)
 
 
 ## Отдача и разброс ствола.
@@ -180,11 +190,4 @@ const FEEL := {
 
 ## Подпись редкости предмета.
 static func rarity_name(rarity: StringName) -> String:
-	match rarity:
-		&"common":
-			return "обычная"
-		&"rare":
-			return "редкая"
-		&"epic":
-			return "эпическая"
-	return ""
+	return Text.rarity_name(rarity)

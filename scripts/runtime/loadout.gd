@@ -5,6 +5,7 @@ extends Node
 
 const Config = preload("res://scripts/data/config.gd")
 const Relics = preload("res://scripts/data/relics.gd")
+const Text = preload("res://scripts/data/text_ru.gd")
 const Harm = preload("res://scripts/combat/harm.gd")
 const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
@@ -37,44 +38,44 @@ func _process(delta: float) -> void:
 		speed_left = maxf(0.0, speed_left - delta)
 
 
-## Пустой набор нового забега.
+## Пустой набор новой операции.
 func reset_run() -> void:
 	owned.clear()
 	gadget = &""
-	kit_chosen = false
+	kit_chosen = true
 	plates = 0
 	speed_left = 0.0
 	dodge_left = 0.0
 	choices = Relics.KITS.duplicate(true)
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player != null:
+		player.set(&"grenades", Config.START_GRENADES)
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	if weapon != null and weapon.has_method(&"reset_slots"):
-		weapon.call("reset_slots")
+	if weapon != null and weapon.has_method(&"apply_start"):
 		var rules := get_tree().get_first_node_in_group(&"flow")
-		if rules != null and StringName(rules.get(&"mode")) == &"tactical":
-			weapon.call(&"apply_start", StringName(String(rules.get(&"start_gun"))))
+		var second := &""
+		if rules != null:
+			second = StringName(String(rules.get(&"start_gun")))
+		weapon.call(&"apply_start", second)
 
 
-## Кладёт три стартовых набора из данных. Разблокировок нет.
+## Восемь вариантов старта. Разблокировок нет.
 func prepare_kits(_rng: RandomNumberGenerator) -> void:
 	choices = Relics.KITS.duplicate(true)
 
 
-## Выдаёт ствол и предмет выбранного набора.
+## Выдаёт второй ствол выбранного старта. Снаряжение не выдаёт.
 func apply_kit(index: int) -> void:
-	if index < 0 or index >= choices.size() or kit_chosen:
+	if index < 0 or index >= Relics.KITS.size():
 		return
-	var kit: Dictionary = choices[index]
+	var kit: Dictionary = Relics.KITS[index]
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
-		weapon.call("clear_slot", 0)
-		weapon.call("clear_slot", 1)
-		weapon.call("clear_slot", 2)
-		weapon.call("equip_slot", StringName(kit["weapon"]))
-	add_relic(StringName(kit["relic"]))
+		weapon.call(&"apply_start", StringName(kit.get("weapon", &"")))
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player != null:
+		player.set(&"grenades", Config.START_GRENADES)
 	kit_chosen = true
-	var rules := get_tree().get_first_node_in_group(&"flow")
-	if rules != null and bool(rules.call(&"has_mutator", &"scarce")) and weapon != null:
-		weapon.call(&"clamp_reserve", Config.MUTATOR_RESERVE)
 
 
 ## Кладёт реликвию. Второй источник слабее, дальше ещё слабее, есть потолок.
@@ -188,13 +189,11 @@ func preview(id: StringName) -> String:
 	var row := Relics.item(id)
 	if row.is_empty():
 		return ""
-	var text := "%s (%s). %s %s" % [
+	return "%s (%s). %s" % [
 		String(row["name"]),
 		Relics.rarity_name(StringName(row["rarity"])),
-		String(row["text"]),
-		String(row["why"]),
+		Text.item_card(row),
 	]
-	return text
 
 
 ## Ряд тумбы со случайной реликвией.

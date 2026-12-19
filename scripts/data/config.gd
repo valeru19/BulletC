@@ -34,7 +34,13 @@ const FIRE_INTERVAL: float = 0.12
 ## Урон обычного патрона штурмовой. Бронебойный (9) лежит в профиле и включится на этапе 34.
 const AP_DAMAGE: int = 11
 const RAW_DAMAGE: int = 6
-const SCRAP_START: int = 8
+const SCRAP_START: int = 0
+const START_GRENADES: int = 2
+const START_REVOLVER_SCORE_MULT: float = 1.25
+## Шрапнель гранатомёта. Числа уточняются в разделе E.
+const SHRAPNEL_DAMAGE_MULT: float = 0.85
+const SHRAPNEL_RADIUS_MULT: float = 1.25
+const SHRAPNEL_COVER_MULT: float = 0.5
 const SCRAP_PER_KILL: int = 2
 const AMMO_PER_SCRAP: int = 8
 const SPECIAL_PER_SCRAP: int = 4
@@ -194,7 +200,7 @@ const TACTIC_ROLES: Dictionary = {
 const TACTIC_REACT: Dictionary = {
 	&"hide": {
 		&"when": "прячется",
-		&"answer": "гранатомётчики и подрывники бьют укрытие, бегуны заходят с фланга",
+		&"answer": "гранатомётчики и подрывники бьют укрытие, боевики заходят с фланга",
 		&"flank": true,
 		&"cover": true,
 	},
@@ -638,7 +644,7 @@ const MAP_ROOMS_MIN: int = 8
 const MAP_ROOMS_MAX: int = 10
 const ARENA_SIZE_SMALL: int = 6
 const ARENA_SIZE_MEDIUM: int = 8
-const BIOME_NAMES: PackedStringArray = ["Склад", "Цех", "Ночной двор"]
+const BIOME_NAMES: PackedStringArray = ["Склад", "Цех", "Двор"]
 const BIOME_COLORS: Array[Color] = [
 	Color(0.11, 0.12, 0.14),
 	Color(0.13, 0.11, 0.09),
@@ -696,8 +702,6 @@ const BOSS_HIT_CAP_WEAK: float = 0.08
 const BOSS_PLATE: int = 300
 const HARD_PRICE: float = 1.4
 const THREAT_DEPTH_CAP: int = 9
-const MUTATOR_RESERVE: int = 4
-const DARK_LIGHT: float = 0.28
 const SCORE_KILL: int = 10
 const SCORE_FLOOR: int = 100
 const SCORE_WIN: int = 500

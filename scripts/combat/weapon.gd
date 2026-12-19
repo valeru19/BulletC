@@ -7,18 +7,17 @@
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
 extends "res://scripts/combat/weapon_fire.gd"
 
-## Встаёт в группу weapon и готовит пустые слоты нового забега.
+## Встаёт в группу weapon и готовит слоты: револьвер в слоте 1.
 func _ready() -> void:
 	add_to_group(&"weapon")
-	_drop_special_slots()
 	mag_size = Config.MAG_SIZE
 	reload_time = Config.RELOAD_TIME
-	_guns[&"rifle"] = {"rounds": "a".repeat(mag_size), "reserve": Config.START_RESERVE}
-	_guns[&"launcher"] = _blank(&"launcher")
-	_mirror()
+	reset_slots()
 
 ## Крутит выстрел и перезарядку, пока бой идёт.
 func _physics_process(delta: float) -> void:
+	if _offer_open:
+		_tick_offer_keys()
 	if not _match_running():
 		return
 	_draw_left = maxf(_draw_left - delta, 0.0)
@@ -63,8 +62,8 @@ func equip_shotgun() -> String:
 
 ## Переключает на следующий занятый слот.
 func toggle_weapon() -> bool:
-	for step: int in [1, 2]:
-		if select_slot((active_slot + step) % 3):
+	for step: int in 4:
+		if select_slot((active_slot + step) % 4):
 			return true
 	return false
 
@@ -88,52 +87,28 @@ func _match_running() -> bool:
 ## Сколько слотов уже занято стволами.
 func _filled_count() -> int:
 	var count := 0
-	if slot_a != &"":
-		count += 1
-	if slot_b != &"":
-		count += 1
-	if slot_c != &"":
-		count += 1
+	for index: int in 4:
+		if _slot_id(index) != &"":
+			count += 1
 	return count
 
 ## Первый свободный слот или минус, если пояс полон.
 func _free_index() -> int:
-	if slot_a == &"":
-		return 0
-	if slot_b == &"":
-		return 1
-	if slot_c == &"":
-		return 2
+	for index: int in 4:
+		if _slot_id(index) == &"":
+			return index
 	return -1
 
 ## В каком слоте лежит этот ствол.
 func _index_of(id: StringName) -> int:
-	if slot_a == id:
-		return 0
-	if slot_b == id:
-		return 1
-	if slot_c == id:
-		return 2
+	for index: int in 4:
+		if _slot_id(index) == id:
+			return index
 	return -1
 
 ## Кладёт id ствола в слот.
 func _set_slot(index: int, id: StringName) -> void:
-	match index:
-		0:
-			slot_a = id
-		1:
-			slot_b = id
-		2:
-			slot_c = id
-
-## Мутатор одного ствола не даёт взять второй.
-func _blocked_extra(id: StringName) -> bool:
-	if carrying(id):
-		return false
-	var rules := get_tree().get_first_node_in_group(&"flow")
-	if rules == null or not bool(rules.call(&"has_mutator", &"one_gun")):
-		return false
-	return _filled_count() >= 1
+	_write_slot(index, id)
 
 ## Делает слот активным и досылает его магазин в руки.
 func _focus(index: int) -> void:
@@ -147,18 +122,18 @@ func _focus(index: int) -> void:
 	_transition(State.READY)
 
 ## Записывает магазин и запас ствола. Пустой запас добирается из карточки.
-func _write_gun(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int) -> void:
+func _write_gun(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int, shrap_n: int = 0) -> void:
 	var letters := rounds
 	if letters.is_empty() or letters == ".":
 		letters = partial_rounds(id)
 	var reserve_n := stock if stock >= 0 else partial_stock(id)
-	_guns[id] = {"rounds": letters, "reserve": reserve_n, "ap": ap_n, "fire": fire_n}
+	_guns[id] = {"rounds": letters, "reserve": reserve_n, "ap": ap_n, "fire": fire_n, "shrap": shrap_n}
 	if id == &"shotgun":
 		has_shotgun = true
 	_mirror()
 
 ## Складывает подобранные патроны в уже носимый ствол.
-func _merge_gun(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int) -> void:
+func _merge_gun(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int, shrap_n: int = 0) -> void:
 	var extra := stock if stock > 0 else 0
 	if rounds != ".":
 		extra += rounds.length()
@@ -168,6 +143,8 @@ func _merge_gun(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: i
 		_set_side(id, &"ap", _side(id, &"ap") + ap_n)
 	if fire_n > 0:
 		_set_side(id, &"fire", _side(id, &"fire") + fire_n)
+	if shrap_n > 0:
+		_set_side(id, &"shrap", _side(id, &"shrap") + shrap_n)
 	if id == &"shotgun":
 		has_shotgun = true
 
@@ -188,6 +165,7 @@ func _pack(id: StringName) -> Dictionary:
 		"reserve": _stock(id),
 		"ap": _side(id, &"ap"),
 		"fire": _side(id, &"fire"),
+		"shrap": _side(id, &"shrap"),
 	}
 
 ## Роняет упакованный ствол рядом с игроком.
@@ -209,31 +187,33 @@ func _drop_pack(pack: Dictionary) -> void:
 		String(pack["rounds"]),
 		int(pack["reserve"]),
 		int(pack.get("ap", 0)),
-		int(pack.get("fire", 0))
+		int(pack.get("fire", 0)),
+		int(pack.get("shrap", 0))
 	)
 
 ## Запоминает ствол, который ждут у ног, пока игрок не выберет слот.
-func _remember_offer(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int, price: int) -> void:
+func _remember_offer(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int, price: int, shrap_n: int = 0) -> void:
 	_offer_id = id
 	_offer_rounds = rounds
 	_offer_stock = stock
 	_offer_ap = ap_n
 	_offer_fire = fire_n
+	_offer_shrap = shrap_n
 	_offer_price = price
 	_offer_open = true
 	_offer_took = false
 
-## Спрашивает, какой из трёх стволов заменить.
+## Спрашивает, какой слот заменить.
 func _show_prompt() -> void:
 	_ensure_prompt()
-	_prompt_title.text = "Пояс полон. Заменить ствол на %s или оставить его." % Relics.gun_name(_offer_id)
+	_prompt_title.text = "Заменить слот 1/2/3/4"
 	for child in _prompt_box.get_children():
 		_prompt_box.remove_child(child)
 		child.free()
-	for index: int in 3:
+	for index: int in 4:
 		var id := _slot_id(index)
 		var button := Button.new()
-		button.text = "Заменить %d: %s" % [index + 1, Relics.gun_name(id)]
+		button.text = "Заменить слот %d: %s" % [index + 1, Relics.gun_name(id) if id != &"" else "пусто"]
 		button.pressed.connect(accept_swap.bind(index))
 		_prompt_box.add_child(button)
 	var cancel := Button.new()
@@ -288,9 +268,21 @@ func _ping_shop() -> void:
 	if source != null and source.has_method(&"refresh_rows"):
 		source.call(&"refresh_rows")
 
+## Клавиши 1–4 и Esc в диалоге замены.
+func _tick_offer_keys() -> void:
+	if Input.is_action_just_pressed(&"pause"):
+		decline_gun()
+		return
+	for index: int in 4:
+		var action := StringName("slot_%d" % (index + 1))
+		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
+			accept_swap(index)
+			return
+
+
 ## Берёт слот в руки. Незаконченная перезарядка сначала возвращает патрон.
 func select_slot(index: int) -> bool:
-	if index < 0 or index > 2:
+	if index < 0 or index > 3:
 		return false
 	var id := _slot_id(index)
 	if id == &"" or index == active_slot:
@@ -325,8 +317,6 @@ func equip_slot(id: StringName) -> void:
 		if active_gun() != held:
 			_begin_draw()
 		return
-	if _blocked_extra(id):
-		return
 	var index := _free_index()
 	if index < 0:
 		return
@@ -346,59 +336,49 @@ func equip_slot(id: StringName) -> void:
 
 ## Очищает слот и уводит руки на другой ствол, если этот был активен.
 func clear_slot(index: int) -> void:
-	match index:
-		0:
-			slot_a = &""
-		1:
-			slot_b = &""
-		2:
-			slot_c = &""
+	_write_slot(index, &"")
 	if active_slot == index:
-		active_slot = 1 if slot_b != &"" else (0 if slot_a != &"" else 2)
+		active_slot = 0
+		for slot: int in 4:
+			if _slot_id(slot) != &"":
+				active_slot = slot
+				break
 
 ## Новый забег: револьвер в руках, остальные слоты пустые.
 func reset_slots() -> void:
 	slot_a = &"revolver"
 	slot_b = &""
 	slot_c = &""
+	slot_d = &""
 	active_slot = 0
 	_guns.clear()
 	_pending = 0
 	fire_single = false
 	_spool = 0.0
 	scrap = Config.SCRAP_START
+	wheel = &"fmj"
 	_guns[&"revolver"] = _blank(&"revolver")
 	_mirror()
 	_transition(State.READY)
 
 
-## Режим с выбором стартового ствола кладёт его вместо револьвера, остальные слоты пустые.
+## Второй ствол старта в слот 2. Слот 1 остаётся револьвером.
 
 func apply_start(id: StringName) -> void:
+	reset_slots()
 	if id == &"" or id == &"revolver" or id == &"fan":
 		return
-	slot_a = &""
-	slot_b = &""
-	slot_c = &""
-	_guns.clear()
-	_pending = 0
-	var index := _class_index(id)
-	match index:
-		0:
-			slot_a = id
-		1:
-			slot_b = id
-		2:
-			slot_c = id
-	active_slot = index
 	_guns[id] = _blank(id)
-	scrap = Config.SCRAP_START
+	slot_b = id
+	active_slot = 1
+	if id == &"shotgun":
+		has_shotgun = true
 	_mirror()
 	_transition(State.READY)
 
 ## Этот ствол уже лежит в одном из слотов.
 func carrying(id: StringName) -> bool:
-	return slot_a == id or slot_b == id or slot_c == id
+	return _index_of(id) >= 0
 
 ## Ствол, которого ещё нет на поясе. Пусто, если все уже есть.
 func missing_gun() -> StringName:
@@ -431,7 +411,7 @@ func take_floor_gun(id: StringName, rounds: String, stock: int, ap_n: int = 0, f
 ## "taken" — ствол уже в поясе. "wait" — три слота заняты, на экране выбор замены.
 ## "declined" — игрок отказался и ещё не отошёл. "no" — ствол не берём.
 
-func try_take_gun(id: StringName, rounds: String, stock: int, ap_n: int = 0, fire_n: int = 0, price: int = 0) -> String:
+func try_take_gun(id: StringName, rounds: String, stock: int, ap_n: int = 0, fire_n: int = 0, price: int = 0, shrap_n: int = 0) -> String:
 	if id == &"" or id == &"fan":
 		return "no"
 	if _offer_declined:
@@ -439,18 +419,18 @@ func try_take_gun(id: StringName, rounds: String, stock: int, ap_n: int = 0, fir
 	if carrying(id):
 		if price > 0 and not spend_reserve(price):
 			return "no"
-		_merge_gun(id, rounds, stock, ap_n, fire_n)
+		_merge_gun(id, rounds, stock, ap_n, fire_n, shrap_n)
 		_offer_took = true
 		return "taken"
-	var index := -1 if _blocked_extra(id) else _free_index()
+	var index := _free_index()
 	if index < 0:
-		_remember_offer(id, rounds, stock, ap_n, fire_n, price)
+		_remember_offer(id, rounds, stock, ap_n, fire_n, price, shrap_n)
 		_show_prompt()
 		return "wait"
 	if price > 0 and not spend_reserve(price):
 		return "no"
 	var previous := active_gun()
-	_write_gun(id, rounds, stock, ap_n, fire_n)
+	_write_gun(id, rounds, stock, ap_n, fire_n, shrap_n)
 	_set_slot(index, id)
 	_focus(index)
 	if active_gun() != previous:
@@ -488,7 +468,7 @@ func decline_gun() -> void:
 ## Замена выбранного слота. Старый ствол возвращается словарём и, если сцена умеет, падает рядом.
 
 func accept_swap(index: int) -> Dictionary:
-	if not _offer_open or index < 0 or index > 2:
+	if not _offer_open or index < 0 or index > 3:
 		return {}
 	var old := _slot_id(index)
 	if old == &"":
@@ -499,7 +479,7 @@ func accept_swap(index: int) -> Dictionary:
 	_erase_gun(old)
 	_set_slot(index, &"")
 	var previous := active_gun()
-	_write_gun(_offer_id, _offer_rounds, _offer_stock, _offer_ap, _offer_fire)
+	_write_gun(_offer_id, _offer_rounds, _offer_stock, _offer_ap, _offer_fire, _offer_shrap)
 	_set_slot(index, _offer_id)
 	_focus(index)
 	if active_gun() != previous:
@@ -542,7 +522,7 @@ func guns_blob() -> String:
 		var extra := _pending if _state == State.RELOADING and key == active_gun() else 0
 		var rounds := String(state.get("rounds", ""))
 		var shown := "." if rounds.is_empty() else rounds
-		parts.append("%s:%d:%s:%d:%d" % [String(key), int(state.get("reserve", 0)) + extra, shown, int(state.get("ap", 0)), int(state.get("fire", 0))])
+		parts.append("%s:%d:%s:%d:%d:%d" % [String(key), int(state.get("reserve", 0)) + extra, shown, int(state.get("ap", 0)), int(state.get("fire", 0)), int(state.get("shrap", 0))])
 	return "|".join(parts)
 
 ## Цвет ствола в руках для коробки и вспышки.
@@ -565,7 +545,7 @@ func gun_size() -> Vector3:
 
 ## Имя ствола на панели.
 func hud_name() -> String:
-	return Relics.gun_name(active_gun())
+	return preload("res://scripts/data/text_ru.gd").gun_hud(active_gun())
 
 ## Магазин и запас одной строкой.
 func hud_ammo() -> String:
@@ -574,9 +554,9 @@ func hud_ammo() -> String:
 
 ## Имена стволов в других слотах.
 func hud_other() -> String:
-	var labels := ["1", "2", "3"]
+	var labels := ["1", "2", "3", "4"]
 	var parts: PackedStringArray = PackedStringArray()
-	for index: int in [0, 1, 2]:
+	for index: int in 4:
 		if index == active_slot:
 			continue
 		var id := _slot_id(index)
@@ -587,18 +567,24 @@ func hud_other() -> String:
 
 ## Подсказка под панелью: перезарядка, удар, граната, слоты, вид патрона.
 func hud_hint() -> String:
-	if wants_reload_hint():
-		return "Нажми R"
-	var line := "V — рукопашный удар впереди    G — граната    1/2/3 — слоты    F — сменить    X, клик или колесо — вид патрона, R — зарядить    Пробел — кувырок"
+	var Text := preload("res://scripts/data/text_ru.gd")
+	var line := "%s    %s    %s    %s" % [
+		Text.action_line(&"melee", "Рукопашный удар"),
+		Text.action_line(&"throw", "Ручная граната"),
+		Text.action_line(&"dodge", "Уклонение"),
+		Text.action_line(&"reload", "Перезарядить"),
+	]
 	if active_gun() == &"rifle":
 		var mode := "одиночный" if fire_single else "очередь"
-		line += "    B — %s" % mode
+		line += "    %s — %s" % [Text.key_name(&"fire_mode"), mode]
 	return line
 ## Страховка на миграции: ничего из удалённых механик (веер, старая снайперка) не осталось
 ## в слоте, и активный слот указывает на реально занятый слот.
 
 func cycle_wheel(step: int = 1) -> void:
 	var order: Array[StringName] = [&"fmj", &"ap", &"fire"]
+	if active_gun() == &"launcher":
+		order = [&"fmj", &"shrap"]
 	var index := order.find(wheel)
 	if index < 0:
 		index = 0
@@ -608,7 +594,7 @@ func cycle_wheel(step: int = 1) -> void:
 
 ## Ставит вид патрона напрямую: обычные, бронебойные или огонь.
 func select_wheel(pool: StringName) -> void:
-	if pool != &"fmj" and pool != &"ap" and pool != &"fire":
+	if pool != &"fmj" and pool != &"ap" and pool != &"fire" and pool != &"shrap":
 		return
 	wheel = pool
 	wheel_hint = 2.0
@@ -621,9 +607,11 @@ func wheel_name() -> StringName:
 func add_special(id: StringName, pool: StringName, amount: int) -> void:
 	if amount <= 0 or not _guns.has(id):
 		return
-	if pool != &"ap" and pool != &"fire":
+	if pool != &"ap" and pool != &"fire" and pool != &"shrap":
 		return
 	if id == &"launcher" and pool == &"ap":
+		return
+	if id != &"launcher" and pool == &"shrap":
 		return
 	_set_side(id, pool, _side(id, pool) + amount)
 
@@ -638,5 +626,3 @@ func preview_shell(letter: String) -> Vector2i:
 	return Vector2i(1, _shot_damage(active_gun(), letter, Relics.slot(active_gun())))
 
 
-## Слот держит только ствол своего класса. Чужой класс переезжает, если целевой слот пуст.
-## Пулемёт из старого основного слота уходит в тяжёлый и не вытесняет уже лежащий гранатомёт.

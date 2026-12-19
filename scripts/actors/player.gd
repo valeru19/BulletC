@@ -8,8 +8,9 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 
-## Текущее здоровье. Проклятие может срезать потолок.
+## Текущее здоровье.
 var hp: int = 0
 ## Сколько гранат в кармане.
 var grenades: int = 0
@@ -96,12 +97,14 @@ func _physics_process(delta: float) -> void:
 		_iframe = Config.DODGE_IFRAME
 		speed = Config.DODGE_SPEED
 	if weapon != null:
-		if Input.is_action_just_pressed(&"select_light"):
+		if InputMap.has_action(&"slot_1") and Input.is_action_just_pressed(&"slot_1"):
 			weapon.call("select_slot", 0)
-		elif Input.is_action_just_pressed(&"select_main"):
+		elif InputMap.has_action(&"slot_2") and Input.is_action_just_pressed(&"slot_2"):
 			weapon.call("select_slot", 1)
-		elif Input.is_action_just_pressed(&"select_heavy"):
+		elif InputMap.has_action(&"slot_3") and Input.is_action_just_pressed(&"slot_3"):
 			weapon.call("select_slot", 2)
+		elif InputMap.has_action(&"slot_4") and Input.is_action_just_pressed(&"slot_4"):
+			weapon.call("select_slot", 3)
 		elif Input.is_action_just_pressed(&"switch_weapon"):
 			weapon.call("toggle_weapon")
 		elif InputMap.has_action(&"fire_mode") and Input.is_action_just_pressed(&"fire_mode"):
@@ -182,8 +185,8 @@ func _throw() -> void:
 func take_damage(amount: int, source_name: String = "арена", ranked: bool = true) -> void:
 	if hp <= 0 or _iframe > 0.0:
 		return
+	var rules := get_tree().get_first_node_in_group(&"flow")
 	if source_name != "плита" and source_name != "лужа" and source_name != "обломок":
-		var rules := get_tree().get_first_node_in_group(&"flow")
 		if rules != null:
 			var mult := float(rules.call(&"damage_mult")) if ranked else float(rules.call(&"hard_damage_mult"))
 			amount = maxi(1, int(round(float(amount) * mult)))
@@ -203,11 +206,12 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 		weapon.call(&"abort_arm")
 	var scene := get_tree().current_scene
 	if scene != null:
-		var where := "волна 1"
-		var waves := get_tree().get_first_node_in_group(&"waves")
-		if waves != null:
-			where = "волна %d" % int(waves.get("wave"))
-		scene.call("end_game", false, "Убит: %s, %s" % [source_name, where])
+		var object_n := 1
+		var room_n := 1
+		if rules != null:
+			object_n = int(rules.get("floor_index")) + 1
+			room_n = int(rules.get("node_id")) + 1
+		scene.call("end_game", false, Text.fail_reason(object_n, room_n, Text.source_label(source_name)))
 
 
 ## Сколько замаха удара ещё осталось, для дуги на экране.
@@ -226,9 +230,6 @@ func dodge_ratio() -> float:
 
 ## Лечит и не поднимает здоровье выше потолка.
 func heal(amount: int) -> void:
-	var rules := get_tree().get_first_node_in_group(&"flow")
-	if rules != null and bool(rules.call(&"has_mutator", &"no_heal")):
-		return
 	hp = mini(max_hp(), hp + amount)
 
 

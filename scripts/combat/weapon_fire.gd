@@ -32,19 +32,22 @@ var tube: int = 0
 var spread: float = 0.0
 var pierce_bonus: int = 0
 var ricochet_bonus: int = 0
-## Лёгкий слот: револьвер или ПП.
+## Слот 1.
 var slot_a: StringName = &""
-## Основной слот: штурмовая, дробовик, марксман, снайперская.
-var slot_b: StringName = &"rifle"
-## Тяжёлый слот: пулемёт или гранатомёт.
-var slot_c: StringName = &"launcher"
-## Какой слот в руках: 0, 1 или 2.
-var active_slot: int = 1
+## Слот 2.
+var slot_b: StringName = &""
+## Слот 3.
+var slot_c: StringName = &""
+## Слот 4.
+var slot_d: StringName = &""
+## Какой слот в руках: 0..3.
+var active_slot: int = 0
 var _offer_id: StringName = &""
 var _offer_rounds: String = ""
 var _offer_stock: int = 0
 var _offer_ap: int = 0
 var _offer_fire: int = 0
+var _offer_shrap: int = 0
 var _offer_price: int = 0
 var _offer_open: bool = false
 var _offer_declined: bool = false
@@ -185,10 +188,8 @@ func add_shells(amount: int) -> void:
 	_popup(amount)
 
 
-## Этап 26: формат сейва с "slot_c" — новый (3 класс-слота, slot_a/b/c уже проставлены по
-## классу). Формат со "slot_a"/"slot_b" без "slot_c" — старый (любой ствол в любом слоте,
-## active_slot 0/1) и мигрируется по классу ствола. "sniper" переименовывается в "rifle",
-## "fan" выбрасывается из строки магазина — оба относятся к удалённым механикам этапа 26.
+## Сейв: slot_a..slot_d. Три слота читаются как четыре, четвёртый пустой.
+## fan вычёркивается. Слоты без классов: ствол остаётся в своей ячейке.
 
 func apply_run(data: Dictionary) -> void:
 	reload_time = Config.RELOAD_TIME
@@ -203,42 +204,29 @@ func apply_run(data: Dictionary) -> void:
 	if data.has("scrap"):
 		scrap = int(data.get("scrap", 0))
 	else:
-		scrap = int(data.get("reserve", Config.SCRAP_START))
+		scrap = Config.SCRAP_START
 	has_shotgun = bool(data.get("has_shotgun", false))
 	tube = int(data.get("tube", 0))
 	shotgun_reserve = int(data.get("shotgun_reserve", 0))
 	_guns.clear()
 	var guns_text := _migrate_blob(String(data.get("guns", "")))
-	if data.has("slot_c"):
-		slot_a = StringName(String(data.get("slot_a", "")))
-		slot_b = StringName(String(data.get("slot_b", "rifle")))
-		slot_c = StringName(String(data.get("slot_c", "launcher")))
-		active_slot = int(data.get("active_slot", 1))
-		_read_blob(guns_text)
-	elif data.has("slot_a"):
-		var old_a := _migrate_id(StringName(String(data.get("slot_a", "rifle"))))
-		var old_b := _migrate_id(StringName(String(data.get("slot_b", ""))))
-		var old_active: int = int(data.get("active_slot", 0))
-		var old_active_id := old_a if old_active == 0 else old_b
-		slot_a = &""
-		slot_b = &""
-		slot_c = &""
-		_place(old_a)
-		_place(old_b)
-		active_slot = _class_index(old_active_id) if old_active_id != &"" else 1
+	slot_a = &""
+	slot_b = &""
+	slot_c = &""
+	slot_d = &""
+	if data.has("slot_a"):
+		slot_a = _migrate_id(StringName(String(data.get("slot_a", ""))))
+		slot_b = _migrate_id(StringName(String(data.get("slot_b", ""))))
+		slot_c = _migrate_id(StringName(String(data.get("slot_c", ""))))
+		slot_d = _migrate_id(StringName(String(data.get("slot_d", ""))))
+		active_slot = int(data.get("active_slot", 0))
 		_read_blob(guns_text)
 	elif has_shotgun:
-		slot_a = &""
+		slot_a = &"revolver"
 		slot_b = &"shotgun"
-		slot_c = &"launcher"
 		active_slot = 1
-	if not _guns.has(&"rifle") and (slot_b == &"rifle" or not data.has("guns")):
-		var filled: int = int(data.get("mag", mag_size))
-		_guns[&"rifle"] = {"rounds": "a".repeat(maxi(0, filled)), "reserve": int(data.get("reserve", 0))}
 	if has_shotgun and not _guns.has(&"shotgun"):
-		_guns[&"shotgun"] = {"rounds": "a".repeat(maxi(0, tube)), "reserve": shotgun_reserve}
-	if (slot_a == &"launcher" or slot_b == &"launcher" or slot_c == &"launcher") and not _guns.has(&"launcher"):
-		_guns[&"launcher"] = _blank(&"launcher")
+		_guns[&"shotgun"] = {"rounds": "a".repeat(maxi(0, tube)), "reserve": shotgun_reserve, "ap": 0, "fire": 0, "shrap": 0}
 	_drop_special_slots()
 	_mirror()
 	_transition(State.READY)
@@ -256,39 +244,16 @@ func _migrate_blob(text: String) -> String:
 			kept.append(piece)
 	return "|".join(kept)
 
-## Старый id ствола приводится к текущему.
+## Старый id ствола: веер вычёркивается. Снайперская больше не становится штурмовой.
 func _migrate_id(id: StringName) -> StringName:
-	if id == &"sniper":
-		return &"rifle"
 	if id == &"fan":
 		return &""
 	return id
 
-## Кладёт ствол в слот своего класса: лёгкий, основной или тяжёлый.
-func _place(id: StringName) -> void:
-	if id == &"" or id == &"fan":
-		return
-	match _class_index(id):
-		0:
-			slot_a = id
-		1:
-			slot_b = id
-		2:
-			slot_c = id
 
-
-## Класс ствола: 0 лёгкое (револьвер/ПП), 1 основное (штурмовая/дробовик/марксман/снайперская),
-## 2 тяжёлое (пулемёт/гранатомёт).
-
-func _class_index(id: StringName) -> int:
-	match id:
-		&"revolver", &"smg":
-			return 0
-		&"machine_gun", &"launcher":
-			return 2
-		&"rifle", &"shotgun", &"dmr", &"sniper":
-			return 1
-	return 1
+## Класс ствола больше не назначает слот. Оставлено для старых вызовов.
+func _class_index(_id: StringName) -> int:
+	return 0
 
 ## Меняет состояние автомата: готов, перезарядка, пауза.
 func _transition(next: State) -> void:
@@ -430,6 +395,7 @@ func _fire_active() -> void:
 	var letter := text.substr(text.length() - 1, 1)
 	set_meta(&"round_letter", letter)
 	set_meta(&"lob_fire", letter == "f")
+	set_meta(&"lob_shrap", letter == "s")
 	var ap := letter == "a"
 	var fired := false
 	if id == &"shotgun":
@@ -635,6 +601,8 @@ func _slot_id(index: int) -> StringName:
 			return slot_b
 		2:
 			return slot_c
+		3:
+			return slot_d
 	return &""
 
 ## Id ствола, который сейчас в руках.
@@ -644,29 +612,23 @@ func active_gun() -> StringName:
 		return &"revolver"
 	return id
 
-## Убирает из слотов стволы, которых больше нет в игре.
+## Убирает веер. Пустой пояс получает револьвер в слоте 1.
 func _drop_special_slots() -> void:
-	var parked: Array[StringName] = []
-	for index: int in [0, 1, 2]:
-		var id := _slot_id(index)
-		if id == &"" or id == &"fan":
+	for index: int in 4:
+		if _slot_id(index) == &"fan":
 			_write_slot(index, &"")
-			continue
-		if _class_index(id) != index:
-			_write_slot(index, &"")
-			parked.append(id)
-		else:
-			_write_slot(index, id)
-	for id: StringName in parked:
-		var index := _class_index(id)
-		if _slot_id(index) == &"":
-			_write_slot(index, id)
-	if slot_a == &"" and slot_b == &"" and slot_c == &"":
+	if slot_a == &"" and slot_b == &"" and slot_c == &"" and slot_d == &"":
 		slot_a = &"revolver"
-	if active_slot < 0 or active_slot > 2 or _slot_id(active_slot) == &"":
-		active_slot = 0 if slot_a != &"" else (1 if slot_b != &"" else 2)
+		if not _guns.has(&"revolver"):
+			_guns[&"revolver"] = _blank(&"revolver")
+	if active_slot < 0 or active_slot > 3 or _slot_id(active_slot) == &"":
+		active_slot = 0
+		for index: int in 4:
+			if _slot_id(index) != &"":
+				active_slot = index
+				break
 
-## Пишет id в один из трёх слотов по номеру.
+## Пишет id в слот по номеру.
 func _write_slot(index: int, id: StringName) -> void:
 	match index:
 		0:
@@ -675,6 +637,8 @@ func _write_slot(index: int, id: StringName) -> void:
 			slot_b = id
 		2:
 			slot_c = id
+		3:
+			slot_d = id
 
 ## Сколько патронов влезает в магазин ствола в руках.
 func active_cap() -> int:
@@ -713,7 +677,7 @@ func _row(id: StringName) -> Dictionary:
 
 ## Пустая запись нового ствола по его карточке.
 func _blank(id: StringName) -> Dictionary:
-	return {"rounds": "r".repeat(_fresh_count(id)), "reserve": _fresh_stock(id), "ap": 0, "fire": 0}
+	return {"rounds": "r".repeat(_fresh_count(id)), "reserve": _fresh_stock(id), "ap": 0, "fire": 0, "shrap": 0}
 
 ## Сколько патронов новый ствол получает в магазин.
 func _fresh_count(id: StringName) -> int:
@@ -796,18 +760,24 @@ func _take_count(id: StringName, long_mode: bool) -> int:
 
 ## Из какого запаса кормить магазин. Пустой спецзапас падает на обычные.
 func _feed_pool(id: StringName, _long_mode: bool) -> StringName:
+	if id == &"launcher":
+		if wheel == &"shrap" and _side(id, &"shrap") > 0:
+			return &"shrap"
+		return &"fmj"
 	if wheel == &"fire" and _side(id, &"fire") > 0:
 		return &"fire"
-	if wheel == &"ap" and id != &"launcher" and _side(id, &"ap") > 0:
+	if wheel == &"ap" and _side(id, &"ap") > 0:
 		return &"ap"
 	return &"fmj"
 
-## Буква вида патрона: r обычный, a бронебойный, f огонь.
+## Буква вида патрона: r обычный, a бронебойный, f огонь, s шрапнель.
 func _mark(pool: StringName) -> String:
 	if pool == &"ap":
 		return "a"
 	if pool == &"fire":
 		return "f"
+	if pool == &"shrap":
+		return "s"
 	return "r"
 
 ## Какую букву класть в магазин на этом шаге перезарядки.
@@ -816,13 +786,21 @@ func _letter(id: StringName, long_mode: bool) -> String:
 
 ## Сколько спецпатронов этого вида у ствола.
 func _side(id: StringName, pool: StringName) -> int:
-	var key := "fire" if pool == &"fire" else "ap"
+	var key := "ap"
+	if pool == &"fire":
+		key = "fire"
+	elif pool == &"shrap":
+		key = "shrap"
 	return int(_row(id).get(key, 0))
 
 ## Пишет число спецпатронов этого вида.
 func _set_side(id: StringName, pool: StringName, amount: int) -> void:
 	var row := _row(id)
-	var key := "fire" if pool == &"fire" else "ap"
+	var key := "ap"
+	if pool == &"fire":
+		key = "fire"
+	elif pool == &"shrap":
+		key = "shrap"
 	row[key] = maxi(0, amount)
 	_guns[id] = row
 
@@ -862,14 +840,17 @@ func _read_blob(blob: String) -> void:
 		if bits.size() >= 5 and _digits(bits[3]) and _digits(bits[4]):
 			ap = int(bits[3])
 			fire = int(bits[4])
+		var shrap := 0
+		if bits.size() >= 6 and _digits(bits[5]):
+			shrap = int(bits[5])
 		if bits.size() == 3 and _digits(bits[2]) and _digits(bits[1]):
-			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": 0, "fire": 0}
+			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": 0, "fire": 0, "shrap": 0}
 			continue
 		var letters := _letters(bits[2])
 		if letters.is_empty() and bits[2] != "." and _digits(bits[1]) and _digits(bits[2]):
-			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": ap, "fire": fire}
+			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": ap, "fire": fire, "shrap": shrap}
 			continue
-		_guns[id] = {"rounds": letters, "reserve": int(bits[1]) if _digits(bits[1]) else 0, "ap": ap, "fire": fire}
+		_guns[id] = {"rounds": letters, "reserve": int(bits[1]) if _digits(bits[1]) else 0, "ap": ap, "fire": fire, "shrap": shrap}
 
 ## В куске сейва только цифры.
 func _digits(text: String) -> bool:
@@ -888,7 +869,7 @@ func _letters(text: String) -> String:
 	var out := ""
 	for index: int in text.length():
 		var ch := text.substr(index, 1)
-		if ch == "a" or ch == "r" or ch == "f":
+		if ch == "a" or ch == "r" or ch == "f" or ch == "s":
 			out += ch
 	return out
 
@@ -934,8 +915,16 @@ func _lob(at_feet: bool, tuned: bool = false) -> void:
 	shell.set_script(GrenadeScript)
 	get_tree().current_scene.add_child(shell)
 	var origin := from + Vector3(0.0, 1.1, 0.0)
+	var damage := int(prof.get("damage", 12))
+	var radius := float(prof.get("radius", 4.8))
+	var cover := int(prof.get("cover", 5))
+	var shrap := bool(get_meta(&"lob_shrap", false))
+	if shrap:
+		damage = int(round(float(damage) * Config.SHRAPNEL_DAMAGE_MULT))
+		radius *= Config.SHRAPNEL_RADIUS_MULT
+		cover = int(round(float(cover) * Config.SHRAPNEL_COVER_MULT))
 	if tuned:
-		shell.call(&"launch", origin, aim, int(prof.get("damage", 12)), float(prof.get("radius", 4.8)), int(prof.get("cover", 5)))
+		shell.call(&"launch", origin, aim, damage, radius, cover)
 	else:
 		shell.call(&"launch", origin, aim)
 	shell.set(&"incendiary", bool(get_meta(&"lob_fire", false)))
