@@ -65,6 +65,8 @@ var _dodge: HoldRing
 var _melee_bar: ProgressBar
 var _grenade_label: Label
 var _scrap_label: Label
+var _battery_label: Label
+var _battery_bar: ProgressBar
 var _mag_label: Label
 var _type_label: Label
 var _special_label: Label
@@ -474,6 +476,18 @@ func _build_vitals(panel: Panel) -> void:
 	_scrap_label = _make_label(Config.UI_TEXT_PX)
 	_scrap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_scrap_label)
+	_battery_label = _make_label(Config.UI_TEXT_PX)
+	_battery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_battery_label.visible = false
+	box.add_child(_battery_label)
+	_battery_bar = ProgressBar.new()
+	_battery_bar.min_value = 0.0
+	_battery_bar.max_value = 1.0
+	_battery_bar.show_percentage = false
+	_battery_bar.custom_minimum_size = Vector2(0, 8)
+	_battery_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battery_bar.visible = false
+	box.add_child(_battery_bar)
 	var melee_name := _make_label(Config.UI_TEXT_PX)
 	melee_name.text = "Рукопашный удар"
 	melee_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -827,7 +841,7 @@ func _capsule(text: String) -> PanelContainer:
 
 ## Размер шрифта панелей от масштаба.
 func _apply_fonts() -> void:
-	var labels: Array[Label] = [_weapon_name, _ammo_title, _type_label, _special_label, _wheel_label, _mode_label, _status_label, _hp_label, _grenade_label, _scrap_label, _hint_chip, _boss_label]
+	var labels: Array[Label] = [_weapon_name, _ammo_title, _type_label, _special_label, _wheel_label, _mode_label, _status_label, _hp_label, _grenade_label, _scrap_label, _battery_label, _hint_chip, _boss_label]
 	for label: Label in labels:
 		if label != null:
 			label.add_theme_font_size_override(&"font_size", _font_px)

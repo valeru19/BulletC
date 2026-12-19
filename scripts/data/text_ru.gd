@@ -248,6 +248,8 @@ static func hint_groups() -> Array:
 			{"keys": key_name(&"dodge"), "text": "Уклонение"},
 			{"keys": key_name(&"magnet"), "text": "Расходник"},
 			{"keys": key_name(&"throw"), "text": "Ручная граната"},
+			{"keys": key_name(&"flashlight"), "text": "Фонарь"},
+			{"keys": key_name(&"flashlight_charge"), "text": "Зарядка фонаря"},
 			{"keys": key_name(&"interact"), "text": "Взаимодействие"},
 			{"keys": key_name(&"map"), "text": "Карта"},
 			{"keys": key_name(&"pause"), "text": "Пауза"},

@@ -76,6 +76,8 @@ static var ENEMIES: Dictionary = {
 		"melee_damage": Config.RUNNER_MELEE_DAMAGE,
 		"melee_range": Config.RUNNER_MELEE_RANGE,
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
+		"nvg": true,
+		"ir_light": true,
 	},
 	&"swarm": {
 		"script": preload("res://scripts/actors/enemy_special.gd"),
@@ -107,6 +109,8 @@ static var ENEMIES: Dictionary = {
 		"melee_damage": 0,
 		"melee_range": 1.0,
 		"melee_cooldown": 1.0,
+		"nvg": true,
+		"ir_light": true,
 	},
 	&"medic": {
 		"script": preload("res://scripts/actors/enemy_special.gd"),
@@ -158,7 +162,28 @@ static func _boss(style: StringName, title: String, hp: int, phases: int, tint: 
 		"speed": Config.BOSS_SPEED,
 		"color": tint,
 		"uses_pool": uses_pool,
+		"nvg": true,
+		"ir_light": true,
 	}
+
+
+## Флаги без тел: дрон и офицер ждут раздел F.
+const NIGHT_FLAGS: Dictionary = {
+	&"drone": {"nvg": true, "ir_light": true},
+	&"officer": {"nvg": true, "ir_light": true},
+}
+
+
+## ПНВ у вида или у флага без тела.
+static func nvg(kind: StringName) -> bool:
+	var row: Dictionary = ENEMIES.get(kind, NIGHT_FLAGS.get(kind, {}))
+	return bool(row.get("nvg", false))
+
+
+## ИК-подсветка у вида или у флага без тела.
+static func ir_light(kind: StringName) -> bool:
+	var row: Dictionary = ENEMIES.get(kind, NIGHT_FLAGS.get(kind, {}))
+	return bool(row.get("ir_light", false))
 
 const COVERS: Dictionary = {
 	&"column": {

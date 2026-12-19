@@ -26,6 +26,8 @@ static func register() -> void:
 	_bind_key(&"throw", KEY_G)
 	_bind_key(&"dodge", KEY_SPACE)
 	_bind_key(&"hints", KEY_H)
+	_bind_key(&"flashlight", KEY_T)
+	_bind_key(&"flashlight_charge", KEY_CAPSLOCK)
 	_bind_mouse(&"fire", MOUSE_BUTTON_LEFT)
 	_bind_wheel()
 

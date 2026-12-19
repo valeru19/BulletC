@@ -224,6 +224,9 @@ func _open_run(seed: int) -> void:
 	if board != null:
 		board.call(&"reset_run")
 		board.call(&"prepare_kits", streams.loot)
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		night.call(&"begin")
 
 ## Комнаты текущего этажа.
 func _nodes() -> Array:

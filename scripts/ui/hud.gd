@@ -368,7 +368,11 @@ func _refresh_text() -> void:
 	var chosen := ""
 	if weapon != null:
 		chosen = String(weapon.get(&"wheel"))
-	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d" % [String(gun), chosen, mag, stock, ap, fire, shrap, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state()]
+	var bat := -1
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null and bool(night.call(&"active")):
+		bat = int(round(float(night.call(&"battery_ratio")) * 100.0))
+	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d|%d" % [String(gun), chosen, mag, stock, ap, fire, shrap, scrap, active, hp, grenades, enemies, wave, kind, biome, _hint_state(), bat]
 	if sign == _signature:
 		_show_boss_bar()
 		return
@@ -376,6 +380,7 @@ func _refresh_text() -> void:
 	_paint_status(floor_n, room, kind, enemies, wave, biome, hp)
 	_paint_weapon(weapon, gun, mag, stock, ap, fire, shrap, scrap, active)
 	_grenade_label.text = "Расходник. Граната: %d" % grenades
+	_paint_battery(night, bat)
 	_show_boss_bar()
 
 ## Левая панель: этаж, тип комнаты, сколько врагов.
@@ -386,6 +391,19 @@ func _paint_status(floor_n: int, node_id: int, kind: String, enemies: int, wave:
 	_hp_label.text = "Здоровье: %d" % hp
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if low else Config.HUD_TEXT_COLOR)
+
+
+## Процент и полоска батареи фонаря только в ночном сценарии.
+func _paint_battery(night: Node, bat: int) -> void:
+	var on := night != null and bool(night.call(&"active"))
+	if _battery_label != null:
+		_battery_label.visible = on
+		if on:
+			_battery_label.text = "Батарея %d%%" % bat
+	if _battery_bar != null:
+		_battery_bar.visible = on
+		if on:
+			_battery_bar.value = clampf(float(bat) / 100.0, 0.0, 1.0)
 
 ## Панель ствола: имя, магазин, запас, вид патрона, скрап.
 func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int, fire: int, shrap: int, scrap: int, active: int) -> void:

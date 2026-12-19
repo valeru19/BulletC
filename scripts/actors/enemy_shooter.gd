@@ -76,6 +76,9 @@ func _physics_process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
 		return
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null and bool(night.call(&"tick_lost", self, player, Steer.pace(get_tree(), speed))):
+		return
 	if _own_reload > 0.0:
 		_own_reload -= delta
 		velocity = Vector3.ZERO
@@ -318,6 +321,12 @@ func _shoot(direction: Vector3) -> void:
 		return
 	if direction.length_squared() < Config.AIM_RAY_EPSILON:
 		return
+	var night := get_tree().get_first_node_in_group(&"night")
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if night != null and player != null and not bool(night.call(&"may_attack", self, player)):
+		return
+	if night != null:
+		direction = direction.rotated(Vector3.UP, randf_range(-float(night.call(&"aim_error", self)), float(night.call(&"aim_error", self))))
 	var forward: Vector3 = direction.normalized()
 	var origin: Vector3 = global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT

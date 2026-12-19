@@ -28,6 +28,7 @@ const Biomes := preload("res://scripts/data/biomes.gd")
 const HazardScript := preload("res://scripts/world/hazard.gd")
 const FixtureScript := preload("res://scripts/world/fixture.gd")
 const TacticsScript := preload("res://scripts/world/tactics.gd")
+const NightScript := preload("res://scripts/world/night.gd")
 
 var _fill: RefCounted
 var _camera: Camera3D
@@ -64,6 +65,10 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Binds.register()
 	_build_bus()
+	var night := Node.new()
+	night.name = "Night"
+	night.set_script(NightScript)
+	add_child(night)
 	var tactics := Node.new()
 	tactics.name = "Tactics"
 	tactics.set_script(TacticsScript)
@@ -521,6 +526,9 @@ func enter_room() -> void:
 		radius,
 		maxi(1, nxt.size())
 	)
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		night.call(&"enter_room")
 	_apply_layout(_layout)
 	_move_player()
 	var room_type := StringName(node["type"])
@@ -602,6 +610,9 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var biome := 0 if flow == null else int(flow.call(&"current_biome"))
 	_lights_on = true
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		night.set(&"room_lit", true)
 	_apply_look(biome)
 	_free_group(&"gates")
 	_calm_turrets()
@@ -668,11 +679,20 @@ func _apply_look(biome: int) -> void:
 	if _light != null:
 		_light.light_color = data["light"]
 		var energy := float(data["energy"])
-		if biome == 2 and not _lights_on:
+		var night := get_tree().get_first_node_in_group(&"night")
+		var night_on := night != null and bool(night.call(&"active"))
+		var room_lit := true if night == null else bool(night.get(&"room_lit"))
+		if night_on and not room_lit and not _lights_on:
+			energy = Config.NIGHT_DARK_ENERGY
+		elif biome == 2 and not _lights_on:
 			energy *= Config.NIGHT_LIGHT_DIM
 		elif _lights_on:
 			energy *= 1.2
 		_light.light_energy = energy
+		if _environment != null and night_on and not room_lit and not _lights_on:
+			_environment.ambient_light_energy = 0.04
+		elif _environment != null:
+			_environment.ambient_light_energy = 1.0
 
 ## Ставит рубильник и турель.
 func _place_fixtures(layout: Dictionary) -> void:

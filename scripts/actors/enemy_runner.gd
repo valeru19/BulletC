@@ -60,6 +60,9 @@ func _physics_process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
 		return
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null and bool(night.call(&"tick_lost", self, player, Steer.pace(get_tree(), speed))):
+		return
 	if _stagger > 0.0:
 		_stagger -= delta
 		velocity = _knock

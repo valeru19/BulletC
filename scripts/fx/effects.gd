@@ -81,6 +81,7 @@ func explode_tuned(place: Vector3, source: Node, radius: float, damage: int, cov
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null and hud.has_method(&"flash_chroma"):
 		hud.call(&"flash_chroma")
+	_hear_blast(place)
 
 
 ## Обычный взрыв гранаты.
@@ -98,6 +99,14 @@ func explode(place: Vector3, source: Node, scale: float = 1.0) -> void:
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null and hud.has_method(&"flash_chroma"):
 		hud.call(&"flash_chroma")
+	_hear_blast(place)
+
+
+## Шум взрыва для ночного слуха.
+func _hear_blast(place: Vector3) -> void:
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		night.call(&"hear_blast", place)
 
 
 ## Создаёт пул вспышек заранее.

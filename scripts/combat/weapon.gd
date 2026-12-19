@@ -49,7 +49,12 @@ func _physics_process(delta: float) -> void:
 				if _queued_shot and _draw_left <= 0.0 and _ready_left <= 0.0:
 					want = true
 				if want:
-					_fire_active()
+					var night := get_tree().get_first_node_in_group(&"night")
+					if night != null and not bool(night.call(&"can_shoot")):
+						if _fire_edge:
+							_deny()
+					else:
+						_fire_active()
 
 ## Кладёт дробовик в свободный слот. Если места нет, спрашивает замену.
 func equip_shotgun() -> String:
@@ -624,5 +629,3 @@ func preview_shell(letter: String) -> Vector2i:
 	if active_gun() == &"shotgun":
 		return _pellet_pack(letter)
 	return Vector2i(1, _shot_damage(active_gun(), letter, Relics.slot(active_gun())))
-
-

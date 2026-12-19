@@ -84,6 +84,9 @@ func _physics_process(delta: float) -> void:
 		speed *= float(weapon.call(&"walk_scale"))
 		if bool(weapon.call("is_reloading")):
 			speed *= float(weapon.call(&"move_scale"))
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		speed *= float(night.call(&"move_mult"))
 	if _iframe > 0.0:
 		_iframe = maxf(0.0, _iframe - delta)
 	if _melee_left > 0.0:
@@ -128,6 +131,9 @@ func _physics_process(delta: float) -> void:
 			move = move.normalized()
 	velocity = move * speed
 	move_and_slide()
+	if night != null and _dodge <= 0.0:
+		var running := move.length() > 0.5 and speed >= Config.PLAYER_SPEED * 0.85
+		night.call(&"hear_run", self, running)
 	if move.length_squared() > 0.04 and RunState.is_running(get_tree()):
 		_step_wait -= delta
 		if _step_wait <= 0.0:
@@ -191,9 +197,14 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 			var mult := float(rules.call(&"damage_mult")) if ranked else float(rules.call(&"hard_damage_mult"))
 			amount = maxi(1, int(round(float(amount) * mult)))
 	var board := get_tree().get_first_node_in_group(&"loadout")
+	var night := get_tree().get_first_node_in_group(&"night")
 	if board != null and bool(board.call(&"absorb_plate")):
+		if night != null:
+			night.call(&"interrupt_charge")
 		return
 	hp -= amount
+	if night != null:
+		night.call(&"interrupt_charge")
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
 		hud.call("pulse_damage")
