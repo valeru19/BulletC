@@ -100,7 +100,7 @@ func _summary(section_px: int, body_px: int, wide: float) -> PanelContainer:
 func _clock(flow: Node) -> String:
 	var started := int(flow.get(&"started_msec"))
 	if started <= 0:
-		return "0:00"
+		return "0 мин 00 с"
 	var seconds := int((Time.get_ticks_msec() - started) / 1000.0)
 	return preload("res://scripts/data/text_ru.gd").clock(seconds)
 

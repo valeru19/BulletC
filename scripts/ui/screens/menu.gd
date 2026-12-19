@@ -59,7 +59,6 @@ func open(host: Node) -> void:
 	right.add_theme_constant_override(&"separation", UiTheme.gap)
 	row.add_child(right)
 	right.add_child(_card("Последняя операция — %s" % _last_line(), body_px))
-	right.add_child(_card("Ежедневный код — %s" % _daily_line(), body_px))
 	right.add_child(_card("Лучший результат — %s" % _best_line(), body_px))
 
 
@@ -101,23 +100,17 @@ func _last_line() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
 		return "Нет сохранённой операции"
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	if flow != null and flow.has_method(&"_read_entries"):
+		var entries: Array = flow.call(&"_read_entries", cfg)
+		if not entries.is_empty():
+			var last: Dictionary = entries[entries.size() - 1]
+			if int(last.get("score", 0)) > 0:
+				return "Счёт: %d, %s" % [int(last["score"]), String(last.get("progress", ""))]
 	var line := String(cfg.get_value("board", "line0", ""))
-	if line == "":
+	if line == "" or not line.contains("очки"):
 		return "Нет сохранённой операции"
 	return _short_board(line)
-
-
-## Ежедневный сид.
-func _daily_line() -> String:
-	var day: Dictionary = Time.get_datetime_dict_from_system()
-	var stamp := "%02d.%02d.%d" % [int(day["day"]), int(day["month"]), int(day["year"])]
-	var best := 0
-	var cfg := ConfigFile.new()
-	if cfg.load("user://records.cfg") == OK:
-		var key := "daily|%d" % int(Time.get_unix_time_from_system() / 86400)
-		best = int(cfg.get_value("best", key, 0))
-	var score := "нет счёта" if best <= 0 else "счёт %d" % best
-	return "%s, %s" % [stamp, score]
 
 
 ## Лучший рекорд.

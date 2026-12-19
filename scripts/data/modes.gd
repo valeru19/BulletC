@@ -1,14 +1,28 @@
-## Режимы и сложность. Имена Бесконечный, Тактический, Ежедневный трогает раздел B.
-## Док: docs/IMPLEMENTED.md › Навигация; docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
+## Три сценария операции и две сложности. Старые имена режимов не живут.
+## Док: docs/IMPLEMENTED.md › Навигация; docs/GLOSSARY.md
 extends RefCounted
 
 const Text := preload("res://scripts/data/text_ru.gd")
 
 const MODES: Array = [
-	{"id": &"run", "name": "Операция", "blurb": "Три объекта. На каждом свой командир объекта."},
-	{"id": &"endless", "name": "Бесконечный", "blurb": "Объекты не кончаются. Командир на каждом третьем."},
-	{"id": &"tactical", "name": "Тактический", "blurb": "В покое время почти стоит. Три объекта.", "starts": [&"revolver", &"smg", &"rifle"]},
-	{"id": &"daily", "name": "Ежедневный", "blurb": "Один код операции на день. Результат пишется отдельно."},
+	{
+		"id": &"operation",
+		"name": "Операция",
+		"blurb": "Три объекта. Командир на каждом. Операция выполнена после третьего.",
+		"text": "Три объекта. Командир на каждом. Операция выполнена после третьего.",
+	},
+	{
+		"id": &"night",
+		"name": "Ночная операция",
+		"blurb": "Освещение отключено. Фонарь демаскирует. Батарея заряжается вручную.",
+		"text": "Ночная операция. Освещение отключено. Противник использует ПНВ. Фонарь демаскирует. Батарея заряжается вручную.",
+	},
+	{
+		"id": &"siege",
+		"name": "Осада",
+		"blurb": "Противник штурмует позицию. Продержаться до эвакуации.",
+		"text": "Осада. Противник штурмует позицию. Продержаться до эвакуации. Укрытия расходуются. Укрепление за Средства, вне боя.",
+	},
 ]
 
 const DIFFICULTIES: Array = [
@@ -39,27 +53,37 @@ const ENEMY_NAMES: Dictionary = {
 }
 
 
-## Стартовые наборы: ствол и предмет.
-static func starts(id: StringName) -> Array:
-	for row: Dictionary in MODES:
-		if row["id"] == id and row.has("starts"):
-			return row["starts"]
-	return []
+## Старое имя режима читается как Операция.
+static func migrate(id: StringName) -> StringName:
+	if id == &"night" or id == &"siege" or id == &"operation":
+		return id
+	return &"operation"
 
 
-## Имя режима для экрана.
+## Имя сценария для экрана.
 static func mode_name(id: StringName) -> String:
+	var key := migrate(id)
 	for row: Dictionary in MODES:
-		if row["id"] == id:
+		if row["id"] == key:
 			return String(row["name"])
 	return "Операция"
 
 
-## Короткое описание режима.
+## Факт-строка карточки.
 static func mode_blurb(id: StringName) -> String:
+	var key := migrate(id)
 	for row: Dictionary in MODES:
-		if row["id"] == id:
+		if row["id"] == key:
 			return String(row["blurb"])
+	return ""
+
+
+## Описание выбранного сценария.
+static func mode_text(id: StringName) -> String:
+	var key := migrate(id)
+	for row: Dictionary in MODES:
+		if row["id"] == key:
+			return String(row.get("text", row.get("blurb", "")))
 	return ""
 
 

@@ -146,27 +146,6 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 		"nodes": nodes,
 	}
 
-## В бесконечном режиме последняя комната этажа снова боевая, кроме каждого третьего.
-static func open_endless(map: Dictionary) -> void:
-	var floors: Array = map.get("floors", [])
-	for index: int in floors.size():
-		if posmod(index, Config.MAP_FLOOR_COUNT) == 2:
-			continue
-		var nodes: Array = floors[index]["nodes"]
-		if nodes.is_empty():
-			continue
-		nodes[nodes.size() - 1]["type"] = ROOM_COMBAT
-
-## Добавляет ещё один этаж в бесконечном режиме.
-static func grow(map: Dictionary, rng: RandomNumberGenerator, floor_index: int) -> void:
-	var biome := posmod(floor_index, Config.MAP_FLOOR_COUNT)
-	var floor := _floor(rng, biome)
-	if posmod(floor_index, Config.MAP_FLOOR_COUNT) != 2:
-		var nodes: Array = floor["nodes"]
-		if not nodes.is_empty():
-			nodes[nodes.size() - 1]["type"] = ROOM_COMBAT
-	(map["floors"] as Array).append(floor)
-
 ## Случайный тип комнаты. Ближние слои проще, дальние чаще с элитой и тайником.
 static func _roll_type(rng: RandomNumberGenerator, layer: int) -> StringName:
 	var roll := rng.randi() % 10

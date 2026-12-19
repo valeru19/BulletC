@@ -8,8 +8,8 @@ extends CanvasLayer
 const Config := preload("res://scripts/data/config.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Nav := preload("res://scripts/ui/nav.gd")
-const Streams := preload("res://scripts/runtime/streams.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const Modes := preload("res://scripts/data/modes.gd")
 const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
 const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
 const MapScreen := preload("res://scripts/ui/screens/map.gd")
@@ -25,7 +25,7 @@ var settings_tab: int = 0
 var codex_tab: int = 0
 var codex_page: int = 0
 var settings: Dictionary = {}
-var mode: StringName = &"run"
+var mode: StringName = &"operation"
 var start_gun: StringName = &"revolver"
 var difficulty: StringName = &"normal"
 var seed_text: String = ""
@@ -193,15 +193,12 @@ func launch() -> void:
 	if kit_index >= 0 and kit_index < Relics.KITS.size():
 		start_gun = StringName(Relics.KITS[kit_index].get("weapon", &""))
 	flow.call(&"arm_rules", {
-		"mode": String(mode),
+		"mode": String(Modes.migrate(mode)),
 		"difficulty": String(difficulty),
 		"start_gun": String(start_gun),
 	})
 	pending_kit = kit_index
 	var text := seed_text.strip_edges()
-	if mode == &"daily" and (text == "" or text == str(Streams.daily_seed())):
-		flow.call(&"request_daily")
-		return
 	var seed_n := 0
 	if text.is_valid_int():
 		seed_n = int(text)
@@ -574,7 +571,7 @@ func _write_extra() -> void:
 
 ## Копирует выбранные правила в пакет flow.
 func _copy_rules(flow: Node) -> void:
-	mode = StringName(String(flow.get(&"mode")))
+	mode = Modes.migrate(StringName(String(flow.get(&"mode"))))
 	difficulty = StringName(String(flow.get(&"difficulty")))
 	start_gun = StringName(String(flow.get(&"start_gun")))
 

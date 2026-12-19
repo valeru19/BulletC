@@ -28,7 +28,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `hazard_check.gd` | Ловушки этажа |
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
 | `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |
-| `mode_check.gd` | Режим, сложность, бесконечный этаж, чтение сейва |
+| `mode_check.gd` | Три сценария, миграция сейва, карта из трёх объектов |
 | `peak_check.gd` | Длина кадра. Только отдельно от остальных |
 | `pressure_check.gd` | Плотность волн |
 | `relic_check.gd` | Выдача и потолок предмета |

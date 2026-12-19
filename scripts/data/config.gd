@@ -669,7 +669,6 @@ const TURRET_DAMAGE: int = 2
 const TURRET_PLAYER_DAMAGE: int = 8
 const TURRET_HP: int = 4
 const NIGHT_LIGHT_DIM: float = 0.42
-const TACTICAL_IDLE_TIME_SCALE: float = 0.05
 const HARD_HP: float = 1.35
 const HARD_DAMAGE: float = 1.25
 const FLOOR_HP: Array[float] = [1.0, 1.3, 1.7]

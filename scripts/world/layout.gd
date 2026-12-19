@@ -35,16 +35,6 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 	return FloorMap.room_title(room_type, hidden)
 
 
-## Переписывает концы этажей под бесконечный режим.
-static func open_endless(map: Dictionary) -> void:
-	FloorMap.open_endless(map)
-
-
-## Добавляет этаж бесконечного режима.
-static func grow(map: Dictionary, rng: RandomNumberGenerator, floor_index: int) -> void:
-	FloorMap.grow(map, rng, floor_index)
-
-
 ## Просит сетку комнаты у arena_stamp.
 static func make_arena(rng: RandomNumberGenerator, biome: int, radius: int, exits: int) -> Dictionary:
 	return ArenaStamp.make_arena(rng, biome, radius, exits)

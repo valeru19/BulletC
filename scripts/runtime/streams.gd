@@ -30,11 +30,3 @@ static func resolve(requested: int) -> int:
 	var roll := RandomNumberGenerator.new()
 	roll.seed = int(Time.get_unix_time_from_system() * 1000.0) ^ randi()
 	return int(roll.randi() % 2147483646) + 1
-
-
-## Сид дня по UTC.
-static func daily_seed() -> int:
-	var day := int(Time.get_unix_time_from_system()) / 86400
-	var roll := RandomNumberGenerator.new()
-	roll.seed = day + 17
-	return int(roll.randi() % 2147483646) + 1

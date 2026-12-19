@@ -1,14 +1,14 @@
-## Таблица рекордов. Время и дата в файле не хранятся.
+## Таблица результатов: три сценария и две сложности, сортировка по счёту.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const Modes := preload("res://scripts/data/modes.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 
 var _host: Node
 
 
-## Таблица рекордов. Время и дата показаны как тире: файл их не хранит.
+## Шесть ячеек связки сценарий × сложность.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -32,48 +32,36 @@ func open(host: Node) -> void:
 	panel.add_child(box)
 	box.add_child(UiTheme.label("Результаты", section_px))
 	var cfg := ConfigFile.new()
-	var loaded := cfg.load("user://records.cfg") == OK
-	var any := false
+	cfg.load("user://records.cfg")
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	var table: Array = []
+	if flow != null and flow.has_method(&"record_table"):
+		table = flow.call(&"record_table", cfg)
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	for title: String in ["Режим", "Сложность", "Очки", "Объект", "Время", "Дата"]:
+	for title: String in ["Сценарий", "Сложность", "Счёт", "Время", "Прогресс"]:
 		var cell := UiTheme.label(title, cap_px, UiTheme.CYAN)
-		cell.custom_minimum_size = Vector2(110, 0)
+		cell.custom_minimum_size = Vector2(140, 0)
 		head.add_child(cell)
-	if loaded:
-		for row: Dictionary in Modes.MODES:
-			for diff: Dictionary in Modes.DIFFICULTIES:
-				var key := "%s|%s" % [String(row["id"]), String(diff["id"])]
-				var score := int(cfg.get_value("best", key, 0))
-				if score <= 0:
-					continue
-				any = true
-				var line := HBoxContainer.new()
-				box.add_child(line)
-				var floor_n := _floor_from(cfg, String(row["name"]))
-				for text: String in [String(row["name"]), String(diff["name"]), str(score), floor_n, "—", "—"]:
-					var cell := UiTheme.label(text, cap_px)
-					cell.custom_minimum_size = Vector2(110, 0)
-					line.add_child(cell)
-	if not any:
+	for row: Dictionary in table:
+		var line := HBoxContainer.new()
+		box.add_child(line)
+		var score := int(row.get("score", 0))
+		var score_text := "Нет результатов" if score <= 0 else str(score)
+		var time_text := "Нет результатов" if score <= 0 else Text.clock(int(row.get("time", 0)))
+		var progress := "Нет результатов" if score <= 0 else String(row.get("progress", ""))
+		if progress == "":
+			progress = "Нет результатов" if score <= 0 else "—"
+		for text: String in [String(row.get("name", "")), String(row.get("diff_name", "")), score_text, time_text, progress]:
+			var cell := UiTheme.label(text, cap_px)
+			cell.custom_minimum_size = Vector2(140, 0)
+			line.add_child(cell)
+	if table.is_empty():
 		box.add_child(UiTheme.label("Нет результатов.", cap_px, UiTheme.MUTED))
 	var back := UiTheme.button("Назад", "Esc", "primary", height)
 	back.set_meta(&"nav_focus", &"back")
 	back.pressed.connect(_back)
 	box.add_child(back)
-
-
-## Лучший этаж режима и сложности.
-func _floor_from(cfg: ConfigFile, mode_name: String) -> String:
-	for index: int in 8:
-		var line := String(cfg.get_value("board", "line%d" % index, ""))
-		if line.contains(mode_name) and line.contains("объект"):
-			var parts := line.split("объект", false)
-			if parts.size() > 1:
-				var tail := parts[1].strip_edges().split(" ", false)
-				if tail.size() > 0:
-					return tail[0]
-	return "—"
 
 
 ## Назад в меню.

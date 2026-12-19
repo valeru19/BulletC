@@ -38,10 +38,6 @@ func _init() -> void:
 		push_error("resolve(0) не заменил ноль")
 		quit(1)
 		return
-	if int(script.call("daily_seed")) != int(script.call("daily_seed")):
-		push_error("ежедневный сид нестабилен в одном запуске")
-		quit(1)
-		return
 	if not bool(flow.call("accepts", 0, 1)):
 		push_error("меню не пускает на карту")
 		quit(1)

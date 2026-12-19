@@ -1,4 +1,4 @@
-## Новая операция в два шага: режим и стартовое оружие.
+## Новая операция: сценарий, затем код, сложность и стартовое оружие.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
@@ -6,12 +6,11 @@ const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
-const Streams := preload("res://scripts/runtime/streams.gd")
 
 var _host: Node
 
 
-## Два шага новой операции: режим и стартовое оружие.
+## Два шага: сценарий, затем код и старт.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -41,10 +40,9 @@ func open(host: Node) -> void:
 	body.add_theme_constant_override(&"separation", UiTheme.gap)
 	main.add_child(body)
 	if step <= 0:
-		_step_rules(body, body_px, cap_px, height)
+		_step_scenario(body, body_px, cap_px, height)
 	else:
-		_step_start(body, body_px, cap_px, height)
-	main.add_child(_summary(body_px))
+		_step_code(body, body_px, cap_px, height)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override(&"separation", UiTheme.gap)
 	main.add_child(actions)
@@ -52,7 +50,7 @@ func open(host: Node) -> void:
 	back.set_meta(&"nav_focus", &"back")
 	back.pressed.connect(_back)
 	actions.add_child(back)
-	var forward_text := "Начать" if step >= 1 else "Далее"
+	var forward_text := "В бой" if step >= 1 else "Далее"
 	var forward := UiTheme.button(forward_text, "Enter", "primary", height)
 	forward.set_meta(&"nav_focus", &"next")
 	forward.pressed.connect(_forward)
@@ -63,62 +61,71 @@ func open(host: Node) -> void:
 func _stepper(step: int, size: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
-	var names: PackedStringArray = ["1  Режим", "2  Стартовое оружие"]
+	var names: PackedStringArray = ["1  Сценарий", "2  Код и сложность"]
 	for index: int in names.size():
 		var color := UiTheme.AMBER if index == step else UiTheme.DIM
 		row.add_child(UiTheme.label(names[index], size, color))
 	return row
 
 
-## Режим, сид и сложность.
-func _step_rules(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
-	body.add_child(UiTheme.label("Режим", body_px, UiTheme.CYAN))
-	var mode := StringName(_host.get(&"mode"))
-	var mode_row := HBoxContainer.new()
-	mode_row.add_theme_constant_override(&"separation", 6)
-	body.add_child(mode_row)
-	var blurb := ""
-	for row: Dictionary in Modes.MODES:
-		var id := StringName(row["id"])
-		if id == mode:
-			blurb = String(row["blurb"])
+## Три карточки сценария и панель описания.
+func _step_scenario(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
+	body.add_child(UiTheme.label("Сценарий", body_px, UiTheme.CYAN))
+	var mode := Modes.migrate(StringName(_host.get(&"mode")))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 8)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(row)
+	var cards := VBoxContainer.new()
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cards.add_theme_constant_override(&"separation", 4)
+	row.add_child(cards)
+	for item: Dictionary in Modes.MODES:
+		var id := StringName(item["id"])
 		var kind := "primary" if id == mode else "normal"
-		var button := UiTheme.button(String(row["name"]), "", kind, height)
+		var label := "%s. %s" % [String(item["name"]), String(item["blurb"])]
+		var button := UiTheme.button(label, "", kind, height)
 		button.pressed.connect(_mode.bind(id))
-		mode_row.add_child(button)
-	body.add_child(UiTheme.label(blurb, cap_px, UiTheme.MUTED))
-	body.add_child(UiTheme.label("Сложность", body_px, UiTheme.CYAN))
-	var diff_row := HBoxContainer.new()
-	diff_row.add_theme_constant_override(&"separation", 8)
-	body.add_child(diff_row)
-	var difficulty := StringName(_host.get(&"difficulty"))
-	for row: Dictionary in Modes.DIFFICULTIES:
-		var id := StringName(row["id"])
-		var kind := "primary" if id == difficulty else "normal"
-		var button := UiTheme.button(String(row["name"]), "", kind, height)
-		button.pressed.connect(_difficulty.bind(id))
-		diff_row.add_child(button)
+		cards.add_child(button)
+	var pane := PanelContainer.new()
+	pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pane.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	UiTheme.panel(pane)
+	row.add_child(pane)
+	var desc := UiTheme.label(Modes.mode_text(mode), cap_px, UiTheme.MUTED)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pane.add_child(desc)
+
+
+## Код операции, сложность и стартовое оружие из C.
+func _step_code(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
 	body.add_child(UiTheme.label("Код операции", body_px, UiTheme.CYAN))
 	var seed := LineEdit.new()
 	seed.placeholder_text = "Пусто — случайный"
 	seed.text = String(_host.get(&"seed_text"))
-	seed.custom_minimum_size = Vector2(0, height * 0.8)
+	seed.custom_minimum_size = Vector2(0, height * 0.75)
 	UiTheme.tag(seed)
 	seed.text_changed.connect(_seed_changed)
 	body.add_child(seed)
 	var seed_row := HBoxContainer.new()
 	seed_row.add_theme_constant_override(&"separation", 8)
 	body.add_child(seed_row)
-	var random := UiTheme.button("Случайный", "", "normal", height)
+	var random := UiTheme.button("Случайный", "", "normal", height * 0.85)
 	random.pressed.connect(_seed_random)
 	seed_row.add_child(random)
-	var daily := UiTheme.button("Ежедневный", "", "normal", height)
-	daily.pressed.connect(_seed_daily)
-	seed_row.add_child(daily)
-
-
-## Стартовое оружие.
-func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
+	body.add_child(UiTheme.label("Число, из которого строится операция. Одинаковый код и настройки дают одинаковую операцию.", cap_px, UiTheme.MUTED))
+	body.add_child(UiTheme.label("Сложность", body_px, UiTheme.CYAN))
+	var diff_row := HBoxContainer.new()
+	diff_row.add_theme_constant_override(&"separation", 8)
+	body.add_child(diff_row)
+	var difficulty := StringName(_host.get(&"difficulty"))
+	for item: Dictionary in Modes.DIFFICULTIES:
+		var id := StringName(item["id"])
+		var kind := "primary" if id == difficulty else "normal"
+		var button := UiTheme.button(String(item["name"]), "", kind, height * 0.85)
+		button.pressed.connect(_difficulty.bind(id))
+		diff_row.add_child(button)
 	body.add_child(UiTheme.label("Стартовое оружие", body_px, UiTheme.CYAN))
 	var kits := Relics.KITS
 	var picked := int(_host.get(&"kit_index"))
@@ -131,37 +138,13 @@ func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 	for index: int in kits.size():
 		var kit: Dictionary = kits[index]
 		var kind := "primary" if index == picked else "normal"
-		var button := UiTheme.button(_kit_line(kit), "", kind, height * 0.85)
+		var button := UiTheme.button(_kit_line(kit), "", kind, height * 0.75)
 		button.pressed.connect(_kit.bind(index))
 		grid.add_child(button)
 	body.add_child(UiTheme.label(_slot_line(picked), cap_px, UiTheme.MUTED))
 
 
-## Сводка выбранных правил.
-func _summary(body_px: int) -> GridContainer:
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override(&"h_separation", UiTheme.gap)
-	grid.add_theme_constant_override(&"v_separation", UiTheme.gap)
-	var seed := String(_host.get(&"seed_text")).strip_edges()
-	var index := int(_host.get(&"kit_index"))
-	var facts: PackedStringArray = [
-		Modes.mode_name(StringName(_host.get(&"mode"))),
-		Modes.difficulty_name(StringName(_host.get(&"difficulty"))),
-		"код %s" % ("случайный" if seed == "" else seed),
-		_slot_line(index),
-	]
-	for text: String in facts:
-		var cell := PanelContainer.new()
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiTheme.panel(cell)
-		cell.add_child(UiTheme.label(text, body_px))
-		grid.add_child(cell)
-	return grid
-
-
-## Подпись карточки старта.
+## Подпись карточки старта. Содержимое из C.
 func _kit_line(kit: Dictionary) -> String:
 	var title := String(kit.get("name", "Револьвер"))
 	var role := String(kit.get("role", ""))
@@ -181,11 +164,9 @@ func _slot_line(index: int) -> String:
 	return "Слот 1: револьвер. Слот 2: %s" % second
 
 
-## Выбирает режим.
+## Выбирает сценарий.
 func _mode(id: StringName) -> void:
-	_host.set(&"mode", id)
-	if Modes.starts(id).is_empty():
-		_host.set(&"start_gun", &"revolver")
+	_host.set(&"mode", Modes.migrate(id))
 	_host.call(&"refresh")
 
 
@@ -195,33 +176,18 @@ func _difficulty(id: StringName) -> void:
 	_host.call(&"refresh")
 
 
-## Игрок вписал сид.
+## Игрок вписал код.
 func _seed_changed(value: String) -> void:
 	_host.set(&"seed_text", value)
 
 
-## Случайный сид.
+## Случайный код.
 func _seed_random() -> void:
 	_host.set(&"seed_text", "")
-	if StringName(_host.get(&"mode")) == &"daily":
-		_host.set(&"mode", &"run")
 	_host.call(&"refresh")
 
 
-## Ежедневный сид.
-func _seed_daily() -> void:
-	_host.set(&"mode", &"daily")
-	_host.set(&"seed_text", str(Streams.daily_seed()))
-	_host.call(&"refresh")
-
-
-## Стартовый ствол, если набор не выбран.
-func _gun(id: StringName) -> void:
-	_host.set(&"start_gun", id)
-	_host.call(&"refresh")
-
-
-## Выбирает набор.
+## Выбирает старт.
 func _kit(index: int) -> void:
 	_host.set(&"kit_index", index)
 	_host.call(&"refresh")

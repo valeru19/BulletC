@@ -141,7 +141,7 @@ func _process(delta: float) -> void:
 		if now < _slow_until:
 			Engine.time_scale = Config.BOSS_SLOW_SCALE
 		else:
-			Engine.time_scale = _tactical_scale()
+			Engine.time_scale = 1.0
 	if _environment != null and _glow_until > 0 and Time.get_ticks_msec() >= _glow_until:
 		_environment.glow_enabled = true
 		_environment.fog_enabled = false
@@ -154,19 +154,6 @@ func _process(delta: float) -> void:
 	_push = _push.move_toward(Vector3.ZERO, Config.SHAKE_DECAY * 3.0 * delta)
 	_camera.global_position = _camera.global_position.lerp(target + kick + _push, blend)
 	_camera.look_at(_player.global_position, Vector3.UP)
-
-## В тактическом режиме время замедляется, пока игрок стоит.
-func _tactical_scale() -> float:
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null or not _running or not bool(flow.call(&"tactical_on")):
-		return 1.0
-	var acting := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back").length() > 0.1
-	acting = acting or Input.is_action_pressed(&"fire") or Input.is_action_pressed(&"reload")
-	acting = acting or Input.is_action_pressed(&"dodge") or Input.is_action_pressed(&"magnet")
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	if weapon != null and bool(weapon.call(&"is_reloading")):
-		acting = true
-	return 1.0 if acting else Config.TACTICAL_IDLE_TIME_SCALE
 
 ## H прячет подсказки, M открывает карту после зачистки. F3/F4/F6 — отладка.
 func _unhandled_input(event: InputEvent) -> void:

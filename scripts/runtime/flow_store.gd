@@ -31,7 +31,7 @@ var run_map: Dictionary = {}
 var floor_index: int = 0
 ## Номер комнаты на этаже.
 var node_id: int = -1
-var mode: StringName = &"run"
+var mode: StringName = &"operation"
 var start_gun: StringName = &""
 var start_solo: bool = false
 var last_score: int = 0
@@ -129,27 +129,104 @@ func store_settings(data: Dictionary) -> void:
 	cfg.set_value("audio", "ui", float(data.get("ui", 0.6)))
 	cfg.save("user://settings.cfg")
 
-## Строки рекордов для экрана. Времени и даты в файле нет.
+## Строки рекордов для экрана. Без поля счёта не показываются.
 func load_records() -> PackedStringArray:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://records.cfg") != OK:
 		return PackedStringArray()
 	var lines: PackedStringArray = []
-	for row: Dictionary in Modes.MODES:
-		for diff: Dictionary in Modes.DIFFICULTIES:
-			var key := "%s|%s" % [String(row["id"]), String(diff["id"])]
-			var best := int(cfg.get_value("best", key, 0))
-			if best > 0:
-				lines.append("%s, %s: %d" % [String(row["name"]), String(diff["name"]), best])
-	var day := int(Time.get_unix_time_from_system() / 86400)
-	var daily := int(cfg.get_value("best", "daily|%d" % day, 0))
-	if daily > 0:
-		lines.append("Сегодня: %d" % daily)
-	for index: int in 8:
-		var line: String = str(cfg.get_value("board", "line%d" % index, ""))
-		if line != "":
-			lines.append(line)
+	for row: Dictionary in record_table(cfg):
+		if int(row.get("score", 0)) <= 0:
+			lines.append("%s, %s: Нет результатов" % [String(row["name"]), String(row["diff_name"])])
+			continue
+		lines.append("%s, %s: %d, %s, %s" % [
+			String(row["name"]),
+			String(row["diff_name"]),
+			int(row["score"]),
+			_clock_text(int(row.get("time", 0))),
+			String(row.get("progress", "")),
+		])
 	return lines
+
+
+## Часы без циклического импорта text_ru.
+func _clock_text(seconds: int) -> String:
+	var total := maxi(0, seconds)
+	return "%d мин %02d с" % [total / 60, total % 60]
+
+
+## Таблица 3 сценария × 2 сложности. Лучший счёт внутри связки.
+func record_table(cfg: ConfigFile) -> Array:
+	var rows: Array = []
+	for scene: Dictionary in Modes.MODES:
+		for diff: Dictionary in Modes.DIFFICULTIES:
+			var scenario := StringName(scene["id"])
+			var difficulty_id := StringName(diff["id"])
+			var pack := _best_entry(cfg, scenario, difficulty_id)
+			pack["name"] = String(scene["name"])
+			pack["diff_name"] = String(diff["name"])
+			rows.append(pack)
+	return rows
+
+
+## Лучшая запись связки. Старый ключ run читается как Операция.
+func _best_entry(cfg: ConfigFile, scenario: StringName, difficulty_id: StringName) -> Dictionary:
+	var best := {
+		"mode": String(scenario),
+		"difficulty": String(difficulty_id),
+		"score": 0,
+		"time": 0,
+		"progress": "",
+		"seed": 0,
+	}
+	for entry: Dictionary in _read_entries(cfg):
+		if StringName(entry.get("mode", "")) != scenario:
+			continue
+		if StringName(entry.get("difficulty", "")) != difficulty_id:
+			continue
+		if int(entry.get("score", 0)) > int(best["score"]):
+			best = entry.duplicate(true)
+	if int(best["score"]) <= 0:
+		var key := "%s|%s" % [String(scenario), String(difficulty_id)]
+		var score := int(cfg.get_value("best", key, 0))
+		if score <= 0 and scenario == &"operation":
+			score = int(cfg.get_value("best", "run|%s" % String(difficulty_id), 0))
+		best["score"] = score
+	return best
+
+
+## Читает список итогов. Старые режимы и строки без счёта отбрасывает.
+func _read_entries(cfg: ConfigFile) -> Array:
+	var out: Array = []
+	var count := int(cfg.get_value("result", "count", 0))
+	for index: int in count:
+		var score := int(cfg.get_value("result", "e%d_score" % index, 0))
+		if score <= 0:
+			continue
+		var raw := StringName(String(cfg.get_value("result", "e%d_mode" % index, "operation")))
+		var scenario := Modes.migrate(raw)
+		if raw != scenario and raw != &"run" and raw != &"":
+			continue
+		out.append({
+			"mode": String(scenario),
+			"difficulty": String(cfg.get_value("result", "e%d_diff" % index, "normal")),
+			"score": score,
+			"time": int(cfg.get_value("result", "e%d_time" % index, 0)),
+			"progress": String(cfg.get_value("result", "e%d_progress" % index, "")),
+			"seed": int(cfg.get_value("result", "e%d_seed" % index, 0)),
+		})
+	return out
+
+
+## Прогресс для строки результатов.
+func progress_line() -> String:
+	if mode == &"siege":
+		var waves := get_tree().get_first_node_in_group(&"waves")
+		var wave := 0
+		if waves != null:
+			wave = int(waves.get("wave"))
+		return "Волна %d" % wave
+	return "Объект %d, помещение %d" % [floor_index + 1, maxi(node_id, 0) + 1]
 
 ## Пишет текущий забег в user://run.cfg.
 func _write_run() -> void:
@@ -192,7 +269,7 @@ func _write_run() -> void:
 	cfg.set_value("run", "visited", _blob(_visited))
 	cfg.set_value("run", "done", _blob(_done))
 	cfg.set_value("run", "rewarded", _blob(_rewarded))
-	cfg.set_value("run", "mode", String(mode))
+	cfg.set_value("run", "mode", String(Modes.migrate(mode)))
 	cfg.set_value("run", "difficulty", String(difficulty))
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
@@ -222,28 +299,44 @@ func _write_record() -> void:
 	var accuracy := 0
 	if shots > 0:
 		accuracy = int(round(float(hits) / float(shots) * 100.0))
-	var title := "Операция выполнена" if victory else "Операция провалена"
 	var score := compute_score()
-	var line := "%s  %s  объект %d  очки %d  уничтожено %d  код %d" % [
-		title, rules_line(), floor_index + 1, score, kills, seed_value
-	]
+	if score <= 0:
+		return
+	var scenario := Modes.migrate(mode)
 	var cfg := ConfigFile.new()
 	cfg.load("user://records.cfg")
-	var recent: PackedStringArray = [line]
-	for index: int in 8:
-		var old := String(cfg.get_value("board", "line%d" % index, ""))
-		if old != "" and recent.size() < 8:
-			recent.append(old)
-	for index: int in recent.size():
-		cfg.set_value("board", "line%d" % index, recent[index])
-	var key := "%s|%s" % [String(mode), String(difficulty)]
+	var entries: Array = _read_entries(cfg)
+	entries.append({
+		"mode": String(scenario),
+		"difficulty": String(difficulty),
+		"score": score,
+		"time": elapsed,
+		"progress": progress_line(),
+		"seed": seed_value,
+	})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if String(a.get("mode", "")) != String(b.get("mode", "")):
+			return String(a.get("mode", "")) < String(b.get("mode", ""))
+		if String(a.get("difficulty", "")) != String(b.get("difficulty", "")):
+			return String(a.get("difficulty", "")) < String(b.get("difficulty", ""))
+		return int(a.get("score", 0)) > int(b.get("score", 0))
+	)
+	_write_entries(cfg, entries)
+	var key := "%s|%s" % [String(scenario), String(difficulty)]
 	var best := int(cfg.get_value("best", key, 0))
 	if score > best:
 		cfg.set_value("best", key, score)
-	if mode == &"daily":
-		var day := int(Time.get_unix_time_from_system() / 86400)
-		var daily_key := "daily|%d" % day
-		var daily_best := int(cfg.get_value("best", daily_key, 0))
-		if score > daily_best:
-			cfg.set_value("best", daily_key, score)
 	cfg.save("user://records.cfg")
+
+
+## Пишет список итогов.
+func _write_entries(cfg: ConfigFile, entries: Array) -> void:
+	cfg.set_value("result", "count", entries.size())
+	for index: int in entries.size():
+		var row: Dictionary = entries[index]
+		cfg.set_value("result", "e%d_mode" % index, String(row.get("mode", "operation")))
+		cfg.set_value("result", "e%d_diff" % index, String(row.get("difficulty", "normal")))
+		cfg.set_value("result", "e%d_score" % index, int(row.get("score", 0)))
+		cfg.set_value("result", "e%d_time" % index, int(row.get("time", 0)))
+		cfg.set_value("result", "e%d_progress" % index, String(row.get("progress", "")))
+		cfg.set_value("result", "e%d_seed" % index, int(row.get("seed", 0)))

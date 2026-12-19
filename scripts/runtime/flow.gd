@@ -85,9 +85,6 @@ func request_room(requested_seed: int) -> void:
 	pending_seed = Streams.resolve(requested_seed)
 	get_tree().reload_current_scene()
 
-## Заказывает ежедневный забег.
-func request_daily() -> void:
-	request_room(Streams.daily_seed())
 
 ## Сбрасывает пакет и возвращает в меню.
 func request_menu() -> void:
@@ -156,17 +153,8 @@ func finish_floor() -> bool:
 	if row.is_empty():
 		return false
 	var is_boss := StringName(row["type"]) == Layout.ROOM_BOSS
-	var is_exit := (row["next"] as Array).is_empty()
-	var endless := mode == &"endless"
-	if not is_boss and not (endless and is_exit):
+	if not is_boss:
 		return false
-	if endless:
-		var floors: Array = run_map.get("floors", [])
-		if floor_index >= floors.size() - 1 and streams != null:
-			Layout.grow(run_map, streams.map, floor_index + 1)
-		floor_index += 1
-		node_id = -1
-		return change(State.MAP)
 	if floor_index >= Config.MAP_FLOOR_COUNT - 1:
 		victory = true
 		reason = "Операция выполнена"
@@ -308,7 +296,7 @@ func _apply_snapshot(snap: Dictionary) -> void:
 		board.call(&"import_state", snap)
 	if player != null and snap.has("grenades"):
 		player.set("grenades", int(snap.get("grenades", Config.START_GRENADES)))
-	mode = StringName(String(snap.get("mode", "run")))
+	mode = Modes.migrate(StringName(String(snap.get("mode", "operation"))))
 	difficulty = StringName(String(snap.get("difficulty", "normal")))
 	start_gun = StringName(String(snap.get("start_gun", "")))
 	start_solo = bool(snap.get("start_solo", false))
@@ -343,7 +331,7 @@ static func take_run() -> Dictionary:
 		"gadget": String(cfg.get_value("run", "gadget", "")),
 		"kit": bool(cfg.get_value("run", "kit", true)),
 		"plates": int(cfg.get_value("run", "plates", 0)),
-		"mode": String(cfg.get_value("run", "mode", "run")),
+		"mode": String(Modes.migrate(StringName(String(cfg.get_value("run", "mode", "operation"))))),
 		"difficulty": String(cfg.get_value("run", "difficulty", "normal")),
 		"node": int(cfg.get_value("run", "node", -1)),
 		"visited": String(cfg.get_value("run", "visited", "")),
@@ -414,31 +402,20 @@ func priced(base: int) -> int:
 		return base
 	return maxi(1, int(round(float(base) * Config.HARD_PRICE)))
 
-## Включён тактический режим.
-func tactical_on() -> bool:
-	return mode == &"tactical"
-
-## Готовит бесконечный режим: открывает концы этажей.
+## Держит индекс объекта внутри карты.
 func _settle_map() -> void:
-	if mode != &"endless":
-		var count := (run_map.get("floors", []) as Array).size()
-		floor_index = clampi(floor_index, 0, maxi(0, count - 1))
-		return
-	Layout.open_endless(run_map)
-	var floors: Array = run_map["floors"]
-	while floor_index >= floors.size() and streams != null:
-		Layout.grow(run_map, streams.map, floors.size())
-	floor_index = clampi(floor_index, 0, maxi(0, floors.size() - 1))
+	var count := (run_map.get("floors", []) as Array).size()
+	floor_index = clampi(floor_index, 0, maxi(0, count - 1))
 
 ## Применяет пакет правил после загрузки сцены.
 func _adopt_rules() -> void:
 	if pending_rules.is_empty():
-		mode = &"run"
+		mode = &"operation"
 		difficulty = &"normal"
 		start_gun = &""
 		start_solo = true
 		return
-	mode = StringName(String(pending_rules.get("mode", "run")))
+	mode = Modes.migrate(StringName(String(pending_rules.get("mode", "operation"))))
 	difficulty = StringName(String(pending_rules.get("difficulty", "normal")))
 	start_gun = StringName(String(pending_rules.get("start_gun", "")))
 	start_solo = start_gun == &""

@@ -1,43 +1,58 @@
-## Режимы: босс бесконечного этажа берётся из биома, сохранение читается один раз.
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность. Проверка, в игру не входит
+## Три сценария, миграция старого имени, чтение сейва один раз.
+## Док: docs/GLOSSARY.md. Проверка, в игру не входит
 extends SceneTree
 
 const Layout := preload("res://scripts/world/layout.gd")
-const Director := preload("res://scripts/world/director.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Flow := preload("res://scripts/runtime/flow.gd")
 
+var _ran := false
 
-func _init() -> void:
+
+func _process(_delta: float) -> bool:
+	if _ran:
+		return true
+	_ran = true
 	var bad := 0
-	if Modes.MODES.size() < 4 or Modes.DIFFICULTIES.size() < 2:
+	if Modes.MODES.size() != 3 or Modes.DIFFICULTIES.size() != 2:
 		bad += 1
+		push_error("сценариев не три")
+	var ids: PackedStringArray = PackedStringArray()
+	for row: Dictionary in Modes.MODES:
+		ids.append(String(row["id"]))
+	if not ids.has("operation") or not ids.has("night") or not ids.has("siege"):
+		bad += 1
+		push_error("нет id сценариев")
+	var gone := PackedStringArray(["end" + "less", "dai" + "ly", "tac" + "tical", "run"])
+	for old: String in gone:
+		if ids.has(old):
+			bad += 1
+			push_error("старые режимы остались в таблице")
+	if Modes.migrate(&"run") != &"operation" or Modes.migrate(StringName("end" + "less")) != &"operation":
+		bad += 1
+		push_error("миграция не даёт Операцию")
+	if Modes.migrate(&"night") != &"night":
+		bad += 1
+		push_error("ночная операция потеряна")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var plan: Array = Director.plan(Layout.ROOM_BOSS, 5, rng)
-	var last: Array = plan[plan.size() - 1]
-	if String(last[0]) != "boss_2":
-		bad += 1
-		print("BOSS ", plan)
 	var map: Dictionary = Layout.make_map(rng)
-	Layout.open_endless(map)
 	var floors: Array = map["floors"]
-	var first: Array = floors[0]["nodes"]
-	var third: Array = floors[2]["nodes"]
-	if String(first[first.size() - 1]["type"]) == "boss":
+	if floors.size() != 3:
 		bad += 1
+		push_error("карта не из трёх объектов")
+	var third: Array = floors[2]["nodes"]
 	if String(third[third.size() - 1]["type"]) != "boss":
 		bad += 1
-	Layout.grow(map, rng, 3)
-	if floors.size() != 4:
-		bad += 1
+		push_error("третий объект без командира")
 	bad += _save_once()
 	print("MODE bad=%d" % bad)
 	if bad != 0:
 		quit(1)
-		return
+		return true
 	print("MODE_EXIT 0")
 	quit(0)
+	return true
 
 
 func _save_once() -> int:
@@ -48,12 +63,13 @@ func _save_once() -> int:
 		backup = FileAccess.get_file_as_string(path)
 	var cfg := ConfigFile.new()
 	cfg.set_value("run", "seed", 99)
-	cfg.set_value("run", "mode", "endless")
+	cfg.set_value("run", "mode", "run")
 	cfg.save(path)
 	var snap: Dictionary = Flow.take_run()
 	var failed := 0
-	if int(snap.get("seed", 0)) != 99 or String(snap.get("mode", "")) != "endless":
+	if int(snap.get("seed", 0)) != 99 or String(snap.get("mode", "")) != "operation":
 		failed = 1
+		push_error("сейв без сценария не стал Операцией")
 	if FileAccess.file_exists(path):
 		failed = 1
 	if had:
