@@ -8,6 +8,7 @@ const Text := preload("res://scripts/data/text_ru.gd")
 const HudView := preload("res://scripts/ui/hud_view.gd")
 const Offers := preload("res://scripts/ui/side_panel.gd")
 const Cfg := preload("res://scripts/data/config.gd")
+const Relics := preload("res://scripts/data/relics.gd")
 
 var _scene: Node
 var _phase := 0
@@ -39,8 +40,14 @@ func _process(_delta: float) -> bool:
 	if _phase == 1:
 		_phase = 2
 		return false
-	_run(shell, flow)
-	print("UI bad=%d" % _bad)
+	if _phase == 2:
+		_run(shell, flow)
+		_open_kits(shell)
+		_phase = 3
+		return false
+	if _phase == 3:
+		_kits_layout(shell)
+		print("UI bad=%d" % _bad)
 	if _bad > 0:
 		push_error("инварианты интерфейса не сошлись")
 		quit(1)
@@ -127,6 +134,79 @@ func _new_run(shell: Node) -> void:
 	if not _button_off(shell, "В бой"):
 		_fail("В бой активен на буквах")
 	shell.set(&"seed_text", "42")
+
+
+func _open_kits(shell: Node) -> void:
+	shell.call(&"layout_view", Vector2(1280, 720))
+	shell.set(&"step", 1)
+	shell.set(&"seed_text", "42")
+	shell.call(&"open_page", &"new_run")
+
+
+func _kits_layout(shell: Node) -> void:
+	if Relics.KITS.size() != 8:
+		_fail("стартов не 8")
+	var long_name := "Полуавтоматическая снайперская винтовка"
+	var found := false
+	for kit: Dictionary in Relics.KITS:
+		if String(kit.get("name", "")) == long_name:
+			found = true
+	if not found:
+		_fail("в данных нет полного имени полуавтоматической")
+	var grid: GridContainer = null
+	for child in _all(shell):
+		if child is GridContainer and (child as GridContainer).columns == 2:
+			if (child as GridContainer).get_child_count() == 8:
+				grid = child as GridContainer
+				break
+	if grid == null:
+		_fail("нет сетки 8 карточек в двух колонках")
+		return
+	var view := Rect2(Vector2.ZERO, Vector2(1280, 720))
+	var long_btn: Button = null
+	for child in _all(grid):
+		if child is Button and (child as Button).text == long_name:
+			long_btn = child as Button
+	if long_btn == null:
+		_fail("карточка длинного имени не на экране")
+	else:
+		if long_btn.clip_text:
+			_fail("длинное имя обрезается clip_text")
+		if long_btn.get_minimum_size().x > long_btn.size.x + 4.0 and long_btn.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			_fail("длинное имя обрезано без переноса")
+	if not _slot_visible(shell):
+		_fail("нет строки слотов")
+	for text: String in ["Назад", "В бой"]:
+		var btn := _button_named(shell, text)
+		if btn == null or not btn.visible:
+			_fail("нет кнопки %s" % text)
+			continue
+		if not view.encloses(btn.get_global_rect().grow(-0.5)):
+			_fail("%s выходит из окна" % text)
+	var slots := _label_named(shell, "Слот 1:")
+	if slots != null and not view.intersects(slots.get_global_rect()):
+		_fail("строка слотов вне окна")
+
+
+func _slot_visible(root: Node) -> bool:
+	for child in _all(root):
+		if child is Label and (child as Label).visible and (child as Label).text.begins_with("Слот 1:"):
+			return true
+	return false
+
+
+func _button_named(root: Node, text: String) -> Button:
+	for child in _all(root):
+		if child is Button and (child as Button).visible and (child as Button).text == text:
+			return child as Button
+	return null
+
+
+func _label_named(root: Node, prefix: String) -> Label:
+	for child in _all(root):
+		if child is Label and (child as Label).visible and (child as Label).text.begins_with(prefix):
+			return child as Label
+	return null
 
 
 func _records(shell: Node) -> void:
