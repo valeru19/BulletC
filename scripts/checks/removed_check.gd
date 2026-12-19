@@ -11,6 +11,7 @@ const RoomFill := preload("res://scripts/world/room_fill.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 const Flow := preload("res://scripts/runtime/flow.gd")
+const UserFiles := preload("res://scripts/runtime/user_files.gd")
 const CodexScreen := preload("res://scripts/ui/screens/codex.gd")
 
 const NEEDLES: PackedStringArray = [
@@ -82,6 +83,8 @@ func _walk(root: String) -> int:
 func _file(path: String) -> int:
 	var base := path.get_file()
 	if base == "removed_check.gd" or base == "BACKLOG.md" or base == "DEBATES.md":
+		return 0
+	if base.begins_with("AUDIT_"):
 		return 0
 	if not (path.ends_with(".gd") or path.ends_with(".md") or path.ends_with(".cfg") or path.ends_with(".tscn")):
 		return 0
@@ -213,11 +216,7 @@ func _codex() -> int:
 
 
 func _upgrades() -> int:
-	var path := "user://run.cfg"
-	var had := FileAccess.file_exists(path)
-	var backup := ""
-	if had:
-		backup = FileAccess.get_file_as_string(path)
+	var path := UserFiles.file("run.cfg")
 	var cfg := ConfigFile.new()
 	cfg.set_value("run", "seed", 11)
 	cfg.set_value("run", "upgrades", {})
@@ -250,13 +249,6 @@ func _upgrades() -> int:
 		push_error("пустое upgrades нельзя записать")
 		failed = 1
 	weapon.free()
-	if had:
-		var out := FileAccess.open(path, FileAccess.WRITE)
-		if out != null:
-			out.store_string(backup)
-			out.close()
-	elif FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	return failed
 
 

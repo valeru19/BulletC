@@ -179,10 +179,9 @@ static func _boss(style: StringName, title: String, hp: int, phases: int, tint: 
 	}
 
 
-## Флаги без тел: дрон и офицер ждут раздел F.
+## Флаги без тел: дрон ждёт раздел F. Офицер — тело в ENEMIES.
 const NIGHT_FLAGS: Dictionary = {
 	&"drone": {"nvg": true, "ir_light": true},
-	&"officer": {"nvg": true, "ir_light": true},
 }
 
 

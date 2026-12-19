@@ -1,4 +1,4 @@
-## Вход в карту этажа и в сетку комнаты. Сами шаги лежат в floor_map.gd и arena_stamp.gd.
+## Вход в карту объекта и в сетку помещения. Сами шаги лежат в floor_map.gd и arena_stamp.gd.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 

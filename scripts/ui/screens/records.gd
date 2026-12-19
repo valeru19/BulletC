@@ -4,6 +4,7 @@ extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
+const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
 var _host: Node
 
@@ -24,7 +25,7 @@ func open(host: Node) -> void:
 	add_child(page)
 	page.add_child(UiTheme.label("Результаты", title_px))
 	var cfg := ConfigFile.new()
-	cfg.load("user://records.cfg")
+	cfg.load(UserFiles.file("records.cfg"))
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var table: Array = []
 	if flow != null and flow.has_method(&"record_table"):

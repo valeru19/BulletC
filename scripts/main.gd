@@ -58,7 +58,7 @@ var _preview_salt: int = 0
 var _debug: Label
 var _window_slot: int = 0
 
-## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, забег, меню.
+## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
 func _ready() -> void:
 	_fill = RoomFillScript.new()
 	_fill.host = self
@@ -122,7 +122,7 @@ func set_playing(playing: bool) -> void:
 		_zoom_index = Config.CAMERA_ZOOM_START
 		_apply_zoom(true)
 
-## Конец забега: победа или смерть. Состояние пишет flow.
+## Конец операции: победа или смерть. Состояние пишет flow.
 func end_game(victory: bool, why: String = "") -> void:
 	if not _running:
 		return
@@ -230,7 +230,7 @@ func _build_environment() -> void:
 	_environment = environment
 	add_child(world)
 
-## Направленный свет этажа.
+## Направленный свет объекта.
 func _build_light() -> void:
 	var light := DirectionalLight3D.new()
 	_light = light
@@ -439,7 +439,7 @@ func _drop_kind(source: Node) -> StringName:
 		return &"runner"
 	return StringName(raw)
 
-## Кладёт ствол на пол с заданным магазином и запасом.
+## Кладёт ствол на пол с заданной обоймой и запасом.
 func spawn_floor_gun(id: StringName, place: Vector3, loaded: String, stock: int, ap_n: int = 0, fire_n: int = 0, shrap_n: int = 0) -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
@@ -556,7 +556,7 @@ func _build_covers() -> void:
 		for spot: Vector3 in spots:
 			_add_cover(spot, row)
 
-## Показывает карту этажа, комнаты ещё нет.
+## Показывает карту объекта, помещения ещё нет.
 func present_map() -> void:
 	if not get_tree().get_nodes_in_group(&"covers").is_empty():
 		return
@@ -764,7 +764,7 @@ func _apply_layout(layout: Dictionary) -> void:
 	if waves != null:
 		waves.call(&"reinforce")
 
-## Красит пол и стены под этаж.
+## Красит пол и стены под объект.
 func _apply_look(biome: int) -> void:
 	var data := Biomes.row(biome)
 	if _floor_material != null and biome >= 0 and biome < Config.BIOME_COLORS.size():

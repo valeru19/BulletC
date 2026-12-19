@@ -1,22 +1,23 @@
-## Запись забега, настроек и рекордов в user://.
+## Запись операции, настроек и результатов. Проверки не трогают профиль игрока.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends Node
 
-## Единственная запись состояния забега. В комнату пускает только карта.
+## Единственная запись состояния операции. В помещение пускает только карта.
 ## Сид переживает одну перезагрузку сцены статическим пакетом, это не автозагрузка.
 
 const Config := preload("res://scripts/data/config.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 const Modes := preload("res://scripts/data/modes.gd")
+const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
-## Состояния забега. REWARD оставлен, чтобы номера дальше не сдвинулись.
-enum State { MAIN_MENU, MAP, ROOM, CLEARED, REWARD, PAUSED, RUN_END }
+## Состояния операции.
+enum State { MAIN_MENU, MAP, ROOM, CLEARED, PAUSED, RUN_END }
 
 
-## Текущее состояние забега.
+## Текущее состояние операции.
 var state: int = State.MAIN_MENU
-## Сид забега.
+## Код операции.
 var seed_value: int = 0
 var streams: RefCounted
 var reason: String = ""
@@ -25,11 +26,11 @@ var started_msec: int = 0
 var kills: int = 0
 var shots: int = 0
 var hits: int = 0
-## Карта этажей.
+## Карта объектов.
 var run_map: Dictionary = {}
-## Номер этажа, с нуля.
+## Номер объекта, с нуля.
 var floor_index: int = 0
-## Номер комнаты на этаже.
+## Номер помещения на объекте.
 var node_id: int = -1
 var mode: StringName = &"operation"
 var start_gun: StringName = &""
@@ -47,19 +48,19 @@ var _done: Dictionary = {}
 var _rewarded: Dictionary = {}
 var _resume_state: int = State.ROOM
 
-## Помечает комнату посещённой.
+## Помечает помещение посещённым.
 func _mark(target: int) -> void:
 	_put(_visited, floor_index, target)
 
-## Помечает комнату в выбранной книге: посещена, зачищена, награда взята.
+## Помечает помещение в выбранной книге: посещено, зачищено, награда взята.
 func _mark_set(book: Dictionary) -> void:
 	_put(book, floor_index, node_id)
 
-## Комната есть в этой книге.
+## Помещение есть в этой книге.
 func _has_set(book: Dictionary) -> bool:
 	return book.get(floor_index, {}).has(node_id)
 
-## Пишет этаж и номер комнаты в книгу.
+## Пишет объект и номер помещения в книгу.
 func _put(book: Dictionary, floor_key: int, room_key: int) -> void:
 	if room_key < 0:
 		return
@@ -88,11 +89,11 @@ func _read_blob(text: String) -> Dictionary:
 		_put(book, int(bits[0]), int(bits[1]))
 	return book
 
-## На диске есть незакрытый забег.
+## На диске есть незакрытая операция.
 func has_run_file() -> bool:
-	return FileAccess.file_exists("user://run.cfg")
+	return FileAccess.file_exists(UserFiles.file("run.cfg"))
 
-## Читает видео и звук из user://settings.cfg.
+## Читает видео и звук из settings.cfg.
 func load_settings() -> Dictionary:
 	var data := {
 		"fullscreen": true,
@@ -108,7 +109,7 @@ func load_settings() -> Dictionary:
 		"hints": "auto",
 	}
 	var cfg := ConfigFile.new()
-	if cfg.load("user://settings.cfg") != OK:
+	if cfg.load(UserFiles.file("settings.cfg")) != OK:
 		return data
 	data["fullscreen"] = bool(cfg.get_value("video", "fullscreen", true))
 	data["vsync"] = bool(cfg.get_value("video", "vsync", true))
@@ -131,12 +132,12 @@ func store_settings(data: Dictionary) -> void:
 	cfg.set_value("audio", "master", float(data.get("master", 0.8)))
 	cfg.set_value("audio", "sfx", float(data.get("sfx", 0.7)))
 	cfg.set_value("audio", "ui", float(data.get("ui", 0.6)))
-	cfg.save("user://settings.cfg")
+	cfg.save(UserFiles.file("settings.cfg"))
 
 ## Строки рекордов для экрана. Без поля счёта не показываются.
 func load_records() -> PackedStringArray:
 	var cfg := ConfigFile.new()
-	if cfg.load("user://records.cfg") != OK:
+	if cfg.load(UserFiles.file("records.cfg")) != OK:
 		return PackedStringArray()
 	var lines: PackedStringArray = []
 	for row: Dictionary in record_table(cfg):
@@ -234,7 +235,7 @@ func progress_line() -> String:
 		return "Волна %d" % wave
 	return "Объект %d, помещение %d" % [floor_index + 1, maxi(node_id, 0) + 1]
 
-## Пишет текущий забег в user://run.cfg.
+## Пишет текущую операцию в run.cfg.
 func _write_run() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("run", "seed", seed_value)
@@ -280,7 +281,7 @@ func _write_run() -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		cfg.set_value("run", "wave", int(waves.get("wave")))
-	cfg.save("user://run.cfg")
+	cfg.save(UserFiles.file("run.cfg"))
 
 ## Счёт операции по B1. Сложность не влияет. Множитель старта — в конце.
 func compute_score() -> int:
@@ -308,21 +309,26 @@ func _rooms_cleared() -> int:
 	return n
 
 
-## Пройденные объекты: при победе все, иначе уже оставленные этажи.
+## Пройденные объекты: при победе все, иначе уже оставленные объекты.
 func _objects_cleared() -> int:
 	if victory:
 		return Config.MAP_FLOOR_COUNT
 	return clampi(floor_index, 0, Config.MAP_FLOOR_COUNT)
 
 
-## Пережитые волны осады.
+## Пережитые волны осады: победа — все; иначе пришедшие минус текущая, если в ней погибли.
 func _waves_cleared() -> int:
 	if score_waves >= 0:
 		return score_waves
 	var siege := get_tree().get_first_node_in_group(&"siege") if is_inside_tree() else null
-	if siege != null:
-		return int(siege.get(&"wave"))
-	return 0
+	if siege == null:
+		return 0
+	var arrived := int(siege.get(&"wave"))
+	var cap := int(siege.get(&"wave_max"))
+	var died := false
+	if not victory and is_inside_tree():
+		died = not get_tree().get_nodes_in_group(&"enemies").is_empty()
+	return Config.siege_scored_waves(arrived, died, victory, cap)
 
 
 ## Секунды операции для бонуса времени.
@@ -338,7 +344,7 @@ func _elapsed_sec() -> int:
 func rules_line() -> String:
 	return "%s, %s" % [Modes.mode_name(mode), Modes.difficulty_name(difficulty)]
 
-## Дописывает итог забега в рекорды.
+## Дописывает итог операции в результаты.
 func _write_record() -> void:
 	var elapsed := 0
 	if started_msec > 0:
@@ -351,7 +357,7 @@ func _write_record() -> void:
 		return
 	var scenario := Modes.migrate(mode)
 	var cfg := ConfigFile.new()
-	cfg.load("user://records.cfg")
+	cfg.load(UserFiles.file("records.cfg"))
 	var entries: Array = _read_entries(cfg)
 	entries.append({
 		"mode": String(scenario),
@@ -374,7 +380,7 @@ func _write_record() -> void:
 	var best := int(cfg.get_value("best", key, 0))
 	if score > best:
 		cfg.set_value("best", key, score)
-	cfg.save("user://records.cfg")
+	cfg.save(UserFiles.file("records.cfg"))
 
 
 ## Пишет список итогов.

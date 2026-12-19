@@ -174,7 +174,7 @@ func _on_restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
-## Ищет ствол, игрока, волны и забег один раз, не каждый кадр.
+## Ищет ствол, игрока, волны и операцию один раз, не каждый кадр.
 func _ensure_nodes() -> void:
 	if _weapon == null or not is_instance_valid(_weapon):
 		_weapon = get_tree().get_first_node_in_group(&"weapon")
@@ -391,7 +391,7 @@ func _refresh_text() -> void:
 	_paint_battery(night, bat)
 	_show_boss_bar()
 
-## Левая панель: этаж, тип комнаты, сколько врагов. В осаде — волна и следующая группа.
+## Левая панель: объект, тип помещения, сколько противника. В осаде — волна и следующая группа.
 func _paint_status(floor_n: int, node_id: int, kind: String, enemies: int, wave: int, biome: String, hp: int, scrap: int = 0, siege: Node = null) -> void:
 	var place := biome if biome != "" else "—"
 	if siege != null and bool(siege.call(&"active")):
@@ -418,7 +418,7 @@ func _paint_battery(night: Node, bat: int) -> void:
 		if on:
 			_battery_bar.value = clampf(float(bat) / 100.0, 0.0, 1.0)
 
-## Панель ствола: имя, магазин, запас, вид патрона, скрап.
+## Панель ствола: имя, обойма, запас, вид патрона, Средства.
 func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int, fire: int, shrap: int, scrap: int, active: int) -> void:
 	if weapon == null or _ammo == null:
 		return
@@ -450,7 +450,7 @@ func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int,
 	_scrap_label.text = "Средства: %d" % scrap
 	_paint_slots(weapon, active)
 
-## Клетки магазина: светлые — патроны, тёмные — пустые места. Их ровно столько, сколько влезает.
+## Клетки обоймы: светлые — патроны, тёмные — пустые места. Их ровно столько, сколько влезает.
 func _paint_mag(filled: int, cap: int, ink: Color) -> void:
 	var count := maxi(1, cap)
 	var loaded := clampi(filled, 0, count)
@@ -607,7 +607,7 @@ func _type_ink(id: StringName, wheel: StringName, ap: int, fire: int) -> Color:
 		return Color(0.95, 0.78, 0.28)
 	return Color(0.9, 0.9, 0.92)
 
-## Красит клетки магазина по буквам.
+## Красит клетки обоймы по буквам.
 func _paint_cells(markup: String) -> void:
 	if _cells == null or markup == _cell_key:
 		return

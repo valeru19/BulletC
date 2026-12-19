@@ -3,8 +3,8 @@
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const Modes := preload("res://scripts/data/modes.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const Catalog := preload("res://scripts/data/catalog.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 
 var _host: Node
@@ -103,7 +103,7 @@ func _entries(tab: int) -> Array:
 ## Противники.
 func _enemies() -> Array:
 	var list: Array = []
-	var keys: Array = Modes.ENEMY_NAMES.keys()
+	var keys: Array = Catalog.ENEMIES.keys()
 	for key: Variant in keys:
 		var id := StringName(String(key))
 		list.append({"name": Text.enemy_name(id), "text": Text.enemy_dossier(id)})

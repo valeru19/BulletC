@@ -1,4 +1,4 @@
-## Состояния забега: меню, карта, комната, зачистка, пауза, конец.
+## Состояния операции: меню, карта, помещение, зачистка, пауза, конец.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends "res://scripts/runtime/flow_store.gd"
 
@@ -18,8 +18,6 @@ func _ready() -> void:
 		State.CLEARED: [State.ROOM, State.MAP, State.PAUSED, State.RUN_END],
 		State.PAUSED: [State.ROOM, State.CLEARED, State.MAP, State.RUN_END],
 		State.RUN_END: [State.MAIN_MENU],
-		# Reserved. Nothing transitions here. Kept so later enum values stay stable.
-		State.REWARD: [],
 	}
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
@@ -83,7 +81,7 @@ func boot() -> void:
 	state = State.MAIN_MENU
 	_apply(State.MAIN_MENU)
 
-## Заказывает комнату с этим сидом на следующую загрузку сцены.
+## Заказывает помещение с этим кодом на следующую загрузку сцены.
 func request_room(requested_seed: int) -> void:
 	pending_snapshot = {}
 	pending_seed = Streams.resolve(requested_seed)
@@ -96,7 +94,7 @@ func request_menu() -> void:
 	pending_snapshot = {}
 	get_tree().reload_current_scene()
 
-## Переход в комнату карты, если путь открыт.
+## Переход в помещение карты, если путь открыт.
 func travel(target: int) -> bool:
 	if not can_travel(target):
 		return false
@@ -104,7 +102,7 @@ func travel(target: int) -> bool:
 	_mark(target)
 	return change(State.ROOM)
 
-## В эту комнату можно войти: она связана с уже пройденными.
+## В это помещение можно войти: оно связано с уже пройденными.
 func can_travel(target: int) -> bool:
 	var nodes := _nodes()
 	if target < 0 or target >= nodes.size():
@@ -114,11 +112,11 @@ func can_travel(target: int) -> bool:
 	var nxt: Array = nodes[node_id]["next"]
 	return nxt.has(target)
 
-## Из зачистки на карту этажа.
+## Из зачистки на карту объекта.
 func leave_to_map() -> bool:
 	return change(State.MAP)
 
-## С карты обратно в зачищенную комнату.
+## С карты обратно в зачищенное помещение.
 func back_to_cleared() -> bool:
 	if node_id < 0:
 		return false
@@ -137,11 +135,11 @@ func on_room_cleared() -> void:
 	_mark_set(_done)
 	change(State.CLEARED)
 
-## Эта комната уже была зачищена в этом забеге.
+## Это помещение уже было зачищено в этой операции.
 func room_done() -> bool:
 	return _has_set(_done)
 
-## Награда комнаты уже взята.
+## Награда помещения уже взята.
 func reward_taken() -> bool:
 	return _has_set(_rewarded)
 
@@ -149,7 +147,7 @@ func reward_taken() -> bool:
 func mark_reward() -> void:
 	_mark_set(_rewarded)
 
-## Босс этажа убит: следующий этаж или конец забега.
+## Командир объекта убит: следующий объект или конец операции.
 func finish_floor() -> bool:
 	if state != State.CLEARED:
 		return false
@@ -167,15 +165,15 @@ func finish_floor() -> bool:
 	node_id = -1
 	return change(State.MAP)
 
-## На этом этаже стоит торговец.
+## На этом объекте стоит снабженец.
 func merchant_here() -> bool:
 	return floor_index + 1 <= Config.SHOP_LAST_FLOOR
 
-## Это последний этаж с торговцем.
+## Это последний объект со снабженцем.
 func last_merchant_floor() -> bool:
 	return floor_index + 1 == Config.SHOP_LAST_FLOOR
 
-## Сейчас комната боя.
+## Сейчас помещение зачистки.
 func fighting() -> bool:
 	return state == State.ROOM
 
@@ -183,11 +181,11 @@ func fighting() -> bool:
 func magnet_open() -> bool:
 	return state == State.CLEARED
 
-## Эту комнату уже посещали.
+## Это помещение уже посещали.
 func seen(target: int) -> bool:
 	return _visited.get(floor_index, {}).has(target)
 
-## Текущая комната карты.
+## Текущее помещение карты.
 func current_node() -> Dictionary:
 	return node_at(node_id)
 
@@ -205,7 +203,7 @@ func floor_title() -> String:
 		return "Объект"
 	return "Объект %d. %s" % [floor_index + 1, floors[floor_index]["name"]]
 
-## Номер этажа 0, 1 или 2.
+## Номер объекта 0, 1 или 2.
 func current_biome() -> int:
 	var floors: Array = run_map.get("floors", [])
 	if floor_index < 0 or floor_index >= floors.size():
@@ -232,7 +230,7 @@ func _open_run(seed: int) -> void:
 	if night != null:
 		night.call(&"begin")
 
-## Комнаты текущего этажа.
+## Помещения текущего объекта.
 func _nodes() -> Array:
 	var floors: Array = run_map.get("floors", [])
 	if floor_index < 0 or floor_index >= floors.size():
@@ -246,7 +244,7 @@ func save_and_leave() -> void:
 	pending_snapshot = {}
 	get_tree().reload_current_scene()
 
-## Читает сейв и перезагружает сцену уже в забеге.
+## Читает сейв и перезагружает сцену уже в операции.
 func continue_run() -> bool:
 	var snap := take_run()
 	if snap.is_empty():
@@ -256,7 +254,7 @@ func continue_run() -> bool:
 	get_tree().reload_current_scene()
 	return true
 
-## После смены состояния: пауза дерева, вход в комнату, карта, конец.
+## После смены состояния: пауза дерева, вход в помещение, карта, конец.
 func _apply(previous: int) -> void:
 	var scene := get_tree().current_scene
 	var playing := state == State.ROOM or state == State.CLEARED
@@ -279,9 +277,7 @@ func _apply(previous: int) -> void:
 			scene.call(&"present_map")
 	elif state == State.RUN_END:
 		Engine.time_scale = 1.0
-		var folder := DirAccess.open("user://")
-		if folder != null and folder.file_exists("run.cfg"):
-			folder.remove("run.cfg")
+		UserFiles.erase("run.cfg")
 		_write_record()
 	var shell := get_tree().get_first_node_in_group(&"shell")
 	if shell != null:
@@ -312,10 +308,10 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	_done = _read_blob(String(snap.get("done", "")))
 	_rewarded = _read_blob(String(snap.get("rewarded", "")))
 
-## Читает user://run.cfg и сразу удаляет файл.
+## Читает run.cfg и сразу удаляет файл.
 static func take_run() -> Dictionary:
 	var cfg := ConfigFile.new()
-	if cfg.load("user://run.cfg") != OK:
+	if cfg.load(UserFiles.file("run.cfg")) != OK:
 		return {}
 	var seed_found := int(cfg.get_value("run", "seed", 0))
 	if seed_found <= 0:
@@ -363,20 +359,18 @@ static func take_run() -> Dictionary:
 		snap["start_solo"] = bool(cfg.get_value("run", "start_solo", false))
 	if cfg.has_section_key("run", "grenades"):
 		snap["grenades"] = int(cfg.get_value("run", "grenades", Config.START_GRENADES))
-	var folder := DirAccess.open("user://")
-	if folder != null:
-		folder.remove("run.cfg")
+	UserFiles.erase("run.cfg")
 	return snap
 
 ## Запоминает режим, сложность и стартовый ствол до загрузки сцены.
 func arm_rules(data: Dictionary) -> void:
 	pending_rules = data.duplicate(true)
 
-## Множитель здоровья рядовых по этажу.
+## Множитель здоровья рядовых по объекту.
 func hp_mult() -> float:
 	return _floor_factor(Config.FLOOR_HP) * hard_hp_mult()
 
-## Множитель здоровья вида. Элита первого этажа слабее карточки.
+## Множитель здоровья вида. Ветеран первого объекта слабее карточки.
 func hp_mult_for(kind: String) -> float:
 	if kind.begins_with("boss") or kind.begins_with("mini"):
 		return hard_hp_mult()
@@ -388,7 +382,7 @@ func hp_mult_for(kind: String) -> float:
 func hard_hp_mult() -> float:
 	return Config.HARD_HP if difficulty == &"hard" else 1.0
 
-## Множитель урона врагов по этажу.
+## Множитель урона противника по объекту.
 func damage_mult() -> float:
 	return _floor_factor(Config.FLOOR_DAMAGE) * hard_damage_mult()
 
@@ -396,14 +390,14 @@ func damage_mult() -> float:
 func hard_damage_mult() -> float:
 	return Config.HARD_DAMAGE if difficulty == &"hard" else 1.0
 
-## Берёт множитель из таблицы этажа.
+## Берёт множитель из таблицы объекта.
 func _floor_factor(table: Array) -> float:
 	if table.is_empty():
 		return 1.0
 	var index := clampi(floor_index, 0, table.size() - 1)
 	return float(table[index])
 
-## Цена с множителем этажа и сложности.
+## Цена с множителем объекта и сложности.
 func priced(base: int) -> int:
 	if base <= 0 or difficulty != &"hard":
 		return base
@@ -440,7 +434,7 @@ func summary() -> String:
 		floor_index + 1, kills, Text.clock(elapsed), accuracy, seed_value
 	]
 
-## Подпись текущей комнаты.
+## Подпись текущего помещения.
 func _room_text() -> String:
 	var row := current_node()
 	if row.is_empty():

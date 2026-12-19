@@ -1,6 +1,6 @@
 ## Здесь лежат все числа игры.
 ## Скрипты подключают файл через preload. На холодном запуске class_name Config ещё не в кэше.
-## Док: docs/BALANCE.md › Баланс по коду; docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность
+## Док: docs/BALANCE.md › Баланс по коду; docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 class_name Config
 extends Object
 
@@ -14,7 +14,7 @@ const RELOAD_LONG_MOVE_MULT: float = 0.55
 const RELOAD_FAST_DANGER: float = 0.3
 
 
-## Сколько патронов кладёт короткое R: треть магазина, не меньше одного.
+## Сколько патронов кладёт короткое R: треть обоймы, не меньше одного.
 static func fast_rounds(cap: int) -> int:
 	return maxi(1, (cap + 2) / 3)
 
@@ -306,7 +306,7 @@ const LABEL_OUTLINE: int = 4
 const LABEL_TITLE_CHARS: int = 24
 const LABEL_ACTION_CHARS: int = 36
 
-# Новые числа. Старые урон, скорости, время перезарядки и цены магазина не менять.
+# Новые числа. Старые урон, скорости, время перезарядки и цены обоймы не менять.
 const FX_POOL_LIMIT: int = 48
 const DECAL_POOL_LIMIT: int = 24
 const CASING_POOL_LIMIT: int = 16
@@ -650,7 +650,7 @@ const MENU_ORBIT_SPEED: float = 0.18
 const FX_QUALITY_DEFAULT: int = 1
 const SHAKE_SCALE_DEFAULT: float = 1.0
 
-# Карта этажа и генератор арен. Размеры комнат в клетках, шаг клетки 2 м.
+# Карта объекта и генератор арен. Размеры помещений в клетках, шаг клетки 2 м.
 const GRID_STEP: float = 2.0
 const MIN_LANE_WIDTH: float = 3.0
 const DOOR_CLEARANCE: float = 2.0

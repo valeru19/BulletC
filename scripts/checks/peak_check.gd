@@ -136,13 +136,21 @@ func _drive(delta: float) -> void:
 		_recycle_at = 0.0
 		if not _bodies.is_empty():
 			var old: Node = _bodies.pop_front()
-			if is_instance_valid(old):
+			if is_instance_valid(old) and not old.is_queued_for_deletion():
 				old.queue_free()
+		_prune()
 		_fill_live()
 
 
-## Stage 26, 1.4: keep about one wave alive and keep spawning until the floor-3
-## body target, so the frame cost is the shipped room, not 90 bodies at once.
+## Живых не больше волны, суммарно — цель третьего объекта. Не держит очередь на удалённых.
+func _prune() -> void:
+	var keep: Array[Node] = []
+	for body: Node in _bodies:
+		if is_instance_valid(body) and not body.is_queued_for_deletion():
+			keep.append(body)
+	_bodies = keep
+
+
 func _fill_live() -> void:
 	var cap := Config.THREAT_BASE + 2
 	var goal := int(Config.ROOM_BODIES[2])
@@ -215,7 +223,7 @@ func _report() -> int:
 	print("PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d" % [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size()])
 	var frame_worst := wall_worst
 	if _spawned < int(Config.ROOM_BODIES[2]):
-		push_error("пик не добрал спавны этажа 3: %d из %d" % [_spawned, int(Config.ROOM_BODIES[2])])
+		push_error("пик не добрал спавны объекта 3: %d из %d" % [_spawned, int(Config.ROOM_BODIES[2])])
 		print("PEAK_EXIT 1")
 		return 1
 	if frame_worst > 1000.0 / 60.0:

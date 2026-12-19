@@ -598,7 +598,7 @@ func _grenade_sees(body: Node, origin: Vector3) -> bool:
 		return true
 	return _sees(body, origin)
 
-## Сколько жетонов ближнего или дальнего боя на этом этаже.
+## Сколько жетонов ближнего или дальнего боя на этом объекте.
 func _token_cap(melee: bool) -> int:
 	var row: Array = Config.MELEE_TOKENS if melee else Config.SHOT_TOKENS
 	var floor := 0

@@ -57,7 +57,7 @@ func active() -> bool:
 	return StringName(flow.get(&"mode")) == &"night"
 
 
-## Новый забег: фонарь включён, батарея полная.
+## Новая операция: фонарь включён, батарея полная.
 func begin() -> void:
 	lamp_on = true
 	battery = Config.FLASHLIGHT_BATTERY

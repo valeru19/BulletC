@@ -30,30 +30,6 @@ const DIFFICULTIES: Array = [
 	{"id": &"hard", "name": "Повышенная"},
 ]
 
-const ENEMY_NAMES: Dictionary = {
-	&"runner": "Боевик",
-	&"shooter": "Стрелок",
-	&"heavy": "Тяжёлый штурмовик",
-	&"shield": "Боец со щитом",
-	&"grenadier": "Гранатомётчик",
-	&"sapper": "Подрывник",
-	&"elite": "Ветеран",
-	&"officer": "Офицер",
-	&"swarm": "Служебные собаки",
-	&"charger": "Штурмовик-таранщик",
-	&"sniper": "Снайпер",
-	&"medic": "Санинструктор",
-	&"saboteur": "Сапёр-диверсант",
-	&"summoner": "Радист",
-	&"boss_0": "Начальник охраны",
-	&"boss_1": "Командир наёмников",
-	&"boss_2": "Командир спецгруппы",
-	&"mini_0": "Бронированный штурмовик",
-	&"mini_1": "Снайпер-разведчик",
-	&"mini_2": "Сапёр-подрывник",
-}
-
-
 ## Старое имя режима читается как Операция.
 static func migrate(id: StringName) -> StringName:
 	if id == &"night" or id == &"siege" or id == &"operation":
@@ -96,6 +72,6 @@ static func difficulty_name(id: StringName) -> String:
 	return "Стандартная"
 
 
-## Имя противника в Досье.
+## Имя противника в Досье. Единственный источник видимого имени — text_ru.
 static func enemy_name(id: StringName) -> String:
 	return Text.enemy_name(id)

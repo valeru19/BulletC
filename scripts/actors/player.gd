@@ -254,7 +254,7 @@ func clamp_to_max() -> void:
 	hp = mini(hp, max_hp())
 
 
-## Сейчас комната боя, а не меню и не карта.
+## Сейчас помещение зачистки, а не меню и не карта.
 func _in_fight() -> bool:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	return flow != null and bool(flow.call(&"fighting"))

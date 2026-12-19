@@ -11,6 +11,7 @@ const Nav := preload("res://scripts/ui/nav.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
+const UserFiles := preload("res://scripts/runtime/user_files.gd")
 const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
 const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
 const MapScreen := preload("res://scripts/ui/screens/map.gd")
@@ -173,7 +174,7 @@ func go(next: StringName) -> void:
 	refresh()
 
 
-## Три шага нового забега.
+## Два шага новой операции.
 func open_new_run() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -187,7 +188,7 @@ func open_new_run() -> void:
 	refresh()
 
 
-## Стартует забег по выбранным правилам.
+## Стартует операцию по выбранным правилам.
 func launch() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -210,7 +211,7 @@ func launch() -> void:
 	flow.call(&"request_room", seed_n)
 
 
-## Продолжает сохранённый забег.
+## Продолжает сохранённую операцию.
 func continue_run() -> void:
 	_click()
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -243,9 +244,7 @@ func save_leave() -> void:
 ## Прерывает операцию и открывает итог.
 func surrender() -> void:
 	_click()
-	var folder := DirAccess.open("user://")
-	if folder != null:
-		folder.remove("run.cfg")
+	UserFiles.erase("run.cfg")
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		return
@@ -687,7 +686,7 @@ func _push_settings() -> void:
 ## Читает масштаб, прозрачность панели и жестокость.
 func _read_extra() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load("user://settings.cfg") != OK:
+	if cfg.load(UserFiles.file("settings.cfg")) != OK:
 		return
 	settings["ui_scale"] = float(cfg.get_value("ui", "scale", settings.get("ui_scale", 1.0)))
 	settings["panel_alpha"] = float(cfg.get_value("ui", "panel_alpha", settings.get("panel_alpha", 0.7)))
@@ -698,12 +697,12 @@ func _read_extra() -> void:
 ## Пишет масштаб, сторону панели и жестокость рядом с видео.
 func _write_extra() -> void:
 	var cfg := ConfigFile.new()
-	cfg.load("user://settings.cfg")
+	cfg.load(UserFiles.file("settings.cfg"))
 	cfg.set_value("ui", "scale", float(settings.get("ui_scale", 1.0)))
 	cfg.set_value("ui", "panel_alpha", float(settings.get("panel_alpha", 0.7)))
 	cfg.set_value("ui", "hints", String(settings.get("hints", "auto")))
 	cfg.set_value("video", "gore", int(settings.get("gore", 1)))
-	cfg.save("user://settings.cfg")
+	cfg.save(UserFiles.file("settings.cfg"))
 
 
 ## Копирует выбранные правила в пакет flow.

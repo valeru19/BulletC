@@ -6,6 +6,7 @@ const Layout := preload("res://scripts/world/layout.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Flow := preload("res://scripts/runtime/flow.gd")
 const Config := preload("res://scripts/data/config.gd")
+const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
 var _ran := false
 
@@ -63,11 +64,7 @@ func _process(_delta: float) -> bool:
 
 
 func _save_once() -> int:
-	var path := "user://run.cfg"
-	var had := FileAccess.file_exists(path)
-	var backup := ""
-	if had:
-		backup = FileAccess.get_file_as_string(path)
+	var path := UserFiles.file("run.cfg")
 	var cfg := ConfigFile.new()
 	cfg.set_value("run", "seed", 99)
 	cfg.set_value("run", "mode", "run")
@@ -79,9 +76,4 @@ func _save_once() -> int:
 		push_error("сейв без сценария не стал Операцией")
 	if FileAccess.file_exists(path):
 		failed = 1
-	if had:
-		var out := FileAccess.open(path, FileAccess.WRITE)
-		if out != null:
-			out.store_string(backup)
-			out.close()
 	return failed

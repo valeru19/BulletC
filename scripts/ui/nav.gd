@@ -7,8 +7,8 @@ const MENU := 0
 const MAP := 1
 const ROOM := 2
 const CLEARED := 3
-const PAUSED := 5
-const END := 6
+const PAUSED := 4
+const END := 5
 
 const PAGES: Array[StringName] = [
 	&"menu", &"new_run", &"settings", &"codex", &"records",
