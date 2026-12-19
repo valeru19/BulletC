@@ -242,6 +242,9 @@ func _spawn(kind: String, at: Variant = null) -> Node:
 		return null
 	parent.add_child(body)
 	body.global_position = Steer.inside(spot, pad)
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null and night.has_method(&"arm_patrol"):
+		night.call(&"arm_patrol", body)
 	_mark_courier(body, base)
 	if _pool != null:
 		# Считаются раньше пуль, чтобы убийство в этом кадре ещё не открыло магазин.

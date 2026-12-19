@@ -112,7 +112,7 @@ func _physics_process(delta: float) -> void:
 	if siege != null and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed))):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and bool(night.call(&"tick_lost", self, player, Steer.pace(get_tree(), speed))):
+	if night != null and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed))):
 		return
 	if _avoid_grenade():
 		_paint(false)

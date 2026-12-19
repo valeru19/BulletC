@@ -43,6 +43,9 @@ func _process(_delta: float) -> bool:
 	bad += _cone(night, player, shooter)
 	bad += _nvg(night, player, sniper, shooter)
 	bad += _battery(night)
+	bad += _charge(night)
+	bad += _blind(night, player, shooter, sniper)
+	bad += _patrol(night, player, shooter)
 	bad += _hear(night, shooter)
 	bad += _rooms()
 	print("NIGHT bad=%d" % bad)
@@ -162,6 +165,95 @@ func _battery(night: Node) -> int:
 		return _bad("прогресс зарядки сброшен")
 	if Config.FLASHLIGHT_CHARGE != 8.0 or Config.FLASHLIGHT_BATTERY != 240.0:
 		return _bad("числа батареи не 240 и 8")
+	return 0
+
+
+func _charge(night: Node) -> int:
+	night.set(&"test_input", true)
+	night.set(&"test_charge_held", true)
+	night.set(&"battery", 90.0)
+	night.call(&"interrupt_charge")
+	night.call(&"_tick_charge", 1.0)
+	if bool(night.get(&"charging")):
+		night.set(&"test_input", false)
+		return _bad("зажатая клавиша возобновила зарядку")
+	if absf(float(night.get(&"battery")) - 90.0) > 0.01:
+		night.set(&"test_input", false)
+		return _bad("зарядка пошла по зажатой клавише")
+	night.set(&"test_charge_held", false)
+	night.call(&"_tick_charge", 0.0)
+	night.set(&"test_charge_held", true)
+	night.call(&"_tick_charge", 1.0)
+	if not bool(night.get(&"charging")):
+		night.set(&"test_input", false)
+		return _bad("после отпускания зарядка не пошла")
+	if float(night.get(&"battery")) <= 90.0:
+		night.set(&"test_input", false)
+		return _bad("после нового нажатия батарея не растёт")
+	night.set(&"test_input", false)
+	night.set(&"charging", false)
+	return 0
+
+
+func _blind(night: Node, player: Node3D, shooter: Node3D, sniper: Node3D) -> int:
+	if Config.BLIND_PLAIN < 1.0 or Config.BLIND_PLAIN > 2.0:
+		return _bad("ослепление не 1–2 с")
+	if Config.BLIND_NVG < 2.0 or Config.BLIND_NVG > 3.0:
+		return _bad("ослепление ПНВ не 2–3 с")
+	if Config.BLIND_SPREAD_NVG <= Config.BLIND_SPREAD:
+		return _bad("штраф ПНВ не сильнее")
+	night.set(&"lamp_on", true)
+	night.set(&"battery", Config.FLASHLIGHT_BATTERY)
+	player.global_position = Vector3.ZERO
+	player.look_at(Vector3(0.0, 0.0, -4.0), Vector3.UP)
+	shooter.global_position = Vector3(0.0, 0.0, -4.0)
+	shooter.look_at(Vector3.ZERO, Vector3.UP)
+	night.call(&"_apply_blind", shooter, player)
+	if absf(float(night.call(&"aim_error", shooter)) - Config.BLIND_SPREAD) > 0.001:
+		return _bad("штраф без ПНВ")
+	sniper.global_position = Vector3(0.0, 0.0, -4.0)
+	sniper.look_at(Vector3.ZERO, Vector3.UP)
+	night.call(&"_apply_blind", sniper, player)
+	if absf(float(night.call(&"aim_error", sniper)) - Config.BLIND_SPREAD_NVG) > 0.001:
+		return _bad("штраф ПНВ")
+	night.call(&"_age_blind", Config.BLIND_PLAIN + 0.05)
+	if float(night.call(&"aim_error", shooter)) > 0.0:
+		return _bad("ослепление не спало")
+	night.call(&"_apply_blind", sniper, player)
+	night.call(&"_age_blind", Config.BLIND_PLAIN + 0.05)
+	if float(night.call(&"aim_error", sniper)) <= 0.0:
+		return _bad("ПНВ ослепление короче обычного")
+	night.call(&"_age_blind", Config.BLIND_NVG)
+	return 0
+
+
+func _patrol(night: Node, player: Node3D, shooter: Node3D) -> int:
+	night.set(&"lamp_on", false)
+	shooter.global_position = Vector3(0.0, 0.0, -6.0)
+	shooter.look_at(player.global_position, Vector3.UP)
+	if bool(night.call(&"sees_player", shooter, player)):
+		return _bad("конус без патруля")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	night.call(&"arm_patrol", shooter, rng)
+	if not bool(night.call(&"on_patrol", shooter)):
+		return _bad("патруль не включился")
+	var points: Array = []
+	if shooter.has_meta(&"patrol_points"):
+		points = shooter.get_meta(&"patrol_points")
+	elif shooter.get(&"patrol_points") is Array:
+		points = shooter.get(&"patrol_points")
+	if points.size() < 2 or points.size() > 3:
+		return _bad("точек патруля не 2–3")
+	if not bool(night.call(&"sees_player", shooter, player)):
+		return _bad("луч патруля не обнаружил")
+	if String(night.call(&"detect_reason", shooter, player)) != "ray":
+		return _bad("причина не луч")
+	night.call(&"_break_patrol", shooter, player)
+	if bool(night.call(&"on_patrol", shooter)):
+		return _bad("патруль не снялся")
+	if bool(night.call(&"sees_player", shooter, player)):
+		return _bad("конус после патруля")
 	return 0
 
 

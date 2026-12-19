@@ -38,6 +38,11 @@ var _base_color: Color = Color.WHITE
 var _material: StandardMaterial3D
 var _mag: int = 0
 var _own_reload: float = 0.0
+## Ночь: ходит по точкам, пока игрока не обнаружил.
+var patrol: bool = false
+var night_alert: bool = false
+var patrol_points: Array = []
+var patrol_i: int = 0
 
 
 ## Собирает стрелка и регистрирует его в тактике.
@@ -80,7 +85,7 @@ func _physics_process(delta: float) -> void:
 	if siege != null and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed))):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and bool(night.call(&"tick_lost", self, player, Steer.pace(get_tree(), speed))):
+	if night != null and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed))):
 		return
 	if _own_reload > 0.0:
 		_own_reload -= delta

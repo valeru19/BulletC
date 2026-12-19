@@ -17,6 +17,11 @@ var lamp_on: bool = true
 var battery: float = Config.FLASHLIGHT_BATTERY
 ## Сейчас держат зарядку.
 var charging: bool = false
+## После урона зарядка ждёт отпускания клавиши.
+var _charge_need_release: bool = false
+## Проверка подменяет удержание клавиши зарядки.
+var test_input: bool = false
+var test_charge_held: bool = false
 var _muzzle: float = 0.0
 var _blink: float = 0.0
 var _lit_by_floor: Dictionary = {}
@@ -57,6 +62,7 @@ func begin() -> void:
 	lamp_on = true
 	battery = Config.FLASHLIGHT_BATTERY
 	charging = false
+	_charge_need_release = false
 	room_lit = false
 	_muzzle = 0.0
 	_search.clear()
@@ -123,9 +129,10 @@ func battery_ratio() -> float:
 	return clampf(battery / Config.FLASHLIGHT_BATTERY, 0.0, 1.0)
 
 
-## Урон сбивает зарядку, прогресс батареи остаётся.
+## Урон сбивает зарядку, прогресс батареи остаётся. Повтор — только новое нажатие.
 func interrupt_charge() -> void:
 	charging = false
+	_charge_need_release = true
 
 
 ## Вспышка выстрела и шум выстрела.
@@ -187,6 +194,24 @@ func may_attack(body: Node3D, player: Node3D) -> bool:
 	return sees_player(body, player)
 
 
+## Стрелок сейчас в состоянии патруля.
+func on_patrol(body: Node) -> bool:
+	return _is_patrol(body)
+
+
+## Патруль или поиск. true — обычный ИИ пропускает кадр.
+func tick_night(body: CharacterBody3D, player: Node3D, pace: float) -> bool:
+	if not active() or room_lit:
+		return false
+	if _is_patrol(body):
+		if searching(body) or sees_player(body, player):
+			_break_patrol(body, player)
+		else:
+			_walk_patrol(body)
+			return true
+	return tick_lost(body, player, pace)
+
+
 ## Кадр поиска: идёт к звуку, не стреляет. true — обычный ИИ пропускает кадр.
 func tick_lost(body: CharacterBody3D, player: Node3D, pace: float) -> bool:
 	if not active() or room_lit:
@@ -216,7 +241,32 @@ func aim_error(body: Node3D) -> float:
 	var left := float(_blind.get(body.get_instance_id(), 0.0))
 	if left <= 0.0:
 		return 0.0
+	if Catalog.nvg(_kind(body)):
+		return Config.BLIND_SPREAD_NVG
 	return Config.BLIND_SPREAD
+
+
+## Почему тело считает игрока обнаруженным: nvg, light, noise, distance, ray.
+func detect_reason(body: Node3D, player: Node3D) -> StringName:
+	if not active() or body == null or player == null:
+		return &""
+	if room_lit:
+		return &"light"
+	if Catalog.nvg(_kind(body)) and _los(body, player.global_position):
+		return &"nvg"
+	if _close(body.global_position, player.global_position) and _los(body, player.global_position):
+		return &"distance"
+	if _player_beam_on(player, body.global_position):
+		return &"light"
+	if _is_patrol(body) and _patrol_beam_on(body, player.global_position):
+		return &"ray"
+	if searching(body):
+		return &"noise"
+	if _muzzle > 0.0 and _los(body, player.global_position):
+		return &"flash"
+	if sees_player(body, player):
+		return &"light"
+	return &""
 
 
 ## Иконка «видит игрока» должна быть над телом.
@@ -279,11 +329,22 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _tick_charge(delta: float) -> void:
-	var held := InputMap.has_action(&"flashlight_charge") and Input.is_action_pressed(&"flashlight_charge")
+	var held := _charge_held()
+	if _charge_need_release:
+		if not held:
+			_charge_need_release = false
+		charging = false
+		return
 	charging = held
 	if not held:
 		return
 	battery = minf(Config.FLASHLIGHT_BATTERY, battery + (Config.FLASHLIGHT_BATTERY / Config.FLASHLIGHT_CHARGE) * delta)
+
+
+func _charge_held() -> bool:
+	if test_input:
+		return test_charge_held
+	return InputMap.has_action(&"flashlight_charge") and Input.is_action_pressed(&"flashlight_charge")
 
 
 func _tick_battery(delta: float) -> void:
@@ -347,7 +408,7 @@ func _player_beam_on(player: Node3D, place: Vector3) -> bool:
 
 
 func _patrol_beam_on(body: Node3D, place: Vector3) -> bool:
-	if _kind(body) != &"shooter":
+	if not _is_patrol(body):
 		return false
 	var facing := -body.global_transform.basis.z
 	if not in_cone(body.global_position, facing, place, Config.PATROL_RANGE, Config.PATROL_HALF):
@@ -449,9 +510,7 @@ func _paint_enemies() -> void:
 		_mark(body, detected(body, _player))
 		_ir(body)
 		_patrol_light(body)
-		if _player_beam_on(_player, body.global_position) and _facing_us(body, _player):
-			var extra := Config.BLIND_NVG if Catalog.nvg(_kind(body)) else Config.BLIND_PLAIN
-			_blind[body.get_instance_id()] = extra
+		_apply_blind(body, _player)
 		if sees_player(body, _player):
 			_search.erase(body.get_instance_id())
 
@@ -512,6 +571,113 @@ func _ir(body: Node3D) -> void:
 	lamp.visible = active() and not room_lit
 
 
+func _apply_blind(body: Node3D, player: Node3D) -> void:
+	if player == null:
+		return
+	if not _player_beam_on(player, body.global_position) or not _facing_us(body, player):
+		return
+	var extra := Config.BLIND_NVG if Catalog.nvg(_kind(body)) else Config.BLIND_PLAIN
+	_blind[body.get_instance_id()] = extra
+
+
+func _is_patrol(body: Node) -> bool:
+	if body == null or _kind(body) != &"shooter":
+		return false
+	if Catalog.nvg(_kind(body)):
+		return false
+	return _flag(body, &"patrol")
+
+
+## Точки патруля из потока врагов. Только стрелок без ПНВ в тёмном помещении.
+func arm_patrol(body: Node3D, rng: RandomNumberGenerator = null) -> void:
+	if not active() or room_lit or body == null:
+		return
+	if _kind(body) != &"shooter" or Catalog.nvg(_kind(body)):
+		return
+	if _flag(body, &"night_alert"):
+		return
+	var roll := rng
+	if roll == null:
+		var flow := get_tree().get_first_node_in_group(&"flow")
+		if flow != null and flow.get(&"streams") != null:
+			roll = flow.get(&"streams").get(&"enemy")
+	if roll == null:
+		roll = RandomNumberGenerator.new()
+		roll.seed = 1
+	var count := roll.randi_range(Config.PATROL_POINTS_MIN, Config.PATROL_POINTS_MAX)
+	var pad := Config.ENEMY_RADIUS + 1.4
+	var limit := Config.ARENA_HALF_EXTENT - pad
+	var height := body.global_position.y
+	var points: Array = []
+	for _i: int in count:
+		points.append(Vector3(roll.randf_range(-limit, limit), height, roll.randf_range(-limit, limit)))
+	_set_flag(body, &"patrol", true)
+	body.set(&"patrol_points", points)
+	body.set_meta(&"patrol_points", points)
+	body.set(&"patrol_i", 0)
+	body.set_meta(&"patrol_i", 0)
+
+
+func _break_patrol(body: Node, player: Node3D) -> void:
+	_set_flag(body, &"patrol", false)
+	_set_flag(body, &"night_alert", true)
+	if player == null:
+		return
+	var id := body.get_instance_id()
+	if not _search.has(id):
+		_search[id] = {"pos": player.global_position, "left": Config.SEARCH_TIME}
+
+
+func _flag(body: Node, key: StringName) -> bool:
+	if body.get(key) == true:
+		return true
+	return body.has_meta(key) and body.get_meta(key) == true
+
+
+func _set_flag(body: Node, key: StringName, on: bool) -> void:
+	body.set_meta(key, on)
+	if body.get(key) != null:
+		body.set(key, on)
+
+
+func _walk_patrol(body: CharacterBody3D) -> void:
+	var points: Array = []
+	if body.get(&"patrol_points") is Array:
+		points = body.get(&"patrol_points")
+	elif body.has_meta(&"patrol_points"):
+		points = body.get_meta(&"patrol_points")
+	if points.is_empty():
+		body.velocity = Vector3.ZERO
+		body.move_and_slide()
+		return
+	var index := int(body.get(&"patrol_i")) if body.get(&"patrol_i") != null else 0
+	if body.has_meta(&"patrol_i"):
+		index = int(body.get_meta(&"patrol_i"))
+	index = index % points.size()
+	var dest: Vector3 = points[index]
+	var step := dest - body.global_position
+	step.y = 0.0
+	if step.length() < 0.45:
+		index = (index + 1) % points.size()
+		body.set(&"patrol_i", index)
+		body.set_meta(&"patrol_i", index)
+		dest = points[index]
+		step = dest - body.global_position
+		step.y = 0.0
+	if step.length() > Config.AIM_RAY_EPSILON:
+		var direction := step / step.length()
+		body.velocity = Vector3(direction.x, 0.0, direction.z) * Config.PATROL_SPEED
+		var aim := body.global_position + direction
+		aim.y = body.global_position.y
+		if body.global_position.distance_squared_to(aim) >= Config.AIM_RAY_EPSILON:
+			body.look_at(aim, Vector3.UP)
+	else:
+		body.velocity = Vector3.ZERO
+	body.move_and_slide()
+	Steer.unstick(body)
+	Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+
+
 func _patrol_light(body: Node3D) -> void:
 	if _kind(body) != &"shooter":
 		return
@@ -525,7 +691,7 @@ func _patrol_light(body: Node3D) -> void:
 		lamp.shadow_enabled = false
 		lamp.position = Vector3(0.0, 0.35, -0.2)
 		body.add_child(lamp)
-	lamp.visible = active() and not room_lit
+	lamp.visible = active() and not room_lit and _is_patrol(body)
 
 
 func _hide_gear(force: bool) -> void:
