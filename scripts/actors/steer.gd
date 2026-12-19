@@ -7,11 +7,8 @@ const Config := preload("res://scripts/data/config.gd")
 
 
 ## Скорость шага с учётом замедления и оглушения.
-static func pace(tree: SceneTree, base: float) -> float:
-	var board := tree.get_first_node_in_group(&"loadout")
-	if board == null:
-		return base
-	return base * float(board.call(&"enemy_speed_mult"))
+static func pace(_tree: SceneTree, base: float) -> float:
+	return base
 
 
 ## Взгляд доходит до цели. Один ящик пропускает, второй и стена закрывают.

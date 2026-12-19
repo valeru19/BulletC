@@ -185,26 +185,6 @@ func player_speed_mult() -> float:
 	return 1.0 + boost
 
 
-## Множитель шага врагов от проклятия.
-func enemy_speed_mult() -> float:
-	return 1.22 if _curse(&"haste") else 1.0
-
-
-## Проклятие закрыло лечение на привале.
-func blocks_rest() -> bool:
-	return _curse(&"rest")
-
-
-## Сколько здоровья срезает проклятие.
-func max_hp_penalty() -> int:
-	var lost := 0
-	for id: StringName in owned:
-		var row := Relics.item(id)
-		if StringName(row.get("curse", &"")) == &"hp":
-			lost += int(row.get("curse_power", 0))
-	return lost
-
-
 ## Множитель взрыва реликвии, не выше потолка.
 func blast_scale() -> float:
 	var scale := 0.65 + 0.2 * float(_sum(&"empty_blast"))
@@ -240,8 +220,6 @@ func preview(id: StringName) -> String:
 		String(row["text"]),
 		String(row["why"]),
 	]
-	if row.has("curse"):
-		text += " Минус: %s." % _curse_line(StringName(row["curse"]), int(row.get("curse_power", 0)))
 	return text
 
 
@@ -288,14 +266,11 @@ func codex_text() -> String:
 
 
 ## Ряд тумбы со случайной реликвией.
-func offer_relic(rng: RandomNumberGenerator, cursed_only: bool) -> Dictionary:
+func offer_relic(rng: RandomNumberGenerator) -> Dictionary:
 	var pool: Array[StringName] = []
 	for row: Dictionary in Relics.ITEMS:
 		var id := StringName(row["id"])
 		if owned.has(id) or not relic_open(id):
-			continue
-		var cursed: bool = StringName(row["rarity"]) == &"cursed"
-		if cursed_only != cursed:
 			continue
 		pool.append(id)
 	if pool.is_empty():
@@ -304,10 +279,9 @@ func offer_relic(rng: RandomNumberGenerator, cursed_only: bool) -> Dictionary:
 	return {"id": &"relic", "relic": pick, "amount": 0, "price": 0, "text": preview(pick)}
 
 
-## Ряды алтаря: здоровье, проклятие или обмен ствола.
+## Ряды алтаря: здоровье или обмен ствола.
 func altar_rows(rng: RandomNumberGenerator, has_second: bool) -> Array:
-	var gift := offer_relic(rng, false)
-	var curse := offer_relic(rng, true)
+	var gift := offer_relic(rng)
 	var guns: Array[StringName] = [&"smg", &"revolver", &"machine_gun", &"rifle", &"shotgun", &"launcher"]
 	var gun: StringName = guns[rng.randi() % guns.size()]
 	var rows: Array = []
@@ -320,16 +294,6 @@ func altar_rows(rng: RandomNumberGenerator, has_second: bool) -> Array:
 			"amount": Config.ALTAR_HP_COST,
 			"price": 0,
 			"text": "Отдать %d здоровья.\n%s" % [Config.ALTAR_HP_COST, preview(StringName(gift["relic"]))],
-		})
-	if curse.is_empty():
-		rows.append({"id": &"noop", "text": "Проклятий больше нет", "amount": 0, "price": 0})
-	else:
-		rows.append({
-			"id": &"altar_curse",
-			"relic": curse["relic"],
-			"amount": 0,
-			"price": 0,
-			"text": "Принять проклятие.\n%s" % preview(StringName(curse["relic"])),
 		})
 	if has_second:
 		rows.append({
@@ -388,26 +352,6 @@ func _sum(effect: StringName) -> int:
 		if StringName(row.get("effect", &"")) == effect:
 			total += int(row.get("power", 0))
 	return total
-
-
-## Проклятие алтаря.
-func _curse(kind: StringName) -> bool:
-	for id: StringName in owned:
-		if StringName(Relics.item(id).get("curse", &"")) == kind:
-			return true
-	return false
-
-
-## Строка проклятия на алтаре.
-func _curse_line(kind: StringName, power: int) -> String:
-	match kind:
-		&"hp":
-			return "максимум здоровья −%d" % power
-		&"haste":
-			return "враги быстрее"
-		&"rest":
-			return "привал не лечит"
-	return "постоянная цена"
 
 
 ## Какие стволы уже видели.

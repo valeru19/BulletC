@@ -85,7 +85,7 @@ func _can_give(offer: Dictionary) -> bool:
 	var one_gun := rules != null and bool(rules.call(&"has_mutator", &"one_gun"))
 	if offer_id == &"shotgun":
 		return weapon != null and not one_gun and not bool(weapon.get("has_shotgun"))
-	if offer_id == &"relic" or offer_id == &"altar_curse" or offer_id == &"gadget":
+	if offer_id == &"relic" or offer_id == &"gadget":
 		return host.get_tree().get_first_node_in_group(&"loadout") != null
 	if offer_id == &"altar_hp":
 		return player != null and int(player.get("hp")) > int(offer.get("amount", 0))
@@ -128,7 +128,7 @@ func _give_offer(offer: Dictionary) -> bool:
 		weapon.call(&"equip_shotgun")
 		return true
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
-	if offer_id == &"relic" or offer_id == &"altar_curse":
+	if offer_id == &"relic":
 		return board != null and bool(board.call(&"add_relic", StringName(offer.get("relic", &""))))
 	if offer_id == &"altar_hp":
 		if player == null or board == null:
@@ -267,13 +267,13 @@ func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = f
 	if board == null:
 		return rows
 	if item_choice:
-		var relic_row: Dictionary = board.call(&"offer_relic", loot, false)
+		var relic_row: Dictionary = board.call(&"offer_relic", loot)
 		if not relic_row.is_empty():
 			rows[rows.size() - 1] = relic_row
 		return rows
 	var roll := loot.randf()
 	if roll < 0.5:
-		var relic_row: Dictionary = board.call(&"offer_relic", loot, false)
+		var relic_row: Dictionary = board.call(&"offer_relic", loot)
 		if not relic_row.is_empty():
 			rows[rows.size() - 1] = relic_row
 	elif roll < 0.75:
@@ -320,19 +320,14 @@ func _gadget_row(loot: RandomNumberGenerator) -> Dictionary:
 		"text": "Гаджет: %s. Один слот, подбор меняет его. Q в бою." % String(names[pick]),
 	}
 
-## Привал: лечение и одно улучшение. Проклятие и мутатор лечение закрывают.
+## Привал: лечение и одно улучшение. Мутатор лечение закрывает.
 func _rest_rows(loot: RandomNumberGenerator) -> Array:
 	var heal := int(Config.PLAYER_MAX_HP * Config.REST_HEAL_FRACTION)
-	var board := host.get_tree().get_first_node_in_group(&"loadout")
 	var heal_text := "Полечиться +%d" % heal
 	var heal_id: StringName = &"heal"
 	var rules := host.get_tree().get_first_node_in_group(&"flow")
 	if rules != null and bool(rules.call(&"has_mutator", &"no_heal")):
 		heal_text = "Мутатор: лечение закрыто"
-		heal_id = &"noop"
-		heal = 0
-	elif board != null and bool(board.call(&"blocks_rest")):
-		heal_text = "Проклятие: привал не лечит"
 		heal_id = &"noop"
 		heal = 0
 	var rows: Array = [

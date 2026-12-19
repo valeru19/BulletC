@@ -187,6 +187,4 @@ static func rarity_name(rarity: StringName) -> String:
 			return "редкая"
 		&"epic":
 			return "эпическая"
-		&"cursed":
-			return "проклятая"
 	return ""

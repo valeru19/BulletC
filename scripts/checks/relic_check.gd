@@ -19,8 +19,6 @@ func _init() -> void:
 		rng.seed = seed + 1
 		var pool: Array[StringName] = []
 		for row: Dictionary in Relics.ITEMS:
-			if StringName(row["rarity"]) == &"cursed":
-				continue
 			pool.append(StringName(row["id"]))
 		if pool.is_empty():
 			push_error("пул наград пуст")

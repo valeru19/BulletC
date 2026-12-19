@@ -232,13 +232,9 @@ func heal(amount: int) -> void:
 	hp = mini(max_hp(), hp + amount)
 
 
-## Потолок здоровья с учётом проклятий набора.
+## Потолок здоровья.
 func max_hp() -> int:
-	var lost := 0
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		lost = int(board.call(&"max_hp_penalty"))
-	return maxi(1, Config.PLAYER_MAX_HP - lost)
+	return Config.PLAYER_MAX_HP
 
 
 ## Обрезает текущее здоровье потолком.
