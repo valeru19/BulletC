@@ -1,5 +1,6 @@
 ## Полоска пластин. Число клеток — сколько пластин игрок может носить.
 ## Док: docs/IMPLEMENTED.md › Оружие
+## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 var filled: int = 0

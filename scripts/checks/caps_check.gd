@@ -1,4 +1,5 @@
-## Full relic stack must not one-shot an elite or a boss.
+## Полный набор снаряжения не должен снимать ветерана или командира объекта с одного удара.
+## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 3. Потолки
 ## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки. Проверка, в игру не входит
 extends SceneTree
 

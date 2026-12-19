@@ -1,5 +1,6 @@
 ## Три живых сценария ночи: темнота, луч патруля, выстрел. В игру не входит.
 ## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

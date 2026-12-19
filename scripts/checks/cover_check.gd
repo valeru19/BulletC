@@ -1,5 +1,6 @@
 ## Данные деградации укрытия: цвет и масштаб от hp, смерть без полоски HUD.
 ## Док: docs/IMPLEMENTED.md. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

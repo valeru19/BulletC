@@ -1,5 +1,6 @@
 ## Шаги зума: пять значений, зажим, луч мыши, пауза игнорирует.
 ## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

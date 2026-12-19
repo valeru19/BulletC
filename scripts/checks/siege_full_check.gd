@@ -1,5 +1,6 @@
 ## Полный прогон осады: сиды 2 и 7, две сложности, стоять и ходить.
 ## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

@@ -1,4 +1,5 @@
-## Headless ammo wheel: the pick is what R loads, an empty special falls back to FMJ.
+## Колесо патрона: что заряжает R, пустой спецзапас берёт обычные.
+## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Оружие
 ## Док: docs/DESIGN_BIBLE.md › 4. Патроны. Проверка, в игру не входит
 extends SceneTree
 

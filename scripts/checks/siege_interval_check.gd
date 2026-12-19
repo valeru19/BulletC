@@ -1,5 +1,6 @@
 ## Интервалы групп осады из потока event, без ожидания секунд.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

@@ -1,5 +1,6 @@
 ## В игровой зоне нет надписей: ни над врагами, ни на предметах.
 ## Док: docs/IMPLEMENTED.md › Оружие. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const PickupScript := preload("res://scripts/world/pickup.gd")

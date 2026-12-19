@@ -1,5 +1,7 @@
 ## Запись операции, настроек и результатов. Проверки не трогают профиль игрока.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Файлы: run.cfg (незакрытая операция), settings.cfg, records.cfg через user_files.gd.
+## Счёт B1 собирает compute_score. Поле using_shotgun в сейве — наследие, всегда false.
+## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends Node
 
 ## Единственная запись состояния операции. В помещение пускает только карта.

@@ -1,5 +1,6 @@
 ## Каждая атака каждого типа, включая боссов, предупреждает не короче 0.4 с. Рой — исключение.
 ## Док: docs/DESIGN_BIBLE.md › 8. Боссы. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

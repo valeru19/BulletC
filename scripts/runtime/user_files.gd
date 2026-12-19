@@ -1,5 +1,6 @@
 ## Пути сейва, настроек и результатов. Headless-проверка пишет во временную папку.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Ход операции. Связан с: main.gd, shell.gd.
 extends Object
 
 static var _root: String = ""

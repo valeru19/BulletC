@@ -1,5 +1,6 @@
 ## Раскладка боя в тестовых окнах: безопасная зона, без пересечений, без обрезки.
 ## Док: docs/IMPLEMENTED.md › Оружие. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

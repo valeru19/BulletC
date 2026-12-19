@@ -1,4 +1,5 @@
-## Armor, plates, shield, falloff and relic caps. Numbers live in config.gd.
+## Формула удара: броня, пластины, щит, падение на дистанции, потолки снаряжения.
+## Числа — config.gd. Связан с: weapon_fire.gd, enemy_body.gd, player.gd.
 ## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь; docs/DESIGN_BIBLE.md › 3. Потолки прокачки
 extends Object
 

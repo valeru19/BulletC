@@ -1,4 +1,5 @@
-## Waves overlap on a timer. A living body from the first wave is still there when the next starts.
+## Пачки накладываются по таймеру. Тело первой группы ещё живо, когда выходит следующая.
+## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Враги и помещения
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
 extends SceneTree
 

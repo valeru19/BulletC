@@ -1,5 +1,6 @@
 ## Сиды наград: разные предметы из каталога.
 ## Док: docs/IMPLEMENTED.md › Прокачка. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Relics := preload("res://scripts/data/relics.gd")

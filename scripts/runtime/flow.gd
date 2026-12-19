@@ -1,5 +1,7 @@
 ## Состояния операции: меню, карта, помещение, зачистка, пауза, конец.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Единственное место, которое меняет state. Сейв и счёт — в flow_store.gd.
+## После save_and_leave сцена перезагружается; снимок живёт в pending_snapshot.
+## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends "res://scripts/runtime/flow_store.gd"
 
 const Text := preload("res://scripts/data/text_ru.gd")

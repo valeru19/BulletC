@@ -1,5 +1,6 @@
 ## Полоска здоровья из десяти сегментов. Низкое здоровье мигает.
 ## Док: docs/IMPLEMENTED.md › Оружие
+## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 var ratio: float = 1.0

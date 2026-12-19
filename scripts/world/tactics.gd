@@ -1,5 +1,6 @@
-﻿## Roles, tokens, and grid paths. One walk every 0.4 s, at most four paths.
-## Bosses stay out. A shot still needs a clear line of sight.
+﻿## Жетоны ближнего и дальнего удара, путь по сетке в обход ящиков.
+## Пересчёт хода не чаще чем раз в 0,4 с, одновременно не больше четырёх путей.
+## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics_grid.gd"
 

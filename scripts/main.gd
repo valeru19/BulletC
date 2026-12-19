@@ -1,6 +1,8 @@
 ﻿## Корень сборки. Одна сцена, арена строится в _ready, автозагрузки нет.
 ## Пул пуль создаётся после менеджера волн.
-## Док: docs/IMPLEMENTED.md › Мир и состояния; README.md › Запуск
+## Здесь же вход в помещение, зум камеры, оболочка осады и ночной свет.
+## Связан с: flow.gd (состояния), shell.gd (меню), night.gd, siege.gd.
+## Док: docs/IMPLEMENTED.md › Мир и состояния; README.md › Запуск; docs/CODE_GUIDE.md
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

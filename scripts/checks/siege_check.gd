@@ -1,5 +1,6 @@
 ## Геометрия трёх помещений, двери 3/3/2, следование только из другого помещения.
 ## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

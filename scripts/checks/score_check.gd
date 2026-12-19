@@ -1,5 +1,6 @@
 ## Счёт B1: таблица вход → ожидание → факт. Не пишет user://.
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Решения по верификации
+## Проверка, в игру не входит. Запуск: scripts/checks/README.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

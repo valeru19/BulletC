@@ -1,5 +1,6 @@
 ## Комната третьего этажа — 90 тел пачками, не одной толпой. Жетоны этажа — 8 и 7.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

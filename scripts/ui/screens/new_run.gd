@@ -1,5 +1,6 @@
 ## Новая операция: сценарий, затем код, сложность и стартовое оружие.
 ## Док: docs/IMPLEMENTED.md › Навигация
+## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")

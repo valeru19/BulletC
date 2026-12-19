@@ -1,5 +1,6 @@
 ## Опасности не вылезают из пула своего биома, рубильник и створ есть в каждой арене.
 ## Док: docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Layout := preload("res://scripts/world/layout.gd")

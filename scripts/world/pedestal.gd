@@ -1,5 +1,6 @@
 ## Пьедестал награды или привала. E открывает выбор справа, один раз.
 ## Док: docs/IMPLEMENTED.md › Прокачка
+## Мир помещения. Ставит main.gd при входе.
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

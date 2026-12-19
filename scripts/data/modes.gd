@@ -1,5 +1,6 @@
 ## Три сценария операции и две сложности. Старые имена режимов не живут.
 ## Док: docs/IMPLEMENTED.md › Навигация; docs/GLOSSARY.md
+## Справочник. Логика боя эти таблицы только читает.
 extends RefCounted
 
 const Text := preload("res://scripts/data/text_ru.gd")

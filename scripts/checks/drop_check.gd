@@ -1,5 +1,6 @@
 ## С разных врагов падает разное число патронов, и подсказка показывает удар V.
 ## Док: docs/BALANCE.md › Одна комната. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

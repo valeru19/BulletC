@@ -1,5 +1,6 @@
 ## Инварианты меню: порядок, Esc, настройки, FPS. Не сравнивает пиксели.
 ## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Nav := preload("res://scripts/ui/nav.gd")

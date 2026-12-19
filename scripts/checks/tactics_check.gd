@@ -1,4 +1,5 @@
-## Headless tactics: motion, melee tokens, shooter cap, shield line, grid, sight.
+## Ход, жетоны ближнего боя, потолок стрелков, линия щита, сетка, взгляд.
+## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Враги и помещения
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги. Проверка, в игру не входит
 extends SceneTree
 

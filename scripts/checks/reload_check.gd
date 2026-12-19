@@ -1,4 +1,5 @@
-## Headless reload: tap, hold, magazine order, save, shotgun shells, launcher.
+## Короткая и долгая перезарядка, порядок букв обоймы, сейв, дробовик, гранатомёт.
+## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 4. Патроны
 ## Док: docs/DESIGN_BIBLE.md › 4. Патроны. Проверка, в игру не входит
 extends SceneTree
 

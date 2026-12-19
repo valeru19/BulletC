@@ -1,5 +1,6 @@
 ## Три сценария, миграция старого имени, чтение сейва один раз.
 ## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Layout := preload("res://scripts/world/layout.gd")

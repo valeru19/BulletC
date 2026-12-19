@@ -1,4 +1,5 @@
-## Paper time-to-kill from the live tables, compared with the phase-5 bands.
+## Бумажное время убийства по живым таблицам против полос баланса.
+## Проверка, в игру не входит. Расхождение с BALANCE ожидаемо.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие › Ориентир TTK. Проверка, в игру не входит
 extends SceneTree
 

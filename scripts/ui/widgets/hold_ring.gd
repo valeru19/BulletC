@@ -1,5 +1,6 @@
 ## Кольцо удержания: дуга показывает, сколько ещё держать R.
 ## Док: docs/IMPLEMENTED.md › Оружие
+## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 var ratio: float = 0.0

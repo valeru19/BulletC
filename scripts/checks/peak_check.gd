@@ -1,4 +1,5 @@
-## 30 seconds with 40 mixed enemies, tactics, sparks and sound.
+## Тридцать секунд боя: 40 смешанных тел, тактика, искры, звук. Гонять отдельно.
+## Проверка, в игру не входит. Рядом с другими процессами Godot врёт.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
 extends SceneTree
 

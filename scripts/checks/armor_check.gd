@@ -1,4 +1,5 @@
-## Armor, plates, shield and falloff. Headless, not part of the game.
+## Броня, пластины, щит и падение урона на дистанции.
+## Проверка, в игру не входит. Док: docs/BALANCE.md
 ## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь. Проверка, в игру не входит
 extends SceneTree
 

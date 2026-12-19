@@ -1,9 +1,7 @@
-﻿## One state machine for every slotted gun, including the launcher (stage 26). The wheel
-## picks FMJ, AP, or incendiary. R loads that pick; an empty special falls back to FMJ.
-## Tap is the short reload, hold is the long one. The magazine is a string: left is the
-## bottom, right is the next shot. Letters: r FMJ, a AP, f incendiary. The launcher has no AP.
-## Three slots, any gun in any free one. A full set of slots asks which gun to replace.
-## active_slot in [0,1,2]. A new run starts on the revolver.
+﻿## Слоты стволов и смена оружия. Выстрел и обойма — в weapon_fire.gd.
+## Колесо выбирает обычные / бронебойные / зажигательные. Короткое R — треть обоймы, удержание — вся.
+## Обойма — строка букв: слева дно, справа следующий выстрел (r обычный, a бронебой, f огонь).
+## Четыре слота без классов. Новая операция начинается с револьвера в слоте 1.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
 extends "res://scripts/combat/weapon_fire.gd"
 

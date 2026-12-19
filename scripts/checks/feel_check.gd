@@ -1,4 +1,5 @@
-## Headless feel: spread, draw, hit-stop cap, shake scale, spark quality.
+## Разброс, доставание ствола, потолок hit-stop, масштаб тряски.
+## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Оружие
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие. Проверка, в игру не входит
 extends SceneTree
 

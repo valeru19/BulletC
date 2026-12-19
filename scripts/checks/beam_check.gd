@@ -1,5 +1,6 @@
 ## Луч фонаря против стены и укрытия в физическом мире. В игру не входит.
 ## Док: docs/GLOSSARY.md
+## Проверка, в игру не входит. Запуск: scripts/checks/README.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

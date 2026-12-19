@@ -1,4 +1,5 @@
-﻿## Cached tactics handle. Missing coordinator keeps the old chase.
+﻿## Связка тела врага с тактикой помещения. Нет координатора — остаётся старая погоня.
+## Вызывается из _ready врага: Squad.attach(self).
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends RefCounted
 

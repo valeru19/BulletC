@@ -1,5 +1,6 @@
 ## Медик не лечит огонь, радист не стоит, заряд сбивается, марксман замахивается.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

@@ -1,5 +1,6 @@
 ## Восемь стартов, четыре слота, множитель ×1,25, миграция трёх слотов.
 ## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

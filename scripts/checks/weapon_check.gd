@@ -1,5 +1,6 @@
 ## Этап 33: восемь стволов, слоты, старт с револьвера, подбор с пола, падение урона.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

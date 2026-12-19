@@ -1,5 +1,6 @@
 ## Заряд саботажника. Мигает весь запал, потом рвёт ближайшее укрытие.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Мир помещения. Ставит main.gd при входе.
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

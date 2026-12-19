@@ -1,5 +1,6 @@
 ## Один ящик не прячет игрока. Стена и два ящика прячут. Громила издалека берёт таран.
 ## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной комнате. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")

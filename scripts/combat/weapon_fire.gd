@@ -1,4 +1,5 @@
 ﻿## Выстрел, перезарядка и буквы обоймы. Слоты — в weapon.gd.
+## Числа стволов берёт из relics.gd / config.gd. Гранататомёт без бронебойных.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
 extends Node
 

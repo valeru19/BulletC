@@ -1,5 +1,6 @@
 ## Повтор кода операции: карта, свет ночи, зоны осады, шесть потоков. Стартовое оружие не кормит генерацию.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Streams := preload("res://scripts/runtime/streams.gd")

@@ -1,4 +1,5 @@
-﻿## Процедурный звук без файлов. Выстрелы, удары и фон играются короткими семплами.
+﻿## Процедурный звук без файлов. Выстрелы, удары и фон — короткие волны в памяти.
+## В headless молчит. Игроки — STREAM: SAMPLE на части драйверов Windows не играет.
 ## Док: docs/IMPLEMENTED.md › Эффекты
 extends Node
 
@@ -299,7 +300,8 @@ func _wav(data: PackedVector2Array, looped: bool) -> AudioStreamWAV:
 ## Создаёт проигрыватель.
 func _make_player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
-	player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE
+	# ВАЖНО: SAMPLE даёт warning «driver doesn't support sample playback» на AMD/WASAPI.
+	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	player.max_polyphony = 12
 	player.volume_db = 0.0
 	add_child(player)

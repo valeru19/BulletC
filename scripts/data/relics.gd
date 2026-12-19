@@ -75,7 +75,7 @@ static func gun(id: StringName) -> Dictionary:
 	return GUNS.get(id, {})
 
 
-## Slotted guns share one reload profile. Этап 26, правило 0.2: тип патрона зашит в ствол
+## Профиль перезарядки слотового ствола. Тип патрона зашит в ствол
 ## (поле "kind"), а не в способ перезарядки R. "fast"/"long" — только тайминги, не буквы.
 ## У дробовика своё старое правило (мешаный тип по способу перезарядки) остаётся без изменений.
 static func slot(id: StringName) -> Dictionary:

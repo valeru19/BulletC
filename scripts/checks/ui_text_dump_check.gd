@@ -1,5 +1,6 @@
 ## Все видимые строки меню, паузы, итога и HUD. Запрещённые термины и длина.
 ## Док: docs/GLOSSARY.md. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Text := preload("res://scripts/data/text_ru.gd")

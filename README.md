@@ -82,6 +82,7 @@ godot --headless --path . --script res://scripts/checks/peak_check.gd
 ## Документы
 
 - `docs/DESIGN_BIBLE.md` — карточки оружия, врагов и боссов
+- `docs/CODE_GUIDE.md` — карта папок и «где что искать» для чтения кода
 - `docs/IMPLEMENTED.md` — что уже есть в скриптах
 - `docs/BALANCE.md` — текущие числа
 - `docs/AUDIT_COMBAT.md` — замер боя до этой шкалы

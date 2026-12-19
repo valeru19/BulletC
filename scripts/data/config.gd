@@ -482,6 +482,7 @@ const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_LEAD_TIME: float = 0.35
 const SHOOTER_RETREAT_TIME: float = 0.45
 
+# Дробовик: трубка 6, запас 36. Урон за дробину — раздел 5 библии / BALANCE.
 const SHOTGUN_TUBE: int = 6
 const SHOTGUN_RESERVE: int = 36
 const SHOTGUN_SHELL_TIME: float = 0.6
@@ -536,8 +537,8 @@ const GADGET_HEAL: int = 40
 const CACHE_AMMO_CHANCE: float = 0.6
 const CACHE_SPECIAL_STACK: int = 8
 const OFFER_PANEL_WIDTH: float = 280.0
-## Bodies per combat room, summed across waves. A wave is still THREAT_BASE.
-## The next wave starts on WAVE_PERIOD even if the previous one is alive.
+## Тел на боевое помещение по объектам 1/2/3, сумма пачек. Одна пачка — около THREAT_BASE.
+## Следующая пачка выходит через WAVE_PERIOD с, даже если прошлая жива.
 const ROOM_BODIES: Array[int] = [25, 50, 90]
 const THREAT_BASE: int = 6
 const THREAT_ELITE: int = 4
@@ -545,7 +546,7 @@ const THREAT_BOSS: int = 8
 const THREAT_EXTRA_WAVE: float = 0.35
 const WAVE_GAP: float = 0.55
 const WAVE_PERIOD: float = 8.0
-## Only the swarm ignores the player past this distance. Other roles use line of sight.
+## Только рой перестаёт замечать игрока дальше этого расстояния. Остальные смотрят лучом.
 const SWARM_NOTICE: float = 12.0
 const ENEMY_THREAT: Dictionary = {
 	&"runner": 1,

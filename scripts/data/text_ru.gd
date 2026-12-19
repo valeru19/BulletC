@@ -1,5 +1,6 @@
 ## Видимые игроку строки. id кода не меняет. Клавиши берёт из InputMap.
 ## Док: docs/GLOSSARY.md
+## Справочник. Логика боя эти таблицы только читает.
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")

@@ -1,5 +1,6 @@
 ## Проверки не меняют результаты игрока. Пишут во временную папку.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const UserFiles := preload("res://scripts/runtime/user_files.gd")

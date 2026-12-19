@@ -1,5 +1,6 @@
 ## Прицел. Расходится от разброса и вспыхивает в момент попадания.
 ## Док: docs/IMPLEMENTED.md › Оружие
+## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 var spread: float = 0.0

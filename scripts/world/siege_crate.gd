@@ -1,5 +1,6 @@
 ## Ящик осады. Открывается [E]. Волновой, промежуточный или последний.
 ## Док: docs/GLOSSARY.md
+## Мир помещения. Ставит main.gd при входе.
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")

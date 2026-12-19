@@ -1,5 +1,6 @@
 ## Составы волн: потолок типов, связки и босс отдельной волной.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
+## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Director := preload("res://scripts/world/director.gd")
