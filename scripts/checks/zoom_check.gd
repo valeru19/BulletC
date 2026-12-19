@@ -37,6 +37,7 @@ func _process(_delta: float) -> bool:
 		return false
 	if _phase == 2:
 		_bad += _pause_live()
+		_bad += _cycle()
 		print("ZOOM bad=%d" % _bad)
 		if _bad > 0:
 			push_error("зум камеры не сошёлся")
@@ -117,6 +118,12 @@ func _rays() -> int:
 	if first.distance_to(Vector3.ZERO) > 0.2:
 		push_error("центр экрана не в точке взгляда")
 		bad += 1
+	var near := _aim(camera, Config.zoom_distance(0), center)
+	var far := _aim(camera, Config.zoom_distance(Config.CAMERA_ZOOM_STEPS.size() - 1), center)
+	if near.distance_to(far) > 0.05:
+		push_error("луч мыши ближний и дальний разошлись")
+		bad += 1
+	print("ZOOM ray near=%s far=%s" % [str(near), str(far)])
 	return bad
 
 
@@ -148,6 +155,52 @@ func _pause_live() -> int:
 	if after == start:
 		push_error("зум не сдвинулся после паузы")
 		return 1
+	return 0
+
+
+func _cycle() -> int:
+	var world := _scene
+	if world == null or not world.has_method(&"set_playing"):
+		push_error("нет мира для цикла зума")
+		return 1
+	var flow := get_first_node_in_group(&"flow")
+	if flow == null:
+		push_error("нет flow для цикла зума")
+		return 1
+	world.call(&"set_playing", true)
+	flow.set(&"state", flow.State.ROOM)
+	var shell := get_first_node_in_group(&"shell")
+	if shell != null and shell.has_method(&"_hide"):
+		shell.call(&"_hide")
+	paused = false
+	world.set(&"_zoom_index", Config.CAMERA_ZOOM_START)
+	world.call(&"_apply_zoom", true)
+	var steps: Array = Config.CAMERA_ZOOM_STEPS
+	var guard := 0
+	while int(world.get(&"_zoom_index")) > 0 and guard < 8:
+		world.call(&"_nudge_zoom", -1)
+		guard += 1
+	if int(world.get(&"_zoom_index")) != 0:
+		push_error("плюс не довёл до ближнего шага")
+		return 1
+	world.call(&"_nudge_zoom", -1)
+	if int(world.get(&"_zoom_index")) != 0:
+		push_error("ближний зум вышел за массив")
+		return 1
+	var seen := PackedInt32Array([0])
+	guard = 0
+	while int(world.get(&"_zoom_index")) < steps.size() - 1 and guard < 8:
+		world.call(&"_nudge_zoom", 1)
+		seen.append(int(world.get(&"_zoom_index")))
+		guard += 1
+	if seen.size() != steps.size() or int(world.get(&"_zoom_index")) != steps.size() - 1:
+		push_error("минус не прошёл все шаги зума")
+		return 1
+	world.call(&"_nudge_zoom", 1)
+	if int(world.get(&"_zoom_index")) != steps.size() - 1:
+		push_error("дальний зум вышел за массив")
+		return 1
+	print("ZOOM cycle=%s" % str(seen))
 	return 0
 
 
