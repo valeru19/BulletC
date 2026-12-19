@@ -57,9 +57,6 @@ func equip_shotgun() -> String:
 	if carrying(&"shotgun"):
 		has_shotgun = true
 		_set_stock(&"shotgun", _stock(&"shotgun") + Config.SHOTGUN_START_TUBE)
-		var board := get_tree().get_first_node_in_group(&"loadout")
-		if board != null:
-			board.call(&"note_weapon", &"shotgun")
 		return "taken"
 	var loaded := mini(Config.SHOTGUN_START_TUBE, Config.SHOTGUN_RESERVE)
 	return try_take_gun(&"shotgun", "a".repeat(loaded), Config.SHOTGUN_RESERVE - loaded, 0, 0, 0)
@@ -215,12 +212,6 @@ func _drop_pack(pack: Dictionary) -> void:
 		int(pack.get("fire", 0))
 	)
 
-## Помечает ствол увиденным для кодекса.
-func _note(id: StringName) -> void:
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		board.call(&"note_weapon", id)
-
 ## Запоминает ствол, который ждут у ног, пока игрок не выберет слот.
 func _remember_offer(id: StringName, rounds: String, stock: int, ap_n: int, fire_n: int, price: int) -> void:
 	_offer_id = id
@@ -352,9 +343,6 @@ func equip_slot(id: StringName) -> void:
 	_focus(index)
 	if active_gun() != previous:
 		_begin_draw()
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		board.call(&"note_weapon", id)
 
 ## Очищает слот и уводит руки на другой ствол, если этот был активен.
 func clear_slot(index: int) -> void:
@@ -467,7 +455,6 @@ func try_take_gun(id: StringName, rounds: String, stock: int, ap_n: int = 0, fir
 	_focus(index)
 	if active_gun() != previous:
 		_begin_draw()
-	_note(id)
 	_offer_took = true
 	return "taken"
 
@@ -517,7 +504,6 @@ func accept_swap(index: int) -> Dictionary:
 	_focus(index)
 	if active_gun() != previous:
 		_begin_draw()
-	_note(_offer_id)
 	_offer_open = false
 	_offer_took = true
 	_offer_declined = false
@@ -611,7 +597,6 @@ func swap_second(id: StringName) -> bool:
 	_write_gun(id, partial_rounds(id), partial_stock(id), 0, 0)
 	_set_slot(index, id)
 	_focus(index)
-	_note(id)
 	return true
 
 ## Кладёт обычные патроны в запас названного ствола.

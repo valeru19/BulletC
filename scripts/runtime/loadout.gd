@@ -5,7 +5,6 @@ extends Node
 
 const Config = preload("res://scripts/data/config.gd")
 const Relics = preload("res://scripts/data/relics.gd")
-const Modes = preload("res://scripts/data/modes.gd")
 const Harm = preload("res://scripts/combat/harm.gd")
 const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
@@ -89,7 +88,6 @@ func apply_kit(index: int) -> void:
 		weapon.call("clear_slot", 2)
 		weapon.call("equip_slot", StringName(kit["weapon"]))
 	add_relic(StringName(kit["relic"]))
-	_remember_weapon(StringName(kit["weapon"]))
 	kit_chosen = true
 	var rules := get_tree().get_first_node_in_group(&"flow")
 	if rules != null and bool(rules.call(&"has_mutator", &"scarce")) and weapon != null:
@@ -101,16 +99,10 @@ func add_relic(id: StringName) -> bool:
 	if id == &"" or owned.has(id) or Relics.item(id).is_empty():
 		return false
 	owned.append(id)
-	_remember_relic(id)
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player != null and player.has_method(&"clamp_to_max"):
 		player.call("clamp_to_max")
 	return true
-
-
-## Помечает ствол увиденным для кодекса.
-func note_weapon(id: StringName) -> void:
-	_remember_weapon(id)
 
 
 ## Ставит гаджет в единственный слот.
@@ -118,7 +110,6 @@ func set_gadget(id: StringName) -> void:
 	if id != &"grenade" and id != &"medkit":
 		return
 	gadget = id
-	_remember_gadget(id)
 
 
 ## Кувырок от предмета, если заряд есть.
@@ -223,54 +214,12 @@ func preview(id: StringName) -> String:
 	return text
 
 
-## Помечает вид увиденным для кодекса.
-func note_enemy(kind: StringName) -> void:
-	if kind == &"":
-		return
-	_remember("enemies", kind)
-	if String(kind).begins_with("boss_"):
-		_remember("unlocks", kind)
-
-
-## Эта реликвия уже находилась.
-func relic_open(id: StringName) -> bool:
-	for lock: Dictionary in Modes.LOCKS:
-		if lock["id"] != id:
-			continue
-		return _read_list("unlocks").has(StringName(lock["need"]))
-	return true
-
-
-## Текст кодекса по ключу.
-func codex_text() -> String:
-	var lines: PackedStringArray = PackedStringArray()
-	lines.append("Открытое")
-	var weapons := _known_weapons()
-	var relics := _known_relics()
-	var enemies := _read_list("enemies")
-	if weapons.is_empty() and relics.is_empty() and enemies.is_empty():
-		lines.append("Пока пусто. Набор на старте забега попадёт сюда.")
-	for id: StringName in weapons:
-		lines.append("Ствол: %s" % Relics.gun_name(id))
-	for id: StringName in enemies:
-		lines.append("Враг: %s" % Modes.enemy_name(id))
-	for id: StringName in relics:
-		var row := Relics.item(id)
-		lines.append("%s — %s" % [String(row.get("name", id)), String(row.get("text", ""))])
-	for lock: Dictionary in Modes.LOCKS:
-		if relic_open(StringName(lock["id"])):
-			lines.append("Открыт предмет: %s" % String(Relics.item(StringName(lock["id"])).get("name", lock["id"])))
-		else:
-			lines.append("Закрыто: %s. %s." % [String(Relics.item(StringName(lock["id"])).get("name", lock["id"])), String(lock["line"])])
-	return "\n".join(lines)
-
-
 ## Ряд тумбы со случайной реликвией.
 func offer_relic(rng: RandomNumberGenerator) -> Dictionary:
 	var pool: Array[StringName] = []
 	for row: Dictionary in Relics.ITEMS:
 		var id := StringName(row["id"])
-		if owned.has(id) or not relic_open(id):
+		if owned.has(id):
 			continue
 		pool.append(id)
 	if pool.is_empty():
@@ -344,7 +293,7 @@ func _on_cover(_place: Vector3) -> void:
 	plates += _sum(&"cover_plate")
 
 
-## Складывает бонусы реликвий с затуханием повторных источников.
+## Складывает бонусы реликвий.
 func _sum(effect: StringName) -> int:
 	var total := 0
 	for id: StringName in owned:
@@ -352,60 +301,3 @@ func _sum(effect: StringName) -> int:
 		if StringName(row.get("effect", &"")) == effect:
 			total += int(row.get("power", 0))
 	return total
-
-
-## Какие стволы уже видели.
-func _known_weapons() -> Array[StringName]:
-	return _read_list("weapons")
-
-
-## Какие реликвии уже видели.
-func _known_relics() -> Array[StringName]:
-	return _read_list("relics")
-
-
-## Запоминает ствол для кодекса.
-func _remember_weapon(id: StringName) -> void:
-	_remember("weapons", id)
-
-
-## Запоминает реликвию для кодекса.
-func _remember_relic(id: StringName) -> void:
-	_remember("relics", id)
-
-
-## Запоминает гаджет для кодекса.
-func _remember_gadget(id: StringName) -> void:
-	_remember("gadgets", id)
-
-
-## Пишет ключ в список увиденного.
-func _remember(section_key: String, id: StringName) -> void:
-	var file := ConfigFile.new()
-	file.load("user://codex.cfg")
-	file.set_value("found", section_key, _join(_read_list(section_key), id))
-	file.save("user://codex.cfg")
-
-
-## Читает список из сейва.
-func _read_list(section_key: String) -> Array[StringName]:
-	var file := ConfigFile.new()
-	if file.load("user://codex.cfg") != OK:
-		return []
-	var raw := String(file.get_value("found", section_key, ""))
-	var list: Array[StringName] = []
-	for piece: String in raw.split(",", false):
-		var id := StringName(piece)
-		if not list.has(id):
-			list.append(id)
-	return list
-
-
-## Список в строку сейва.
-func _join(list: Array[StringName], id: StringName) -> String:
-	if not list.has(id):
-		list.append(id)
-	var parts: PackedStringArray = PackedStringArray()
-	for item_id: StringName in list:
-		parts.append(String(item_id))
-	return ",".join(parts)

@@ -90,65 +90,30 @@ func _entries(tab: int) -> Array:
 ## Страницы врагов.
 func _enemies() -> Array:
 	var list: Array = []
-	var known := _found("enemies")
 	var keys: Array = Modes.ENEMY_NAMES.keys()
 	for key: Variant in keys:
 		var id := StringName(String(key))
-		var open := known.has(id)
-		var title := Modes.enemy_name(id) if open else "???"
-		var line := "уже был" if open else "ещё не встречался"
-		var ink := UiTheme.TEXT if open else UiTheme.DIM
-		list.append({"text": "%s — %s" % [title, line], "color": ink})
+		list.append({"text": Modes.enemy_name(id), "color": UiTheme.TEXT})
 	return list
 
 
 ## Страницы стволов.
 func _guns() -> Array:
 	var list: Array = []
-	var known := _found("weapons")
-	var ids: Array[StringName] = [&"rifle"]
 	var keys: Array = Relics.GUNS.keys()
 	for key: Variant in keys:
 		var id := StringName(String(key))
-		if not ids.has(id):
-			ids.append(id)
-	for id: StringName in ids:
-		var open := known.has(id)
-		var title := Relics.gun_name(id) if open else "???"
-		var line := "есть в кодексе" if open else "подберите ствол"
-		var ink := UiTheme.TEXT if open else UiTheme.DIM
-		list.append({"text": "%s — %s" % [title, line], "color": ink})
+		var name := Relics.gun_name(id)
+		list.append({"text": name, "color": UiTheme.TEXT})
 	return list
 
 
 ## Страницы предметов.
 func _items() -> Array:
 	var list: Array = []
-	var known := _found("relics")
-	var board := get_tree().get_first_node_in_group(&"loadout")
 	for row: Dictionary in Relics.ITEMS:
-		var id := StringName(row["id"])
-		var unlocked := board == null or bool(board.call(&"relic_open", id))
-		var seen := known.has(id)
-		var title := "???"
-		if unlocked and seen:
-			title = String(row.get("name", id))
-		var ink := UiTheme.TEXT if seen and unlocked else UiTheme.DIM
-		list.append({"text": title, "color": ink})
-	return list
-
-
-## Что уже находили в забегах.
-func _found(section_key: String) -> Array[StringName]:
-	var list: Array[StringName] = []
-	var cfg := ConfigFile.new()
-	if cfg.load("user://codex.cfg") != OK:
-		return list
-	var raw := String(cfg.get_value("found", section_key, ""))
-	for piece: String in raw.split(",", false):
-		var id := StringName(piece)
-		if id != &"" and not list.has(id):
-			list.append(id)
+		var title := "%s — %s" % [String(row.get("name", "")), String(row.get("text", ""))]
+		list.append({"text": title, "color": UiTheme.TEXT})
 	return list
 
 

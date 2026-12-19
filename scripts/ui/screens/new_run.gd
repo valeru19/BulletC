@@ -166,21 +166,10 @@ func _step_start(body: VBoxContainer, body_px: int, cap_px: int, height: float) 
 	var picked := int(_host.get(&"kit_index"))
 	for index: int in kits.size():
 		var kit: Dictionary = kits[index]
-		var open := _kit_open(kit)
-		var kind := "ghost"
-		if open and index == picked:
-			kind = "primary"
-		elif open:
-			kind = "normal"
-		var button := UiTheme.button(_kit_line(kit, open), "", kind, height)
-		button.disabled = not open
-		if open:
-			button.pressed.connect(_kit.bind(index))
+		var kind := "primary" if index == picked else "normal"
+		var button := UiTheme.button(_kit_line(kit), "", kind, height)
+		button.pressed.connect(_kit.bind(index))
 		body.add_child(button)
-	if not _codex_ready():
-		var locked := UiTheme.button("Из кодекса — ???", "", "ghost", height)
-		locked.disabled = true
-		body.add_child(locked)
 
 
 ## Сводка выбранных правил.
@@ -223,34 +212,11 @@ func _kits() -> Array:
 	return Relics.KITS
 
 
-## Набор уже открыт.
-func _kit_open(kit: Dictionary) -> bool:
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board == null:
-		return true
-	return bool(board.call(&"relic_open", StringName(kit.get("relic", &""))))
-
-
 ## Подпись набора: ствол и предмет.
-func _kit_line(kit: Dictionary, open: bool) -> String:
-	if not open:
-		return "%s — закрыт" % String(kit.get("name", "Набор"))
+func _kit_line(kit: Dictionary) -> String:
 	var gun := Relics.gun_name(StringName(kit.get("weapon", &"revolver")))
 	var relic := String(Relics.item(StringName(kit.get("relic", &""))).get("name", "предмет"))
 	return "%s — %s, %s" % [String(kit.get("name", "Набор")), gun, relic]
-
-
-## В кодексе достаточно записей, чтобы открыть набор.
-func _codex_ready() -> bool:
-	var cfg := ConfigFile.new()
-	if cfg.load("user://codex.cfg") != OK:
-		return false
-	var raw := String(cfg.get_value("found", "weapons", ""))
-	for piece: String in raw.split(",", false):
-		var id := StringName(piece)
-		if id != &"rifle" and id != &"shotgun" and id != &"smg" and id != &"":
-			return true
-	return false
 
 
 ## Бонус за мутаторы.

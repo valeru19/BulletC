@@ -23,10 +23,6 @@ const MUTATORS: Array = [
 	{"id": &"tactical", "name": "Тактика", "bonus": 100, "line": "В покое время почти стоит."},
 ]
 
-const LOCKS: Array = [
-	{"id": &"magnesium", "need": &"boss_0", "line": "Убить босса склада"},
-]
-
 const ENEMY_NAMES: Dictionary = {
 	&"runner": "Бегун",
 	&"shooter": "Стрелок",

@@ -469,11 +469,8 @@ func _room_text() -> String:
 	return Layout.room_title(StringName(row["type"]), false)
 
 ## Счётчик убийств.
-func _on_kill(kind: StringName, _place: Vector3, _by_ap: bool) -> void:
+func _on_kill(_kind: StringName, _place: Vector3, _by_ap: bool) -> void:
 	kills += 1
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		board.call(&"note_enemy", kind)
 
 ## Счётчик выстрелов.
 func _on_shot(_is_ap: bool, _place: Vector3, _direction: Vector3) -> void:
