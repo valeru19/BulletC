@@ -13,6 +13,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+const Binds := preload("res://scripts/boot/binds.gd")
 const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
 const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
 const MapScreen := preload("res://scripts/ui/screens/map.gd")
@@ -364,6 +365,8 @@ func reset_settings_tab() -> void:
 		settings["hints"] = "auto"
 	else:
 		settings["shake"] = Config.SHAKE_SCALE_DEFAULT
+		Binds.reset_listed()
+		Binds.save_file()
 	push_settings()
 	refresh()
 

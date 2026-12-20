@@ -1,11 +1,18 @@
-## Четыре вкладки настроек. Значение пишется сразу.
+## Четыре вкладки настроек. Значение пишется сразу. Клавиши — вкладка «Игра».
 ## Док: docs/IMPLEMENTED.md › Навигация
 ## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
+const Binds := preload("res://scripts/boot/binds.gd")
 
 var _host: Node
+var _wait: StringName = &""
+var _listen := false
+var _steal_action: StringName = &""
+var _steal_event: InputEvent = null
+var _overlay: Control = null
 
 
 ## Окно фиксированного размера. Вкладки не меняют внешний прямоугольник.
@@ -111,10 +118,52 @@ func _interface(grid: GridContainer, body_px: int, cap_px: int) -> void:
 	_choice(grid, "Подсказки", body_px, _hints_button(data))
 
 
-## Сила тряски.
+## Сила тряски и список клавиш.
 func _game(grid: GridContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_slider(grid, "Сила тряски", "shake", float(data.get("shake", 1.0)), body_px, cap_px, true)
+	for row: Dictionary in Binds.LIST:
+		_bind_row(grid, row, body_px, cap_px)
+
+
+## Строка действия: название, клавиша, тип.
+func _bind_row(grid: GridContainer, row: Dictionary, body_px: int, cap_px: int) -> void:
+	var action := StringName(row[&"id"])
+	var remap := bool(row[&"remap"])
+	_caption(grid, Text.bind_title(action), body_px)
+	var hold := Control.new()
+	hold.custom_minimum_size = Vector2(160, UiTheme.ROW_H)
+	hold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hold.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var key := Button.new()
+	key.set_anchors_preset(Control.PRESET_FULL_RECT)
+	key.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.clip_text = true
+	key.autowrap_mode = TextServer.AUTOWRAP_OFF
+	key.focus_mode = Control.FOCUS_ALL
+	key.custom_minimum_size = Vector2(160, UiTheme.ROW_H)
+	key.set_meta(&"bind_id", action)
+	key.set_meta(&"bind_remap", remap)
+	if _wait == action:
+		key.text = "Нажмите клавишу…"
+		UiTheme.paint_button(key, "selected", false)
+	else:
+		key.text = Text.bind_key_label(action)
+		UiTheme.paint_button(key, "normal", false)
+	if remap:
+		UiTheme.tag(key)
+		key.pressed.connect(_begin_bind.bind(action))
+	else:
+		key.disabled = true
+		key.focus_mode = Control.FOCUS_NONE
+		key.pressed.connect(_ignore_fixed.bind(action))
+	hold.add_child(key)
+	grid.add_child(hold)
+	var kind := _value(Text.bind_kind_label(action, remap), cap_px)
+	kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	kind.custom_minimum_size = Vector2(110, UiTheme.ROW_H)
+	kind.set_meta(&"bind_kind", action)
+	grid.add_child(kind)
 
 
 ## Строка с выпадающим списком. Значение не дублируется.
@@ -259,6 +308,184 @@ func _tab(index: int) -> void:
 ## Сбрасывает вкладку к умолчанию.
 func _reset() -> void:
 	_host.call(&"reset_settings_tab")
+
+
+## Захват клавиши. Esc отменяет. Колесо не назначается.
+func _input(event: InputEvent) -> void:
+	if _overlay != null:
+		if _is_esc(event):
+			deny_steal()
+			get_viewport().set_input_as_handled()
+		return
+	if _wait == &"":
+		return
+	if not event.is_pressed() or event.is_echo():
+		return
+	if not _listen:
+		return
+	if _is_esc(event):
+		_wait = &""
+		_listen = false
+		get_viewport().set_input_as_handled()
+		_host.call(&"refresh")
+		return
+	if event is InputEventMouseButton:
+		var button := (event as InputEventMouseButton).button_index
+		if button == MOUSE_BUTTON_WHEEL_UP or button == MOUSE_BUTTON_WHEEL_DOWN:
+			get_viewport().set_input_as_handled()
+			return
+		if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT and button != MOUSE_BUTTON_MIDDLE:
+			return
+	elif not event is InputEventKey:
+		return
+	get_viewport().set_input_as_handled()
+	feed_bind(event)
+
+
+## Начинает захват. Для проверки.
+func begin_bind(action: StringName) -> void:
+	var row: Dictionary = {}
+	for item: Dictionary in Binds.LIST:
+		if StringName(item[&"id"]) == action:
+			row = item
+			break
+	if row.is_empty() or not bool(row[&"remap"]):
+		return
+	_wait = action
+	_listen = false
+	call_deferred(&"_arm_listen")
+	_paint_wait()
+
+
+## Принимает событие захвата.
+func feed_bind(event: InputEvent) -> void:
+	if _wait == &"":
+		return
+	if Binds.blocked(event) or _is_esc(event):
+		_wait = &""
+		_listen = false
+		_host.call(&"refresh")
+		return
+	var owner := Binds.owner_of(event, _wait)
+	if owner != &"":
+		_steal_action = _wait
+		_steal_event = event
+		_wait = &""
+		_listen = false
+		_conflict(owner)
+		return
+	Binds.assign(_wait, event, false)
+	_wait = &""
+	_listen = false
+	_host.call(&"refresh")
+
+
+## «Да» в окне конфликта.
+func confirm_steal() -> void:
+	if _steal_event != null:
+		Binds.assign(_steal_action, _steal_event, true)
+	_clear_steal()
+	_host.call(&"refresh")
+
+
+## «Нет» или Esc в окне конфликта.
+func deny_steal() -> void:
+	_clear_steal()
+	_host.call(&"refresh")
+
+
+func _begin_bind(action: StringName) -> void:
+	begin_bind(action)
+
+
+func _ignore_fixed(_action: StringName) -> void:
+	pass
+
+
+func _arm_listen() -> void:
+	_listen = true
+
+
+func _is_esc(event: InputEvent) -> bool:
+	if not event.is_pressed() or event.is_echo():
+		return false
+	if event is InputEventKey:
+		return (event as InputEventKey).physical_keycode == KEY_ESCAPE or (event as InputEventKey).keycode == KEY_ESCAPE
+	return false
+
+
+func _conflict(owner: StringName) -> void:
+	if _overlay != null:
+		_overlay.queue_free()
+	var view: Vector2 = _host.call(&"view_size")
+	var user := float(_host.call(&"user_scale"))
+	var body_px := UiTheme.font_px(view.y, user, "body")
+	var height := UiTheme.button_h(view.y, user)
+	_overlay = ColorRect.new()
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.color = Color(0, 0, 0, 0.45)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overlay.set_meta(&"bind_conflict", true)
+	add_child(_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overlay.add_child(center)
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(minf(480.0, view.x * 0.5), 0)
+	UiTheme.panel(card)
+	center.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", UiTheme.gap)
+	card.add_child(box)
+	var key := Text.event_mark(_steal_event)
+	var line := Text.bind_steal(key, Text.bind_title(owner))
+	var ask := UiTheme.label(line, body_px)
+	ask.set_meta(&"bind_conflict_text", line)
+	box.add_child(ask)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 8)
+	box.add_child(row)
+	var yes := UiTheme.button("Да", "", "normal", height)
+	yes.set_meta(&"bind_yes", true)
+	yes.pressed.connect(confirm_steal)
+	row.add_child(yes)
+	var no := UiTheme.button("Нет", "Esc", "primary", height)
+	no.set_meta(&"bind_no", true)
+	no.set_meta(&"nav_focus", &"cancel")
+	no.pressed.connect(deny_steal)
+	row.add_child(no)
+
+
+func _paint_wait() -> void:
+	for node: Node in _walk(self):
+		if not node.has_meta(&"bind_id"):
+			continue
+		if not node is Button:
+			continue
+		var button := node as Button
+		var action := StringName(button.get_meta(&"bind_id"))
+		if _wait == action:
+			button.text = "Нажмите клавишу…"
+			UiTheme.paint_button(button, "selected", false)
+		elif not button.disabled:
+			button.text = Text.bind_key_label(action)
+			UiTheme.paint_button(button, "normal", false)
+
+
+func _walk(node: Node) -> Array[Node]:
+	var out: Array[Node] = [node]
+	for child in node.get_children():
+		out.append_array(_walk(child))
+	return out
+
+
+func _clear_steal() -> void:
+	_steal_action = &""
+	_steal_event = null
+	if _overlay != null:
+		_overlay.queue_free()
+		_overlay = null
 
 
 ## Назад: в паузу или в меню.

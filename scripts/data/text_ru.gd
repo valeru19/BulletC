@@ -124,6 +124,13 @@ static func key_name(action: StringName) -> String:
 	if events.is_empty():
 		return ""
 	var event: InputEvent = events[0]
+	for item: InputEvent in events:
+		if _hidden_bind(action, item):
+			continue
+		event = item
+		break
+	if _hidden_bind(action, event):
+		return ""
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		var code := key.physical_keycode if key.physical_keycode != 0 else key.keycode
@@ -134,10 +141,123 @@ static func key_name(action: StringName) -> String:
 			return "ЛКМ"
 		if mouse.button_index == MOUSE_BUTTON_RIGHT:
 			return "ПКМ"
+		if mouse.button_index == MOUSE_BUTTON_MIDDLE:
+			return "СКМ"
 		if mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			return "Колесо"
 		return "Мышь"
 	return ""
+
+
+## Имя действия в списке клавиш.
+static func bind_title(action: StringName) -> String:
+	match action:
+		&"move_forward":
+			return "Вперёд"
+		&"move_back":
+			return "Назад"
+		&"move_left":
+			return "Влево"
+		&"move_right":
+			return "Вправо"
+		&"fire":
+			return "Огонь"
+		&"reload":
+			return "Перезарядка"
+		&"melee":
+			return "Рукопашный удар"
+		&"throw":
+			return "Расходник"
+		&"slot_1":
+			return "Слот 1"
+		&"slot_2":
+			return "Слот 2"
+		&"slot_3":
+			return "Слот 3"
+		&"slot_4":
+			return "Слот 4"
+		&"switch_weapon":
+			return "Сменить оружие"
+		&"wheel_ammo":
+			return "Тип патрона"
+		&"fire_mode":
+			return "Режим огня"
+		&"dodge":
+			return "Уклонение"
+		&"interact":
+			return "Взаимодействие"
+		&"map":
+			return "Карта"
+		&"pause":
+			return "Пауза"
+		&"hints":
+			return "Подсказки"
+		&"flashlight":
+			return "Фонарь"
+		&"flashlight_charge":
+			return "Зарядка фонаря"
+		&"zoom_in":
+			return "Приблизить"
+		&"zoom_out":
+			return "Отдалить"
+		_:
+			return ""
+
+
+## Клавиша в строке переназначения. Пусто — «Не назначено».
+static func bind_key_label(action: StringName) -> String:
+	var mark := key_name(action)
+	if mark == "":
+		return "Не назначено"
+	return mark
+
+
+## Подпись события без записи в InputMap.
+static func event_mark(event: InputEvent) -> String:
+	if event is InputEventKey:
+		return _key_label((event as InputEventKey).physical_keycode)
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.button_index == MOUSE_BUTTON_LEFT:
+			return "ЛКМ"
+		if mouse.button_index == MOUSE_BUTTON_RIGHT:
+			return "ПКМ"
+		if mouse.button_index == MOUSE_BUTTON_MIDDLE:
+			return "СКМ"
+		if mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			return "Колесо"
+		return "Мышь"
+	return ""
+
+
+## Тип привязки в третьей колонке.
+static func bind_kind_label(action: StringName, remappable: bool) -> String:
+	if not remappable:
+		return "фикс."
+	var mark := key_name(action)
+	if mark == "":
+		return "—"
+	if mark == "ЛКМ" or mark == "ПКМ" or mark == "СКМ" or mark == "Колесо":
+		return "мышь"
+	return "клавиатура"
+
+
+## Окно конфликта клавиш. Без «вы/ты».
+static func bind_steal(key: String, action: String) -> String:
+	return "Клавиша %s уже используется: %s. Заменить?" % [key, action]
+
+
+## Numpad зума и X колеса в подписи не показывают.
+static func _hidden_bind(action: StringName, event: InputEvent) -> bool:
+	if event is InputEventKey:
+		var code := (event as InputEventKey).physical_keycode
+		if action == &"zoom_in" and code == KEY_KP_ADD:
+			return true
+		if action == &"zoom_out" and code == KEY_KP_SUBTRACT:
+			return true
+		if action == &"wheel_ammo" and code == KEY_X:
+			return true
+	return false
 
 
 ## Строка подсказки: клавиша и действие.
@@ -286,6 +406,8 @@ static func _key_label(code: Key) -> String:
 		return "+"
 	if code == KEY_MINUS or code == KEY_KP_SUBTRACT:
 		return "−"
+	if code == KEY_CAPSLOCK:
+		return "Caps Lock"
 	if code == KEY_NONE:
 		return ""
 	return OS.get_keycode_string(code)
