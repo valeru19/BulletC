@@ -55,5 +55,6 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `seed_check.gd` | Повтор кода 42/7/999999: карта, свет, зоны осады, потоки |
 | `siege_interval_check.gd` | 1000 сидов: первая 20 с, остальные 40–60 с |
 | `cover_check.gd` | Цвет и масштаб укрытия от hp, queue_free, нет полоски |
+| `input_check.gd` | Переназначение клавиш, конфликт, [input], C и H |
 
 На диске нет замера боя (исторический `docs/AUDIT_COMBAT.md`), бота симуляции и отдельной проверки стартов (старты — `start_check.gd`).
