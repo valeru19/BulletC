@@ -1,6 +1,6 @@
 ﻿## Ночная операция: батарея, конус фонаря, слух, скрытие вне света.
 ## ПНВ видит в темноте. Луч упирается в стены и укрытия.
-## T включает луч, Caps Lock заряжает 8 с. Батарея 240 с в темноте (FLASHLIGHT_BATTERY).
+## T включает луч, C заряжает 8 с. Батарея 240 с в темноте (FLASHLIGHT_BATTERY).
 ## Связан с: player.gd, enemy_shooter.gd (патруль), beam_check.gd.
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Мир и состояния
 extends Node
@@ -321,7 +321,7 @@ func _process(delta: float) -> void:
 	_paint_enemies()
 
 
-## Caps Lock заряжает, T включает луч.
+## C заряжает, T включает луч.
 func _unhandled_input(event: InputEvent) -> void:
 	if not active() or event.is_echo():
 		return

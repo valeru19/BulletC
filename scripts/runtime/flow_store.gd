@@ -95,7 +95,7 @@ func _read_blob(text: String) -> Dictionary:
 func has_run_file() -> bool:
 	return FileAccess.file_exists(UserFiles.file("run.cfg"))
 
-## Читает видео и звук из settings.cfg.
+## Читает видео и звук из settings.cfg. Клавиши читает binds.gd из [input].
 func load_settings() -> Dictionary:
 	var data := {
 		"fullscreen": true,
@@ -123,9 +123,10 @@ func load_settings() -> Dictionary:
 	data["ui"] = float(cfg.get_value("audio", "ui", 0.6))
 	return data
 
-## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом.
+## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом. [input] не затирает.
 func store_settings(data: Dictionary) -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(UserFiles.file("settings.cfg"))
 	cfg.set_value("video", "fullscreen", bool(data["fullscreen"]))
 	cfg.set_value("video", "vsync", bool(data["vsync"]))
 	cfg.set_value("video", "fx", int(data["fx"]))
