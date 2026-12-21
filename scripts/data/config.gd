@@ -126,7 +126,10 @@ const LAYER_COVER: int = 8
 const LAYER_PLAYER_BULLET: int = 16
 const LAYER_ENEMY_BULLET: int = 32
 
-const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER
+# Мир и ящики. Ходы игрока и командира, лучи взгляда, пробы застревания.
+const MASK_SOLID: int = LAYER_WORLD | LAYER_COVER
+# Рядовые: мир, ящики и другие враги. Игрок в маску не входит.
+const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_ENEMY
 const MASK_PLAYER_BULLET: int = LAYER_WORLD | LAYER_ENEMY | LAYER_COVER
 const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 
@@ -205,6 +208,54 @@ const MELEE_RELOAD_EXTRA: int = 2
 const MAX_SHOOTERS_ACTIVE: int = 3
 const RING_RADIUS: float = 4.0
 const MIN_SHOOTER_RANGE: float = 6.0
+# Упреждение, слоты окружения, тела. Калибруются при ручном тесте.
+const PREDICT_WINDOW: float = 0.25
+const LEAD_ERROR: float = 0.45
+const LEAD_RUNNER: float = 0.6
+const LEAD_SWARM: float = 0.4
+const LEAD_CHARGER: float = 0.93
+const LEAD_SHOOTER: float = 0.8
+const LEAD_GRENADE: float = 1.65
+const SLOT_COUNT: int = 10
+const SLOT_MIN_ANGLE: float = 0.436332313
+const SLOT_TANGENT: float = 1.15
+const SLOT_CLOSE_RADIUS: float = 1.15
+const SLOT_RADIUS: Dictionary = {
+	&"runner": 4.0,
+	&"swarm": 2.25,
+	&"charger": 5.5,
+}
+const SLOT_BEARINGS: Array[float] = [
+	0.0, 0.384, -0.384, 1.309, -1.309, 1.833, -1.833, 3.1416, 2.618, -2.618,
+]
+const BODY_RADIUS: Dictionary = {
+	&"swarm": 0.25,
+	&"runner": 0.35,
+	&"shooter": 0.35,
+	&"sniper": 0.35,
+	&"grenadier": 0.35,
+	&"charger": 0.45,
+	&"medic": 0.32,
+}
+const SEPARATION_WEIGHT: float = 2.4
+const RUNNER_INTERCEPT_SHARE: float = 0.6
+const RUNNER_DIRECT_RANGE: float = 3.0
+const SWARM_BITE_CHANCE: float = 0.9
+const SWARM_SLOT_MIN: float = 1.5
+const SWARM_SLOT_MAX: float = 3.0
+const FIRE_MIN_ANGLE: float = 0.6981317
+const CIRCLE_CHECK_TIME: float = 40.0
+const CIRCLE_RADIUS: float = 6.0
+const CIRCLE_ANGLE_STD: float = 60.0
+const CIRCLE_REAR_SHARE: float = 0.4
+const CIRCLE_REAR_NEAR: float = 2.0
+const CIRCLE_OVERLAP_PAIRS: int = 0
+const CIRCLE_DAMAGE_MIN: int = 15
+const CIRCLE_CALIBRATE: bool = true
+const CIRCLE_OVERLAP_AFTER: float = 10.0
+const PERF_LIVE: int = 40
+const PERF_BODIES: int = 90
+const PERF_FRAME_MS: float = 16.67
 const PATHS_PER_TICK: int = 4
 const TACTICS_STUCK: float = 1.5
 const TACTIC_WINDOW: float = 6.0
@@ -486,6 +537,33 @@ static func roll_ammo(kind: StringName) -> int:
 static func ammo_mean(kind: StringName) -> int:
 	var span := ammo_span(kind)
 	return int(round(float(span.x + span.y) * 0.5))
+
+
+## Радиус тела для коллизий и спавна.
+static func body_radius(kind: StringName) -> float:
+	return float(BODY_RADIUS.get(kind, ENEMY_RADIUS))
+
+
+## Время упреждения вида. Ноль — текущая точка.
+static func lead_time(kind: StringName) -> float:
+	match kind:
+		&"runner":
+			return LEAD_RUNNER
+		&"swarm":
+			return LEAD_SWARM
+		&"charger":
+			return LEAD_CHARGER
+		&"shooter":
+			return LEAD_SHOOTER
+		&"grenadier":
+			return LEAD_GRENADE
+		_:
+			return 0.0
+
+
+## Радиус слота окружения для вида.
+static func slot_radius(kind: StringName) -> float:
+	return float(SLOT_RADIUS.get(kind, RING_RADIUS))
 const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_LEAD_TIME: float = 0.35
 const SHOOTER_RETREAT_TIME: float = 0.45
