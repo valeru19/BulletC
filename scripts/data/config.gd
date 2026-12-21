@@ -227,6 +227,7 @@ const SLOT_COUNT: int = 10
 const SLOT_MIN_ANGLE: float = 0.436332313
 const SLOT_TANGENT: float = 1.15
 const SLOT_CLOSE_RADIUS: float = 1.15
+# 4,0 / 2,25 / 5,5, не 3,0 / 2,0 / 4,0: слоты шире тела+расталкивания, иначе пары режутся на CIRCLE_OVERLAP.
 const SLOT_RADIUS: Dictionary = { &"runner": 4.0, &"swarm": 2.25, &"charger": 5.5 }
 const SLOT_BEARINGS: Array[float] = [
 	0.0,
@@ -261,6 +262,8 @@ const SWARM_BOUNCE_MIN: float = 1.5
 const SWARM_BOUNCE_MAX: float = 2.5
 const CHARGER_DASH_TIME: float = 0.38
 const CHARGER_MIN_RANGE: float = 5.0
+const CHARGER_MAX_RANGE: float = 7.0
+const SWARM_STAND: float = 0.28
 const CHARGER_FLANK_MIN: float = 0.785398
 const CHARGER_FLANK_MAX: float = 1.570796
 const CHARGER_REST_MIN: float = 1.0
@@ -271,7 +274,9 @@ const SHOOTER_LEAD_SHARE: float = 0.5
 const SHOOTER_ROUTE_CHANCE: float = 0.3
 const SHOOTER_ROUTE_TIME: float = 0.8
 const SHOOTER_POST_MIN: float = 8.0
-const SHOOTER_POST_MAX: float = 14.0
+const SHOOTER_POST_MAX: float = 12.0
+const ELITE_POST_MIN: float = 8.0
+const ELITE_POST_MAX: float = 14.0
 const SNIPER_TRACK: float = 0.7
 const SNIPER_LOCK: float = 0.3
 const SNIPER_REPOST: float = 6.0
@@ -516,7 +521,7 @@ const TELEGRAPH_MIN: float = 0.4
 const TELEGRAPH_FLOOR: Color = Color(1.0, 0.12, 0.08)
 const TELEGRAPH_LINE: Color = Color(1.0, 0.45, 0.08)
 const TELEGRAPH_FLASH: Color = Color(1.0, 1.0, 1.0)
-const ENEMY_BULLET_CAP: int = 12
+const ENEMY_BULLET_CAP: int = 40
 const EDGE_ARROW_COUNT: int = 5
 const EDGE_ARROW_MARGIN: float = 28.0
 const TELEGRAPHS: Dictionary = {
@@ -527,7 +532,7 @@ const TELEGRAPHS: Dictionary = {
 	&"shield_bash": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 260.0 },
 	&"elite_burst": { "warn": 0.45, "visual": &"flash", "token": &"shot", "hz": 310.0 },
 	&"elite_bash": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 310.0 },
-	&"officer_burst": { "warn": 0.45, "visual": &"flash", "token": &"shot", "hz": 280.0 },
+	&"officer_burst": { "warn": 0.45, "visual": &"flash", "token": &"", "hz": 280.0 },
 	&"grenade_lob": { "warn": 0.45, "visual": &"floor", "token": &"shot", "hz": 120.0 },
 	&"grenade_pred": { "warn": 0.6, "visual": &"floor", "token": &"shot", "hz": 120.0 },
 	&"sapper_blast": { "warn": 0.45, "visual": &"floor", "token": &"", "hz": 150.0 },
@@ -766,6 +771,7 @@ const ENEMY_CAP: Dictionary = {
 	&"saboteur": 2,
 	&"summoner": 1,
 }
+const CONTACT_KINDS: Array[String] = ["runner", "charger", "swarm", "shield"]
 const WAVE_TYPES_EARLY: int = 3
 const WAVE_TYPES_LATE: int = 4
 const SNIPER_HP: int = 45

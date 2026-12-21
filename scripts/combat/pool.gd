@@ -10,6 +10,7 @@ var _factory: Callable = Callable()
 var _live: Array[Node] = []
 var _idle: Array[Node] = []
 var _resolving: Node = null
+var enemy_skips: int = 0
 
 
 ## Готовит склад пуль и заранее кладёт в него тела.
@@ -55,6 +56,14 @@ func enemy_live() -> int:
 		if body != null and body.get(&"from_player") == false:
 			count += 1
 	return count
+
+
+## Есть ли место под чужую пулю. Нет — счётчик пропуска, выстрел не молчит.
+func try_enemy_slot() -> bool:
+	if enemy_live() >= Config.ENEMY_BULLET_CAP:
+		enemy_skips += 1
+		return false
+	return true
 
 
 ## Гасит все летящие пули, когда помещение или операция кончились.

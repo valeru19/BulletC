@@ -12,7 +12,19 @@ const Biomes := preload("res://scripts/data/biomes.gd")
 ## Одна группа осады. Последняя — ветераны и офицер, без командира.
 static func plan_siege(wave: int, wave_max: int, rng: RandomNumberGenerator) -> Array:
 	if wave >= wave_max:
-		return ["elite", "elite", "officer", "elite", "runner", "runner"]
+		return [
+			"elite",
+			"elite",
+			"officer",
+			"runner",
+			"runner",
+			"runner",
+			"charger",
+			"charger",
+			"swarm",
+			"swarm",
+			"swarm",
+		]
 	var floor := 0
 	if wave * 3 > wave_max:
 		floor = 1
@@ -171,16 +183,7 @@ static func _repair(kinds: Array, floor_index: int) -> Array:
 		out.append(text)
 	var melee := false
 	for id: Variant in names:
-		if String(id) in [
-			"runner",
-			"charger",
-			"swarm",
-			"heavy",
-			"shield",
-			"elite",
-			"officer",
-			"sapper",
-		]:
+		if _is_contact(String(id)):
 			melee = true
 	var lonely := (
 		names.has("sniper") or names.has("summoner") or (names.size() == 1 and names.has("medic"))
@@ -268,14 +271,17 @@ static func _pressure(counts: Dictionary) -> int:
 
 ## После этой замены ближних ещё достаточно.
 static func _melee_after(counts: Dictionary, partner: String) -> int:
-	var names: Array[String] = ["runner", "charger", "swarm", "heavy", "shield", "elite", "sapper"]
 	var total := 0
-	for id: String in names:
+	for id: String in Config.CONTACT_KINDS:
 		total += int(counts.get(id, 0))
 	total -= 1
-	if names.has(partner):
+	if _is_contact(partner):
 		total += 1
 	return total
+
+
+static func _is_contact(id: String) -> bool:
+	return Config.CONTACT_KINDS.has(id)
 
 
 ## Меняет одного бегуна на стрелка рядом со щитом.
