@@ -32,9 +32,20 @@ func _init() -> void:
 	var first := StringName(Relics.ITEMS[0]["id"])
 	board.owned.append(first)
 	var text := String(board.call(&"preview", first))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var offer: Dictionary = board.call(&"offer_relic", rng)
 	print("RELICS items=%d guns=%d seeds=40 unique=%d" % [items, guns, unique.size()])
 	if unique.size() < 8 or text == "":
 		push_error("награды не расходятся или описание пусто")
+		quit(1)
+		return
+	if not offer.is_empty():
+		push_error("снаряжение всё ещё предлагается")
+		quit(1)
+		return
+	if int(board.call(&"tune_damage", 11, true)) != 11:
+		push_error("снаряжение всё ещё меняет урон")
 		quit(1)
 		return
 	print("RELIC_EXIT 0")

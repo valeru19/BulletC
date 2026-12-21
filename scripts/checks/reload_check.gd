@@ -432,28 +432,33 @@ func _old_save(weapon: Node, pool: Pool) -> int:
 
 
 func _relics(weapon: Node) -> int:
-	var board := Board.new()
-	board.mult = 0.8
-	board.bonus = 2
+	var LoadoutScript := load("res://scripts/runtime/loadout.gd")
+	var Relics := load("res://scripts/data/relics.gd")
+	var board := Node.new()
+	board.set_script(LoadoutScript)
 	root.add_child(board)
+	for row: Dictionary in Relics.ITEMS:
+		board.call(&"add_relic", StringName(row["id"]))
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 20)
 	_run_fast(weapon)
-	if int(weapon.get("_pending")) != Config.fast_rounds(Config.MAG_SIZE + 2):
+	if int(weapon.get("_pending")) != Config.fast_rounds(Config.MAG_SIZE):
 		board.free()
-		return _bad("бонус магазина не поднял быструю долю")
-	if float(weapon.get("_frozen_step")) > Config.RIFLE_FAST_TIME * 0.81:
+		return _bad("снаряжение всё ещё меняет порцию короткой зарядки")
+	if absf(float(weapon.get("_frozen_step")) - Config.RIFLE_FAST_TIME) > 0.02:
 		board.free()
-		return _bad("множитель перезарядки не ускорил винтовку")
+		return _bad("снаряжение всё ещё ускоряет перезарядку")
 	_idle(weapon)
 	_load(weapon, &"shotgun", "", 8)
-	var before := int(weapon.call(&"chamber").length()) if false else 0
 	_run_fast(weapon)
 	if int(weapon.get("_pending")) != Config.fast_rounds(Config.SHOTGUN_TUBE):
 		board.free()
-		return _bad("бонус магазина растянул трубку")
+		return _bad("снаряжение растянуло трубку дробовика")
+	if absf(float(weapon.get("_frozen_step")) - Config.SHOTGUN_FAST_SHELL_TIME) > 0.02:
+		board.free()
+		return _bad("короткая зарядка дробовика сдвинулась")
 	board.free()
-	return before
+	return 0
 
 
 func _profiles(weapon: Node) -> int:

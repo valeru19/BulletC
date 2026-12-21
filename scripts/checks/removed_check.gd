@@ -187,7 +187,7 @@ func _shop() -> int:
 	if rows.size() < 3 or rows.size() > 5:
 		push_error("лавка даёт %d рядов" % rows.size())
 		return 1
-	var allowed: Dictionary = {&"ammo": true, &"heal": true, &"noop": true, &"shell": true, &"shotgun": true, &"relic": true}
+	var allowed: Dictionary = {&"ammo": true, &"heal": true, &"noop": true, &"shell": true, &"shotgun": true}
 	for row: Dictionary in rows:
 		var id := StringName(row.get("id", &""))
 		if not allowed.has(id):
@@ -202,15 +202,18 @@ func _shop() -> int:
 
 func _codex() -> int:
 	var text := FileAccess.get_file_as_string("res://scripts/ui/screens/codex.gd")
-	if text.find("KITS") >= 0 or text.find("LOCKS") >= 0 or text.find("Условие") >= 0 or text.find("Нет данных") >= 0:
+	if text.find("KITS") >= 0 or text.find("LOCKS") >= 0 or text.find("Условие") >= 0:
 		push_error("досье всё ещё закрывает записи")
 		return 1
 	var screen := CodexScreen.new()
 	var items: Array = screen.call(&"_items")
 	var guns: Array = screen.call(&"_guns")
 	screen.free()
-	if items.size() != Relics.ITEMS.size() or guns.size() != Relics.GUNS.size() + 1:
-		push_error("досье скрывает карточки")
+	if not items.is_empty():
+		push_error("досье показывает неактивный каталог снаряжения")
+		return 1
+	if guns.size() != Relics.GUNS.size() + 1:
+		push_error("досье скрывает карточки оружия")
 		return 1
 	return 0
 

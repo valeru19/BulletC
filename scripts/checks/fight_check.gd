@@ -4,6 +4,7 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
 const Profile := preload("res://scripts/actors/enemy_profile.gd")
 const Special := preload("res://scripts/actors/enemy_special.gd")
 const Fixture := preload("res://scripts/world/fixture.gd")
@@ -61,7 +62,8 @@ func _heavy() -> int:
 	var heavy := _body(Profile, &"heavy", Config.HEAVY_HP)
 	var facing := _aim(heavy)
 	heavy.call(&"absorb_hit", Config.AP_DAMAGE, -facing, 0, false)
-	var plate_left := Config.HEAVY_PLATE_FRONT - int(round(float(Config.AP_DAMAGE) * Config.PLATE_FMJ))
+	var armored := maxi(1, int(round(float(Config.AP_DAMAGE) * Harm.resist(Config.HEAVY_ARMOR, &"fmj"))))
+	var plate_left := Config.HEAVY_PLATE_FRONT - maxi(1, int(round(float(armored) * Config.PLATE_FMJ)))
 	if int(heavy.get(&"hp")) != Config.HEAVY_HP or int(heavy.get(&"plate_front")) != plate_left:
 		push_error("пластина груди не приняла FMJ, hp=%d plate=%d" % [int(heavy.get(&"hp")), int(heavy.get(&"plate_front"))])
 		return 1

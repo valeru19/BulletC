@@ -21,6 +21,8 @@ func _process(_delta: float) -> bool:
 	bad += _swap(weapon)
 	bad += _old(weapon)
 	bad += _cadence(weapon)
+	bad += _legacy_sniper(weapon)
+	bad += _shotgun_fmj(weapon)
 	print("WEAPON bad=%d" % bad)
 	weapon.free()
 	if bad > 0:
@@ -38,8 +40,8 @@ func _start(weapon: Node) -> int:
 		return _bad("старт не револьвер в первом слоте")
 	if int(weapon.get("active_slot")) != 0:
 		return _bad("старт не в первом слоте")
-	if String(weapon.call(&"chamber")).length() != 6:
-		return _bad("барабан револьвера не 6")
+	if String(weapon.call(&"chamber")).length() != 8:
+		return _bad("барабан револьвера не 8")
 	if int(weapon.call(&"partial_stock", &"revolver")) < 1:
 		return _bad("у револьвера нет запаса")
 	return 0
@@ -47,13 +49,13 @@ func _start(weapon: Node) -> int:
 
 func _cards() -> int:
 	var rows: Array[Dictionary] = [
-		{"id": &"revolver", "damage": 18, "interval": 0.40, "mag": 6, "falloff_end": 22.0, "falloff_min": 0.5},
-		{"id": &"smg", "damage": 6, "interval": 0.08, "mag": 30, "falloff_end": 14.0, "falloff_min": 0.35},
+		{"id": &"revolver", "damage": 22, "interval": 0.40, "mag": 8, "falloff_end": 22.0, "falloff_min": 0.5},
+		{"id": &"smg", "damage": 6, "interval": 0.08, "mag": 30, "falloff_end": 20.0, "falloff_min": 0.45},
 		{"id": &"rifle", "damage": 11, "interval": 0.12, "mag": Config.MAG_SIZE, "falloff_end": 40.0, "falloff_min": 0.6},
 		{"id": &"shotgun", "damage": Config.SHOTGUN_AP_DAMAGE, "interval": 0.75, "mag": Config.SHOTGUN_TUBE, "falloff_end": 10.0, "falloff_min": 0.15},
 		{"id": &"dmr", "damage": 38, "interval": 0.38, "mag": 10, "falloff_end": 70.0, "falloff_min": 0.8},
 		{"id": &"sniper", "damage": 120, "interval": 1.4, "mag": 4, "falloff_end": 80.0, "falloff_min": 0.85},
-		{"id": &"machine_gun", "damage": 9, "interval": 0.09, "mag": 100, "falloff_end": 35.0, "falloff_min": 0.55},
+		{"id": &"machine_gun", "damage": 10, "interval": 0.09, "mag": 100, "falloff_end": 35.0, "falloff_min": 0.55},
 		{"id": &"launcher", "damage": 90, "interval": 0.6, "mag": 2, "falloff_end": 0.0, "falloff_min": 1.0},
 	]
 	for row: Dictionary in rows:
@@ -84,10 +86,30 @@ func _cards() -> int:
 		return _bad("снайперская не ждёт прицеливания")
 	if float(Relics.feel(&"machine_gun").get("walk", 1.0)) > 0.79:
 		return _bad("пулемёт идёт быстрее 0.78")
-	if Config.SHOTGUN_PELLETS != 8 or Config.SHOTGUN_AP_PELLETS != 6:
-		return _bad("веер дробовика не 8 и не 6 бронебойных")
+	if Config.SHOTGUN_PELLETS != 8 or Config.SHOTGUN_AP_PELLETS != 6 or Config.SHOTGUN_RAW_DAMAGE != 9:
+		return _bad("веер дробовика не 8×9 и не 6 бронебойных")
 	if absf(Config.SHOTGUN_SPREAD - 0.13) > 0.001:
 		return _bad("веер дробовика не ±0.13")
+	if not is_equal_approx(float(Relics.slot(&"smg").get("falloff_start", 0.0)), 5.0):
+		return _bad("падение ПП не с 5 м")
+	if not is_equal_approx(float(Relics.slot(&"dmr").get("close_range", 0.0)), 10.0) or not is_equal_approx(float(Relics.slot(&"dmr").get("close_mult", 1.0)), 0.7):
+		return _bad("штраф DMR ближе 10 м не ×0,7")
+	if not is_equal_approx(float(Relics.feel(&"sniper").get("spread_move", 0.0)), 0.05):
+		return _bad("снайперская не быстрее портит точность на ходу")
+	if not is_equal_approx(float(Relics.feel(&"sniper").get("draw", 0.0)), 0.5):
+		return _bad("доставание снайперской не 0,50 с")
+	if int(Relics.gun(&"launcher").get("damage", 0)) != 90 or not is_equal_approx(float(Relics.gun(&"launcher").get("radius", 0.0)), 4.0):
+		return _bad("фугас гранатомёта не 90 / 4 м")
+	if int(round(90.0 * Config.SHRAPNEL_DAMAGE_MULT)) != 77:
+		return _bad("шрапнель не 77")
+	if not is_equal_approx(4.0 * Config.SHRAPNEL_RADIUS_MULT, 5.0):
+		return _bad("радиус шрапнели не 5 м")
+	if Config.PLAYER_MELEE != 30 or Config.PLAYER_GRENADE_DAMAGE != 90:
+		return _bad("удар или ручная граната не 30/90")
+	if Config.BARREL_PLAYER_DAMAGE != 40 or Config.BLAST_PLAYER_DAMAGE != 18:
+		return _bad("бочка или вражеский взрыв сменили урон игроку")
+	if Relics.live_id(&"sniper") != &"sniper_rifle":
+		return _bad("старый id снайперской игрока не читается")
 	return 0
 
 
@@ -132,7 +154,7 @@ func _swap(weapon: Node) -> int:
 		return _bad("замена не отдала штурмовую")
 	if String(pack.get("rounds", "")) != "aaa" or int(pack.get("reserve", 0)) != 10 or int(pack.get("ap", 0)) != 5:
 		return _bad("заменённая штурмовая потеряла патроны")
-	if _carries(weapon, &"rifle") or not _carries(weapon, &"sniper"):
+	if _carries(weapon, &"rifle") or not _carries(weapon, &"sniper_rifle"):
 		return _bad("после замены штурмовая осталась или снайперская не встала")
 	dropped = weapon.call(&"take_floor_gun", &"machine_gun", "r", 2)
 	if not bool(dropped.get("full", false)):
@@ -144,7 +166,8 @@ func _swap(weapon: Node) -> int:
 
 
 func _carries(weapon: Node, id: StringName) -> bool:
-	return weapon.get(&"slot_a") == id or weapon.get(&"slot_b") == id or weapon.get(&"slot_c") == id or weapon.get(&"slot_d") == id
+	var live := Relics.live_id(id)
+	return weapon.get(&"slot_a") == live or weapon.get(&"slot_b") == live or weapon.get(&"slot_c") == live or weapon.get(&"slot_d") == live
 
 
 func _index(weapon: Node, id: StringName) -> int:
@@ -188,12 +211,19 @@ func _old(weapon: Node) -> int:
 func _cadence(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	weapon.call(&"equip_slot", &"rifle")
+	weapon.set("fire_mode", &"auto")
 	weapon.set("fire_single", false)
 	if not is_equal_approx(float(weapon.call(&"shot_gap")), 0.12):
-		return _bad("очередь штурмовой не 0.12")
+		return _bad("автомат штурмовой не 0.12")
+	weapon.call(&"toggle_fire_mode")
+	if StringName(weapon.get("fire_mode")) != &"burst":
+		return _bad("после B не очередь по 4")
 	weapon.call(&"toggle_fire_mode")
 	if not is_equal_approx(float(weapon.call(&"shot_gap")), Config.RIFLE_SINGLE_INTERVAL):
 		return _bad("одиночный режим не 0.30")
+	weapon.call(&"toggle_fire_mode")
+	if StringName(weapon.get("fire_mode")) != &"auto":
+		return _bad("режимов штурмовой не три")
 	weapon.call(&"equip_slot", &"machine_gun")
 	weapon.set("_spool", 0.0)
 	if not is_equal_approx(float(weapon.call(&"shot_gap")), 0.14):
@@ -201,6 +231,36 @@ func _cadence(weapon: Node) -> int:
 	weapon.set("_spool", 0.5)
 	if not is_equal_approx(float(weapon.call(&"shot_gap")), 0.09):
 		return _bad("пулемёт после раскрутки не 0.09")
+	return 0
+
+
+func _legacy_sniper(weapon: Node) -> int:
+	weapon.call(&"apply_run", {
+		"slot_a": &"revolver",
+		"slot_b": &"sniper",
+		"active_slot": 1,
+		"guns": "sniper:8:rrrr",
+		"scrap": 0,
+	})
+	if StringName(weapon.call(&"active_gun")) != &"sniper_rifle":
+		return _bad("сейв sniper не стал снайперской игрока")
+	if String(weapon.call(&"chamber")) != "rrrr":
+		return _bad("обойма старой снайперской потерялась")
+	return 0
+
+
+func _shotgun_fmj(weapon: Node) -> int:
+	weapon.call(&"reset_slots")
+	weapon.call(&"apply_start", &"shotgun")
+	if String(weapon.call(&"chamber")) != "r".repeat(8):
+		return _bad("старт дробовика не 8 обычных")
+	weapon.call(&"reset_slots")
+	weapon.call(&"take_floor_gun", &"shotgun", ".", -1)
+	var letters := String(weapon.call(&"chamber"))
+	if letters.contains("a"):
+		return _bad("находка дробовика получила AP вместо обычных")
+	if letters.is_empty() or not letters.contains("r"):
+		return _bad("находка дробовика без обычных гильз")
 	return 0
 
 

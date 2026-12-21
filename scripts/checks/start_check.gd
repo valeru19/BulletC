@@ -67,7 +67,7 @@ func _table() -> int:
 
 
 func _eight(weapon: Node, player: Node, board: Node) -> int:
-	var order: Array[StringName] = [&"", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper", &"machine_gun", &"launcher"]
+	var order: Array[StringName] = [&"", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper_rifle", &"machine_gun", &"launcher"]
 	for index: int in Relics.KITS.size():
 		board.call(&"apply_kit", index)
 		var second := order[index]

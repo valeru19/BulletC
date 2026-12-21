@@ -37,6 +37,7 @@ func _process(_delta: float) -> bool:
 	bad += _shells(weapon)
 	bad += _bullet(weapon)
 	bad += _shooter_window()
+	bad += _wheel_keep(weapon)
 	print("AMMO bad=%d" % bad)
 	if bad > 0:
 		push_error("патроны разошлись с колесом")
@@ -197,6 +198,36 @@ func _five_blob(weapon: Node) -> int:
 	return 0
 
 
+func _wheel_keep(weapon: Node) -> int:
+	_idle(weapon)
+	weapon.call(&"apply_run", {
+		"slot_a": &"rifle",
+		"slot_b": &"smg",
+		"active_slot": 0,
+		"guns": "rifle:20:rrr|smg:10:rrr",
+	})
+	weapon.call(&"select_wheel", &"ap")
+	if StringName(weapon.get(&"wheel")) != &"ap":
+		return _bad("выбор типа не запомнился")
+	weapon.call(&"select_slot", 1)
+	if StringName(weapon.get(&"wheel")) == &"ap" and StringName(weapon.call(&"active_gun")) != &"rifle":
+		pass
+	weapon.call(&"select_slot", 0)
+	if StringName(weapon.get(&"wheel")) != &"ap":
+		return _bad("смена слота сбросила выбранный тип")
+	var blob := String(weapon.call(&"guns_blob"))
+	if not blob.contains(":ap"):
+		return _bad("сейв не записал выбранный тип")
+	weapon.call(&"apply_run", {
+		"slot_a": &"rifle",
+		"active_slot": 0,
+		"guns": "rifle:20:rrr",
+	})
+	if StringName(weapon.get(&"wheel")) != &"fmj":
+		return _bad("старая запись без поля типа не стала обычной")
+	return 0
+
+
 func _foreign(weapon: Node) -> int:
 	var before := int(weapon.call(&"special_stock", &"rifle", &"ap"))
 	weapon.call(&"add_special", &"smg", &"ap", 30)
@@ -212,7 +243,7 @@ func _shells(weapon: Node) -> int:
 	var ap: Vector2i = weapon.call(&"preview_shell", "a")
 	var fire: Vector2i = weapon.call(&"preview_shell", "f")
 	if raw != Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_RAW_DAMAGE):
-		return _bad("обычная дробь не 8x7")
+		return _bad("обычная дробь не 8x9")
 	if ap != Vector2i(Config.SHOTGUN_AP_PELLETS, Config.SHOTGUN_AP_DAMAGE):
 		return _bad("бронебойная дробь не 6x8")
 	if fire != Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_FIRE_DAMAGE):
@@ -316,5 +347,5 @@ class Pocket:
 	var kind: StringName = &"runner"
 	var killed_by_ap: bool = false
 
-	func hurt(amount: int, _kind: StringName, _travel: Vector3) -> void:
+	func hurt(amount: int, _kind: StringName, _travel: Vector3, _head: bool = false) -> void:
 		hp -= amount
