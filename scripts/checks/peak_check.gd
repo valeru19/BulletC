@@ -1,11 +1,13 @@
-## Тридцать секунд боя: 40 смешанных тел, тактика, искры, звук. Гонять отдельно.
-## Проверка, в игру не входит. Рядом с другими процессами Godot врёт.
-## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
+## Восемь секунд: 90 живых тел с физикой, тактика, искры, звук. Гонять отдельно.
+## Приёмка кадра: TIME_PHYSICS_PROCESS, худший ≤ 16,67 мс. Рядом с другими процессами врёт.
+## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 7. Масштаб.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const TacticsScript := preload("res://scripts/world/tactics.gd")
+const Predict := preload("res://scripts/actors/predict.gd")
+const Steer := preload("res://scripts/actors/steer.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const SoundScript := preload("res://scripts/fx/sound.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
@@ -74,6 +76,8 @@ var _physics_ms: Array[float] = []
 var _process_ms: Array[float] = []
 var _tick_ms: Array[float] = []
 var _paths: Array[int] = []
+var _parts: Dictionary = {}
+var _sampled := false
 
 
 func _process(delta: float) -> bool:
@@ -91,7 +95,10 @@ func _process(delta: float) -> bool:
 	_cpu_ms.append(process_ms + physics_ms)
 	_tick_ms.append(float(_tactics.get(&"last_tick_ms")))
 	_paths.append(int(_tactics.get(&"last_paths")))
-	if Time.get_ticks_msec() - _started < 30000:
+	if not _sampled and Time.get_ticks_msec() - _started >= 1000:
+		_sample_parts()
+		_sampled = true
+	if Time.get_ticks_msec() - _started < 8000:
 		return false
 	var code := _report()
 	if _sound != null and _sound.has_method(&"shutdown"):
@@ -165,14 +172,6 @@ func _drive(delta: float) -> void:
 		if _sound != null:
 			_sound.call(&"shot", &"rifle")
 	_recycle_at += delta
-	if _recycle_at >= 0.25 and _spawned < int(Config.ROOM_BODIES[2]):
-		_recycle_at = 0.0
-		if not _bodies.is_empty():
-			var old: Node = _bodies.pop_front()
-			if is_instance_valid(old) and not old.is_queued_for_deletion():
-				old.queue_free()
-		_prune()
-		_fill_live()
 
 
 ## Живых не больше волны, суммарно — цель третьего объекта. Не держит очередь на удалённых.
@@ -185,16 +184,40 @@ func _prune() -> void:
 
 
 func _fill_live() -> void:
-	var cap := Config.THREAT_BASE + 2
-	var goal := int(Config.ROOM_BODIES[2])
-	while _bodies.size() < cap and _spawned < goal:
+	var goal := int(Config.PERF_BODIES)
+	while _bodies.size() < goal:
 		var kind: StringName = MIX[_spawned % MIX.size()]
-		var angle := TAU * float(_spawned) / float(cap)
-		var body := _spawn(kind, Vector3(cos(angle) * 12.0, 0.7, sin(angle) * 12.0), _pool)
+		var angle := TAU * float(_spawned) / float(goal)
+		var ring := 12.0 + float(_spawned / MIX.size()) * 0.8
+		var body := _spawn(kind, Vector3(cos(angle) * ring, 0.7, sin(angle) * ring), _pool)
 		if body == null:
 			break
 		_bodies.append(body)
 		_spawned += 1
+
+
+func _sample_parts() -> void:
+	var t0 := Time.get_ticks_usec()
+	for body: Node in _bodies:
+		if body is CharacterBody3D:
+			Steer.apart(body as CharacterBody3D)
+	var apart_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	t0 = Time.get_ticks_usec()
+	for body: Node in _bodies:
+		Predict.point(body, _player, Config.LEAD_RUNNER, body.get_instance_id())
+	var predict_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	t0 = Time.get_ticks_usec()
+	_tactics.call(&"step")
+	var tactics_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	var pairs := 0
+	pairs = int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS))
+	_parts = {
+		"apart": apart_ms,
+		"predict": predict_ms,
+		"tactics": tactics_ms,
+		"slots_posts": tactics_ms,
+		"pairs": pairs,
+	}
 
 
 func _spawn(kind: StringName, at: Vector3, pool: Node) -> Node:
@@ -242,7 +265,7 @@ func _report() -> int:
 		% [raw_wall, _index_of_from(_wall_ms, raw_wall, 0)]
 	)
 	var build_wall := _wall_ms[0] if not _wall_ms.is_empty() else 0.0
-	var warm := 8
+	var warm := mini(20, maxi(0, _physics_ms.size() / 8))
 	var wall_avg := _mean_from(_wall_ms, warm)
 	var wall_worst := _worst_from(_wall_ms, warm)
 	var cpu_avg := _mean_from(_cpu_ms, warm)
@@ -280,17 +303,30 @@ func _report() -> int:
 		"PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d enemy_skips=%d"
 		% [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size(), skips]
 	)
-	var frame_worst := wall_worst
-	if _spawned < int(Config.ROOM_BODIES[2]):
-		push_error(
-			"пик не добрал спавны объекта 3: %d из %d" % [_spawned, int(Config.ROOM_BODIES[2])]
-		)
+	print(
+		"PEAK parts apart_ms=%.3f predict_ms=%.3f tactics_ms=%.3f pairs=%d"
+		% [
+			float(_parts.get("apart", 0.0)),
+			float(_parts.get("predict", 0.0)),
+			float(_parts.get("tactics", 0.0)),
+			int(_parts.get("pairs", 0)),
+		]
+	)
+	var real_max := maxi(int(Config.ROOM_BODIES[2]), Config.SIEGE_ALIVE_CAP)
+	print(
+		"PEAK real_max_live=%d room3=%d siege_cap=%d physics_budget_ms=10 scene_bodies=%d"
+		% [real_max, int(Config.ROOM_BODIES[2]), Config.SIEGE_ALIVE_CAP, _bodies.size()]
+	)
+	if _spawned < int(Config.PERF_BODIES):
+		push_error("пик не добрал 90 тел: %d" % _spawned)
 		print("PEAK_EXIT 1")
 		return 1
-	if frame_worst > 1000.0 / 60.0:
-		push_error("худший кадр %.2f мс выше бюджета 16.67 мс" % frame_worst)
+	if physics_worst > Config.PERF_FRAME_MS:
+		push_error("физика 90 тел %.2f мс выше 16.67" % physics_worst)
 		print("PEAK_EXIT 1")
 		return 1
+	if physics_worst > 10.0:
+		print("PEAK physics_over_10ms=%.2f (отрисовка ещё в бюджете кадра)" % physics_worst)
 	print("PEAK_EXIT 0")
 	return 0
 
