@@ -261,8 +261,12 @@ func _make_bullet(pool: Node) -> Node:
 func _report() -> int:
 	var raw_wall := _worst(_wall_ms)
 	print(
-		"PEAK raw_wall_worst_ms=%.2f raw_wall_at=%d"
-		% [raw_wall, _index_of_from(_wall_ms, raw_wall, 0)]
+		"PEAK physics_engine=%s raw_wall_worst_ms=%.2f raw_wall_at=%d"
+		% [
+			str(ProjectSettings.get_setting("physics/3d/physics_engine")),
+			raw_wall,
+			_index_of_from(_wall_ms, raw_wall, 0),
+		]
 	)
 	var build_wall := _wall_ms[0] if not _wall_ms.is_empty() else 0.0
 	var warm := mini(20, maxi(0, _physics_ms.size() / 8))
