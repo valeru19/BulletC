@@ -9,6 +9,12 @@ static var _stamp: Array = []
 static var _head: Vector3 = Vector3.FORWARD
 
 
+## Сбрасывает окно. Нужно проверкам между сценами и фазами.
+static func clear() -> void:
+	_stamp.clear()
+	_head = Vector3.FORWARD
+
+
 ## Запоминает положение игрока. Окно PREDICT_WINDOW, не мгновенная скорость.
 static func note(player: Node3D) -> void:
 	if player == null or not is_instance_valid(player):
@@ -30,7 +36,7 @@ static func velocity() -> Vector3:
 	var a: Dictionary = _stamp[0]
 	var b: Dictionary = _stamp[_stamp.size() - 1]
 	var dt := float(int(b["t"]) - int(a["t"])) / 1000.0
-	if dt < 0.02:
+	if dt < 0.001:
 		return Vector3.ZERO
 	var delta: Vector3 = b["p"] - a["p"]
 	delta.y = 0.0

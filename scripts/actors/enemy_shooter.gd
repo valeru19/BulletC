@@ -1,5 +1,5 @@
-﻿## Стрелок. Ведёт цель по скорости игрока и отступает после попадания.
-## Пока игрок перезаряжается, стреляет чаще. Смерть роняет патроны оружия в руках.
+﻿## Стрелок. Половина бьёт перехватом, половина в текущую точку. После очереди меняет пост.
+## Темп от вашей перезарядки не меняется: hunt_interval равен fire_interval.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
 
@@ -8,6 +8,7 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
+const Predict := preload("res://scripts/actors/predict.gd")
 
 ## Вид. Стрелок — shooter.
 var kind: StringName = &"shooter"
@@ -38,6 +39,11 @@ var _base_color: Color = Color.WHITE
 var _material: StandardMaterial3D
 var _mag: int = 0
 var _own_reload: float = 0.0
+## Половина стрелков ведёт перехватом. Проверка может зафиксировать.
+var lead_aim: bool = true
+## -1 случайные 30% очередей по маршруту, 0 выкл, 1 всегда.
+var route_mode: int = -1
+var _route_now: bool = false
 ## Ночь: ходит по точкам, пока игрока не обнаружил.
 var patrol: bool = false
 var night_alert: bool = false
@@ -59,6 +65,8 @@ func _ready() -> void:
 	_max_hp = hp
 	_fire_wait = fire_interval
 	_mag = Config.SHOOTER_MAG
+	if not has_meta(&"lead_fixed"):
+		lead_aim = randf() < Config.SHOOTER_LEAD_SHARE
 	add_to_group(&"enemies")
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_SOLID
@@ -241,43 +249,58 @@ func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
 			velocity = Vector3.ZERO
 		return
 	velocity = Vector3.ZERO
-	_aim_wait -= delta
-	if _aim_wait <= 0.0:
-		_aim_wait = retarget_interval
-		_aim_point = _pick_aim_point(player)
-	var aim_offset: Vector3 = _aim_point - global_position
-	aim_offset.y = 0.0
-	var aim_direction: Vector3 = direction
-	if aim_offset.length_squared() > Config.AIM_RAY_EPSILON:
-		aim_direction = aim_offset.normalized()
-	_face(aim_direction)
 	if _line > 0.0:
+		var locked := _aim_dir(direction)
+		_face(locked)
 		_line -= delta
 		if _aim_line != null:
 			_aim_line.visible = true
 		if _line <= 0.0:
 			if _aim_line != null:
 				_aim_line.visible = false
-			_shoot(aim_direction)
-			_shoot(aim_direction)
+			_shoot(locked)
+			_shoot(locked)
 			_fire_wait = shot_gap
 		return
 	_fire_wait -= delta
 	if _fire_wait <= 0.0:
+		_lock_aim(player)
 		_line = Config.attack_warn(&"shooter_burst")
 		_cue(float(Config.TELEGRAPHS[&"shooter_burst"]["hz"]))
+		_face(_aim_dir(direction))
 
 
-## Точка прицела с упреждением по скорости игрока.
-func _pick_aim_point(player: Node3D) -> Vector3:
+## Фиксирует точку очереди: перехват, маршрут или текущая.
+func _lock_aim(player: Node3D) -> void:
+	if route_mode > 0:
+		_route_now = true
+	elif route_mode == 0:
+		_route_now = false
+	else:
+		_route_now = randf() < Config.SHOOTER_ROUTE_CHANCE
+	_aim_point = _pick_aim_point(player, Config.attack_warn(&"shooter_burst"))
+
+
+func _aim_dir(fallback: Vector3) -> Vector3:
+	var aim_offset: Vector3 = _aim_point - global_position
+	aim_offset.y = 0.0
+	if aim_offset.length_squared() > Config.AIM_RAY_EPSILON:
+		return aim_offset.normalized()
+	return fallback
+
+
+## Точка прицела: укрытие, маршрут 0,8 с, перехват или живая цель.
+func _pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
 	var cover := _cover_hiding_player(player)
 	if cover != null:
 		return cover.global_position
-	var lead := player.global_position
-	if player is CharacterBody3D:
-		var body := player as CharacterBody3D
-		lead += Vector3(body.velocity.x, 0.0, body.velocity.z) * Config.SHOOTER_LEAD_TIME
-	return lead
+	if _route_now:
+		return Predict.point(self, player, Config.SHOOTER_ROUTE_TIME + extra_t, get_instance_id())
+	if lead_aim:
+		var muzzle := global_position
+		muzzle.y = Config.BULLET_HEIGHT
+		return Predict.intercept(self, muzzle, Config.ENEMY_BULLET_SPEED, Config.LEAD_SHOOTER + extra_t, player, get_instance_id())
+	return player.global_position
 
 
 ## Игрок за ящиком, прямой выстрел не проходит.
@@ -483,7 +506,7 @@ func _paint(hunting: bool, staggered: bool) -> void:
 	Affix.apply_flash(self, _material)
 
 
-## Игрок перезаряжается, стрелок стреляет чаще.
+## Опасность перезарядки есть, но hunt_interval равен fire_interval — темп тот же.
 func _reload_danger() -> float:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:

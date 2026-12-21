@@ -10,6 +10,7 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
+const Predict := preload("res://scripts/actors/predict.gd")
 
 ## Вид из каталога: тяжёлый, щит, элита и другие.
 var kind: StringName = &"heavy"
@@ -35,6 +36,9 @@ var _stagger: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _material: StandardMaterial3D
 var _mark: MeshInstance3D
+var _fall_mark: MeshInstance3D
+var _fall_point: Vector3 = Vector3.ZERO
+var _fall_ready: bool = false
 var _exploded: bool = false
 var armor: float = 0.0
 var shield_hp: int = 0
@@ -204,7 +208,7 @@ func _act_melee(delta: float, player: Node, direction: Vector3, distance: float)
 		_cue(float(Config.TELEGRAPHS[_attack_key()]["hz"]))
 
 
-## Бросок гранаты в игрока или в его укрытие.
+## Бросок: 60% в маршрут, 40% в укрытие. Круг на полу 0,6 с в точке падения.
 func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	if Squad.bound(self):
 		var dest := Squad.goal(self, player.global_position)
@@ -221,35 +225,30 @@ func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: 
 			else:
 				velocity = Vector3.ZERO
 			return
-		velocity = Vector3.ZERO
-		_face(direction)
-		_grenade_wait -= delta
-		if _grenade_wait > Config.attack_warn(&"grenade_lob"):
-			return
-		_telegraph = _grenade_wait
-		if _grenade_wait > 0.0:
-			return
-		_throw_at(Squad.strike(self, player.global_position))
-		_grenade_wait = Config.GRENADE_INTERVAL
-		return
-	if distance > Config.SHOOTER_RANGE:
-		var goal := Steer.move_target(self, player.global_position)
-		var step := goal - global_position
+	elif distance > Config.SHOOTER_RANGE:
+		var chase := Steer.move_target(self, player.global_position)
+		var step := chase - global_position
 		step.y = 0.0
 		if step.length() > Config.AIM_RAY_EPSILON:
 			var around := step / step.length()
 			velocity = Vector3(around.x, 0.0, around.z) * Steer.pace(get_tree(), speed)
 			_face(around)
 		return
+	if _step_off_landing():
+		return
 	velocity = Vector3.ZERO
 	_face(direction)
 	_grenade_wait -= delta
+	if _grenade_wait <= Config.GRENADE_FLOOR_WARN:
+		_commit_landing(player)
+		_show_fall(true)
 	if _grenade_wait > Config.attack_warn(&"grenade_lob"):
 		return
 	_telegraph = _grenade_wait
 	if _grenade_wait > 0.0:
 		return
-	_throw(player)
+	_throw_at(_fall_point if _fall_ready else player.global_position)
+	_clear_landing()
 	_grenade_wait = Config.GRENADE_INTERVAL
 
 
@@ -278,13 +277,49 @@ func _act_sapper(delta: float, player: Node3D, direction: Vector3, distance: flo
 	_explode()
 
 
-## Бросает гранату по текущей цели.
-func _throw(player: Node3D) -> void:
-	var lead := player.global_position
-	if player is CharacterBody3D:
-		var body := player as CharacterBody3D
-		lead += Vector3(body.velocity.x, 0.0, body.velocity.z) * Config.SHOOTER_LEAD_TIME
-	_throw_at(lead)
+## 60% предсказанный маршрут, 40% ящик. Проверка может зафиксировать долю.
+func _commit_landing(player: Node3D) -> void:
+	if _fall_ready:
+		return
+	var cover_shot := false
+	if has_meta(&"cover_shot"):
+		cover_shot = get_meta(&"cover_shot") == true
+	else:
+		cover_shot = randf() >= Config.GRENADE_PRED_SHARE
+	if cover_shot:
+		var cover := Squad.cover(self)
+		if cover == null:
+			cover = _nearest_cover()
+		_fall_point = cover.global_position if cover != null else player.global_position
+	else:
+		var t := maxf(_grenade_wait, 0.0) + Config.GRENADE_TIME
+		_fall_point = Predict.point(self, player, t, get_instance_id())
+	_fall_ready = true
+
+
+func _clear_landing() -> void:
+	_fall_ready = false
+	_show_fall(false)
+
+
+func _show_fall(show: bool) -> void:
+	if _fall_mark == null:
+		return
+	_fall_mark.visible = show
+	if show:
+		_fall_mark.global_position = Vector3(_fall_point.x, 0.04, _fall_point.z)
+
+
+func _step_off_landing() -> bool:
+	if not _fall_ready:
+		return false
+	var offset := global_position - _fall_point
+	offset.y = 0.0
+	if offset.length() > Config.BLAST_RADIUS or offset.length_squared() < Config.AIM_RAY_EPSILON:
+		return false
+	velocity = offset.normalized() * Steer.pace(get_tree(), speed)
+	_face(offset.normalized())
+	return true
 
 
 ## Кладёт гранату в конкретную точку.
@@ -296,6 +331,7 @@ func _throw_at(lead: Vector3) -> void:
 		return
 	scene.add_child(grenade)
 	grenade.call("launch", global_position, lead)
+	Squad.told_shot(self)
 
 
 ## Взрыв гранаты: урон, укрытия и огонь.
@@ -449,6 +485,21 @@ func _build_body() -> void:
 	_mark.position = Vector3(0.0, -0.55, 0.0)
 	_mark.visible = false
 	add_child(_mark)
+	_fall_mark = MeshInstance3D.new()
+	var fall_disc := CylinderMesh.new()
+	fall_disc.top_radius = 1.1
+	fall_disc.bottom_radius = 1.1
+	fall_disc.height = 0.04
+	_fall_mark.mesh = fall_disc
+	var fall_mat := StandardMaterial3D.new()
+	fall_mat.albedo_color = Config.TELEGRAPH_FLOOR
+	fall_mat.emission_enabled = true
+	fall_mat.emission = Config.TELEGRAPH_FLOOR
+	fall_mat.emission_energy_multiplier = 3.6
+	_fall_mark.material_override = fall_mat
+	_fall_mark.visible = false
+	_fall_mark.top_level = true
+	add_child(_fall_mark)
 
 
 ## Меняет пропорции сетки: щит шире, элита выше.

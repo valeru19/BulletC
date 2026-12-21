@@ -50,6 +50,8 @@ var _bounce: float = 0.0
 var _bounce_dir: Vector3 = Vector3.BACK
 var _bit_once: bool = false
 var _dash_line: MeshInstance3D
+var _lock_hold: bool = false
+var _lock_at: Vector3 = Vector3.ZERO
 
 ## Снимает здоровье особого врага. Пластина и броня решаются до тела.
 func take_damage(amount: int) -> void:
@@ -124,11 +126,11 @@ func _fire(direction: Vector3) -> void:
 		return
 	var origin := global_position + direction * 0.6
 	origin.y = Config.BULLET_HEIGHT
-	bullet.call(&"launch", direction, origin, false, Config.SNIPER_DAMAGE, false, 36.0)
+	bullet.call(&"launch", direction, origin, false, Config.SNIPER_DAMAGE, false, Config.SNIPER_BULLET_SPEED)
 	Squad.told_shot(self)
 
 ## Лазер снайпера или смотрителя. Гаснет, когда выстрел уже решён.
-func _show_laser(target: Vector3, show: bool) -> void:
+func _show_laser(target: Vector3, show: bool, locked: bool = false) -> void:
 	if _laser == null:
 		_laser = MeshInstance3D.new()
 		var box := BoxMesh.new()
@@ -146,6 +148,16 @@ func _show_laser(target: Vector3, show: bool) -> void:
 	_laser.visible = show
 	if not show:
 		return
+	var mat := _laser.material_override as StandardMaterial3D
+	if mat != null:
+		if locked:
+			mat.albedo_color = Color(1.0, 0.9, 0.35)
+			mat.emission = Color(1.0, 0.92, 0.4)
+			mat.emission_energy_multiplier = 5.0
+		else:
+			mat.albedo_color = Color(1.0, 0.15, 0.15)
+			mat.emission = Color(1.0, 0.2, 0.15)
+			mat.emission_energy_multiplier = 3.2
 	var from := global_position
 	from.y = 0.9
 	var to := target
@@ -153,7 +165,8 @@ func _show_laser(target: Vector3, show: bool) -> void:
 	var length := maxf(from.distance_to(to), 0.4)
 	_laser.global_position = (from + to) * 0.5
 	_laser.look_at(to, Vector3.UP)
-	_laser.scale = Vector3(1.0, 1.0, length)
+	var thick := 1.8 if locked else 1.0
+	_laser.scale = Vector3(thick, thick, length)
 
 
 ## Линия рывка тарана по полу в предсказанную точку.

@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_lock_y()
 
-## Лазер, затем выстрел. Между выстрелами смещается.
+## 0,7 с лазер следит, 0,3 с фиксация предсказанной точки, выстрел в неё.
 func _sniper(delta: float, player: Node3D) -> void:
 	if Squad.bound(self) and _wind <= 0.0:
 		var dest := Squad.goal(self, player.global_position)
@@ -93,18 +93,31 @@ func _sniper(delta: float, player: Node3D) -> void:
 			return
 	var offset := _flat(player)
 	var distance := offset.length()
-	_face(offset)
 	if _wind > 0.0:
 		_wind -= delta
-		_show_laser(player.global_position, true)
+		if _wind > Config.SNIPER_LOCK:
+			_lock_hold = false
+			_lock_at = player.global_position
+			_face(offset)
+			_show_laser(_lock_at, true, false)
+		else:
+			if not _lock_hold:
+				_lock_hold = true
+				var muzzle := global_position
+				muzzle.y = Config.BULLET_HEIGHT
+				_lock_at = Predict.intercept(self, muzzle, Config.SNIPER_BULLET_SPEED, Config.SNIPER_LOCK + 0.55, player, get_instance_id())
+			var lock_off := _lock_at - global_position
+			lock_off.y = 0.0
+			if lock_off.length_squared() > 0.01:
+				_face(lock_off)
+			_show_laser(_lock_at, true, true)
 		if _wind <= 0.0:
-			_show_laser(player.global_position, false)
-			if Steer.sees(self, player.global_position):
-				# The laser tracks the live target. The shot must use that
-				# same direction, not the aim stored when the windup began.
-				_fire(_dir(_flat(player)))
+			_show_laser(_lock_at, false, false)
+			_fire(_dir(_lock_at - global_position))
+			_lock_hold = false
 		velocity = Vector3.ZERO
 		return
+	_face(offset)
 	if distance > Config.SNIPER_RANGE or not Steer.sees(self, player.global_position):
 		var post := Squad.goal(self, player.global_position)
 		var step := Steer.move_target(self, post) - global_position
@@ -131,8 +144,9 @@ func _sniper(delta: float, player: Node3D) -> void:
 	_sniper_mag -= 1
 	_wait = 2.2
 	_aim = _dir(offset)
+	_lock_hold = false
 	_wind = Config.attack_warn(&"sniper_laser")
-	_show_laser(player.global_position, true)
+	_show_laser(player.global_position, true, false)
 	velocity = Vector3.ZERO
 
 ## Таран по коридору после замаха. В стену рядовой не оглушается.
