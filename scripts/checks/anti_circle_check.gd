@@ -254,7 +254,10 @@ func _print_circle() -> void:
 		% [_label, std_deg, rear, near, _overlap_last, dmg, _samples, _alive_count()]
 	)
 	print(
-		"ANTI_CIRCLE %s targets std>=%.0f rear<%.2f near<=%.1f overlap<=%d dmg>=%d calibrate=%s"
+		(
+			"ANTI_CIRCLE %s targets std>=%.0f rear<%.2f near<=%.1f overlap<=%d dmg>=%d "
+			+ "accept=a,d,e calibrate_bc=%s"
+		)
 		% [
 			_label,
 			Config.CIRCLE_ANGLE_STD,

@@ -21,6 +21,8 @@ var _touch_a := -1.0
 var _touch_b := -1.0
 var _dogs: Array[Node] = []
 var _hist: Array[int] = []
+var _hist_sum: Array[int] = []
+var _dog_rounds := 0
 var _bite_dog: CharacterBody3D
 var _bites := 0
 var _lands := 0
@@ -77,9 +79,14 @@ func _process(delta: float) -> bool:
 			_elapsed += delta
 			_sample_dogs()
 			if _elapsed >= 8.0:
-				_score_dogs()
+				_collect_dogs()
 				_clear_dogs()
-				_begin_bites()
+				_dog_rounds += 1
+				if _dog_rounds < 3:
+					_spawn_dog_ring()
+				else:
+					_score_dogs()
+					_begin_bites()
 		&"bites":
 			_elapsed += delta
 			_tick_bites()
@@ -167,8 +174,10 @@ func _boot() -> void:
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
 	_tactics.call(&"set_player", _player)
 	_hist.resize(6)
+	_hist_sum.resize(6)
 	for i: int in 6:
 		_hist[i] = 0
+		_hist_sum[i] = 0
 
 
 func _drive_player(delta: float) -> void:
@@ -213,9 +222,17 @@ func _begin_dogs() -> void:
 			push_error("перехватчик не опередил прямого на 0.5 с")
 			_bad += 1
 	_mode = &"dogs"
-	_elapsed = 0.0
+	_dog_rounds = 0
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
 	_drive = Vector3.ZERO
+	_spawn_dog_ring()
+
+
+func _spawn_dog_ring() -> void:
+	_elapsed = 0.0
+	for i: int in 6:
+		_hist[i] = 0
+	_player.global_position = Vector3(0.0, 0.9, 0.0)
 	for index: int in 6:
 		var yaw := TAU * float(index) / 6.0
 		_dogs.append(_spawn_kind(&"swarm", Vector3(cos(yaw) * 4.0, 0.7, sin(yaw) * 4.0)))
@@ -238,15 +255,28 @@ func _sample_dogs() -> void:
 		_hist[bin] += 1
 
 
+func _collect_dogs() -> void:
+	print("CLOSE dog_hist round=%d bins=%s" % [_dog_rounds + 1, str(_hist)])
+	for i: int in 6:
+		_hist_sum[i] += _hist[i]
+
+
 func _score_dogs() -> void:
-	var sum := 0
-	var peak := 0
-	for n: int in _hist:
-		sum += n
-		peak = maxi(peak, n)
-	var mean := float(sum) / 6.0
-	print("CLOSE dog_hist peak=%d mean=%.1f bins=%s" % [peak, mean, str(_hist)])
-	if mean > 0.0 and float(peak) > mean * 2.0:
+	var rounds := maxi(1, _dog_rounds)
+	var avg: Array[float] = []
+	avg.resize(6)
+	var sum := 0.0
+	var peak := 0.0
+	for i: int in 6:
+		avg[i] = float(_hist_sum[i]) / float(rounds)
+		sum += avg[i]
+		peak = maxf(peak, avg[i])
+	var mean := sum / 6.0
+	print(
+		"CLOSE dog_hist rounds=%d peak=%.1f mean=%.1f bins=%s"
+		% [rounds, peak, mean, str(avg)]
+	)
+	if mean > 0.0 and peak > mean * 2.0:
 		push_error("слоты собак с пиком больше 2× среднего")
 		_bad += 1
 

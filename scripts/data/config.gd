@@ -328,6 +328,7 @@ const CIRCLE_REAR_SHARE: float = 0.4
 const CIRCLE_REAR_NEAR: float = 2.0
 const CIRCLE_OVERLAP_PAIRS: int = 0
 const CIRCLE_DAMAGE_MIN: int = 15
+## Только (б) доля сзади и (в) ближний хвост. (а)(г)(д) — приёмка.
 const CIRCLE_CALIBRATE: bool = true
 const CIRCLE_OVERLAP_AFTER: float = 10.0
 const PERF_LIVE: int = 40
