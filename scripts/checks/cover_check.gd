@@ -189,8 +189,9 @@ func _once() -> int:
 func _smash() -> int:
 	if Config.COVER_SMASH != 180:
 		return _bad("COVER_SMASH не 180")
-	if Config.SIEGE_COVER_MID_HP != 6:
-		return _bad("SIEGE_COVER_MID_HP пропала")
+	var source := FileAccess.get_file_as_string("res://scripts/data/config.gd")
+	if source.contains("SIEGE_COVER_MID"):
+		return _bad("SIEGE_COVER_MID_HP осталась в коде")
 	for hp: int in [90, 180]:
 		var cover := _make()
 		cover.call(&"restore", hp)

@@ -745,8 +745,6 @@ const SIEGE_ELITE_SCRAP_MAX: int = 12
 const SIEGE_HALF_X: float = 24.0
 const SIEGE_HALF_Z: float = 8.0
 const SIEGE_PASS: float = 4.0
-## Не используется: во всех помещениях осады прочность из каталога.
-const SIEGE_COVER_MID_HP: int = 6
 const SIEGE_GRID_SPAN: int = 13
 const HARD_HP: float = 1.35
 const HARD_DAMAGE: float = 1.25
