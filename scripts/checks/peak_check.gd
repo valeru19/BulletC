@@ -307,13 +307,18 @@ func _report() -> int:
 		"PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d enemy_skips=%d"
 		% [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size(), skips]
 	)
+	var rest := 0
+	for body: Node in _bodies:
+		if body != null and is_instance_valid(body) and bool(body.get_meta(&"post_rest", false)):
+			rest += 1
 	print(
-		"PEAK parts apart_ms=%.3f predict_ms=%.3f tactics_ms=%.3f pairs=%d"
+		"PEAK parts apart_ms=%.3f predict_ms=%.3f tactics_ms=%.3f pairs=%d post_rest=%d"
 		% [
 			float(_parts.get("apart", 0.0)),
 			float(_parts.get("predict", 0.0)),
 			float(_parts.get("tactics", 0.0)),
 			int(_parts.get("pairs", 0)),
+			rest,
 		]
 	)
 	var real_max := maxi(int(Config.ROOM_BODIES[2]), Config.SIEGE_ALIVE_CAP)

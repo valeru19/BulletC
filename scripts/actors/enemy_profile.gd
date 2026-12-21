@@ -97,6 +97,7 @@ func absorb_hit(
 
 ## Взрыв и пуля с явным типом. Не подменяет AP на FMJ.
 func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) -> void:
+	Steer.wake(self)
 	Harm.strike(self, amount, travel, kind, head)
 
 
@@ -110,6 +111,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 		away = away.normalized()
 	_knock = away * Config.RAW_KNOCKBACK
 	_stagger = Config.RAW_STAGGER_TIME
+	Steer.wake(self)
 
 
 ## Входящий урон после брони, пластины и меток.
@@ -179,7 +181,13 @@ func _physics_process(delta: float) -> void:
 	else:
 		_act_melee(delta, player, direction, distance)
 	Steer.apart(self)
-	move_and_slide()
+	if behavior == &"grenadier":
+		Steer.slide(
+			self,
+			velocity.length_squared() > 0.0004 or _telegraph > 0.0 or _grenade_wait <= 0.0
+		)
+	else:
+		move_and_slide()
 	_lock_y()
 	_paint(distance < melee_range * 2.0)
 

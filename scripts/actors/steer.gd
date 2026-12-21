@@ -35,6 +35,31 @@ static var _apart_frame: int = -1
 static var _apart_grid: Dictionary = {}
 
 
+## Снимает покой поста: смена точки, замах или удар.
+static func wake(body: CharacterBody3D) -> void:
+	if body.has_meta(&"post_rest"):
+		body.remove_meta(&"post_rest")
+
+
+## move_and_slide, либо покой если тело стоит на посту и не сдвигается.
+static func slide(body: CharacterBody3D, moving: bool) -> void:
+	var stagger := 0.0
+	if "_stagger" in body:
+		stagger = float(body.get(&"_stagger"))
+	if moving or stagger > 0.0:
+		wake(body)
+		body.move_and_slide()
+		return
+	if bool(body.get_meta(&"post_rest", false)):
+		body.velocity = Vector3.ZERO
+		return
+	body.move_and_slide()
+	var real := body.get_real_velocity()
+	real.y = 0.0
+	if real.length() < 0.12:
+		body.set_meta(&"post_rest", true)
+
+
 ## Слабое расталкивание по соседям в ячейке, не по всей комнате.
 static func apart(body: CharacterBody3D) -> void:
 	var weight := Config.SEPARATION_WEIGHT

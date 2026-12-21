@@ -72,7 +72,10 @@ func _physics_process(delta: float) -> void:
 		_:
 			_swarm(delta, player)
 	Steer.apart(self)
-	move_and_slide()
+	if behavior == &"sniper":
+		Steer.slide(self, velocity.length_squared() > 0.0004 or _wind > 0.0)
+	else:
+		move_and_slide()
 	_lock_y()
 
 

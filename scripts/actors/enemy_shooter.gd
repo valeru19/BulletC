@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 		_own_reload -= delta
 		velocity = Vector3.ZERO
 		Steer.apart(self)
-		move_and_slide()
+		Steer.slide(self, false)
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		if _own_reload <= 0.0:
@@ -119,7 +119,7 @@ func _physics_process(delta: float) -> void:
 		velocity = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
 		Steer.apart(self)
-		move_and_slide()
+		Steer.slide(self, true)
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		_paint(false, true)
@@ -130,7 +130,7 @@ func _physics_process(delta: float) -> void:
 	if Squad.bound(self):
 		_posted(delta, player, shot_gap)
 		Steer.apart(self)
-		move_and_slide()
+		Steer.slide(self, velocity.length_squared() > 0.0004)
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		_paint(hunting, false)
@@ -190,7 +190,7 @@ func _physics_process(delta: float) -> void:
 			_fire_wait = interval
 			_shoot(aim_direction)
 	Steer.apart(self)
-	move_and_slide()
+	Steer.slide(self, velocity.length_squared() > 0.0004)
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 	_paint(hunting, false)
@@ -206,6 +206,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 		away = away.normalized()
 	_knock = away * Config.RAW_KNOCKBACK
 	_stagger = Config.RAW_STAGGER_TIME
+	Steer.wake(self)
 
 
 ## Входящий урон после меток.
@@ -220,6 +221,7 @@ func take_damage(amount: int) -> void:
 		return
 	hp -= amount
 	_retreat = Config.SHOOTER_RETREAT_TIME
+	Steer.wake(self)
 	Squad.told_hit(self)
 	if hp <= 0:
 		_die()

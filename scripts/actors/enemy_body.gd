@@ -62,6 +62,7 @@ func take_damage(amount: int) -> void:
 	if amount <= 0:
 		return
 	hp -= amount
+	Steer.wake(self)
 	Squad.told_hit(self)
 	if hp <= 0:
 		_die()
@@ -75,6 +76,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 		away = Vector3.FORWARD
 	_knock = away.normalized() * Config.RAW_KNOCKBACK
 	_stagger = Config.RAW_STAGGER_TIME
+	Steer.wake(self)
 
 
 ## Шаг к точке. Стены и ящики не пропускает steer.
