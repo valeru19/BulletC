@@ -49,13 +49,13 @@ func _physics_process(delta: float) -> void:
 	var siege := get_tree().get_first_node_in_group(&"siege")
 	if (
 		siege != null
-		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
 	if (
 		night != null
-		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
 	match behavior:
@@ -86,7 +86,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 			var open := Steer.move_target(self, player.global_position) - global_position
 			open.y = 0.0
 			if open.length_squared() > 0.01:
-				velocity = Steer.pace(get_tree(), speed) * open.normalized()
+				velocity = Steer.pace(get_tree(), speed, self) * open.normalized()
 				_face(open)
 			else:
 				velocity = Vector3.ZERO
@@ -96,7 +96,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 				var steered := Steer.move_target(self, dest) - global_position
 				steered.y = 0.0
 				if steered.length_squared() > 0.01:
-					velocity = Steer.pace(get_tree(), speed) * steered.normalized()
+					velocity = Steer.pace(get_tree(), speed, self) * steered.normalized()
 					_face(steered)
 				else:
 					velocity = Vector3.ZERO
@@ -142,7 +142,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 		var step := Steer.move_target(self, post) - global_position
 		step.y = 0.0
 		if step.length_squared() > 0.01:
-			velocity = Steer.pace(get_tree(), speed) * step.normalized()
+			velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
 			_face(step)
 		else:
 			_sidestep(player)
@@ -151,7 +151,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 		_sniper_reload -= delta
 		_sidestep(player)
 		return
-	_wait -= delta
+	_wait -= Steer.cool_delta(self, delta)
 	if _wait > 0.0:
 		_sidestep(player)
 		return
@@ -202,6 +202,7 @@ func _charger(delta: float, player: Node3D) -> void:
 		velocity = Vector3.ZERO if rest_step.length_squared() < 0.01 else Steer.pace(
 			get_tree(),
 			speed,
+			self,
 		) * 0.55 * rest_step.normalized()
 		return
 	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
@@ -222,7 +223,7 @@ func _charger(delta: float, player: Node3D) -> void:
 	if step.length_squared() < 0.01:
 		velocity = Vector3.ZERO
 	else:
-		velocity = Steer.pace(get_tree(), speed) * step.normalized()
+		velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
 
 
 ## Рывок с ≥ 5 м поперёк хода игрока, 45–90°.
@@ -261,7 +262,7 @@ func _swarm(delta: float, player: Node3D) -> void:
 	var distance := offset.length()
 	if _bounce > 0.0:
 		_bounce -= delta
-		velocity = _bounce_dir * Steer.pace(get_tree(), speed)
+		velocity = _bounce_dir * Steer.pace(get_tree(), speed, self)
 		if _bounce <= 0.0:
 			var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
 			Squad.shift_slot(self, side * 0.9)
@@ -271,7 +272,7 @@ func _swarm(delta: float, player: Node3D) -> void:
 		_face(offset)
 		if distance <= melee_range and Squad.may_melee(self):
 			velocity = Vector3.ZERO
-			_wait -= delta
+			_wait -= Steer.cool_delta(self, delta)
 			if _wait <= 0.0:
 				_wait = melee_cooldown
 				_try_bite(player, offset)
@@ -333,13 +334,13 @@ func _medic(delta: float, player: Node3D) -> void:
 		var step := Steer.move_target(self, dest) - global_position
 		step.y = 0.0
 		if step.length() > 0.35:
-			velocity = Steer.pace(get_tree(), speed) * step.normalized()
+			velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
 		else:
 			velocity = Vector3.ZERO
 	elif offset.length() < 6.0:
-		velocity = -_dir(offset) * Steer.pace(get_tree(), speed)
+		velocity = -_dir(offset) * Steer.pace(get_tree(), speed, self)
 	else:
-		velocity = Steer.pace(get_tree(), speed) * _step(player) * 0.6
+		velocity = Steer.pace(get_tree(), speed, self) * _step(player) * 0.6
 	if _channel > 0.0:
 		_channel -= delta
 		_channel_tick -= delta
@@ -349,7 +350,7 @@ func _medic(delta: float, player: Node3D) -> void:
 		if velocity.length_squared() < 0.01:
 			_sidestep(player)
 		return
-	_wait -= delta
+	_wait -= Steer.cool_delta(self, delta)
 	if _wait > 0.0:
 		if velocity.length_squared() < 0.01:
 			_sidestep(player)
@@ -386,13 +387,13 @@ func _summoner(delta: float, player: Node3D) -> void:
 		if step.length() < 1.2:
 			_sidestep(player)
 		else:
-			velocity = Steer.pace(get_tree(), speed) * step.normalized()
+			velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
 	else:
 		var seen := Steer.sees(self, player.global_position)
 		if seen and offset.length() < 8.0:
 			_sidestep(player)
 		else:
-			velocity = Steer.pace(get_tree(), speed) * _step(player)
+			velocity = Steer.pace(get_tree(), speed, self) * _step(player)
 	if _portal_left > 0.0:
 		_portal_left -= delta
 		if _portal != null:
@@ -402,11 +403,11 @@ func _summoner(delta: float, player: Node3D) -> void:
 		if _portal_left <= 0.0:
 			_drop_portal()
 		return
-	_wait -= delta
+	_wait -= Steer.cool_delta(self, delta)
 	if _wait > 0.0 or offset.length() > 16.0 or not Steer.sees(self, player.global_position):
 		return
 	_wait = Config.SUMMON_INTERVAL
-	_open_portal(global_position + _dir(offset) * 2.2)
+	_open_portal(_summon_at())
 
 
 ## Кладёт заряд у укрытия. Попадание заряд гасит.
@@ -430,7 +431,7 @@ func _saboteur(delta: float, player: Node3D) -> void:
 		return
 	if steered.length() < 1.3 and cover == null:
 		velocity = Vector3.ZERO
-		_wait -= delta
+		_wait -= Steer.cool_delta(self, delta)
 		if _wait <= 0.0:
 			_plant(global_position)
 			_wait = 2.0
@@ -438,4 +439,4 @@ func _saboteur(delta: float, player: Node3D) -> void:
 	if steered.length_squared() < 0.01:
 		velocity = Vector3.ZERO
 	else:
-		velocity = Steer.pace(get_tree(), speed) * steered.normalized()
+		velocity = Steer.pace(get_tree(), speed, self) * steered.normalized()

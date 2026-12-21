@@ -139,16 +139,11 @@ static func ignite(body: Node) -> void:
 	body.set_meta(&"heal_lock", Config.BURN_HEAL_LOCK)
 
 
-## Сколько удара съедает щит до тела.
-static func _shield(body: Node, amount: int, zone: StringName, kind: StringName) -> int:
+## Сколько удара съедает щит до тела. Опущенный щит не держит.
+static func _shield(body: Node, amount: int, zone: StringName, _kind: StringName) -> int:
 	if zone != &"front" or _int(body, &"shield_hp") <= 0:
 		return amount
-	var ignore := false
-	if kind == &"blast":
-		var flip := int(body.get_meta(&"blast_flip", 0))
-		body.set_meta(&"blast_flip", flip + 1)
-		ignore = flip % 2 == 0
-	if ignore:
+	if body.get(&"shield_raised") == false:
 		return amount
 	var pool := _int(body, &"shield_hp")
 	var soak := mini(pool, amount)
@@ -232,4 +227,9 @@ static func _guarded(body: Node) -> bool:
 	if _bossy(body):
 		return true
 	var behavior := String(body.get(&"behavior"))
-	return behavior == "elite" or behavior == "heavy" or behavior == "commander"
+	return (
+		behavior == "elite"
+		or behavior == "officer"
+		or behavior == "heavy"
+		or behavior == "commander"
+	)

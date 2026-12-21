@@ -70,13 +70,13 @@ func _physics_process(delta: float) -> void:
 	var siege := get_tree().get_first_node_in_group(&"siege")
 	if (
 		siege != null
-		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
 	if (
 		night != null
-		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
 	if _stagger > 0.0:
@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 	var player_offset: Vector3 = player.global_position - global_position
 	player_offset.y = 0.0
 	var distance: float = player_offset.length()
-	var pace: float = Steer.pace(get_tree(), speed + danger * (hunt_speed - speed))
+	var pace: float = Steer.pace(get_tree(), speed + danger * (hunt_speed - speed), self)
 	if peel > 0.0:
 		peel = maxf(0.0, peel - delta)
 	var dest := Squad.goal(self, player.global_position)
@@ -134,7 +134,7 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 	else:
 		velocity = Vector3.ZERO
-		_melee_wait -= delta
+		_melee_wait -= Steer.cool_delta(self, delta)
 		if _melee_wait <= 0.0:
 			_wind = Config.attack_warn(&"runner_dash")
 			_cue(float(Config.TELEGRAPHS[&"runner_dash"]["hz"]))

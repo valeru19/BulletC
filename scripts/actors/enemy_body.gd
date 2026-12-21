@@ -84,7 +84,7 @@ func _walk(dest: Vector3) -> void:
 	if step.length_squared() < 0.01:
 		velocity = Vector3.ZERO
 	else:
-		velocity = Steer.pace(get_tree(), speed) * step.normalized()
+		velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
 
 
 ## Убирает лазер и портал, когда тело уходит со сцены.
@@ -218,21 +218,23 @@ func _show_dash_line(target: Vector3, show: bool) -> void:
 	_dash_line.scale = Vector3(1.0, 1.0, length)
 
 
-## Ставит маркер призыва. Свита выйдет внутрь арены.
+## Метка на полу у двери (или запасной точки спавна).
 func _open_portal(at: Vector3) -> void:
 	if _portal != null:
 		_portal.queue_free()
 	_portal = MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.25
-	torus.outer_radius = 0.55
-	_portal.mesh = torus
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.7
+	disc.bottom_radius = 0.7
+	disc.height = 0.04
+	_portal.mesh = disc
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(0.65, 0.3, 0.95)
 	material.emission_enabled = true
 	material.emission = Color(0.7, 0.25, 1.0)
+	material.emission_energy_multiplier = 3.2
 	_portal.material_override = material
-	at.y = 0.4
+	at.y = 0.04
 	var host := get_tree().current_scene
 	if host == null:
 		host = get_parent()
@@ -241,7 +243,38 @@ func _open_portal(at: Vector3) -> void:
 	_portal_left = Config.attack_warn(&"summon_portal")
 
 
-## Выпускает свиту из маркера и убирает его.
+## Точка призыва: ближайшая дверь, иначе ближайший спавн.
+func _summon_at() -> Vector3:
+	var best := Vector3.ZERO
+	var score := 999.0
+	var found := false
+	for node in get_tree().get_nodes_in_group(&"doors"):
+		var door := node as Node3D
+		if door == null:
+			continue
+		var dist := global_position.distance_to(door.global_position)
+		if dist < score:
+			score = dist
+			best = door.global_position
+			found = true
+	if not found:
+		var scene := get_tree().current_scene
+		if scene != null and scene.has_method(&"_spawn_points"):
+			var points: Array = scene.call(&"_spawn_points")
+			for raw: Variant in points:
+				if not (raw is Vector3):
+					continue
+				var dist := global_position.distance_to(raw)
+				if dist < score:
+					score = dist
+					best = raw
+					found = true
+	if not found:
+		best = global_position
+	return Steer.inside(best, Config.ENEMY_RADIUS + 1.1)
+
+
+## Выпускает боевиков, не больше свободных мест cap.
 func _drop_portal() -> void:
 	if _portal == null:
 		return
@@ -249,16 +282,25 @@ func _drop_portal() -> void:
 	_portal.queue_free()
 	_portal = null
 	var waves := get_tree().get_first_node_in_group(&"waves")
-	if waves != null:
-		at.y = 0.35
-		for index: int in Config.SUMMON_COUNT:
-			var spot := Steer.muster(
-				at,
-				Vector3(float(index) - 1.0, 0.0, 0.6),
-				Config.ENEMY_RADIUS + 1.1,
-			)
-			spot.y = 0.35
-			waves.call(&"spawn_extra", "runner", spot)
+	if waves == null:
+		return
+	var room := 0
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		if String(node.get(&"kind")) == "runner" and int(node.get(&"hp")) > 0:
+			room += 1
+	var slots := mini(
+		Config.SUMMON_COUNT,
+		maxi(0, int(Config.ENEMY_CAP[&"runner"]) - room),
+	)
+	at.y = 0.35
+	for index: int in slots:
+		var spot := Steer.muster(
+			at,
+			Vector3(float(index) - 1.0, 0.0, 0.6),
+			Config.ENEMY_RADIUS + 1.1,
+		)
+		spot.y = 0.35
+		waves.call(&"spawn_extra", "runner", spot)
 
 
 ## Кладёт заряд диверсанта. Попадание его гасит.
@@ -266,7 +308,10 @@ func _plant(at: Vector3) -> void:
 	var mark := Node3D.new()
 	mark.set_script(ChargeScript)
 	at.y = 0.35
-	get_tree().current_scene.add_child(mark)
+	var host := get_tree().current_scene
+	if host == null:
+		host = get_tree().root
+	host.add_child(mark)
 	mark.global_position = at
 
 
@@ -277,7 +322,7 @@ func _sidestep(player: Node3D) -> void:
 		right = Vector3.RIGHT
 	else:
 		right = right.normalized()
-	velocity = right * Steer.pace(get_tree(), speed) * 0.55
+	velocity = right * Steer.pace(get_tree(), speed, self) * 0.55
 
 
 ## Цель уже горит. Медик такую не лечит.

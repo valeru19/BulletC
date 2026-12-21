@@ -194,7 +194,12 @@ func step() -> void:
 		var holding_line := _kind(body) == &"shield" and _nearest_of(body, &"shooter") != null
 		if (role == &"pressure" or role == &"tank") and not holding_line:
 			melee_list.append(body)
-		if role == &"fire" or role == &"grenade":
+		if (
+			role == &"fire"
+			or role == &"grenade"
+			or _kind(body) == &"shield"
+			or _kind(body) == &"officer"
+		):
 			shot_list.append(body)
 	var melee_order := _by_distance(melee_list, origin, false)
 	var shot_order := _by_distance(shot_list, origin, _flag(&"sniper"))
@@ -262,7 +267,12 @@ func allow_shot(body: Node) -> bool:
 	if not _known.has(id) or not _rated.has(id):
 		return true
 	var role := _role(body)
-	if role != &"fire" and role != &"grenade":
+	if (
+		role != &"fire"
+		and role != &"grenade"
+		and _kind(body) != &"shield"
+		and _kind(body) != &"officer"
+	):
 		return false
 	if not _shots.has(id):
 		return false
@@ -513,6 +523,8 @@ func _assign_fire(player: Node) -> void:
 	_place_posts(&"shooter", origin, Config.SHOOTER_POST_MIN, Config.SHOOTER_POST_MAX, false)
 	_place_posts(&"sniper", origin, Config.SNIPER_POST_MIN, Config.SNIPER_POST_MAX, true)
 	_place_posts(&"grenadier", origin, Config.GRENADE_POST_MIN, Config.GRENADE_POST_MAX, false)
+	_place_posts(&"heavy", origin, Config.HEAVY_POST_MIN, Config.HEAVY_POST_MAX, false)
+	_place_posts(&"elite", origin, Config.SHOOTER_POST_MIN, Config.SHOOTER_POST_MAX, false)
 
 
 func _place_posts(
@@ -696,6 +708,9 @@ func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 	elif kind == &"grenadier":
 		rmin = Config.GRENADE_POST_MIN
 		rmax = Config.GRENADE_POST_MAX
+	elif kind == &"heavy":
+		rmin = Config.HEAVY_POST_MIN
+		rmax = Config.HEAVY_POST_MAX
 	var from := (body as Node3D).global_position - origin
 	from.y = 0.0
 	var yaw := atan2(from.x, from.z)
@@ -773,7 +788,13 @@ func _support_post(body: Node, origin: Vector3) -> Vector3:
 	rear.y = 0.0
 	if rear.length_squared() < 0.01:
 		rear = Vector3.BACK
-	return origin + rear.normalized() * 8.0
+	var hold := 8.0
+	if _kind(body) == &"officer":
+		hold = Config.SHOOTER_POST_MIN + (
+			Config.SHOOTER_POST_MAX - Config.SHOOTER_POST_MIN
+		) * 0.5
+		hold = clampf(hold, Config.SHOOTER_POST_MIN, Config.SHOOTER_POST_MAX)
+	return origin + rear.normalized() * hold
 
 
 ## Раздаёт точкам пар их места.

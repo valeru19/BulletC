@@ -282,6 +282,39 @@ const GRENADE_PRED_SHARE: float = 0.6
 const GRENADE_FLOOR_WARN: float = 0.6
 const GRENADE_POST_MIN: float = 10.0
 const GRENADE_POST_MAX: float = 16.0
+const HEAVY_POST_MIN: float = 10.0
+const HEAVY_POST_MAX: float = 16.0
+const HEAVY_WIND: float = 0.7
+const HEAVY_BURST: int = 12
+const HEAVY_DAMAGE: int = 4
+const HEAVY_GAP: float = 0.25
+const HEAVY_RELOAD: float = 2.5
+const HEAVY_CLOSE: float = 3.0
+const HEAVY_TURN: float = 1.15
+const HEAVY_SPREAD: float = 0.14
+const SHIELD_WIND: float = 0.5
+const SHIELD_BURST: int = 3
+const SHIELD_DAMAGE: int = 6
+const SHIELD_GAP: float = 0.3
+const SHIELD_HANG: float = 1.0
+const SHIELD_RELOAD: float = 2.5
+const ELITE_BURST: int = 3
+const ELITE_DAMAGE: int = 8
+const ELITE_GAP: float = 0.2
+const ELITE_WAIT: float = 2.0
+const ELITE_REPOST_MIN: float = 3.0
+const ELITE_REPOST_MAX: float = 5.0
+const ELITE_SPREAD: float = 0.028
+const ELITE_CLOSE: float = 3.0
+const ELITE_BASH_CHANCE: float = 0.25
+const OFFICER_AURA: float = 7.0
+const OFFICER_SPEED_BONUS: float = 0.2
+const OFFICER_WAIT_CUT: float = 0.15
+const OFFICER_BURST: int = 2
+const OFFICER_DAMAGE: int = 5
+const OFFICER_WAIT: float = 3.0
+const OFFICER_CLOSE: float = 3.0
+const SABOTEUR_BLAST_RADIUS: float = 1.4
 const CIRCLE_CHECK_TIME: float = 40.0
 const CIRCLE_RADIUS: float = 6.0
 const CIRCLE_ANGLE_STD: float = 60.0
@@ -307,9 +340,10 @@ const TACTIC_ROLES: Dictionary = {
 	&"sniper": &"fire",
 	&"medic": &"support",
 	&"summoner": &"support",
-	&"heavy": &"tank",
+	&"officer": &"support",
+	&"heavy": &"fire",
 	&"shield": &"tank",
-	&"elite": &"tank",
+	&"elite": &"fire",
 	&"grenadier": &"grenade",
 	&"sapper": &"breaker",
 	&"saboteur": &"breaker",
@@ -483,15 +517,17 @@ const TELEGRAPH_FLOOR: Color = Color(1.0, 0.12, 0.08)
 const TELEGRAPH_LINE: Color = Color(1.0, 0.45, 0.08)
 const TELEGRAPH_FLASH: Color = Color(1.0, 1.0, 1.0)
 const ENEMY_BULLET_CAP: int = 12
-const HEAVY_STOMP_RADIUS: float = 2.2
 const EDGE_ARROW_COUNT: int = 5
 const EDGE_ARROW_MARGIN: float = 28.0
 const TELEGRAPHS: Dictionary = {
 	&"runner_dash": { "warn": 0.45, "visual": &"flash", "token": &"melee", "hz": 180.0 },
 	&"shooter_burst": { "warn": 0.45, "visual": &"line", "token": &"shot", "hz": 440.0 },
-	&"heavy_stomp": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 95.0 },
+	&"heavy_burst": { "warn": 0.7, "visual": &"flash", "token": &"shot", "hz": 95.0 },
+	&"shield_burst": { "warn": 0.5, "visual": &"flash", "token": &"shot", "hz": 240.0 },
 	&"shield_bash": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 260.0 },
+	&"elite_burst": { "warn": 0.45, "visual": &"flash", "token": &"shot", "hz": 310.0 },
 	&"elite_bash": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 310.0 },
+	&"officer_burst": { "warn": 0.45, "visual": &"flash", "token": &"shot", "hz": 280.0 },
 	&"grenade_lob": { "warn": 0.45, "visual": &"floor", "token": &"shot", "hz": 120.0 },
 	&"grenade_pred": { "warn": 0.6, "visual": &"floor", "token": &"shot", "hz": 120.0 },
 	&"sapper_blast": { "warn": 0.45, "visual": &"floor", "token": &"", "hz": 150.0 },
@@ -519,10 +555,10 @@ const TELEGRAPHS: Dictionary = {
 const ATTACKS_FOR: Dictionary = {
 	&"runner": [&"runner_dash"],
 	&"shooter": [&"shooter_burst"],
-	&"heavy": [&"heavy_stomp"],
-	&"shield": [&"shield_bash"],
-	&"elite": [&"elite_bash"],
-	&"officer": [&"elite_bash"],
+	&"heavy": [&"heavy_burst"],
+	&"shield": [&"shield_burst", &"shield_bash"],
+	&"elite": [&"elite_burst", &"elite_bash"],
+	&"officer": [&"officer_burst"],
 	&"grenadier": [&"grenade_lob", &"grenade_pred"],
 	&"sapper": [&"sapper_blast"],
 	&"swarm": [&"swarm_bite"],
@@ -706,6 +742,7 @@ const ENEMY_THREAT: Dictionary = {
 	&"grenadier": 3,
 	&"sapper": 3,
 	&"elite": 5,
+	&"officer": 4,
 	&"swarm": 1,
 	&"charger": 2,
 	&"sniper": 3,
@@ -721,6 +758,7 @@ const ENEMY_CAP: Dictionary = {
 	&"grenadier": 2,
 	&"sapper": 2,
 	&"elite": 2,
+	&"officer": 1,
 	&"swarm": 6,
 	&"charger": 3,
 	&"sniper": 2,
@@ -916,9 +954,9 @@ const SIEGE_HALF_X: float = 24.0
 const SIEGE_HALF_Z: float = 8.0
 const SIEGE_PASS: float = 4.0
 const SIEGE_GRID_SPAN: int = 13
-const HARD_HP: float = 1.35
+const HARD_HP: float = 1.2
 const HARD_DAMAGE: float = 1.25
-const FLOOR_HP: Array[float] = [1.0, 1.3, 1.7]
+const FLOOR_HP: Array[float] = [1.0, 1.1, 1.25]
 const FLOOR_DAMAGE: Array[float] = [1.0, 1.15, 1.3]
 const ELITE_HP: int = 80
 const ELITE_FLOOR1_HP: int = 48

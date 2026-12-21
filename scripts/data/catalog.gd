@@ -41,6 +41,7 @@ static var _enemies: Dictionary = {
 		"melee_damage": Config.RUNNER_MELEE_DAMAGE,
 		"melee_range": Config.RUNNER_MELEE_RANGE,
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
+		"uses_pool": true,
 	},
 	&"shield": {
 		"script": _PROFILE,
@@ -51,6 +52,7 @@ static var _enemies: Dictionary = {
 		"melee_damage": Config.RUNNER_MELEE_DAMAGE,
 		"melee_range": Config.RUNNER_MELEE_RANGE,
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
+		"uses_pool": true,
 	},
 	&"grenadier": {
 		"script": _PROFILE,
@@ -83,10 +85,11 @@ static var _enemies: Dictionary = {
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 		"nvg": true,
 		"ir_light": true,
+		"uses_pool": true,
 	},
 	&"officer": {
 		"script": _PROFILE,
-		"behavior": &"elite",
+		"behavior": &"officer",
 		"hp": Config.ELITE_HP,
 		"speed": Config.HEAVY_SPEED,
 		"color": Color(0.85, 0.75, 0.35),
@@ -95,6 +98,7 @@ static var _enemies: Dictionary = {
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 		"nvg": true,
 		"ir_light": true,
+		"uses_pool": true,
 	},
 	&"swarm": {
 		"script": _SPECIAL,
@@ -105,6 +109,8 @@ static var _enemies: Dictionary = {
 		"melee_damage": Config.SWARM_DAMAGE,
 		"melee_range": 0.9,
 		"melee_cooldown": 0.7,
+		"nvg": true,
+		"ir_light": true,
 	},
 	&"charger": {
 		"script": _SPECIAL,
@@ -234,8 +240,8 @@ static var _enemies: Dictionary = {
 }
 
 
-## Флаги без тел: дрон без модели. Офицер — тело в таблице врагов.
-const NIGHT_FLAGS: Dictionary = { &"drone": { "nvg": true, "ir_light": true } }
+## Флаги без отдельного тела. ПНВ собак лежит в карточке swarm.
+const NIGHT_FLAGS: Dictionary = { }
 
 
 ## Карточки тел. Godot 4.8 не резолвит внешний const Dictionary, поэтому таблица за функцией.

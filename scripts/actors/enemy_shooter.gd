@@ -93,13 +93,13 @@ func _physics_process(delta: float) -> void:
 	var siege := get_tree().get_first_node_in_group(&"siege")
 	if (
 		siege != null
-		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
 	if (
 		night != null
-		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
 	if _own_reload > 0.0:
@@ -144,7 +144,7 @@ func _physics_process(delta: float) -> void:
 		if _retreat > 0.0:
 			_retreat -= delta
 			_fire_wait = maxf(0.0, _fire_wait - delta)
-			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed)
+			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed, self)
 			_face(direction)
 		else:
 			var goal := player.global_position if seen else Steer.move_target(
@@ -155,13 +155,13 @@ func _physics_process(delta: float) -> void:
 			step.y = 0.0
 			if step.length() > Config.AIM_RAY_EPSILON:
 				var step_dir := step / step.length()
-				velocity = Vector3(step_dir.x, 0.0, step_dir.z) * Steer.pace(get_tree(), speed)
+				velocity = Vector3(step_dir.x, 0.0, step_dir.z) * Steer.pace(get_tree(), speed, self)
 				_face(step_dir)
 			else:
 				velocity = Vector3.ZERO
 			if not seen:
 				var chip: float = shot_gap
-				_fire_wait -= delta
+				_fire_wait -= Steer.cool_delta(self, delta)
 				if _fire_wait <= 0.0:
 					_fire_wait = chip
 					var cover := _cover_hiding_player(player)
@@ -183,7 +183,7 @@ func _physics_process(delta: float) -> void:
 			aim_direction = aim_offset.normalized()
 		_face(aim_direction)
 		var interval: float = shot_gap
-		_fire_wait -= delta
+		_fire_wait -= Steer.cool_delta(self, delta)
 		if _fire_wait <= 0.0:
 			_fire_wait = interval
 			_shoot(aim_direction)
@@ -238,7 +238,7 @@ func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
 	var direction := Vector3.FORWARD
 	if offset.length() > Config.AIM_RAY_EPSILON:
 		direction = offset / offset.length()
-	var pace := Steer.pace(get_tree(), speed)
+	var pace := Steer.pace(get_tree(), speed, self)
 	if _retreat > 0.0:
 		_retreat -= delta
 		_fire_wait = maxf(0.0, _fire_wait - delta)
@@ -271,7 +271,7 @@ func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
 			_shoot(locked)
 			_fire_wait = shot_gap
 		return
-	_fire_wait -= delta
+	_fire_wait -= Steer.cool_delta(self, delta)
 	if _fire_wait <= 0.0:
 		_lock_aim(player)
 		_line = Config.attack_warn(&"shooter_burst")

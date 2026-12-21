@@ -38,24 +38,20 @@ func _physics_process(delta: float) -> void:
 		mesh_node.visible = fmod(life, 0.2) > 0.08
 	if life > 0.0:
 		return
-	var nearest: Node = null
-	var best := 1.4
+	var radius := Config.SABOTEUR_BLAST_RADIUS
+	var hit: Array[Node] = []
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		if not is_instance_valid(node):
 			continue
 		var cover := node as Node3D
 		if cover == null or int(cover.get(&"hp")) <= 0:
 			continue
-		var distance := global_position.distance_to(cover.global_position)
-		if distance < best:
-			best = distance
-			nearest = cover
+		if global_position.distance_to(cover.global_position) <= radius:
+			hit.append(cover)
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
 		effects.call(&"explode", global_position, self, 0.55)
-	if (
-		is_instance_valid(nearest) and nearest.has_method(&"take_damage")
-		and int(nearest.get(&"hp")) > 0
-	):
-		nearest.call(&"take_damage", Config.COVER_SMASH)
+	for cover: Node in hit:
+		if is_instance_valid(cover) and cover.has_method(&"take_damage"):
+			cover.call(&"take_damage", maxi(1, int(cover.get(&"hp"))))
 	queue_free()

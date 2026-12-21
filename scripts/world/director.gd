@@ -12,7 +12,7 @@ const Biomes := preload("res://scripts/data/biomes.gd")
 ## Одна группа осады. Последняя — ветераны и офицер, без командира.
 static func plan_siege(wave: int, wave_max: int, rng: RandomNumberGenerator) -> Array:
 	if wave >= wave_max:
-		return ["elite", "elite", "officer", "officer", "elite", "runner"]
+		return ["elite", "elite", "officer", "elite", "runner", "runner"]
 	var floor := 0
 	if wave * 3 > wave_max:
 		floor = 1

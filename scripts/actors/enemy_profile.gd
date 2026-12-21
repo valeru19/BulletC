@@ -46,6 +46,16 @@ var plate_front: int = 0
 var plate_side: int = 0
 var front_open: bool = false
 var side_open: bool = false
+var shield_raised: bool = true
+var _gun_left: int = 0
+var _gun_gap: float = 0.0
+var _gun_reload: float = 0.0
+var _hang: float = 0.0
+var _aim_dir: Vector3 = Vector3.FORWARD
+var _last_seen: Vector3 = Vector3.ZERO
+var _saw: bool = false
+var _armed: bool = false
+var _aura_mark: MeshInstance3D
 
 
 ## Собирает тяжёлого, щит, гранатомётчика, подрывника или элиту и отдаёт их тактике.
@@ -64,11 +74,12 @@ func _ready() -> void:
 	Squad.attach(self)
 	if behavior == &"shield":
 		shield_hp = Config.SHIELD_POOL
+		shield_raised = true
 	elif behavior == &"heavy":
 		armor = Config.HEAVY_ARMOR
 		plate_front = Config.HEAVY_PLATE_FRONT
 		plate_side = Config.HEAVY_PLATE_SIDE
-	elif behavior == &"elite":
+	elif behavior == &"elite" or behavior == &"officer":
 		armor = Config.ELITE_ARMOR
 
 
@@ -127,13 +138,13 @@ func _physics_process(delta: float) -> void:
 	var siege := get_tree().get_first_node_in_group(&"siege")
 	if (
 		siege != null
-		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+		and bool(siege.call(&"tick_actor", self, player, _pace()))
 	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
 	if (
 		night != null
-		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+		and bool(night.call(&"tick_night", self, player, _pace()))
 	):
 		return
 	if _avoid_grenade():
@@ -157,6 +168,14 @@ func _physics_process(delta: float) -> void:
 		_act_grenadier(delta, player, direction, distance)
 	elif behavior == &"sapper":
 		_act_sapper(delta, player, direction, distance)
+	elif behavior == &"heavy":
+		_act_heavy(delta, player, direction, distance)
+	elif behavior == &"shield":
+		_act_shield(delta, player, direction, distance)
+	elif behavior == &"elite":
+		_act_elite(delta, player, direction, distance)
+	elif behavior == &"officer":
+		_act_officer(delta, player, direction, distance)
 	else:
 		_act_melee(delta, player, direction, distance)
 	Steer.apart(self)
@@ -174,25 +193,25 @@ func _exit_tree() -> void:
 func _attack_key() -> StringName:
 	match behavior:
 		&"heavy":
-			return &"heavy_stomp"
+			return &"heavy_burst"
 		&"shield":
-			return &"shield_bash"
+			return &"shield_bash" if _hang < 0.0 and _gun_left <= 0 else &"shield_burst"
 		&"elite":
-			return &"elite_bash"
+			return &"elite_bash" if _gun_left <= 0 and _telegraph <= 0.0 else &"elite_burst"
+		&"officer":
+			return &"officer_burst"
 		&"grenadier":
 			return &"grenade_lob"
 		&"sapper":
 			return &"sapper_blast"
 		_:
-			return &"heavy_stomp"
+			return &"heavy_burst"
 
 
 ## Ближний удар после замаха, если жетон тактики выдан.
 func _act_melee(delta: float, player: Node, direction: Vector3, distance: float) -> void:
 	var dest := Squad.goal(self, player.global_position)
 	var reach := melee_range
-	if behavior == &"heavy":
-		reach = Config.HEAVY_STOMP_RADIUS
 	if _telegraph > 0.0:
 		_telegraph -= delta
 		velocity = Vector3.ZERO
@@ -207,14 +226,14 @@ func _act_melee(delta: float, player: Node, direction: Vector3, distance: float)
 		step.y = 0.0
 		if step.length() > Config.AIM_RAY_EPSILON:
 			var around := step / step.length()
-			velocity = Vector3(around.x, 0.0, around.z) * Steer.pace(get_tree(), speed)
+			velocity = Vector3(around.x, 0.0, around.z) * _pace()
 			_face(around)
 		else:
 			velocity = Vector3.ZERO
 		return
 	velocity = Vector3.ZERO
 	_face(direction)
-	_melee_wait -= delta
+	_melee_wait -= Steer.cool_delta(self, delta)
 	if _melee_wait <= 0.0:
 		_telegraph = Config.attack_warn(_attack_key())
 		_cue(float(Config.TELEGRAPHS[_attack_key()]["hz"]))
@@ -232,7 +251,7 @@ func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: 
 			step.y = 0.0
 			if step.length() > Config.AIM_RAY_EPSILON:
 				var around := step / step.length()
-				velocity = Vector3(around.x, 0.0, around.z) * Steer.pace(get_tree(), speed)
+				velocity = Vector3(around.x, 0.0, around.z) * _pace()
 				_face(around)
 			else:
 				velocity = Vector3.ZERO
@@ -243,14 +262,14 @@ func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: 
 		step.y = 0.0
 		if step.length() > Config.AIM_RAY_EPSILON:
 			var around := step / step.length()
-			velocity = Vector3(around.x, 0.0, around.z) * Steer.pace(get_tree(), speed)
+			velocity = Vector3(around.x, 0.0, around.z) * _pace()
 			_face(around)
 		return
 	if _step_off_landing():
 		return
 	velocity = Vector3.ZERO
 	_face(direction)
-	_grenade_wait -= delta
+	_grenade_wait -= Steer.cool_delta(self, delta)
 	if _grenade_wait <= Config.GRENADE_FLOOR_WARN:
 		_commit_landing(player)
 		_show_fall(true)
@@ -279,14 +298,290 @@ func _act_sapper(delta: float, player: Node3D, _direction: Vector3, distance: fl
 	var to_goal := steered - global_position
 	to_goal.y = 0.0
 	if to_goal.length() > Config.SAPPER_BLAST_RANGE:
-		velocity = to_goal.normalized() * Steer.pace(get_tree(), speed)
+		_armed = false
+		_telegraph = 0.0
+		velocity = to_goal.normalized() * _pace()
 		_face(to_goal.normalized())
 		return
 	velocity = Vector3.ZERO
+	if not _armed:
+		_armed = true
+		_telegraph = Config.attack_warn(&"sapper_blast")
+		_cue(float(Config.TELEGRAPHS[&"sapper_blast"]["hz"]))
 	_telegraph -= delta
 	if _telegraph > 0.0:
 		return
 	_explode()
+
+
+## Пулемётчик: пост 10–16 м, очередь 12×4, медленный поворот, отход от ближнего.
+func _act_heavy(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
+	_note_seen(player, direction)
+	if distance < Config.HEAVY_CLOSE:
+		_gun_left = 0
+		_telegraph = 0.0
+		_walk_post(player)
+		return
+	if _gun_reload > 0.0:
+		_gun_reload -= Steer.cool_delta(self, delta)
+		velocity = Vector3.ZERO
+		_face(_aim_dir)
+		return
+	if _gun_left > 0:
+		_turn_slow(delta)
+		_gun_gap -= delta
+		velocity = Vector3.ZERO
+		if _gun_gap <= 0.0:
+			_gun_shot(Config.HEAVY_DAMAGE, Config.HEAVY_SPREAD)
+			_gun_left -= 1
+			_gun_gap = Config.HEAVY_GAP
+			if _gun_left <= 0:
+				_gun_reload = Config.HEAVY_RELOAD
+		return
+	if _telegraph > 0.0:
+		_telegraph -= delta
+		velocity = Vector3.ZERO
+		_face(direction)
+		if _telegraph <= 0.0:
+			_gun_left = Config.HEAVY_BURST
+			_gun_gap = 0.0
+		return
+	if not _at_post(player, 2.2) or not Squad.may_shoot(self):
+		_walk_post(player)
+		return
+	velocity = Vector3.ZERO
+	_face(direction)
+	_aim_dir = direction
+	_gun_wait_ready(delta, &"heavy_burst")
+
+
+## Щит: очередь 3×6, щит опущен на замахе, очереди, 1 с после и перезарядке.
+func _act_shield(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
+	_note_seen(player, direction)
+	if distance <= melee_range and Squad.may_melee(self) and _gun_left <= 0:
+		shield_raised = false
+		_act_melee(delta, player, direction, distance)
+		return
+	if _gun_reload > 0.0:
+		shield_raised = false
+		_gun_reload -= Steer.cool_delta(self, delta)
+		velocity = Vector3.ZERO
+		if _gun_reload <= 0.0:
+			shield_raised = true
+		return
+	if _hang > 0.0:
+		shield_raised = false
+		_hang -= delta
+		velocity = Vector3.ZERO
+		_face(direction)
+		if _hang <= 0.0:
+			_gun_reload = Config.SHIELD_RELOAD
+		return
+	if _gun_left > 0:
+		shield_raised = false
+		_gun_gap -= delta
+		velocity = direction * Config.SHIELD_SPEED
+		_face(direction)
+		if _gun_gap <= 0.0:
+			_gun_shot(Config.SHIELD_DAMAGE, 0.06)
+			_gun_left -= 1
+			_gun_gap = Config.SHIELD_GAP
+			if _gun_left <= 0:
+				_hang = Config.SHIELD_HANG
+		return
+	if _telegraph > 0.0:
+		shield_raised = false
+		_telegraph -= delta
+		velocity = Vector3.ZERO
+		_face(direction)
+		if _telegraph <= 0.0:
+			_gun_left = Config.SHIELD_BURST
+			_gun_gap = 0.0
+		return
+	shield_raised = true
+	_walk_post(player)
+	if distance > 2.4 and Squad.may_shoot(self) and Steer.sees(self, player.global_position):
+		_gun_wait_ready(delta, &"shield_burst")
+
+
+## Ветеран: точные очереди 3×8, сдвиг 3–5 м, в упор редкий приклад.
+func _act_elite(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
+	_note_seen(player, direction)
+	if distance < Config.ELITE_CLOSE and _gun_left <= 0 and _telegraph <= 0.0:
+		if Squad.may_melee(self) and randf() < Config.ELITE_BASH_CHANCE:
+			_act_melee(delta, player, direction, distance)
+			return
+		_walk_post(player)
+		return
+	if _gun_reload > 0.0:
+		_gun_reload -= Steer.cool_delta(self, delta)
+		_sidestep_post(player)
+		return
+	if _gun_left > 0:
+		_gun_gap -= delta
+		velocity = Vector3.ZERO
+		_face(direction)
+		if _gun_gap <= 0.0:
+			_gun_shot(Config.ELITE_DAMAGE, Config.ELITE_SPREAD)
+			_gun_left -= 1
+			_gun_gap = Config.ELITE_GAP
+			if _gun_left <= 0:
+				_gun_reload = Config.ELITE_WAIT
+				Squad.told_shot(self)
+		return
+	if _telegraph > 0.0:
+		_telegraph -= delta
+		velocity = Vector3.ZERO
+		_face(direction)
+		if _telegraph <= 0.0:
+			_gun_left = Config.ELITE_BURST
+			_gun_gap = 0.0
+		return
+	if not _at_post(player, 2.0) or not Squad.may_shoot(self):
+		_walk_post(player)
+		return
+	velocity = Vector3.ZERO
+	_face(direction)
+	_gun_wait_ready(delta, &"elite_burst")
+
+
+## Офицер: аура 7 м, слабые очереди, отход от ближнего, без удара в упор.
+func _act_officer(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
+	_note_seen(player, direction)
+	if _aura_mark != null:
+		_aura_mark.visible = true
+	if distance < Config.OFFICER_CLOSE:
+		_gun_left = 0
+		_telegraph = 0.0
+		_walk_post(player)
+		return
+	if _gun_reload > 0.0:
+		_gun_reload -= Steer.cool_delta(self, delta)
+		velocity = Vector3.ZERO
+		return
+	if _gun_left > 0:
+		_gun_gap -= delta
+		velocity = Vector3.ZERO
+		_face(direction)
+		if _gun_gap <= 0.0:
+			_gun_shot(Config.OFFICER_DAMAGE, 0.05)
+			_gun_left -= 1
+			_gun_gap = 0.2
+			if _gun_left <= 0:
+				_gun_reload = Config.OFFICER_WAIT
+		return
+	if _telegraph > 0.0:
+		_telegraph -= delta
+		velocity = Vector3.ZERO
+		_face(direction)
+		if _telegraph <= 0.0:
+			_gun_left = Config.OFFICER_BURST
+			_gun_gap = 0.0
+		return
+	if not _at_post(player, 2.0) or not Squad.may_shoot(self):
+		_walk_post(player)
+		return
+	velocity = Vector3.ZERO
+	_face(direction)
+	_gun_wait_ready(delta, &"officer_burst")
+
+
+func _gun_wait_ready(_delta: float, attack: StringName) -> void:
+	_aim_dir = _aim_dir if _aim_dir.length_squared() > 0.01 else Vector3.FORWARD
+	_telegraph = Config.attack_warn(attack)
+	_cue(float(Config.TELEGRAPHS[attack]["hz"]))
+
+
+func _note_seen(player: Node3D, direction: Vector3) -> void:
+	_saw = Steer.sees(self, player.global_position)
+	if _saw:
+		_last_seen = player.global_position
+		_aim_dir = direction
+	elif _last_seen.length_squared() < 0.01:
+		_last_seen = player.global_position
+
+
+func _turn_slow(delta: float) -> void:
+	var want := _aim_dir
+	if not _saw:
+		var to_last := _last_seen - global_position
+		to_last.y = 0.0
+		if to_last.length_squared() > 0.01:
+			want = to_last.normalized()
+	var now := -global_transform.basis.z
+	now.y = 0.0
+	if now.length_squared() < 0.01:
+		now = Vector3.FORWARD
+	else:
+		now = now.normalized()
+	var yaw := now.signed_angle_to(want, Vector3.UP)
+	var step := clampf(yaw, -Config.HEAVY_TURN * delta, Config.HEAVY_TURN * delta)
+	_aim_dir = now.rotated(Vector3.UP, step)
+	_face(_aim_dir)
+
+
+func _walk_post(player: Node3D) -> void:
+	var dest := Squad.goal(self, player.global_position)
+	var goal := Steer.move_target(self, dest)
+	var step := goal - global_position
+	step.y = 0.0
+	if step.length() > Config.AIM_RAY_EPSILON:
+		var around := step / step.length()
+		velocity = Vector3(around.x, 0.0, around.z) * _pace()
+		_face(around)
+	else:
+		velocity = Vector3.ZERO
+
+
+func _sidestep_post(player: Node3D) -> void:
+	var dest := Squad.goal(self, player.global_position)
+	var span := randf_range(Config.ELITE_REPOST_MIN, Config.ELITE_REPOST_MAX)
+	var right := _aim_dir.cross(Vector3.UP)
+	if right.length_squared() < 0.01:
+		right = Vector3.RIGHT
+	else:
+		right = right.normalized()
+	var side := dest + right * span
+	var step := Steer.move_target(self, side) - global_position
+	step.y = 0.0
+	if step.length_squared() < 0.01:
+		velocity = Vector3.ZERO
+	else:
+		velocity = _pace() * 1.35 * step.normalized()
+
+
+func _at_post(player: Node3D, slack: float) -> bool:
+	if not Squad.bound(self):
+		var dist := global_position.distance_to(player.global_position)
+		return dist >= Config.SHOOTER_POST_MIN - slack
+	return global_position.distance_to(Squad.goal(self, player.global_position)) <= slack
+
+
+func _pace() -> float:
+	return Steer.pace(get_tree(), speed, self)
+
+
+func _gun_shot(harm: int, spread: float) -> void:
+	var forward := _aim_dir
+	if not _saw:
+		var to_last := _last_seen - global_position
+		to_last.y = 0.0
+		if to_last.length_squared() > 0.01:
+			forward = to_last.normalized()
+	if forward.length_squared() < Config.AIM_RAY_EPSILON:
+		return
+	forward = forward.rotated(Vector3.UP, randf_range(-spread, spread))
+	if bullet_pool == null:
+		return
+	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
+		return
+	var bullet := bullet_pool.call(&"acquire") as Node
+	if bullet == null:
+		return
+	var origin := global_position + forward * Config.MUZZLE_DISTANCE
+	origin.y = Config.BULLET_HEIGHT
+	bullet.call(&"launch", forward, origin, false, harm, false, Config.ENEMY_BULLET_SPEED)
+	Squad.told_shot(self)
 
 
 ## 60% предсказанный маршрут, 40% ящик. Проверка может зафиксировать долю.
@@ -329,7 +624,7 @@ func _step_off_landing() -> bool:
 	offset.y = 0.0
 	if offset.length() > Config.BLAST_RADIUS or offset.length_squared() < Config.AIM_RAY_EPSILON:
 		return false
-	velocity = offset.normalized() * Steer.pace(get_tree(), speed)
+	velocity = offset.normalized() * _pace()
 	_face(offset.normalized())
 	return true
 
@@ -374,7 +669,7 @@ func _avoid_grenade() -> bool:
 		away += offset.normalized()
 	if away.length_squared() < Config.AIM_RAY_EPSILON:
 		return false
-	velocity = away.normalized() * Steer.pace(get_tree(), speed)
+	velocity = away.normalized() * _pace()
 	_face(away.normalized())
 	Steer.apart(self)
 	move_and_slide()
@@ -403,9 +698,6 @@ func _die() -> void:
 		return
 	set_meta(&"dead", true)
 	Affix.on_death(self)
-	if behavior == &"sapper" and not _exploded:
-		_explode()
-		return
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"drop_kill_ammo"):
 		scene.call("drop_kill_ammo", global_position, self)
@@ -469,7 +761,7 @@ func _build_body() -> void:
 	material.emission = color
 	material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
 	var mesh_node := MeshInstance3D.new()
-	if behavior == &"shield" or behavior == &"elite":
+	if behavior == &"shield" or behavior == &"elite" or behavior == &"officer":
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3(0.9, 1.3, 0.45)
 		mesh_node.mesh = mesh
@@ -515,6 +807,21 @@ func _build_body() -> void:
 	_fall_mark.visible = false
 	_fall_mark.top_level = true
 	add_child(_fall_mark)
+	if behavior == &"officer":
+		_aura_mark = MeshInstance3D.new()
+		var ring := CylinderMesh.new()
+		ring.top_radius = Config.OFFICER_AURA
+		ring.bottom_radius = Config.OFFICER_AURA
+		ring.height = 0.04
+		_aura_mark.mesh = ring
+		var ring_mat := StandardMaterial3D.new()
+		ring_mat.albedo_color = Color(0.95, 0.82, 0.25, 0.35)
+		ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ring_mat.emission_enabled = true
+		ring_mat.emission = Color(0.95, 0.75, 0.2)
+		_aura_mark.material_override = ring_mat
+		_aura_mark.position = Vector3(0.0, -0.62, 0.0)
+		add_child(_aura_mark)
 
 
 ## Меняет пропорции сетки: щит шире, элита выше.

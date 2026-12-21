@@ -3,6 +3,8 @@
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends RefCounted
 
+const Config := preload("res://scripts/data/config.gd")
+
 
 ## Отдаёт тело тактике, чтобы ему выдавали цель и жетон.
 static func attach(body: Node) -> void:
@@ -112,6 +114,36 @@ static func told_hit(body: Node) -> void:
 	var node := _node(body)
 	if node != null:
 		node.call(&"note_hit", body)
+
+
+## Живой офицер в радиусе ауры. Сам офицер и командиры не входят.
+static func nearest_officer(body: Node) -> Node3D:
+	if body == null or not is_instance_valid(body):
+		return null
+	var kind := String(body.get(&"kind"))
+	if kind == "officer" or kind.begins_with("boss") or kind.begins_with("mini"):
+		return null
+	var spatial := body as Node3D
+	if spatial == null or spatial.get_tree() == null:
+		return null
+	var pack: Array = living(body)
+	if pack.is_empty():
+		pack = spatial.get_tree().get_nodes_in_group(&"enemies")
+	var best: Node3D = null
+	var score := Config.OFFICER_AURA
+	for node: Variant in pack:
+		var mate := node as Node3D
+		if mate == null or mate == body or not is_instance_valid(mate):
+			continue
+		if String(mate.get(&"kind")) != "officer":
+			continue
+		if int(mate.get(&"hp")) <= 0:
+			continue
+		var dist := spatial.global_position.distance_to(mate.global_position)
+		if dist <= score:
+			score = dist
+			best = mate
+	return best
 
 
 ## Узел тактики на сцене. Без него тело ходит само.

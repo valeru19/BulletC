@@ -7,9 +7,28 @@ const Config := preload("res://scripts/data/config.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 
 
-## Скорость шага с учётом замедления и оглушения.
-static func pace(_tree: SceneTree, base: float) -> float:
+## Скорость шага. Аура офицера +20% бега у рядовых в 7 м с прямой видимостью.
+static func pace(_tree: SceneTree, base: float, body: Node = null) -> float:
+	if body != null and _officer_aura(body):
+		return base * (1.0 + Config.OFFICER_SPEED_BONUS)
 	return base
+
+
+## Пауза атаки короче на 15%, телеграф не сжимается.
+static func cool_delta(body: Node, delta: float) -> float:
+	if _officer_aura(body):
+		return delta / (1.0 - Config.OFFICER_WAIT_CUT)
+	return delta
+
+
+static func _officer_aura(body: Node) -> bool:
+	var off := Squad.nearest_officer(body)
+	if off == null:
+		return false
+	var spatial := body as Node3D
+	if spatial == null:
+		return false
+	return sees(spatial, off.global_position)
 
 
 ## Слабое расталкивание по реестру тактики, чтобы физика не склеивала толпу.
@@ -23,7 +42,7 @@ static func apart(body: CharacterBody3D) -> void:
 	var kind := StringName(str(body.get(&"kind")))
 	if kind == &"medic" or kind == &"summoner":
 		return
-	var mine := Config.body_radius(kind)
+	var self_r := Config.body_radius(kind)
 	var push := Vector3.ZERO
 	for other: Variant in Squad.living(body):
 		if other == body or other == null or not is_instance_valid(other):
@@ -34,7 +53,7 @@ static func apart(body: CharacterBody3D) -> void:
 		var gap: Vector3 = body.global_position - mate.global_position
 		gap.y = 0.0
 		var his := Config.body_radius(StringName(str(mate.get(&"kind"))))
-		var need := mine + his + 0.08
+		var need := self_r + his + 0.08
 		var dist := gap.length()
 		if dist >= need or dist < 0.0001:
 			continue
