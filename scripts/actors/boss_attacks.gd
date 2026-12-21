@@ -150,7 +150,7 @@ func _slam(player: Node3D) -> void:
 		if global_position.distance_to(cover.global_position) > Config.BOSS_SLAM_RADIUS:
 			continue
 		if cover.has_method(&"take_damage"):
-			cover.call(&"take_damage", 99)
+			cover.call(&"take_damage", Config.COVER_SMASH)
 
 ## Очередь или одиночный выстрел босса в игрока.
 func _shoot(harm: int = -1) -> void:
@@ -184,7 +184,7 @@ func _break_touched() -> void:
 			continue
 		if global_position.distance_to(cover.global_position) > 1.7:
 			continue
-		cover.call(&"take_damage", 99)
+		cover.call(&"take_damage", Config.COVER_SMASH)
 
 ## Босс дошёл до стены арены и оглушается.
 func _hit_wall() -> bool:
@@ -213,7 +213,7 @@ func _break_column() -> void:
 			score = distance
 			best = cover
 	if best != null:
-		best.call(&"take_damage", 99)
+		best.call(&"take_damage", Config.COVER_SMASH)
 
 ## Игрок всё ещё на линии, куда босс смотрел в начале замаха.
 func _along_aim(player: Node3D) -> bool:

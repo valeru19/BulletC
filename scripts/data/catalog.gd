@@ -234,3 +234,16 @@ const COVERS: Dictionary = {
 		"positions": [Vector3(0, 0, 9), Vector3(9, 0, -2)],
 	},
 }
+
+
+## Прочность укрытия по материалу. Числа только в Config.
+static func cover_hp(material: StringName) -> int:
+	match material:
+		&"wood":
+			return Config.WOOD_HP
+		&"metal":
+			return Config.METAL_HP
+		&"barrel":
+			return Config.BARREL_HP
+		_:
+			return Config.COVER_HP

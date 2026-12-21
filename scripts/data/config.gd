@@ -97,7 +97,7 @@ const STAGGER_COLOR: Color = Color(0.45, 0.45, 0.52)
 const STAGGER_EMISSION: float = 0.35
 
 # Укрытия
-const COVER_HP: int = 3
+const COVER_HP: int = 360
 const COVER_BULLET_DAMAGE: int = 1
 const COVER_COLUMN_RADIUS: float = 0.7
 const COVER_COLUMN_HEIGHT: float = 2.4
@@ -353,14 +353,17 @@ const SPREAD_RECOVER: float = 0.06
 const GLOW_INTENSITY: float = 0.45
 const FOG_DENSITY: float = 0.018
 
-const METAL_HP: int = 5
-const WOOD_HP: int = 2
+const METAL_HP: int = 180
+const WOOD_HP: int = 90
 const BARREL_HP: int = 1
 const BLAST_RADIUS: float = 3.2
 const BLAST_DAMAGE: int = 40
 ## Вражеский взрыв по игроку. Бочка и свой взрыв — BARREL_PLAYER_DAMAGE / self_damage.
 const BLAST_PLAYER_DAMAGE: int = 18
 const BARREL_PLAYER_DAMAGE: int = 40
+const BLAST_COVER_DAMAGE: int = 90
+const PLAYER_GRENADE_COVER: int = 90
+const COVER_SMASH: int = 180
 const BARREL_CHAIN_RADIUS: float = 3.4
 
 const HEAVY_HP: int = 96
@@ -742,6 +745,7 @@ const SIEGE_ELITE_SCRAP_MAX: int = 12
 const SIEGE_HALF_X: float = 24.0
 const SIEGE_HALF_Z: float = 8.0
 const SIEGE_PASS: float = 4.0
+## Не используется: во всех помещениях осады прочность из каталога.
 const SIEGE_COVER_MID_HP: int = 6
 const SIEGE_GRID_SPAN: int = 13
 const HARD_HP: float = 1.35

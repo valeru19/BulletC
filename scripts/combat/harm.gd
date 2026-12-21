@@ -98,6 +98,8 @@ static func strike(body: Node, amount: int, travel: Vector3, kind: StringName, h
 
 ## Урон горения за этот кадр. Броню обходит наполовину.
 static func burn_tick(body: Node, delta: float) -> void:
+	if body.is_in_group(&"covers"):
+		return
 	var left := float(body.get_meta(&"burn", 0.0))
 	if left <= 0.0:
 		return

@@ -52,5 +52,5 @@ func _physics_process(delta: float) -> void:
 			best = distance
 			nearest = cover
 	if nearest != null and nearest.has_method(&"take_damage"):
-		nearest.call(&"take_damage", 99)
+		nearest.call(&"take_damage", Config.COVER_SMASH)
 	queue_free()

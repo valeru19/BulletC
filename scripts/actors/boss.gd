@@ -217,7 +217,7 @@ func _resolve(player: Node3D) -> void:
 			if _rubble != null and is_instance_valid(_rubble):
 				place = (_rubble as Node3D).global_position
 				if _rubble.has_method(&"take_damage"):
-					_rubble.call(&"take_damage", 99)
+					_rubble.call(&"take_damage", Config.COVER_SMASH)
 			_rubble = null
 			if _near(player, place, Config.BOSS_RUBBLE_REACH):
 				_strike(player, Config.BOSS_SLAM)

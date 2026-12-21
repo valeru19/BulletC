@@ -128,10 +128,10 @@ func _stamp_start(covers: Array, rng: RandomNumberGenerator, taken: Dictionary) 
 	_emit_covers(covers, cells, 8, false)
 
 
-## Промежуточное: 5 ящиков и колонна, прочность mid.
+## Промежуточное: 5 ящиков и колонна, та же прочность каталога.
 func _stamp_mid(covers: Array, rng: RandomNumberGenerator, taken: Dictionary) -> void:
 	var cells: Array = _pick_cells(-2, 2, -3, 3, 6, rng, taken)
-	_emit_covers(covers, cells, 5, true)
+	_emit_covers(covers, cells, 5, false)
 
 
 ## Последнее: 2 ящика и колонна.
@@ -140,13 +140,11 @@ func _stamp_last(covers: Array, rng: RandomNumberGenerator, taken: Dictionary) -
 	_emit_covers(covers, cells, 2, false)
 
 
-## Ящики, затем колонны. Mid пишет прочность, тип набора тот же.
-func _emit_covers(covers: Array, cells: Array, boxes: int, mid: bool) -> void:
+## Ящики, затем колонны. Прочность из каталога, без удвоения в среднем помещении.
+func _emit_covers(covers: Array, cells: Array, boxes: int, _mid: bool) -> void:
 	for index: int in cells.size():
 		var cell: Vector2i = cells[index]
 		var row: Dictionary = {"kind": &"box" if index < boxes else &"column", "x": cell.x, "z": cell.y}
-		if mid:
-			row["hp"] = Config.SIEGE_COVER_MID_HP
 		covers.append(row)
 
 

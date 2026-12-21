@@ -156,19 +156,8 @@ func _resolve_hit(hit: KinematicCollision3D) -> bool:
 		_damage_once(body)
 		_spend()
 		return false
-	if from_player and _is_layer(body, Config.LAYER_COVER):
+	if _is_layer(body, Config.LAYER_COVER):
 		return _hit_cover(body)
-	if not from_player and _is_layer(body, Config.LAYER_COVER):
-		if body is Node:
-			var cover := body as Node
-			var hp_now: Variant = cover.get(&"hp")
-			if hp_now is int and cover.has_method(&"take_damage"):
-				cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE)
-				var left: Variant = cover.get(&"hp")
-				if left is int and int(left) != int(hp_now):
-					_emit_hit(&"cover", &"enemy_bullet", cover.global_position, Config.COVER_BULLET_DAMAGE)
-		_spend()
-		return false
 	if from_player and is_ap and not is_pellet and _ricochets < _ricochet_limit() and not _spent:
 		_bounce(hit.get_normal())
 		_ricochet_fx(hit.get_position())
@@ -197,9 +186,6 @@ func _damage_once(body: Object) -> void:
 	if from_player:
 		damage = _fallen(damage)
 		head = _is_head(target)
-		var board := get_tree().get_first_node_in_group(&"loadout")
-		if board != null:
-			damage = int(board.call(&"tune_damage", damage, _ricochets > 0))
 	var kind: StringName = &"fmj"
 	if letter == "a" or is_ap:
 		kind = &"ap"
@@ -430,14 +416,18 @@ func _chip_cover(cover: Node) -> bool:
 	var hp_now: Variant = cover.get(&"hp")
 	if not hp_now is int:
 		return false
-	cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE)
+	var hit := damage
+	if from_player:
+		hit = _fallen(damage)
+	cover.call(&"take_damage", hit)
 	if is_instance_valid(cover):
 		var left: Variant = cover.get(&"hp")
 		if left is int and int(left) != int(hp_now):
 			var place := global_position
 			if cover is Node3D:
 				place = (cover as Node3D).global_position
-			_emit_hit(&"cover", &"player_bullet", place, Config.COVER_BULLET_DAMAGE)
+			var source := &"player_bullet" if from_player else &"enemy_bullet"
+			_emit_hit(&"cover", source, place, hit)
 	return true
 
 
@@ -447,9 +437,6 @@ func _pierce_limit() -> int:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		bonus = int(weapon.get("pierce_bonus"))
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		bonus += int(board.call(&"pierce_extra"))
 	if has_meta(&"card_pierce") and int(get_meta(&"card_pierce")) >= 0:
 		return int(get_meta(&"card_pierce")) + bonus
 	return Config.AP_PIERCE_LIMIT + bonus

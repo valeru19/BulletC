@@ -137,10 +137,11 @@ func _physics_process(delta: float) -> void:
 		return
 
 
-## Возвращает прочность укрытиям.
+## Возвращает прочность укрытиям по материалу каталога.
 func _restore_covers() -> void:
 	for node in get_tree().get_nodes_in_group(&"covers"):
-		node.call("restore", Config.COVER_HP)
+		var material := StringName(String(node.get("material_id")))
+		node.call("restore", Catalog.cover_hp(material))
 
 
 ## Сколько врагов этой помещения ещё живы.
