@@ -17,7 +17,12 @@ static func apart(body: CharacterBody3D) -> void:
 	var weight := Config.SEPARATION_WEIGHT
 	if weight <= 0.0:
 		return
+	var stride := maxi(1, Config.APART_STRIDE)
+	if (Engine.get_physics_frames() + body.get_instance_id()) % stride != 0:
+		return
 	var kind := StringName(str(body.get(&"kind")))
+	if kind == &"medic" or kind == &"summoner":
+		return
 	var mine := Config.body_radius(kind)
 	var push := Vector3.ZERO
 	for other: Variant in Squad.living(body):

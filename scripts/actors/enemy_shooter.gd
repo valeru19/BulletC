@@ -61,8 +61,9 @@ func _ready() -> void:
 	_mag = Config.SHOOTER_MAG
 	add_to_group(&"enemies")
 	collision_layer = Config.LAYER_ENEMY
-	collision_mask = Config.MASK_MOVE
+	collision_mask = Config.MASK_SOLID
 	motion_mode = MOTION_MODE_FLOATING
+	max_slides = 4
 	_build_body(color)
 	_spawn_cue()
 	Affix.dress(self)
