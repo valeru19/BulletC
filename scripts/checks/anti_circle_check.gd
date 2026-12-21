@@ -41,6 +41,16 @@ const AFTER_FA: Dictionary = {
 	"phys40": 13.26,
 	"phys90": 16.59,
 }
+## Этап FB, ближний: перехват, дуги, таран.
+const AFTER_FB: Dictionary = {
+	"angle_std": 55.15,
+	"rear_share": 0.166,
+	"rear_near": 0.24,
+	"overlap": 0,
+	"damage": 12,
+	"phys40": 9.92,
+	"phys90": 14.57,
+}
 
 var _built := false
 var _phase := 0
@@ -247,13 +257,17 @@ func _print_circle() -> void:
 		_label, Config.CIRCLE_ANGLE_STD, Config.CIRCLE_REAR_SHARE, Config.CIRCLE_REAR_NEAR,
 		Config.CIRCLE_OVERLAP_PAIRS, Config.CIRCLE_DAMAGE_MIN, str(Config.CIRCLE_CALIBRATE)
 	])
-	print("ANTI_CIRCLE compare before/FA/now std=%.2f/%.2f/%.2f rear=%.3f/%.3f/%.3f near=%.2f/%.2f/%.2f overlap=%d/%d/%d dmg=%d/%d/%d" % [
-		float(BEFORE["angle_std"]), float(AFTER_FA["angle_std"]), std_deg,
-		float(BEFORE["rear_share"]), float(AFTER_FA["rear_share"]), rear,
-		float(BEFORE["rear_near"]), float(AFTER_FA["rear_near"]), near,
-		int(BEFORE["overlap"]), int(AFTER_FA["overlap"]), _overlap_last,
-		int(BEFORE["damage"]), int(AFTER_FA["damage"]), dmg
+	print("ANTI_CIRCLE compare before/FA/FB/now std=%.2f/%.2f/%.2f/%.2f rear=%.3f/%.3f/%.3f/%.3f near=%.2f/%.2f/%.2f/%.2f overlap=%d/%d/%d/%d dmg=%d/%d/%d/%d" % [
+		float(BEFORE["angle_std"]), float(AFTER_FA["angle_std"]), float(AFTER_FB["angle_std"]), std_deg,
+		float(BEFORE["rear_share"]), float(AFTER_FA["rear_share"]), float(AFTER_FB["rear_share"]), rear,
+		float(BEFORE["rear_near"]), float(AFTER_FA["rear_near"]), float(AFTER_FB["rear_near"]), near,
+		int(BEFORE["overlap"]), int(AFTER_FA["overlap"]), int(AFTER_FB["overlap"]), _overlap_last,
+		int(BEFORE["damage"]), int(AFTER_FA["damage"]), int(AFTER_FB["damage"]), dmg
 	])
+	if rear > float(AFTER_FA["rear_share"]) + 0.02:
+		push_error("хвост хуже, чем на FA")
+	if near > float(AFTER_FA["rear_near"]) + 0.05:
+		push_error("ближний хвост хуже, чем на FA")
 
 
 func _alive_count() -> int:
@@ -347,6 +361,11 @@ func _finish() -> void:
 	print("ANTI_CIRCLE %s phys40_avg_ms=%.2f phys40_worst_ms=%.2f phys90_avg_ms=%.2f phys90_worst_ms=%.2f live=%d real_bodies=%d" % [
 		_label, _mean(_phys40), _worst(_phys40), _mean(_phys90), _worst(_phys90), _alive_count(), _bodies.size()
 	])
-	print("ANTI_CIRCLE FA_perf phys40=%.2f phys90=%.2f (90 then used dummies)" % [float(AFTER_FA["phys40"]), float(AFTER_FA["phys90"])])
+	print("ANTI_CIRCLE perf FA/FB/now phys40=%.2f/%.2f/%.2f phys90=%.2f/%.2f/%.2f" % [
+		float(AFTER_FA["phys40"]), float(AFTER_FB["phys40"]), _mean(_phys40),
+		float(AFTER_FA["phys90"]), float(AFTER_FB["phys90"]), _mean(_phys90)
+	])
+	if _worst(_phys90) > Config.PERF_FRAME_MS:
+		push_error("кадр 90 тел хуже 16.67 мс")
 	print("ANTI_CIRCLE_EXIT 0")
 	quit(0)
