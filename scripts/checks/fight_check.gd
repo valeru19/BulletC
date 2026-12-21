@@ -11,6 +11,7 @@ const Fixture := preload("res://scripts/world/fixture.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const Boss := preload("res://scripts/actors/boss.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -23,6 +24,7 @@ func _process(_delta: float) -> bool:
 	bad += _self_blast()
 	bad += _ignite_block()
 	bad += _burn_kill()
+	bad += _real_commanders()
 	for child in root.get_children():
 		child.free()
 	print("FIGHT bad=%d" % bad)
@@ -255,21 +257,117 @@ func _ignite_block() -> int:
 		shot.free()
 		return _fail("тяжёлый с пластиной не загорелся")
 	shot.free()
-	var boss := _body(Profile, &"heavy", Config.BOSS_HP)
-	boss.set(&"kind", &"boss")
-	boss.set(&"plate_front", Config.BOSS_PLATE)
-	boss.set(&"plate_side", 0)
-	boss.set(&"armor", 0.0)
-	_aim(boss)
-	var boss_shot := _fire_round(boss, -_aim(boss))
-	if int(boss.get(&"hp")) != Config.BOSS_HP:
-		boss_shot.free()
-		return _fail("пластина командира пропустила зажигательную в HP")
-	if float(boss.get_meta(&"burn", 0.0)) <= 0.0:
-		boss_shot.free()
-		return _fail("командир с пластиной не загорелся")
-	boss_shot.free()
 	return 0
+
+
+func _real_commanders() -> int:
+	var bad := _one_commander(&"boss_0", Config.BOSS_HP)
+	if bad != 0:
+		return bad
+	return _one_commander(&"mini_0", Config.MINI_HP)
+
+
+func _one_commander(kind: StringName, hp: int) -> int:
+	for old: Node in root.get_tree().get_nodes_in_group(&"waves"):
+		old.remove_from_group(&"waves")
+	for old: Node in root.get_tree().get_nodes_in_group(&"bus"):
+		old.remove_from_group(&"bus")
+	var waves := Node.new()
+	waves.set_script(DummyWaves)
+	waves.add_to_group(&"waves")
+	root.add_child(waves)
+	var bus := Node.new()
+	bus.set_script(DummyBus)
+	root.add_child(bus)
+	var body := _commander(kind, hp)
+	var facing := _aim(body)
+	var ap := _fire_letter(body, -facing, "a", true)
+	if String(body.get(&"last_hit_kind")) != "ap":
+		ap.free()
+		return _fail("%s take_damage/hurt потерял AP" % kind)
+	if int(body.get(&"hp")) != hp:
+		ap.free()
+		return _fail("%s AP пробил пластину в HP" % kind)
+	ap.free()
+	var fire := _fire_letter(body, -facing, "f", false)
+	if int(body.get(&"hp")) != hp:
+		fire.free()
+		return _fail("%s зажигательная пробила пластину в HP" % kind)
+	if float(body.get_meta(&"burn", 0.0)) <= 0.0:
+		fire.free()
+		return _fail("%s не загорелся через пластину" % kind)
+	fire.free()
+	body.call(&"hurt", 999999, &"fmj", -facing)
+	var lost_plate := hp - int(body.get(&"hp"))
+	var cap_plate := int(floor(float(hp) * Config.BOSS_HIT_CAP))
+	if lost_plate > cap_plate:
+		return _fail("%s потолок 4%%: %d > %d" % [kind, lost_plate, cap_plate])
+	body.set(&"plate_front", 0)
+	body.set(&"plate_side", 0)
+	body.set(&"hp", hp)
+	body.set(&"_max_hp", hp)
+	body.call(&"hurt", 999999, &"fmj", -facing)
+	var lost_weak := hp - int(body.get(&"hp"))
+	var cap_weak := int(floor(float(hp) * Config.BOSS_HIT_CAP_WEAK))
+	if lost_weak > cap_weak or int(body.get(&"hp")) <= 0:
+		return _fail("%s потолок 8%%: %d > %d" % [kind, lost_weak, cap_weak])
+	body.set(&"plate_front", 0)
+	body.set(&"plate_side", 0)
+	body.set(&"hp", hp)
+	body.set(&"_max_hp", hp)
+	body.call(&"hurt", 999999, &"fmj", -facing)
+	if int(body.get(&"hp")) != hp - mini(lost_weak, hp - 1) and int(body.get(&"hp")) <= 0:
+		return _fail("%s погиб с полного здоровья одним ударом" % kind)
+	if int(body.get(&"hp")) <= 0:
+		return _fail("%s погиб с полного здоровья одним ударом" % kind)
+	body.set(&"hp", 2)
+	body.set_meta(&"burn", 0.0)
+	Harm.ignite(body)
+	Harm.burn_tick(body, 1.0)
+	if int(body.get(&"hp")) > 0 or not body.is_queued_for_deletion():
+		return _fail("%s не умер от горения" % kind)
+	if int(waves.get(&"died")) != 1:
+		return _fail("%s смерть от огня не закрыла волну" % kind)
+	if int(bus.get(&"kills")) != 1:
+		return _fail("%s смерть от огня не дала enemy_killed" % kind)
+	if is_instance_valid(body):
+		body.call(&"_die")
+	if int(waves.get(&"died")) != 1 or int(bus.get(&"kills")) != 1:
+		return _fail("%s повторная смерть от огня" % kind)
+	return 0
+
+
+func _commander(kind: StringName, hp: int) -> CharacterBody3D:
+	var body := CharacterBody3D.new()
+	body.set_script(Boss)
+	body.set(&"kind", kind)
+	body.set(&"hp", hp)
+	body.set(&"phases", 2 if String(kind).begins_with("mini") else 3)
+	root.add_child(body)
+	body.set_physics_process(false)
+	body.set_process(false)
+	body.set(&"hp", hp)
+	body.set(&"_max_hp", hp)
+	body.set(&"plate_front", Config.BOSS_PLATE)
+	body.set(&"plate_side", 0)
+	body.set(&"armor", 0.0)
+	return body
+
+
+func _fire_letter(target: Node3D, travel: Vector3, letter: String, is_ap: bool) -> Node:
+	var bullet := CharacterBody3D.new()
+	bullet.set_script(BulletScript)
+	root.add_child(bullet)
+	bullet.set(&"from_player", true)
+	bullet.set(&"_gun", &"rifle")
+	bullet.set(&"damage", Config.AP_DAMAGE)
+	bullet.set(&"is_ap", is_ap)
+	bullet.set(&"direction", travel)
+	bullet.set_meta(&"round_kind", letter)
+	bullet.set_meta(&"born", target.global_position + Vector3(0.0, 0.0, 15.0))
+	bullet.global_position = target.global_position + Vector3(0.0, Config.ENEMY_HEIGHT * 0.35, 0.0)
+	bullet.call(&"_damage_once", target)
+	return bullet
 
 
 func _fire_round(target: Node3D, travel: Vector3) -> Node:

@@ -6,6 +6,8 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const Profile := preload("res://scripts/actors/enemy_profile.gd")
+const BulletScript := preload("res://scripts/combat/bullet.gd")
+const Boss := preload("res://scripts/actors/boss.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -97,50 +99,72 @@ func _head_order() -> int:
 
 
 func _boss_kind() -> int:
-	var Boss := load("res://scripts/actors/boss.gd")
-	var boss := CharacterBody3D.new()
-	boss.set_script(Boss)
-	boss.set(&"kind", &"boss_0")
-	boss.set(&"hp", 1400)
-	boss.set(&"_max_hp", 1400)
-	root.add_child(boss)
-	boss.set_physics_process(false)
-	boss.global_position = Vector3(0.0, 0.0, 0.0)
-	if boss.global_position.distance_to(Vector3(0.0, 0.0, 4.0)) > 0.01:
-		boss.look_at(boss.global_position + Vector3(0.0, 0.0, 4.0), Vector3.UP)
-	boss.set(&"hp", 1400)
-	boss.set(&"_max_hp", 1400)
-	boss.set(&"plate_front", 40)
-	boss.set(&"plate_side", 0)
-	var facing := -boss.global_transform.basis.z
-	boss.call(&"hurt", 20, &"ap", -facing)
-	if String(boss.get(&"last_hit_kind")) != "ap":
-		boss.free()
-		push_error("hurt не записал kind ap")
+	if _one_real(&"boss_0", Config.BOSS_HP) != 0:
 		return 1
-	if int(boss.get(&"hp")) != 1400:
-		boss.free()
-		push_error("пластина командира пропустила удар в тело")
+	if _one_real(&"mini_0", Config.MINI_HP) != 0:
 		return 1
-	if int(boss.get(&"plate_front")) >= 40:
-		boss.free()
-		push_error("AP не дошёл до пластины командира")
+	return 0
+
+
+func _one_real(kind: StringName, hp: int) -> int:
+	var body := CharacterBody3D.new()
+	body.set_script(Boss)
+	body.set(&"kind", kind)
+	body.set(&"hp", hp)
+	body.set(&"phases", 2 if String(kind).begins_with("mini") else 3)
+	root.add_child(body)
+	body.set_physics_process(false)
+	body.global_position = Vector3(0.0, 0.0, 0.0)
+	if body.global_position.distance_to(Vector3(0.0, 0.0, 4.0)) > 0.01:
+		body.look_at(body.global_position + Vector3(0.0, 0.0, 4.0), Vector3.UP)
+	body.set(&"hp", hp)
+	body.set(&"_max_hp", hp)
+	body.set(&"plate_front", Config.BOSS_PLATE)
+	body.set(&"plate_side", 0)
+	var facing := -body.global_transform.basis.z
+	var bullet := CharacterBody3D.new()
+	bullet.set_script(BulletScript)
+	root.add_child(bullet)
+	bullet.set(&"from_player", true)
+	bullet.set(&"_gun", &"rifle")
+	bullet.set(&"damage", 20)
+	bullet.set(&"is_ap", true)
+	bullet.set(&"direction", -facing)
+	bullet.set_meta(&"round_kind", "a")
+	bullet.set_meta(&"born", body.global_position + Vector3(0.0, 0.0, 15.0))
+	bullet.global_position = body.global_position + Vector3(0.0, Config.ENEMY_HEIGHT * 0.35, 0.0)
+	bullet.call(&"_damage_once", body)
+	bullet.free()
+	if String(body.get(&"last_hit_kind")) != "ap":
+		body.free()
+		push_error("%s пуля не довела AP до hurt" % kind)
 		return 1
-	boss.call(&"take_damage", 1, &"ap")
-	if String(boss.get(&"last_hit_kind")) != "ap":
-		boss.free()
-		push_error("take_damage подменил AP на fmj")
+	if int(body.get(&"hp")) != hp:
+		body.free()
+		push_error("%s пластина пропустила AP в тело" % kind)
 		return 1
-	boss.set(&"plate_front", 0)
-	boss.set(&"plate_side", 0)
-	var before := int(boss.get(&"hp"))
-	boss.call(&"hurt", 999, &"ap", -facing)
-	var lost := before - int(boss.get(&"hp"))
-	var cap := int(floor(1400.0 * Config.BOSS_HIT_CAP_WEAK))
-	boss.free()
-	if lost > cap:
-		push_error("потолок 8%% не держится: %d > %d" % [lost, cap])
+	body.call(&"take_damage", 1, &"ap")
+	if String(body.get(&"last_hit_kind")) != "ap":
+		body.free()
+		push_error("%s take_damage подменил AP на fmj" % kind)
 		return 1
+	body.call(&"hurt", 999999, &"fmj", -facing)
+	var cap4 := int(floor(float(hp) * Config.BOSS_HIT_CAP))
+	if hp - int(body.get(&"hp")) > cap4:
+		body.free()
+		push_error("%s потолок 4%% не держится" % kind)
+		return 1
+	body.set(&"plate_front", 0)
+	body.set(&"plate_side", 0)
+	body.set(&"hp", hp)
+	body.set(&"_max_hp", hp)
+	body.call(&"hurt", 999999, &"fmj", -facing)
+	var cap8 := int(floor(float(hp) * Config.BOSS_HIT_CAP_WEAK))
+	if hp - int(body.get(&"hp")) > cap8 or int(body.get(&"hp")) <= 0:
+		body.free()
+		push_error("%s потолок 8%% или гибель с полного HP" % kind)
+		return 1
+	body.free()
 	return 0
 
 
