@@ -126,11 +126,7 @@ func recoil_yaw() -> float:
 func move_scale() -> float:
 	if _state != State.RELOADING:
 		return 1.0
-	var scaled: float = minf(_move_mult, 1.0)
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		scaled *= float(board.call(&"reload_move_mult"))
-	return scaled
+	return minf(_move_mult, 1.0)
 
 ## Буква патрона, который вылетит следующим.
 func chamber() -> String:
@@ -448,8 +444,6 @@ func _fire_active() -> void:
 		_apply_feel(id)
 	if text.length() <= 2:
 		_warn_low()
-	if _rounds(id).is_empty():
-		_tell_empty()
 	if id == &"rifle" and fire_mode == &"burst":
 		if _burst_left <= 0:
 			_burst_left = mini(Config.RIFLE_BURST_COUNT, text.length())
@@ -701,27 +695,13 @@ func active_cap() -> int:
 		return maxi(1, mag_size)
 	return maxi(1, _cap(id))
 
-## Ёмкость обоймы штурмовой с купленными ступенями.
+## Ёмкость обоймы штурмовой.
 func mag_cap() -> int:
-	var bonus := 0
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		bonus = int(board.call(&"mag_bonus"))
-	return mag_size + bonus
+	return mag_size
 
-## Длительность с учётом купленной скорости перезарядки.
+## Длительность шага перезарядки.
 func _paced(duration: float) -> float:
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board == null:
-		return duration
-	return duration * float(board.call(&"reload_mult"))
-
-## Сообщает, что обойма пуст.
-func _tell_empty() -> void:
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	var shooter := get_parent() as Node3D
-	if board != null and shooter != null:
-		board.call(&"on_mag_empty", shooter.global_position)
+	return duration
 
 ## Запись ствола в словаре: буквы обоймы и запас.
 func _row(id: StringName) -> Dictionary:
@@ -752,7 +732,7 @@ func _fresh_stock(id: StringName) -> int:
 	if id == &"rifle":
 		return Config.START_RESERVE
 	if id == &"shotgun":
-		return Config.SHOTGUN_RESERVE - Config.SHOTGUN_START_TUBE
+		return Config.SHOTGUN_RESERVE
 	return int(Relics.gun(id).get("reserve", 0))
 
 ## Буквы обоймы этого ствола. Левый край — дно, правый — следующий выстрел.

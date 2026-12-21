@@ -6,36 +6,28 @@ extends Node
 const Config = preload("res://scripts/data/config.gd")
 const Relics = preload("res://scripts/data/relics.gd")
 const Text = preload("res://scripts/data/text_ru.gd")
-const Harm = preload("res://scripts/combat/harm.gd")
 const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
-## Снаряжение в этой операции.
+## Снаряжение в этой операции. Каталог в данных, боевых эффектов нет.
 var owned: Array[StringName] = []
 ## Гаджет в единственном слоте.
 var gadget: StringName = &""
 var kit_chosen: bool = false
 ## Живые пластины. Потолок в конфиге.
 var plates: int = 0
-var speed_left: float = 0.0
 var dodge_left: float = 0.0
 var choices: Array = []
 
 
-## Встаёт в группу loadout и слушает убийства и сломанные укрытия.
+## Встаёт в группу loadout.
 func _ready() -> void:
 	add_to_group(&"loadout")
-	var bus := get_tree().get_first_node_in_group(&"bus")
-	if bus != null:
-		bus.connect(&"enemy_killed", _on_kill)
-		bus.connect(&"cover_destroyed", _on_cover)
 
 
-## Доигрывает ускорение и кувырок от предметов.
+## Доигрывает откат кувырка игрока.
 func _process(delta: float) -> void:
 	if dodge_left > 0.0:
 		dodge_left = maxf(0.0, dodge_left - delta)
-	if speed_left > 0.0:
-		speed_left = maxf(0.0, speed_left - delta)
 
 
 ## Пустой набор новой операции.
@@ -44,7 +36,6 @@ func reset_run() -> void:
 	gadget = &""
 	kit_chosen = true
 	plates = 0
-	speed_left = 0.0
 	dodge_left = 0.0
 	choices = Relics.KITS.duplicate(true)
 	var player := get_tree().get_first_node_in_group(&"player")
@@ -123,52 +114,12 @@ func use_gadget(from: Vector3, aim: Vector3) -> bool:
 	return true
 
 
-## Снаряжение не меняет урон. Каталог сохранён, эффекты выключены.
-func tune_damage(base: int, _bounced: bool) -> int:
-	return base
-
-
-## Снаряжение не даёт пробитие.
-func pierce_extra() -> int:
-	return 0
-
-
-## Снаряжение не увеличивает обойму.
-func mag_bonus() -> int:
-	return 0
-
-
-## Снаряжение не ускоряет перезарядку.
-func reload_mult() -> float:
-	return 1.0
-
-
-## Множитель шага на перезарядке.
-func reload_move_mult() -> float:
-	return 1.0
-
-
-## Снаряжение не ускоряет шаг игрока.
-func player_speed_mult() -> float:
-	return 1.0
-
-
-## Взрыв от пустой обоймы выключен.
-func blast_scale() -> float:
-	return 1.0
-
-
 ## Съедает одну пластину и возвращает истину: здоровье не трогать.
 func absorb_plate() -> bool:
 	if plates <= 0:
 		return false
 	plates -= 1
 	return true
-
-
-## Пустая обойма больше не взрывается от снаряжения.
-func on_mag_empty(_place: Vector3) -> void:
-	return
 
 
 ## Строка набора для экрана.
@@ -205,25 +156,5 @@ func import_state(data: Dictionary) -> void:
 		add_relic(StringName(piece))
 	var packed := StringName(String(data.get("gadget", "")))
 	gadget = packed if packed == &"grenade" or packed == &"medkit" else &""
-	kit_chosen = bool(data["kit"]) if data.has("kit") else true
+	kit_chosen = data.get("kit", true) != false
 	plates = int(data.get("plates", 0))
-
-
-## Снаряжение больше не лечит и не ускоряет после убийства.
-func _on_kill(_kind: StringName, _place: Vector3, _by_ap: bool) -> void:
-	return
-
-
-## Снаряжение больше не выдаёт пластины с укрытий.
-func _on_cover(_place: Vector3) -> void:
-	return
-
-
-## Складывает бонусы реликвий.
-func _sum(effect: StringName) -> int:
-	var total := 0
-	for id: StringName in owned:
-		var row := Relics.item(id)
-		if StringName(row.get("effect", &"")) == effect:
-			total += int(row.get("power", 0))
-	return total
