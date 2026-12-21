@@ -478,7 +478,7 @@ func _act_officer(delta: float, player: Node3D, direction: Vector3, distance: fl
 			_gun_left = Config.OFFICER_BURST
 			_gun_gap = 0.0
 		return
-	if not _at_post(player, 2.0) or not Squad.may_shoot(self):
+	if not _at_post(player, 2.0) or not Steer.sees(self, player.global_position):
 		_walk_post(player)
 		return
 	velocity = Vector3.ZERO
@@ -553,7 +553,12 @@ func _sidestep_post(player: Node3D) -> void:
 func _at_post(player: Node3D, slack: float) -> bool:
 	if not Squad.bound(self):
 		var dist := global_position.distance_to(player.global_position)
-		return dist >= Config.SHOOTER_POST_MIN - slack
+		var hold := Config.SHOOTER_POST_MIN
+		if behavior == &"elite" or behavior == &"officer":
+			hold = Config.ELITE_POST_MIN
+		elif behavior == &"heavy":
+			hold = Config.HEAVY_POST_MIN
+		return dist >= hold - slack
 	return global_position.distance_to(Squad.goal(self, player.global_position)) <= slack
 
 
@@ -573,7 +578,7 @@ func _gun_shot(harm: int, spread: float) -> void:
 	forward = forward.rotated(Vector3.UP, randf_range(-spread, spread))
 	if bullet_pool == null:
 		return
-	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
+	if not bool(bullet_pool.call(&"try_enemy_slot")):
 		return
 	var bullet := bullet_pool.call(&"acquire") as Node
 	if bullet == null:

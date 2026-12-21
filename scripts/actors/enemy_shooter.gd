@@ -111,6 +111,8 @@ func _physics_process(delta: float) -> void:
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		if _own_reload <= 0.0:
 			_mag = Config.SHOOTER_MAG
+			if _reload_danger() > 0.0:
+				_fire_wait = 0.0
 		return
 	if _stagger > 0.0:
 		_stagger -= delta
@@ -391,7 +393,7 @@ func _shoot(direction: Vector3) -> void:
 	var scene := get_tree().current_scene
 	if scene == null or bullet_pool == null:
 		return
-	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
+	if not bool(bullet_pool.call(&"try_enemy_slot")):
 		return
 	var bullet := bullet_pool.call("acquire") as Node
 	if bullet == null:
@@ -410,6 +412,8 @@ func note_blast() -> void:
 
 ## Начинает перезарядку обоймы стрелка.
 func _begin_reload() -> void:
+	if _mag > 0 and _reload_danger() > 0.0:
+		return
 	_own_reload = Config.SHOOTER_RELOAD
 	_roll_box(Config.DROP_BOX_RELOAD)
 

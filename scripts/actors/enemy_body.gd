@@ -129,7 +129,7 @@ func _die() -> void:
 func _fire(direction: Vector3) -> void:
 	if bullet_pool == null or direction.length_squared() < 0.01:
 		return
-	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
+	if not bool(bullet_pool.call(&"try_enemy_slot")):
 		return
 	var bullet := bullet_pool.call(&"acquire") as Node
 	if bullet == null:
@@ -411,7 +411,7 @@ func _build_body() -> void:
 		var ball := SphereShape3D.new()
 		ball.radius = radius
 		shape_node.shape = ball
-		shape_node.position.y = Config.BULLET_HEIGHT
+		shape_node.position.y = Config.BULLET_HEIGHT - Config.SWARM_STAND
 	else:
 		var shape := CapsuleShape3D.new()
 		shape.radius = radius
@@ -517,7 +517,7 @@ func _lock_y() -> void:
 	Steer.unstick(self)
 	var height := Config.ENEMY_HEIGHT * 0.5
 	if behavior == &"swarm":
-		height = 0.28
+		height = Config.SWARM_STAND
 	elif behavior == &"sniper":
 		# Capsule is 1.8 tall. The shared 0.7 stand put the feet through the floor.
 		height = 0.9

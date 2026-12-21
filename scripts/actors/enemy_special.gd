@@ -226,9 +226,9 @@ func _charger(delta: float, player: Node3D) -> void:
 		velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
 
 
-## Рывок с ≥ 5 м поперёк хода игрока, 45–90°.
+## Рывок с 5–7 м поперёк хода игрока, 45–90°.
 func _charger_lane(player: Node3D, offset: Vector3) -> bool:
-	if offset.length() < Config.CHARGER_MIN_RANGE:
+	if offset.length() < Config.CHARGER_MIN_RANGE or offset.length() > Config.CHARGER_MAX_RANGE:
 		return false
 	var head := Predict.heading()
 	var from_player: Vector3 = global_position - player.global_position

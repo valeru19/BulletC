@@ -24,15 +24,24 @@ var plate_front: int = 0
 var plate_side: int = 0
 var front_open: bool = false
 var side_open: bool = false
+var last_hit_kind: StringName = &""
 
 
-## Принимает пулю. Дальше удар идёт через hurt, с фазами и пластиной.
-func take_damage(amount: int) -> void:
-	hurt(amount, &"fmj", -global_transform.basis.z)
+## Принимает удар без типа (рукопашный, ловушка). Пуля игрока идёт в hurt.
+func take_damage(amount: int, kind: Variant = &"fmj") -> void:
+	var hit: StringName = &"fmj"
+	if kind is StringName:
+		hit = kind
+	elif kind is String:
+		var text := String(kind)
+		if text == "ap" or text == "fmj" or text == "blast" or text == "burn":
+			hit = StringName(text)
+	hurt(amount, hit, -global_transform.basis.z)
 
 
 ## Снимает здоровье после потолка урона и решает, сменить ли фазу.
 func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) -> void:
+	last_hit_kind = kind
 	if hp <= 0 or amount <= 0:
 		return
 	Harm.strike(self, amount, travel, kind, head)

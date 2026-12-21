@@ -168,7 +168,7 @@ func _slam(player: Node3D) -> void:
 func _shoot(harm: int = -1) -> void:
 	if bullet_pool == null:
 		return
-	if int(bullet_pool.call(&"enemy_live")) >= Config.ENEMY_BULLET_CAP:
+	if not bool(bullet_pool.call(&"try_enemy_slot")):
 		return
 	var bullet := bullet_pool.call(&"acquire") as Node
 	if bullet == null:
