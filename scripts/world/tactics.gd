@@ -122,6 +122,8 @@ func unregister_body(body: Node) -> void:
 	_post_dirty.erase(id)
 	_favored.erase(id)
 	_slot_ang.erase(id)
+	_fire_ang.erase(id)
+	_fire_rad.erase(id)
 
 ## Берёт укрытие как твёрдую клетку.
 func register_cover(cover: Node3D) -> void:
@@ -161,6 +163,7 @@ func step() -> void:
 		return
 	var origin := player.global_position
 	_assign_slots(player)
+	_assign_fire(player)
 	var cap := _token_cap(true)
 	if _danger() >= Config.RELOAD_LONG_DANGER:
 		cap += int(Config.TACTIC_REACT[&"reload"][&"melee_extra"])
@@ -284,7 +287,8 @@ func partner(body: Node) -> Node:
 
 ## Тело выстрелило, жетон можно отдать другому.
 func note_shot(body: Node) -> void:
-	if _role(body) != &"fire":
+	var role := _role(body)
+	if role != &"fire" and role != &"grenade":
 		return
 	_post_dirty[body.get_instance_id()] = true
 
@@ -406,10 +410,8 @@ func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node)
 			return origin + Vector3(cos(flank), 0.0, sin(flank)) * reach
 		var angle := _spin + TAU * float(slot) / float(total)
 		return origin + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-	if role == &"fire":
+	if role == &"fire" or role == &"grenade":
 		return _fire_post(body, origin, player)
-	if role == &"grenade":
-		return _grenade_post(origin)
 	if role == &"support":
 		return _support_post(body, origin)
 	if role == &"breaker":
@@ -467,6 +469,59 @@ func _assign_slots(player: Node) -> void:
 	for id: Variant in leftover:
 		if not kept.has(int(id)):
 			_slot_ang.erase(id)
+
+
+## Посты огня: минимум 40° между однотипными, разные дистанции.
+func _assign_fire(player: Node) -> void:
+	var origin := (player as Node3D).global_position
+	_place_posts(&"shooter", origin, Config.SHOOTER_POST_MIN, Config.SHOOTER_POST_MAX, false)
+	_place_posts(&"sniper", origin, Config.SNIPER_POST_MIN, Config.SNIPER_POST_MAX, true)
+	_place_posts(&"grenadier", origin, Config.GRENADE_POST_MIN, Config.GRENADE_POST_MAX, false)
+
+
+func _place_posts(kind: StringName, origin: Vector3, rmin: float, rmax: float, opposite: bool) -> void:
+	var pack: Array = []
+	for body: Variant in _bodies:
+		if _alive(body) and _kind(body) == kind:
+			pack.append(body)
+	if pack.is_empty():
+		return
+	if opposite and pack.size() >= 2:
+		var first: Node3D = pack[0] as Node3D
+		var base_d := first.global_position - origin
+		base_d.y = 0.0
+		var base := atan2(base_d.x, base_d.z)
+		for i: int in pack.size():
+			var node: Node = pack[i]
+			var id: int = node.get_instance_id()
+			_fire_ang[id] = base + float(i) * PI
+			_fire_rad[id] = rmin + (rmax - rmin) * (0.28 + 0.5 * _hash01(id))
+		return
+	var rows: Array = []
+	for body: Variant in pack:
+		var node: Node3D = body as Node3D
+		var d := node.global_position - origin
+		d.y = 0.0
+		rows.append({"id": node.get_instance_id(), "ang": atan2(d.x, d.z)})
+	rows.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a["ang"]) < float(b["ang"]))
+	var last := -10.0
+	for row: Variant in rows:
+		var ang: float = float(row["ang"])
+		if last > -9.0:
+			var gap := ang - last
+			while gap < 0.0:
+				gap += TAU
+			if gap < Config.FIRE_MIN_ANGLE:
+				ang = last + Config.FIRE_MIN_ANGLE
+		last = ang
+		var id: int = int(row["id"])
+		_fire_ang[id] = ang
+		_fire_rad[id] = rmin + (rmax - rmin) * (0.28 + 0.5 * _hash01(id))
+
+
+func _hash01(id: int) -> float:
+	var n: int = (id * 1103515245 + 12345) & 0x7fffffff
+	return float(n) / 2147483647.0
 
 
 ## Перед и фланги для перехватчиков.
@@ -582,37 +637,53 @@ func _slot_post(body: Node, player: Node) -> Vector3:
 
 
 ## Точка стрелка: дистанция и укрытие.
-func _fire_post(body: Node, origin: Vector3, player: Node) -> Vector3:
+func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 	var id: int = body.get_instance_id()
-	var dir := (body as Node3D).global_position - origin
-	dir.y = 0.0
-	if dir.length_squared() < 0.01:
-		dir = Vector3.FORWARD
-	else:
-		dir = dir.normalized()
-	var paired := _nearest_of(body, &"shield") != null
-	if _post_dirty.has(id) and not paired:
-		dir = dir.rotated(Vector3.UP, 1.1)
+	var kind := _kind(body)
+	var rmin := Config.SHOOTER_POST_MIN
+	var rmax := Config.SHOOTER_POST_MAX
+	if kind == &"sniper":
+		rmin = Config.SNIPER_POST_MIN
+		rmax = Config.SNIPER_POST_MAX
+	elif kind == &"grenadier":
+		rmin = Config.GRENADE_POST_MIN
+		rmax = Config.GRENADE_POST_MAX
+	var from := (body as Node3D).global_position - origin
+	from.y = 0.0
+	var yaw := atan2(from.x, from.z)
+	if _fire_ang.has(id):
+		yaw = float(_fire_ang[id])
+	var r: float = (rmin + rmax) * 0.5
+	if _fire_rad.has(id):
+		r = float(_fire_rad[id])
+	var paired := kind == &"shooter" and _nearest_of(body, &"shield") != null
+	var far := _post_dirty.has(id) and not paired
+	if far:
+		if kind == &"sniper":
+			var other := _nearest_of(body, &"sniper")
+			if other != null:
+				var away := (other as Node3D).global_position - origin
+				away.y = 0.0
+				yaw = atan2(-away.x, -away.z)
+			else:
+				yaw += PI * 0.55
+			r = clampf(r + 2.4, rmin, rmax)
+		else:
+			yaw += Config.FIRE_MIN_ANGLE * 1.4
+			r = clampf(r + 1.2, rmin, rmax)
 		_post_dirty.erase(id)
-	var lead := _amount(&"lead")
-	var flat := Vector3.ZERO
-	if lead > 0.0 and player is CharacterBody3D:
-		var raw := (player as CharacterBody3D).velocity
-		flat = Vector3(raw.x, 0.0, raw.z)
-		if flat.length() > Config.STILL_SPEED:
-			var side := Vector3(-flat.z, 0.0, flat.x).normalized()
-			dir = (flat.normalized() + side * 0.65).normalized()
-	if _flag(&"repost"):
-		dir = dir.rotated(Vector3.UP, _spin)
-	var cover := _nearest_cover(origin + dir * Config.MIN_SHOOTER_RANGE)
-	for attempt: int in 6:
-		var spin := dir.rotated(Vector3.UP, float(attempt) * 0.7)
-		var post := _post_near_cover(origin, spin, cover, attempt == 0)
-		if lead > 0.0 and flat.length() > Config.STILL_SPEED:
-			post += flat.normalized() * minf(flat.length(), 8.0) * lead
+	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
+	var old := (body as Node3D).global_position
+	for attempt: int in 8:
+		var spin := dir.rotated(Vector3.UP, float(attempt) * Config.FIRE_MIN_ANGLE)
+		var post := origin + spin * r
+		post.y = 0.0
+		post = Steer.inside(post, 1.0)
+		if far and kind == &"sniper" and old.distance_to(post) < Config.SNIPER_REPOST and attempt < 6:
+			continue
 		if Steer.sees_from(body as Node3D, post, origin):
 			return post
-	return origin + dir * Config.MIN_SHOOTER_RANGE
+	return origin + dir * r
 
 ## Точка у ящика, из-за которого стреляют или который ломают.
 func _post_near_cover(origin: Vector3, dir: Vector3, cover: Node3D, blend: bool) -> Vector3:
@@ -708,7 +779,7 @@ func _apply_pairs(origin: Vector3) -> void:
 		if _post_dirty.has(shooter_id):
 			away = away.rotated(Vector3.UP, 1.1)
 			_post_dirty.erase(shooter_id)
-		var shooter_goal := origin + away * Config.MIN_SHOOTER_RANGE
+		var shooter_goal := origin + away * Config.SHOOTER_POST_MIN
 		var shield_goal := shooter_goal - away * 1.5
 		_wish[body.get_instance_id()] = shield_goal
 		_wish[shooter.get_instance_id()] = shooter_goal

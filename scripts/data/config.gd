@@ -215,7 +215,7 @@ const LEAD_RUNNER: float = 0.6
 const LEAD_SWARM: float = 0.4
 const LEAD_CHARGER: float = 0.93
 const LEAD_SHOOTER: float = 0.8
-const LEAD_GRENADE: float = 1.65
+const LEAD_GRENADE: float = 1.7
 const SLOT_COUNT: int = 10
 const SLOT_MIN_ANGLE: float = 0.436332313
 const SLOT_TANGENT: float = 1.15
@@ -255,6 +255,21 @@ const CHARGER_REST_MIN: float = 1.0
 const CHARGER_REST_MAX: float = 1.5
 const APART_STRIDE: int = 3
 const FIRE_MIN_ANGLE: float = 0.6981317
+const SHOOTER_LEAD_SHARE: float = 0.5
+const SHOOTER_ROUTE_CHANCE: float = 0.3
+const SHOOTER_ROUTE_TIME: float = 0.8
+const SHOOTER_POST_MIN: float = 8.0
+const SHOOTER_POST_MAX: float = 14.0
+const SNIPER_TRACK: float = 0.7
+const SNIPER_LOCK: float = 0.3
+const SNIPER_REPOST: float = 6.0
+const SNIPER_POST_MIN: float = 12.0
+const SNIPER_POST_MAX: float = 22.0
+const SNIPER_BULLET_SPEED: float = 36.0
+const GRENADE_PRED_SHARE: float = 0.6
+const GRENADE_FLOOR_WARN: float = 0.6
+const GRENADE_POST_MIN: float = 10.0
+const GRENADE_POST_MAX: float = 16.0
 const CIRCLE_CHECK_TIME: float = 40.0
 const CIRCLE_RADIUS: float = 6.0
 const CIRCLE_ANGLE_STD: float = 60.0
@@ -462,6 +477,7 @@ const TELEGRAPHS: Dictionary = {
 	&"shield_bash": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 260.0},
 	&"elite_bash": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 310.0},
 	&"grenade_lob": {"warn": 0.45, "visual": &"floor", "token": &"shot", "hz": 120.0},
+	&"grenade_pred": {"warn": 0.6, "visual": &"floor", "token": &"shot", "hz": 120.0},
 	&"sapper_blast": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 150.0},
 	&"swarm_bite": {"warn": 0.0, "visual": &"none", "token": &"melee", "hz": 700.0, "exempt": true},
 	&"charger_dash": {"warn": 0.55, "visual": &"flash", "token": &"melee", "hz": 230.0},
@@ -485,7 +501,7 @@ const ATTACKS_FOR: Dictionary = {
 	&"shield": [&"shield_bash"],
 	&"elite": [&"elite_bash"],
 	&"officer": [&"elite_bash"],
-	&"grenadier": [&"grenade_lob"],
+	&"grenadier": [&"grenade_lob", &"grenade_pred"],
 	&"sapper": [&"sapper_blast"],
 	&"swarm": [&"swarm_bite"],
 	&"charger": [&"charger_dash"],
