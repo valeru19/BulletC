@@ -90,6 +90,7 @@ func _physics_process(delta: float) -> void:
 	if _own_reload > 0.0:
 		_own_reload -= delta
 		velocity = Vector3.ZERO
+		Steer.apart(self)
 		move_and_slide()
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
@@ -100,6 +101,7 @@ func _physics_process(delta: float) -> void:
 		_stagger -= delta
 		velocity = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
+		Steer.apart(self)
 		move_and_slide()
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
@@ -110,6 +112,7 @@ func _physics_process(delta: float) -> void:
 	var shot_gap: float = fire_interval + danger * (hunt_interval - fire_interval)
 	if Squad.bound(self):
 		_posted(delta, player, shot_gap)
+		Steer.apart(self)
 		move_and_slide()
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
@@ -166,6 +169,7 @@ func _physics_process(delta: float) -> void:
 		if _fire_wait <= 0.0:
 			_fire_wait = interval
 			_shoot(aim_direction)
+	Steer.apart(self)
 	move_and_slide()
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
@@ -413,7 +417,7 @@ func _face(direction: Vector3) -> void:
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = Config.ENEMY_RADIUS
+	shape.radius = Config.body_radius(kind)
 	shape.height = Config.ENEMY_HEIGHT
 	shape_node.shape = shape
 	add_child(shape_node)
@@ -428,7 +432,7 @@ func _build_body(color: Color) -> void:
 
 	var mesh_node := MeshInstance3D.new()
 	var mesh := CapsuleMesh.new()
-	mesh.radius = Config.ENEMY_RADIUS
+	mesh.radius = Config.body_radius(kind)
 	mesh.height = Config.ENEMY_HEIGHT
 	mesh_node.mesh = mesh
 	mesh_node.material_override = material

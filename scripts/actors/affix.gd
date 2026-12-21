@@ -5,6 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
+const Steer := preload("res://scripts/actors/steer.gd")
 
 const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
 
@@ -119,6 +120,7 @@ static func holds(body: CharacterBody3D, delta: float) -> bool:
 		body.set_meta(&"affix", state)
 		return false
 	body.velocity = dir.normalized() * 8.0
+	Steer.apart(body)
 	body.move_and_slide()
 	state["slide"] = left - delta
 	body.set_meta(&"affix", state)

@@ -126,6 +126,7 @@ func _physics_process(delta: float) -> void:
 		_stagger -= delta
 		velocity = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
+		Steer.apart(self)
 		move_and_slide()
 		_lock_y()
 		return
@@ -141,6 +142,7 @@ func _physics_process(delta: float) -> void:
 		_act_sapper(delta, player, direction, distance)
 	else:
 		_act_melee(delta, player, direction, distance)
+	Steer.apart(self)
 	move_and_slide()
 	_lock_y()
 	_paint(distance < melee_range * 2.0)
@@ -324,6 +326,7 @@ func _avoid_grenade() -> bool:
 		return false
 	velocity = away.normalized() * Steer.pace(get_tree(), speed)
 	_face(away.normalized())
+	Steer.apart(self)
 	move_and_slide()
 	_lock_y()
 	return true
@@ -403,7 +406,7 @@ func _lock_y() -> void:
 func _build_body() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = Config.ENEMY_RADIUS
+	shape.radius = Config.body_radius(kind)
 	shape.height = Config.ENEMY_HEIGHT
 	shape_node.shape = shape
 	add_child(shape_node)
@@ -424,7 +427,7 @@ func _build_body() -> void:
 		mesh_node.mesh = heavy_mesh
 	else:
 		var mesh := CapsuleMesh.new()
-		mesh.radius = Config.ENEMY_RADIUS
+		mesh.radius = Config.body_radius(kind)
 		mesh.height = Config.ENEMY_HEIGHT
 		mesh_node.mesh = mesh
 	mesh_node.material_override = material

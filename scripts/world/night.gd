@@ -439,7 +439,7 @@ func _beam_clear(from_body: Node3D, from: Vector3, to: Vector3) -> bool:
 	var dest := to
 	dest.y = Config.ENEMY_EYE_HEIGHT
 	var params := PhysicsRayQueryParameters3D.create(eye, dest)
-	params.collision_mask = Config.MASK_MOVE
+	params.collision_mask = Config.MASK_SOLID
 	if from_body is CollisionObject3D:
 		params.exclude = [(from_body as CollisionObject3D).get_rid()]
 	var hit := world.direct_space_state.intersect_ray(params)

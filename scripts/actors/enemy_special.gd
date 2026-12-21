@@ -31,6 +31,7 @@ func _physics_process(delta: float) -> void:
 		_stagger -= delta
 		velocity = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
+		Steer.apart(self)
 		move_and_slide()
 		_lock_y()
 		return
@@ -56,6 +57,7 @@ func _physics_process(delta: float) -> void:
 			_saboteur(delta, player)
 		_:
 			_swarm(delta, player)
+	Steer.apart(self)
 	move_and_slide()
 	_lock_y()
 

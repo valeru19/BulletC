@@ -4,11 +4,39 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+const Squad := preload("res://scripts/actors/squad.gd")
 
 
 ## Скорость шага с учётом замедления и оглушения.
 static func pace(_tree: SceneTree, base: float) -> float:
 	return base
+
+
+## Слабое расталкивание по реестру тактики, чтобы физика не склеивала толпу.
+static func apart(body: CharacterBody3D) -> void:
+	var weight := Config.SEPARATION_WEIGHT
+	if weight <= 0.0:
+		return
+	var kind := StringName(str(body.get(&"kind")))
+	var mine := Config.body_radius(kind)
+	var push := Vector3.ZERO
+	for other: Variant in Squad.living(body):
+		if other == body or other == null or not is_instance_valid(other):
+			continue
+		if not (other is Node3D):
+			continue
+		var mate := other as Node3D
+		var gap: Vector3 = body.global_position - mate.global_position
+		gap.y = 0.0
+		var his := Config.body_radius(StringName(str(mate.get(&"kind"))))
+		var need := mine + his + 0.08
+		var dist := gap.length()
+		if dist >= need or dist < 0.0001:
+			continue
+		push += gap.normalized() * (need - dist) / need
+	if push.length_squared() < 0.0001:
+		return
+	body.velocity += push * weight
 
 
 ## Взгляд доходит до цели. Один ящик пропускает, второй и стена закрывают.
@@ -37,7 +65,7 @@ static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array) -> Dicti
 	if world == null:
 		return {}
 	var params := PhysicsRayQueryParameters3D.create(from, to)
-	params.collision_mask = Config.MASK_MOVE
+	params.collision_mask = Config.MASK_SOLID
 	var exclude: Array[RID] = []
 	if body is CollisionObject3D:
 		exclude.append((body as CollisionObject3D).get_rid())
@@ -215,7 +243,7 @@ static func _buried(body: CharacterBody3D) -> bool:
 	var params := PhysicsShapeQueryParameters3D.new()
 	params.shape = _core_shape()
 	params.transform = Transform3D(Basis.IDENTITY, body.global_position)
-	params.collision_mask = Config.MASK_MOVE
+	params.collision_mask = Config.MASK_SOLID
 	params.exclude = [body.get_rid()]
 	return not world.direct_space_state.intersect_shape(params, 1).is_empty()
 
@@ -228,7 +256,7 @@ static func _push_out(body: CharacterBody3D) -> Vector3:
 	var params := PhysicsShapeQueryParameters3D.new()
 	params.shape = _core_shape()
 	params.transform = Transform3D(Basis.IDENTITY, body.global_position)
-	params.collision_mask = Config.MASK_MOVE
+	params.collision_mask = Config.MASK_SOLID
 	params.exclude = [body.get_rid()]
 	var push := Vector3.ZERO
 	for hit: Dictionary in world.direct_space_state.intersect_shape(params, 4):
@@ -265,7 +293,7 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 	params.shape = _probe_shape()
 	params.transform = Transform3D(Basis.IDENTITY, from)
 	params.motion = motion
-	params.collision_mask = Config.MASK_MOVE
+	params.collision_mask = Config.MASK_SOLID
 	if body is CollisionObject3D:
 		params.exclude = [(body as CollisionObject3D).get_rid()]
 	var hit := world.direct_space_state.cast_motion(params)

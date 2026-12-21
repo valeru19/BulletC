@@ -268,17 +268,14 @@ func _free_cover() -> Node3D:
 
 ## Собирает капсулу, цвет и лазер под эту роль.
 func _build_body() -> void:
-	var radius := Config.ENEMY_RADIUS
+	var radius := Config.body_radius(kind)
 	var height := Config.ENEMY_HEIGHT
 	if behavior == &"swarm":
 		# Пуля летит на высоте 0,8. Низкий шар до неё не достаёт, поэтому стойка выше видимого тела.
-		radius = 0.32
 		height = 1.2
 	elif behavior == &"sniper":
-		radius = 0.22
 		height = 1.8
 	elif behavior == &"charger":
-		radius = 0.48
 		height = 0.9
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -308,6 +305,11 @@ func _build_body() -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(0.9, 0.7, 0.9)
 		mesh_node.mesh = box
+	elif behavior == &"sniper":
+		var sniper_mesh := CapsuleMesh.new()
+		sniper_mesh.radius = 0.22
+		sniper_mesh.height = height
+		mesh_node.mesh = sniper_mesh
 	else:
 		var body_mesh := CapsuleMesh.new()
 		body_mesh.radius = radius

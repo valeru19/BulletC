@@ -231,13 +231,14 @@ func _spawn(kind: String, at: Variant = null) -> Node:
 		body.set("shot_damage", int(row["shot_damage"]))
 		body.set("retarget_interval", float(row["retarget_interval"]))
 		body.set("bullet_pool", _pool)
-	var pad := Config.ENEMY_RADIUS + 1.1
+	var pad := Config.body_radius(StringName(base)) + 1.1
 	var spot := _edge_position()
 	if at is Vector3:
 		spot = at
 	elif _room_mode and not _points.is_empty():
 		spot = _points[_point_cursor % _points.size()]
 		_point_cursor += 1
+	spot = _spread_spawn(spot, Config.body_radius(StringName(base)))
 	var parent := get_parent()
 	if parent == null:
 		return null
@@ -262,6 +263,32 @@ func _mark_courier(body: Node, base: String) -> void:
 		return
 	_couriers -= 1
 	body.set_meta(&"courier", true)
+
+
+## Сдвигает точку, пока тела не пересекаются на диаметр.
+func _spread_spawn(spot: Vector3, radius: float) -> Vector3:
+	var tree := get_tree()
+	if tree == null:
+		return spot
+	var need := radius * 2.0
+	var held := spot
+	for attempt: int in 12:
+		var hit := false
+		for node: Node in tree.get_nodes_in_group(&"enemies"):
+			if node == null or not is_instance_valid(node) or not (node is Node3D):
+				continue
+			var other := node as Node3D
+			var his := Config.body_radius(StringName(str(other.get(&"kind"))))
+			var gap := Vector2(held.x - other.global_position.x, held.z - other.global_position.z).length()
+			if gap < need + his:
+				hit = true
+				var yaw := TAU * float(attempt) / 12.0 + float(attempt) * 0.37
+				held += Vector3(cos(yaw), 0.0, sin(yaw)) * (need + 0.15)
+				held = Steer.inside(held, radius + 1.1)
+				break
+		if not hit:
+			return held
+	return held
 
 
 ## Точка у края помещения для фланга.

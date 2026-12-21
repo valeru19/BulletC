@@ -70,6 +70,7 @@ func _physics_process(delta: float) -> void:
 		_stagger -= delta
 		velocity = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
+		Steer.apart(self)
 		move_and_slide()
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
@@ -117,6 +118,7 @@ func _physics_process(delta: float) -> void:
 		if _melee_wait <= 0.0:
 			_wind = Config.attack_warn(&"runner_dash")
 			_cue(float(Config.TELEGRAPHS[&"runner_dash"]["hz"]))
+	Steer.apart(self)
 	move_and_slide()
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
@@ -181,7 +183,7 @@ func _face(direction: Vector3) -> void:
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = Config.ENEMY_RADIUS
+	shape.radius = Config.body_radius(kind)
 	shape.height = Config.ENEMY_HEIGHT
 	shape_node.shape = shape
 	add_child(shape_node)
@@ -196,7 +198,7 @@ func _build_body(color: Color) -> void:
 
 	var mesh_node := MeshInstance3D.new()
 	var mesh := CapsuleMesh.new()
-	mesh.radius = Config.ENEMY_RADIUS
+	mesh.radius = Config.body_radius(kind)
 	mesh.height = Config.ENEMY_HEIGHT
 	mesh_node.mesh = mesh
 	mesh_node.material_override = material
