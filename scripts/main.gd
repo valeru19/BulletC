@@ -122,11 +122,13 @@ func is_running() -> bool:
 
 
 ## Включает или выключает бой по команде flow.
+## Зум не сбрасывается: ROOM→CLEARED снова зовёт set_playing(true).
 func set_playing(playing: bool) -> void:
+	var was_running := _running
 	_running = playing
 	if playing:
-		_zoom_index = Config.CAMERA_ZOOM_START
-		_apply_zoom(true)
+		if not was_running:
+			_apply_zoom(true)
 		return
 	var sound := get_node_or_null("Sound")
 	if sound != null and sound.has_method(&"hush_game"):

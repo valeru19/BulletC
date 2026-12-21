@@ -39,6 +39,7 @@ func _process(_delta: float) -> bool:
 	if _phase == 2:
 		_bad += _pause_live()
 		_bad += _cycle()
+		_bad += _hold_on_clear()
 		print("ZOOM bad=%d" % _bad)
 		if _bad > 0:
 			push_error("зум камеры не сошёлся")
@@ -208,6 +209,36 @@ func _cycle() -> int:
 		push_error("дальний зум вышел за массив")
 		return 1
 	print("ZOOM cycle=%s" % str(seen))
+	return 0
+
+
+func _hold_on_clear() -> int:
+	var world := _scene
+	if world == null or not world.has_method(&"set_playing"):
+		push_error("нет мира для удержания зума")
+		return 1
+	var flow := get_first_node_in_group(&"flow")
+	if flow == null:
+		push_error("нет flow для удержания зума")
+		return 1
+	world.call(&"set_playing", true)
+	flow.set(&"state", flow.State.ROOM)
+	var shell := get_first_node_in_group(&"shell")
+	if shell != null and shell.has_method(&"_hide"):
+		shell.call(&"_hide")
+	paused = false
+	world.set(&"_zoom_index", 0)
+	world.call(&"_apply_zoom", true)
+	world.call(&"set_playing", true)
+	if int(world.get(&"_zoom_index")) != 0:
+		push_error("зум сбросился при повторном set_playing")
+		return 1
+	flow.set(&"state", flow.State.CLEARED)
+	world.call(&"set_playing", true)
+	if int(world.get(&"_zoom_index")) != 0:
+		push_error("зум сбросился после зачистки")
+		return 1
+	print("ZOOM hold_clear=0")
 	return 0
 
 
