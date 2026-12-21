@@ -324,8 +324,12 @@ func _detonate(place: Vector3, source: Node, enemy_damage: int, radius: float, p
 		_ignite_blast(enemy, source)
 	var cover_reach := chain_radius if chain_radius > 0.0 else radius
 	for node in get_tree().get_nodes_in_group(&"covers"):
+		if not is_instance_valid(node):
+			continue
 		var cover := node as Node3D
 		if cover == null or cover == source or not _near(cover, place, cover_reach):
+			continue
+		if int(cover.get(&"hp")) <= 0:
 			continue
 		if cover.get(&"explosive") == true:
 			cover.call(&"take_damage", Config.BARREL_HP + Config.BARREL_PLATE_HP)

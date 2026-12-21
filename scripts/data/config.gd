@@ -363,7 +363,7 @@ const BLAST_PLAYER_DAMAGE: int = 18
 const BARREL_PLAYER_DAMAGE: int = 40
 const BLAST_COVER_DAMAGE: int = 90
 const PLAYER_GRENADE_COVER: int = 90
-const COVER_SMASH: int = 180
+const COVER_SMASH: int = 360
 const BARREL_CHAIN_RADIUS: float = 3.4
 
 const HEAVY_HP: int = 96
@@ -745,8 +745,6 @@ const SIEGE_ELITE_SCRAP_MAX: int = 12
 const SIEGE_HALF_X: float = 24.0
 const SIEGE_HALF_Z: float = 8.0
 const SIEGE_PASS: float = 4.0
-## Не используется: во всех помещениях осады прочность из каталога.
-const SIEGE_COVER_MID_HP: int = 6
 const SIEGE_GRID_SPAN: int = 13
 const HARD_HP: float = 1.35
 const HARD_DAMAGE: float = 1.25
