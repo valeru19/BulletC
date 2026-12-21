@@ -63,7 +63,7 @@ func equip_shotgun() -> String:
 		_set_stock(&"shotgun", _stock(&"shotgun") + Config.SHOTGUN_START_TUBE)
 		return "taken"
 	var loaded := mini(Config.SHOTGUN_START_TUBE, Config.SHOTGUN_RESERVE)
-	return try_take_gun(&"shotgun", "r".repeat(loaded), Config.SHOTGUN_RESERVE - loaded, 0, 0, 0)
+	return try_take_gun(&"shotgun", "r".repeat(loaded), Config.SHOTGUN_RESERVE, 0, 0, 0)
 
 ## Переключает на следующий занятый слот.
 func toggle_weapon() -> bool:
@@ -369,6 +369,7 @@ func reset_slots() -> void:
 	_spool = 0.0
 	scrap = Config.SCRAP_START
 	wheel = &"fmj"
+	has_shotgun = false
 	_guns[&"revolver"] = _blank(&"revolver")
 	_mirror()
 	_transition(State.READY)
@@ -421,7 +422,7 @@ func take_floor_gun(id: StringName, rounds: String, stock: int, ap_n: int = 0, f
 	return {}
 
 
-## "taken" — ствол уже в поясе. "wait" — три слота заняты, на экране выбор замены.
+## "taken" — ствол уже в поясе. "wait" — четыре слота заняты, на экране выбор замены.
 ## "declined" — игрок отказался и ещё не отошёл. "no" — ствол не берём.
 
 func try_take_gun(id: StringName, rounds: String, stock: int, ap_n: int = 0, fire_n: int = 0, price: int = 0, shrap_n: int = 0) -> String:
@@ -536,7 +537,7 @@ func guns_blob() -> String:
 		var extra := _pending if _state == State.RELOADING and key == active_gun() else 0
 		var rounds := String(state.get("rounds", ""))
 		var shown := "." if rounds.is_empty() else rounds
-		parts.append("%s:%d:%s:%d:%d:%d:%s" % [String(key), int(state.get("reserve", 0)) + extra, shown, int(state.get("ap", 0)), int(state.get("fire", 0)), int(state.get("shrap", 0)), String(state.get("wheel", "fmj"))])
+		parts.append("%s:%d:%s:%d:%d:%d:%s" % [String(Relics.save_id(key)), int(state.get("reserve", 0)) + extra, shown, int(state.get("ap", 0)), int(state.get("fire", 0)), int(state.get("shrap", 0)), String(state.get("wheel", "fmj"))])
 	return "|".join(parts)
 
 ## Цвет ствола в руках для коробки и вспышки.

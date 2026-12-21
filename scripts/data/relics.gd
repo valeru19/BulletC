@@ -47,7 +47,7 @@ static func reserve_start(id: StringName) -> int:
 	if id == &"rifle":
 		return Config.START_RESERVE
 	if id == &"shotgun":
-		return Config.SHOTGUN_RESERVE - Config.SHOTGUN_START_TUBE
+		return Config.SHOTGUN_RESERVE
 	return int(gun(id).get("reserve", 0))
 
 ## Этап 33: восемь стволов. id "rifle" остаётся штурмовой (см. slot()), чтобы старый сейв
@@ -75,6 +75,13 @@ static func live_id(id: StringName) -> StringName:
 	if id == &"sniper":
 		return &"sniper_rifle"
 	return id
+
+
+## В файл сейва пишется "sniper", в бою живёт "sniper_rifle".
+static func save_id(id: StringName) -> StringName:
+	if live_id(id) == &"sniper_rifle":
+		return &"sniper"
+	return live_id(id)
 
 
 ## Карточка ствола: урон, обойма, цвет, класс.
