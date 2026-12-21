@@ -68,9 +68,14 @@ func _ready() -> void:
 
 
 ## Пластина или щит съедают удар раньше здоровья.
-func absorb_hit(amount: int, travel: Vector3, _ricochets: int, armor_piercing: bool) -> void:
+func absorb_hit(amount: int, travel: Vector3, _ricochets: int, armor_piercing: bool, head: bool = false) -> void:
 	var kind: StringName = &"ap" if armor_piercing else &"fmj"
-	Harm.strike(self, amount, travel, kind)
+	Harm.strike(self, amount, travel, kind, head)
+
+
+## Взрыв и пуля с явным типом. Не подменяет AP на FMJ.
+func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) -> void:
+	Harm.strike(self, amount, travel, kind, head)
 
 
 ## Обычный удар: отброс и оглушение, если броню уже прошли.

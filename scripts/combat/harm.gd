@@ -65,8 +65,8 @@ static func boss_cap(amount: int, max_hp: int, weak: bool) -> int:
 	return mini(amount, limit)
 
 
-## Считает итог удара: дистанция, броня, пластина, потолок, огонь.
-static func strike(body: Node, amount: int, travel: Vector3, kind: StringName) -> int:
+## Считает итог удара: щит, броня, верхняя зона, пластина, потолки.
+static func strike(body: Node, amount: int, travel: Vector3, kind: StringName, head: bool = false) -> int:
 	if amount <= 0:
 		return 0
 	var hp := int(body.get(&"hp"))
@@ -76,10 +76,12 @@ static func strike(body: Node, amount: int, travel: Vector3, kind: StringName) -
 	amount = _shield(body, amount, zone, kind)
 	if amount <= 0:
 		return 0
-	amount = _plate(body, amount, zone, kind)
-	if amount <= 0:
-		return 0
 	var dealt := maxi(1, int(round(float(amount) * resist(_armor(body), kind))))
+	if head:
+		dealt = maxi(1, int(round(float(dealt) * 1.5)))
+	dealt = _plate(body, dealt, zone, kind)
+	if dealt <= 0:
+		return 0
 	if _open(body, zone):
 		dealt = maxi(1, int(round(float(dealt) * Config.OPEN_ZONE)))
 	if _bossy(body):
@@ -107,8 +109,10 @@ static func burn_tick(body: Node, delta: float) -> void:
 	var tick := maxi(1, int(round(float(Config.BURN_DPS) * resist(_armor(body), &"burn"))))
 	while bucket >= 1.0 and int(body.get(&"hp")) > 0:
 		bucket -= 1.0
-		if body.has_method(&"take_damage"):
-			body.call(&"take_damage", tick)
+		var hp_now := int(body.get(&"hp"))
+		body.set(&"hp", hp_now - tick)
+		if hp_now - tick <= 0 and body.has_method(&"_die"):
+			body.call(&"_die")
 	body.set_meta(&"burn_bucket", bucket)
 
 

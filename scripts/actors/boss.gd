@@ -29,10 +29,10 @@ func take_damage(amount: int) -> void:
 	hurt(amount, &"fmj", -global_transform.basis.z)
 
 ## Снимает здоровье после потолка урона и решает, сменить ли фазу.
-func hurt(amount: int, kind: StringName, travel: Vector3) -> void:
+func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) -> void:
 	if hp <= 0 or amount <= 0:
 		return
-	Harm.strike(self, amount, travel, kind)
+	Harm.strike(self, amount, travel, kind, head)
 
 ## Держит фазу: замах, удар, шаг в сторону и вызов свиты.
 func _physics_process(delta: float) -> void:

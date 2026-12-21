@@ -103,7 +103,7 @@ func take_damage(amount: int) -> void:
 		if explosive:
 			explosive = false
 			if effects != null:
-				effects.call("explode", place, self)
+				effects.call("explode", place, self, 1.0, Config.BARREL_PLAYER_DAMAGE)
 		_emit(&"cover_destroyed", [place])
 		queue_free()
 		return

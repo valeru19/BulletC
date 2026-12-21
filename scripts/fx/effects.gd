@@ -64,42 +64,17 @@ func _process(delta: float) -> void:
 	_muzzle.light_energy = Config.MUZZLE_LIGHT_ENERGY * clampf(_muzzle_time / Config.MUZZLE_LIGHT_TIME, 0.0, 1.0)
 
 
-## Взрыв с заданным радиусом и уроном.
+## Взрыв с заданным радиусом и уроном. Самоурон — 40.
 func explode_tuned(place: Vector3, source: Node, radius: float, damage: int, cover_damage: int) -> void:
-	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", Config.SHAKE_BLAST)
-	_blast_depth += 1
-	_hurt_tuned(place, source, radius, damage, cover_damage)
-	_blast_depth -= 1
-	_speak(&"explode")
-	if scene != null and scene.has_method(&"bump_glow"):
-		scene.call(&"bump_glow")
-	if scene != null and scene.has_method(&"hit_stop"):
-		scene.call(&"hit_stop")
-	var hud := get_tree().get_first_node_in_group(&"hud")
-	if hud != null and hud.has_method(&"flash_chroma"):
-		hud.call(&"flash_chroma")
-	_hear_blast(place)
+	var self_hit := int(Relics.gun(&"launcher").get("self_damage", Config.BARREL_PLAYER_DAMAGE))
+	_detonate(place, source, damage, radius, self_hit, cover_damage, radius, true, true)
 
 
-## Обычный взрыв гранаты.
-func explode(place: Vector3, source: Node, scale: float = 1.0) -> void:
-	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", Config.SHAKE_BLAST)
-	_blast_depth += 1
-	_hurt_radius(place, source, scale)
-	_blast_depth -= 1
-	_speak(&"explode")
-	if scene != null and scene.has_method(&"bump_glow"):
-		scene.call(&"bump_glow")
-	var hud := get_tree().get_first_node_in_group(&"hud")
-	if hud != null and hud.has_method(&"flash_chroma"):
-		hud.call(&"flash_chroma")
-	_hear_blast(place)
+## Обычный взрыв: вражеская граната, бочка, гаджет. player_override < 0 — урон вражеского взрыва.
+func explode(place: Vector3, source: Node, scale: float = 1.0, player_override: int = -1) -> void:
+	var radius := Config.BLAST_RADIUS * scale
+	var player_hit := player_override if player_override >= 0 else Config.BLAST_PLAYER_DAMAGE
+	_detonate(place, source, Config.BLAST_DAMAGE, radius, player_hit, 1, Config.BARREL_CHAIN_RADIUS * scale, false, false)
 
 
 ## Шум взрыва для ночного слуха.
@@ -325,16 +300,21 @@ func _play(pool: Node, kind: StringName, place: Vector3, color: Color, impulse: 
 	fx.call("launch", kind, place, color, impulse, life)
 
 
-## Взрыв с заданным радиусом бьёт тела вокруг.
-func _hurt_tuned(place: Vector3, source: Node, radius: float, damage: int, cover_damage: int) -> void:
-	# Player launcher is the only caller. Relics tune that blast the same way as a bullet.
-	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		damage = int(board.call(&"tune_damage", damage, false))
+## Один расчёт взрыва: цели, радиус, спад, укрытия, бочки.
+func _detonate(place: Vector3, source: Node, enemy_damage: int, radius: float, player_damage: int, cover_damage: int, chain_radius: float, tune: bool, hit_stop: bool) -> void:
+	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"add_shake"):
+		scene.call("add_shake", Config.SHAKE_BLAST)
+	_blast_depth += 1
+	var damage := enemy_damage
+	if tune:
+		var board := get_tree().get_first_node_in_group(&"loadout")
+		if board != null:
+			damage = int(board.call(&"tune_damage", damage, false))
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player != null and player != source and _near(player, place, radius):
-		var self_hit := int(Relics.gun(&"launcher").get("self_damage", Config.BLAST_PLAYER_DAMAGE))
-		player.call("take_damage", self_hit, "взрыв")
+		player.call("take_damage", player_damage, "взрыв")
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemy := node as Node3D
 		if enemy == null or enemy == source or not enemy.has_method(&"take_damage"):
@@ -344,9 +324,10 @@ func _hurt_tuned(place: Vector3, source: Node, radius: float, damage: int, cover
 		_note_blast(enemy)
 		_hurt_enemy(enemy, place, radius, damage)
 		_ignite_blast(enemy, source)
+	var cover_reach := chain_radius if chain_radius > 0.0 else radius
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		var cover := node as Node3D
-		if cover == null or cover == source or not _near(cover, place, radius):
+		if cover == null or cover == source or not _near(cover, place, cover_reach):
 			continue
 		if cover.get(&"explosive") == true:
 			cover.call(&"take_damage", Config.BARREL_HP + Config.BARREL_PLATE_HP)
@@ -362,6 +343,16 @@ func _hurt_tuned(place: Vector3, source: Node, radius: float, damage: int, cover
 		if body == null or not _near(body, place, radius):
 			continue
 		hazard.call(&"take_damage", damage)
+	_blast_depth -= 1
+	_speak(&"explode")
+	if scene != null and scene.has_method(&"bump_glow"):
+		scene.call(&"bump_glow")
+	if hit_stop and scene != null and scene.has_method(&"hit_stop"):
+		scene.call(&"hit_stop")
+	var hud := get_tree().get_first_node_in_group(&"hud")
+	if hud != null and hud.has_method(&"flash_chroma"):
+		hud.call(&"flash_chroma")
+	_hear_blast(place)
 
 
 ## Снимает здоровье врагу от взрыва.
@@ -375,30 +366,6 @@ func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int) -> v
 		enemy.call(&"hurt", dealt, &"blast", travel)
 	elif enemy.has_method(&"take_damage"):
 		enemy.call(&"take_damage", dealt)
-
-
-## Радиус этого взрыва.
-func _hurt_radius(place: Vector3, source: Node, scale: float) -> void:
-	var radius := Config.BLAST_RADIUS * scale
-	var chain := Config.BARREL_CHAIN_RADIUS * scale
-	var player := get_tree().get_first_node_in_group(&"player") as Node3D
-	if player != null and player != source and _near(player, place, radius):
-		player.call("take_damage", Config.BLAST_PLAYER_DAMAGE, "взрыв")
-	for node in get_tree().get_nodes_in_group(&"enemies"):
-		var enemy := node as Node3D
-		if enemy == null or enemy == source or not _near(enemy, place, radius):
-			continue
-		_note_blast(enemy)
-		_hurt_enemy(enemy, place, radius, Config.BLAST_DAMAGE)
-		_ignite_blast(enemy, source)
-	for node in get_tree().get_nodes_in_group(&"covers"):
-		var cover := node as Node3D
-		if cover == null or cover == source or not _near(cover, place, chain):
-			continue
-		if cover.get(&"explosive") == true:
-			cover.call("take_damage", Config.BARREL_HP + Config.BARREL_PLATE_HP)
-		else:
-			cover.call("take_damage", 1)
 
 
 ## Сообщает стрелку, что рядом рвануло: шанс коробки.

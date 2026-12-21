@@ -193,16 +193,22 @@ func _damage_once(body: Object) -> void:
 	if from_player:
 		target.set_meta(&"hit_raw", letter == "r")
 	var before: int = int(target.get("hp"))
+	var head := false
 	if from_player:
-		damage = _head(target, damage)
 		damage = _fallen(damage)
+		head = _is_head(target)
 		var board := get_tree().get_first_node_in_group(&"loadout")
 		if board != null:
 			damage = int(board.call(&"tune_damage", damage, _ricochets > 0))
-	if letter == "f" and target.has_method(&"hurt") and not target.has_method(&"absorb_hit"):
-		target.call(&"hurt", damage, &"fmj", direction)
+	var kind: StringName = &"fmj"
+	if letter == "a" or is_ap:
+		kind = &"ap"
+	elif letter == "f":
+		kind = &"fmj"
+	if target.has_method(&"hurt"):
+		target.call(&"hurt", damage, kind, direction, head)
 	elif target.has_method(&"absorb_hit"):
-		target.call("absorb_hit", damage, direction, _ricochets, is_ap)
+		target.call("absorb_hit", damage, direction, _ricochets, is_ap, head)
 	elif target.is_in_group(&"player") and not from_player:
 		target.call("take_damage", damage, "пуля врага")
 	else:
@@ -225,12 +231,12 @@ func _damage_once(body: Object) -> void:
 	_emit_hit(victim, source, place, damage)
 
 
-## Попадание в верх капсулы. Марксман и снайперская бьют туда сильнее.
-func _head(target: Node, amount: int) -> int:
+## Попадание в верх капсулы. Множитель считает Harm.strike после брони.
+func _is_head(target: Node) -> bool:
 	if not bool(Relics.slot(_gun).get("head", false)):
-		return amount
+		return false
 	if not target is Node3D:
-		return amount
+		return false
 	var body := target as Node3D
 	var height := 1.4
 	var shape_node := body.get_node_or_null("CollisionShape3D")
@@ -238,9 +244,7 @@ func _head(target: Node, amount: int) -> int:
 		var capsule := (shape_node as CollisionShape3D).shape as CapsuleShape3D
 		if capsule != null:
 			height = capsule.height
-	if global_position.y < body.global_position.y + height * 0.2:
-		return amount
-	return int(round(float(amount) * 1.5))
+	return global_position.y >= body.global_position.y + height * 0.2
 
 
 ## Пуля ушла ниже пола и снимается.
@@ -254,7 +258,11 @@ func _fallen(amount: int) -> int:
 	if born is Vector3:
 		origin = born
 	var distance := global_position.distance_to(origin)
-	return maxi(1, int(round(float(amount) * Harm.falloff(distance, start, end_at, floor_mult))))
+	var scaled := float(amount) * Harm.falloff(distance, start, end_at, floor_mult)
+	var close_at := float(prof.get("close_range", 0.0))
+	if close_at > 0.0 and distance < close_at:
+		scaled *= float(prof.get("close_mult", 1.0))
+	return maxi(1, int(round(scaled)))
 
 
 ## Рикошет от стены или твёрдого укрытия.
