@@ -4,7 +4,10 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
+const Catalog := preload("res://scripts/data/catalog.gd")
 const CoverScript := preload("res://scripts/world/cover.gd")
+const Harm := preload("res://scripts/combat/harm.gd")
+const EffectsScript := preload("res://scripts/fx/effects.gd")
 
 var _ran := false
 
@@ -17,6 +20,10 @@ func _process(_delta: float) -> bool:
 	bad += _degrade()
 	bad += _break()
 	bad += _no_bar()
+	bad += _scale()
+	bad += _pellets()
+	bad += _burn()
+	bad += _once()
 	print("COVER bad=%d" % bad)
 	if bad != 0:
 		quit(1)
@@ -91,6 +98,89 @@ func _bars(node: Node) -> int:
 	for child in node.get_children():
 		n += _bars(child)
 	return n
+
+
+func _scale() -> int:
+	if Catalog.cover_hp(&"wood") != 90 or Catalog.cover_hp(&"metal") != 180 or Catalog.cover_hp(&"concrete") != 360:
+		return _bad("каталог укрытий не 90/180/360")
+	var wood := _hits(90, [[90, 1], [120, 1], [11, 9], [22, 5], [6, 15], [10, 9], [38, 3], [120, 1], [60, 2]])
+	if wood != 0:
+		return wood
+	var metal := _hits(180, [[90, 2], [120, 2], [11, 17], [120, 2], [60, 3]])
+	if metal != 0:
+		return metal
+	return _hits(360, [[90, 4], [120, 3], [11, 33], [120, 3], [60, 6]])
+
+
+func _hits(hp: int, rows: Array) -> int:
+	for row: Array in rows:
+		var cover := _make()
+		cover.call(&"restore", hp)
+		var shot: int = int(row[0])
+		var need: int = int(row[1])
+		for _i: int in need - 1:
+			cover.call(&"take_damage", shot)
+		if int(cover.get(&"hp")) <= 0:
+			cover.free()
+			return _bad("укрытие %d сломалось раньше %d ударов по %d" % [hp, need, shot])
+		cover.call(&"take_damage", shot)
+		var gone := cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
+		if not gone:
+			cover.free()
+			return _bad("укрытие %d живо после %d ударов по %d" % [hp, need, shot])
+		cover.free()
+	return 0
+
+
+func _pellets() -> int:
+	var cover := _make()
+	cover.call(&"restore", Config.WOOD_HP)
+	cover.call(&"take_damage", Config.SHOTGUN_PELLETS * Config.SHOTGUN_RAW_DAMAGE)
+	if int(cover.get(&"hp")) <= 0:
+		cover.free()
+		return _bad("ящик сломался от одной обычной дроби")
+	cover.free()
+	return 0
+
+
+func _burn() -> int:
+	var cover := _make()
+	cover.call(&"restore", 90)
+	Harm.ignite(cover)
+	Harm.burn_tick(cover, 1.0)
+	if int(cover.get(&"hp")) != 90:
+		cover.free()
+		return _bad("огонь снял прочность укрытия")
+	cover.free()
+	return 0
+
+
+func _once() -> int:
+	var fx := Node.new()
+	fx.set_script(EffectsScript)
+	root.add_child(fx)
+	var first := _make()
+	first.set(&"explosive", true)
+	first.set(&"hp", 1)
+	first.set(&"_max_hp", 1)
+	var second := _make()
+	second.set(&"explosive", true)
+	second.set(&"hp", 1)
+	second.set(&"_max_hp", 1)
+	second.global_position = Vector3(1.0, 0.0, 0.0)
+	first.call(&"take_damage", 1)
+	if not first.is_queued_for_deletion():
+		fx.free()
+		return _bad("бочка не взорвалась с первого удара")
+	if first.get(&"explosive") == true:
+		fx.free()
+		return _bad("бочка осталась взрывной после детонации")
+	if not second.is_queued_for_deletion():
+		fx.free()
+		second.free()
+		return _bad("цепь бочек не дошла")
+	fx.free()
+	return 0
 
 
 func _make() -> Node:

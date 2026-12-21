@@ -44,8 +44,8 @@ func _init() -> void:
 		push_error("снаряжение всё ещё предлагается")
 		quit(1)
 		return
-	if int(board.call(&"tune_damage", 11, true)) != 11:
-		push_error("снаряжение всё ещё меняет урон")
+	if board.has_method(&"tune_damage") or board.has_method(&"pierce_extra") or board.has_method(&"on_mag_empty") or board.has_method(&"_sum"):
+		push_error("боевые обработчики снаряжения ещё в коде")
 		quit(1)
 		return
 	print("RELIC_EXIT 0")

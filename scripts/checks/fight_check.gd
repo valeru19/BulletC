@@ -8,6 +8,9 @@ const Harm := preload("res://scripts/combat/harm.gd")
 const Profile := preload("res://scripts/actors/enemy_profile.gd")
 const Special := preload("res://scripts/actors/enemy_special.gd")
 const Fixture := preload("res://scripts/world/fixture.gd")
+const PlayerScript := preload("res://scripts/actors/player.gd")
+const BulletScript := preload("res://scripts/combat/bullet.gd")
+const Relics := preload("res://scripts/data/relics.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -16,6 +19,8 @@ func _process(_delta: float) -> bool:
 	bad += _heavy()
 	bad += _swarm_height()
 	bad += _turret()
+	bad += _head_hit()
+	bad += _self_blast()
 	for child in root.get_children():
 		child.free()
 	print("FIGHT bad=%d" % bad)
@@ -137,6 +142,77 @@ func _turret() -> int:
 		push_error("после рубильника турель снова целится")
 		return 1
 	return 0
+
+
+func _head_hit() -> int:
+	var body := _body(Profile, &"runner", 200)
+	body.global_position = Vector3.ZERO
+	var bullet := CharacterBody3D.new()
+	bullet.set_script(BulletScript)
+	root.add_child(bullet)
+	bullet.set(&"from_player", true)
+	bullet.set(&"_gun", &"dmr")
+	bullet.set(&"damage", int(Relics.slot(&"dmr").get("damage", 38)))
+	bullet.global_position = Vector3(0.0, Config.ENEMY_HEIGHT * 0.35, 0.0)
+	bullet.set_meta(&"born", Vector3(0.0, Config.ENEMY_HEIGHT * 0.35, 15.0))
+	if not bool(bullet.call(&"_is_head", body)):
+		bullet.free()
+		return _fail("верх капсулы DMR не голова")
+	bullet.set(&"_gun", &"sniper_rifle")
+	if not bool(bullet.call(&"_is_head", body)):
+		bullet.free()
+		return _fail("верх капсулы снайперской не голова")
+	bullet.set(&"_gun", &"revolver")
+	if bool(bullet.call(&"_is_head", body)):
+		bullet.free()
+		return _fail("револьвер получил множитель головы")
+	bullet.set(&"_gun", &"dmr")
+	var before := int(body.get(&"hp"))
+	bullet.call(&"_damage_once", body)
+	var lost := before - int(body.get(&"hp"))
+	var want := maxi(1, int(round(float(Relics.slot(&"dmr").get("damage", 38)) * 1.5)))
+	bullet.free()
+	if lost != want:
+		return _fail("попадание в голову DMR сняло %d, ждали %d" % [lost, want])
+	return 0
+
+
+func _self_blast() -> int:
+	var flow := Node.new()
+	flow.set_script(DummyFlow)
+	flow.add_to_group(&"flow")
+	root.add_child(flow)
+	var player := CharacterBody3D.new()
+	player.set_script(PlayerScript)
+	player.add_to_group(&"player")
+	root.add_child(player)
+	player.set_physics_process(false)
+	player.set_process(false)
+	player.set(&"hp", 100)
+	player.call(&"take_damage", 40, "свой взрыв")
+	if int(player.get(&"hp")) != 60:
+		flow.free()
+		return _fail("свой взрыв не 40 без множителей, hp=%d" % int(player.get(&"hp")))
+	player.set(&"hp", 100)
+	player.call(&"take_damage", 18, "взрыв")
+	if int(player.get(&"hp")) != 64:
+		flow.free()
+		return _fail("вражеский взрыв не прошёл множитель, hp=%d" % int(player.get(&"hp")))
+	flow.free()
+	return 0
+
+
+func _fail(text: String) -> int:
+	push_error(text)
+	return 1
+
+
+class DummyFlow extends Node:
+	func damage_mult() -> float:
+		return 2.0
+
+	func hard_damage_mult() -> float:
+		return 3.0
 
 
 func _body(script: Script, behavior: StringName, hp: int, marks: Array = []) -> CharacterBody3D:

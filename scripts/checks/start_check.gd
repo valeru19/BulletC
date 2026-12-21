@@ -187,11 +187,13 @@ func _score() -> int:
 
 func _mag(weapon: Node, id: StringName) -> String:
 	var blob := String(weapon.call(&"guns_blob"))
+	var keys: Array[String] = [String(id), String(Relics.save_id(id)), String(Relics.live_id(id))]
 	for piece: String in blob.split("|", false):
-		if piece.begins_with(String(id) + ":"):
-			var bits := piece.split(":")
-			if bits.size() >= 3:
-				return bits[2]
+		for key: String in keys:
+			if piece.begins_with(key + ":"):
+				var bits := piece.split(":")
+				if bits.size() >= 3:
+					return bits[2]
 	return ""
 
 

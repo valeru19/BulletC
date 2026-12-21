@@ -7,6 +7,8 @@ const Config := preload("res://scripts/data/config.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
+const FlowStore := preload("res://scripts/runtime/flow_store.gd")
+const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
 
 var _reload_down := false
@@ -38,6 +40,7 @@ func _process(_delta: float) -> bool:
 	bad += _bullet(weapon)
 	bad += _shooter_window()
 	bad += _wheel_keep(weapon)
+	bad += _save_iso(weapon)
 	print("AMMO bad=%d" % bad)
 	if bad > 0:
 		push_error("патроны разошлись с колесом")
@@ -225,6 +228,40 @@ func _wheel_keep(weapon: Node) -> int:
 	})
 	if StringName(weapon.get(&"wheel")) != &"fmj":
 		return _bad("старая запись без поля типа не стала обычной")
+	return 0
+
+
+func _save_iso(weapon: Node) -> int:
+	var before := UserFiles.real_records_hash()
+	weapon.call(&"apply_run", {
+		"slot_a": &"revolver",
+		"slot_b": &"sniper_rifle",
+		"active_slot": 1,
+		"guns": "sniper_rifle:8:rrrr:0:0:0:fire",
+		"scrap": 0,
+	})
+	var store := Node.new()
+	store.set_script(FlowStore)
+	root.add_child(store)
+	store.set(&"start_gun", &"sniper_rifle")
+	store.call(&"_write_run")
+	var path := UserFiles.file("run.cfg")
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		store.free()
+		return _bad("изолированный сейв не записался")
+	var guns := String(cfg.get_value("run", "guns", ""))
+	var slot_b := String(cfg.get_value("run", "slot_b", ""))
+	var start := String(cfg.get_value("run", "start_gun", ""))
+	store.free()
+	if UserFiles.real_records_hash() != before:
+		return _bad("сейв проверки тронул профиль игрока")
+	if guns.contains("sniper_rifle") or slot_b.contains("sniper_rifle") or start.contains("sniper_rifle"):
+		return _bad("файл сейва содержит sniper_rifle")
+	if not guns.contains("sniper:") or slot_b != "sniper" or start != "sniper":
+		return _bad("файл сейва не пишет sniper")
+	if not guns.contains(":fire"):
+		return _bad("файл сейва потерял wheel")
 	return 0
 
 

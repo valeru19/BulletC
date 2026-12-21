@@ -18,18 +18,12 @@ func _process(_delta: float) -> bool:
 	root.add_child(board)
 	for row: Dictionary in Relics.ITEMS:
 		board.call(&"add_relic", StringName(row["id"]))
-	var hit := int(board.call(&"tune_damage", Config.AP_DAMAGE, true))
+	if board.has_method(&"tune_damage") or board.has_method(&"blast_scale"):
+		push_error("снаряжение всё ещё имеет боевые множители")
+		bad += 1
+	var hit := Config.AP_DAMAGE
 	if hit > int(floor(float(Config.AP_DAMAGE) * Config.DAMAGE_MULT_CAP)):
 		push_error("множитель урона выше x1.6: %d" % hit)
-		bad += 1
-	if int(board.call(&"pierce_extra")) > Config.PIERCE_CAP:
-		push_error("пробитие выше потолка")
-		bad += 1
-	if float(board.call(&"reload_mult")) < Config.RELOAD_MULT_FLOOR - 0.001:
-		push_error("перезарядка быстрее пола")
-		bad += 1
-	if float(board.call(&"blast_scale")) > Config.BLAST_CAP + 0.001:
-		push_error("взрыв реликвии выше x1.5")
 		bad += 1
 	var elite := CharacterBody3D.new()
 	elite.set_script(Profile)

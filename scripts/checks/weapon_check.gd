@@ -23,6 +23,7 @@ func _process(_delta: float) -> bool:
 	bad += _cadence(weapon)
 	bad += _legacy_sniper(weapon)
 	bad += _shotgun_fmj(weapon)
+	bad += _swap_four(weapon)
 	print("WEAPON bad=%d" % bad)
 	weapon.free()
 	if bad > 0:
@@ -110,6 +111,12 @@ func _cards() -> int:
 		return _bad("бочка или вражеский взрыв сменили урон игроку")
 	if Relics.live_id(&"sniper") != &"sniper_rifle":
 		return _bad("старый id снайперской игрока не читается")
+	if Relics.save_id(&"sniper_rifle") != &"sniper":
+		return _bad("в сейв снайперская пишется не как sniper")
+	if Config.WOOD_HP != 90 or Config.METAL_HP != 180 or Config.COVER_HP != 360:
+		return _bad("шкала укрытий не 90/180/360")
+	if Config.COVER_SMASH != 180 or Config.BLAST_COVER_DAMAGE != 90:
+		return _bad("удар по укрытию или взрыв укрытия не 180/90")
 	return 0
 
 
@@ -246,21 +253,77 @@ func _legacy_sniper(weapon: Node) -> int:
 		return _bad("сейв sniper не стал снайперской игрока")
 	if String(weapon.call(&"chamber")) != "rrrr":
 		return _bad("обойма старой снайперской потерялась")
+	var blob := String(weapon.call(&"guns_blob"))
+	if blob.contains("sniper_rifle"):
+		return _bad("сейв пишет sniper_rifle вместо sniper")
+	if not blob.contains("sniper:"):
+		return _bad("сейв не пишет sniper")
+	weapon.call(&"apply_run", {
+		"slot_a": &"revolver",
+		"slot_b": &"sniper_rifle",
+		"active_slot": 1,
+		"guns": "sniper_rifle:8:rrrr:0:0:0:ap",
+		"scrap": 0,
+	})
+	if StringName(weapon.call(&"active_gun")) != &"sniper_rifle":
+		return _bad("сейв sniper_rifle не читается")
+	if StringName(weapon.get(&"wheel")) != &"ap":
+		return _bad("колесо старой записи sniper_rifle потерялось")
 	return 0
 
 
 func _shotgun_fmj(weapon: Node) -> int:
+	weapon.call(&"close_offer")
 	weapon.call(&"reset_slots")
 	weapon.call(&"apply_start", &"shotgun")
 	if String(weapon.call(&"chamber")) != "r".repeat(8):
 		return _bad("старт дробовика не 8 обычных")
+	var pack: Vector2i = weapon.call(&"slot_rounds", 1)
+	if pack.y != Config.SHOTGUN_RESERVE:
+		return _bad("запас старта дробовика не 36")
+	if Relics.reserve_start(&"shotgun") != Config.SHOTGUN_RESERVE:
+		return _bad("reserve_start дробовика не 36")
 	weapon.call(&"reset_slots")
 	weapon.call(&"take_floor_gun", &"shotgun", ".", -1)
-	var letters := String(weapon.call(&"chamber"))
+	var idx := _index(weapon, &"shotgun")
+	var loaded: Vector2i = weapon.call(&"slot_rounds", idx)
+	var letters := ""
+	if idx >= 0:
+		var guns := String(weapon.call(&"guns_blob"))
+		for piece: String in guns.split("|", false):
+			if piece.begins_with("shotgun:"):
+				var bits := piece.split(":")
+				if bits.size() >= 3:
+					letters = bits[2]
 	if letters.contains("a"):
 		return _bad("находка дробовика получила AP вместо обычных")
-	if letters.is_empty() or not letters.contains("r"):
-		return _bad("находка дробовика без обычных гильз")
+	if letters != "r".repeat(4) or loaded.x != 4:
+		return _bad("находка дробовика не 4 обычных")
+	return 0
+
+
+func _swap_four(weapon: Node) -> int:
+	weapon.call(&"close_offer")
+	weapon.call(&"reset_slots")
+	weapon.call(&"equip_slot", &"smg")
+	weapon.call(&"equip_slot", &"rifle")
+	weapon.call(&"equip_slot", &"shotgun")
+	if String(weapon.call(&"try_take_gun", &"dmr", "rr", 6)) != "wait":
+		return _bad("четыре слота не спросили замену")
+	weapon.call(&"_show_prompt")
+	var box: Node = weapon.get(&"_prompt_box")
+	var swaps := 0
+	if box != null:
+		for child in box.get_children():
+			if child is Button and String(child.text).begins_with("Заменить"):
+				swaps += 1
+	if swaps != 4:
+		return _bad("окно замены не из 4 слотов")
+	var pack: Dictionary = weapon.call(&"accept_swap", 3)
+	if String(pack.get("id", "")) != "shotgun":
+		return _bad("замена не предложила четвёртый слот")
+	if weapon.get(&"slot_d") != &"dmr":
+		return _bad("новый ствол не встал в слот 4")
 	return 0
 
 

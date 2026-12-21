@@ -43,6 +43,8 @@ func _process(_delta: float) -> bool:
 	bad += _launcher(weapon, pool)
 	bad += _relics(weapon)
 	bad += _profiles(weapon)
+	bad += _burst(weapon, pool)
+	bad += _shotgun_times(weapon)
 	print("RELOAD bad=%d" % bad)
 	if bad > 0:
 		push_error("перезарядка разошлась с правилами")
@@ -375,6 +377,118 @@ func _shotgun(weapon: Node) -> int:
 	return 0
 
 
+func _shotgun_times(weapon: Node) -> int:
+	if Config.SHOTGUN_TUBE != 8:
+		return _bad("ёмкость дробовика не 8")
+	if Config.fast_rounds(Config.SHOTGUN_TUBE) != 3:
+		return _bad("короткая порция дробовика не 3")
+	if not is_equal_approx(Config.SHOTGUN_SHELL_TIME * 8.0, 3.60):
+		return _bad("долгая с пустого не 3,60 с")
+	if not is_equal_approx(Config.SHOTGUN_FAST_SHELL_TIME, 0.35):
+		return _bad("короткий патрон не 0,35 с")
+	if not is_equal_approx(Config.SHOTGUN_SHELL_TIME * 2.0, 0.90):
+		return _bad("два долгих патрона не 0,90 с")
+	if absf(Config.SHOTGUN_FAST_SHELL_TIME - Config.SHOTGUN_SHELL_TIME * Config.SHOTGUN_FAST_SHELL_SCALE) > 0.001:
+		return _bad("короткая ускорилась через коэффициент долгой")
+	_idle(weapon)
+	_load(weapon, &"shotgun", "", 8)
+	_press_reload(true)
+	_step(weapon, 0.22)
+	if int(weapon.get("_pending")) != 8:
+		return _bad("долгая с пустого взяла не 8")
+	if absf(float(weapon.get("_frozen_step")) - Config.SHOTGUN_SHELL_TIME) > 0.001:
+		return _bad("долгий шаг дробовика не 0,45")
+	_idle(weapon)
+	_load(weapon, &"shotgun", "rrrrr", 8)
+	if _run_fast(weapon) != 0:
+		return 1
+	if int(weapon.get("_pending")) != 3:
+		return _bad("короткая не взяла 3")
+	if absf(float(weapon.get("_frozen_step")) - Config.SHOTGUN_FAST_SHELL_TIME) > 0.001:
+		return _bad("короткий шаг не 0,35")
+	return 0
+
+
+func _burst(weapon: Node, pool: Pool) -> int:
+	_idle(weapon)
+	_load(weapon, &"rifle", "r".repeat(12), 20)
+	weapon.set(&"fire_mode", &"burst")
+	weapon.set(&"fire_single", false)
+	pool.shots.clear()
+	_press_fire(true)
+	_step(weapon, 0.0)
+	if String(weapon.call(&"chamber")).length() != 11:
+		return _bad("очередь не сняла первый патрон")
+	if int(weapon.get(&"_burst_left")) != 3:
+		return _bad("очередь не оставила три выстрела")
+	_press_fire(false)
+	var guard := 0
+	while pool.shots.size() < 4 and guard < 24:
+		_step(weapon, Config.RIFLE_BURST_INTERVAL + 0.001)
+		guard += 1
+	if pool.shots.size() != 4:
+		return _bad("отпускание не доиграло очередь из 4")
+	if int(weapon.get(&"_burst_left")) != 0:
+		return _bad("очередь не закончилась")
+	if absf(float(weapon.get(&"_cooldown")) - Config.RIFLE_BURST_TAIL) > 0.02:
+		return _bad("пауза после очереди не 0,35")
+	_idle(weapon)
+	_load(weapon, &"rifle", "rrr", 20)
+	weapon.set(&"fire_mode", &"burst")
+	pool.shots.clear()
+	_press_fire(true)
+	_step(weapon, 0.0)
+	_press_fire(false)
+	var rest := 0
+	while pool.shots.size() < 3 and rest < 24:
+		_step(weapon, Config.RIFLE_BURST_INTERVAL + 0.001)
+		rest += 1
+	if pool.shots.size() != 3 or String(weapon.call(&"chamber")) != "":
+		return _bad("остаток меньше 4 не выпустился")
+	if bool(weapon.call(&"is_reloading")):
+		return _bad("очередь сама перезарядилась")
+	if String(weapon.call(&"chamber")).length() < 0:
+		return _bad("отрицательные патроны")
+	_idle(weapon)
+	_load(weapon, &"rifle", "r".repeat(12), 20, &"smg")
+	weapon.set(&"fire_mode", &"burst")
+	_press_fire(true)
+	_step(weapon, 0.0)
+	_press_fire(false)
+	var left := String(weapon.call(&"chamber")).length()
+	weapon.call(&"select_slot", _slot_of(weapon, &"smg"))
+	if int(weapon.get(&"_burst_left")) != 0:
+		return _bad("смена ствола не оборвала очередь")
+	weapon.call(&"select_slot", _slot_of(weapon, &"rifle"))
+	if String(weapon.call(&"chamber")).length() != left:
+		return _bad("прерывание очереди списало невыпущенные")
+	weapon.set(&"fire_mode", &"burst")
+	_press_fire(true)
+	_step(weapon, 0.0)
+	_press_fire(false)
+	weapon.call(&"abort_arm")
+	if int(weapon.get(&"_burst_left")) != 0:
+		return _bad("смерть/abort не сбросил очередь")
+	var hold := HoldRun.new()
+	root.add_child(hold)
+	var was: Node = current_scene
+	current_scene = hold
+	_load(weapon, &"rifle", "r".repeat(12), 20)
+	weapon.set(&"fire_mode", &"burst")
+	pool.shots.clear()
+	weapon.set(&"_burst_left", 3)
+	weapon.set(&"_state", 2)
+	weapon.set(&"_cooldown", 0.0)
+	_step(weapon, 1.0)
+	if pool.shots.size() != 0:
+		current_scene = was
+		hold.free()
+		return _bad("пауза выпустила накопленную очередь")
+	current_scene = was
+	hold.free()
+	return 0
+
+
 ## Этап 26: старая "снайперка" слилась с винтовкой (rifle), эта проверка теперь покрыта
 ## _fast_fill/_order/_reject на rifle. Вместо неё — гранатомёт на общем состоянии R/спуск.
 func _launcher(weapon: Node, pool: Pool) -> int:
@@ -604,7 +718,7 @@ class Pool extends Node:
 class Shell extends Node:
 	var pool: Pool
 
-	func launch(_forward, _origin, armor_piercing: bool, _damage, _alive, _speed) -> void:
+	func launch(_forward, _origin, armor_piercing: bool, _damage, _alive, _speed, _pellet = false) -> void:
 		if pool != null:
 			pool.shots.append(armor_piercing)
 
@@ -624,3 +738,8 @@ class Board extends Node:
 
 	func reload_move_mult() -> float:
 		return 1.0
+
+
+class HoldRun extends Node:
+	func is_running() -> bool:
+		return false
