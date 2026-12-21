@@ -85,6 +85,12 @@ var _rear_near_sum := 0.0
 var _overlap_last := 0
 var _label := "after"
 var _fail := 0
+var _rounds := 0
+var _sum_std := 0.0
+var _sum_rear := 0.0
+var _sum_near := 0.0
+var _sum_overlap := 0
+var _sum_dmg := 0
 
 
 func _process(delta: float) -> bool:
@@ -95,6 +101,11 @@ func _process(delta: float) -> bool:
 	_drive_circle(delta)
 	_elapsed += delta
 	if _elapsed >= Config.CIRCLE_CHECK_TIME:
+		_collect_circle()
+		_rounds += 1
+		if _rounds < 3:
+			_reset_circle()
+			return false
 		_print_circle()
 		_finish()
 		return true
@@ -232,26 +243,72 @@ func _radius(body: Node) -> float:
 	return Config.body_radius(StringName(str(body.get(&"kind"))))
 
 
-func _print_circle() -> void:
+func _circle_now() -> Dictionary:
 	var mean := 0.0
 	var std_rad := 0.0
 	if _samples > 1:
 		mean = _angle_sum / float(_samples)
 		std_rad = sqrt(maxf(0.0, _angle_sq / float(_samples) - mean * mean))
-	var std_deg := rad_to_deg(std_rad)
 	var rear := 0.0
 	if _samples > 0:
 		rear = float(_rear_hits) / float(_samples)
 	var near := 0.0
 	if _frames > 0:
 		near = _rear_near_sum / float(_frames)
-	var dmg := _start_hp - int(_player.hp)
+	return {
+		"std": rad_to_deg(std_rad),
+		"rear": rear,
+		"near": near,
+		"overlap": _overlap_last,
+		"dmg": _start_hp - int(_player.hp),
+	}
+
+
+func _collect_circle() -> void:
+	var row := _circle_now()
+	print(
+		"ANTI_CIRCLE round=%d std=%.2f rear=%.3f near=%.2f overlap=%d dmg=%d"
+		% [
+			_rounds + 1,
+			float(row["std"]),
+			float(row["rear"]),
+			float(row["near"]),
+			int(row["overlap"]),
+			int(row["dmg"]),
+		]
+	)
+	_sum_std += float(row["std"])
+	_sum_rear += float(row["rear"])
+	_sum_near += float(row["near"])
+	_sum_overlap += int(row["overlap"])
+	_sum_dmg += int(row["dmg"])
+
+
+func _reset_circle() -> void:
+	_elapsed = 0.0
+	_samples = 0
+	_frames = 0
+	_angle_sum = 0.0
+	_angle_sq = 0.0
+	_rear_hits = 0
+	_rear_near_sum = 0.0
+	_overlap_last = 0
+	_player.hp = _start_hp
+
+
+func _print_circle() -> void:
+	var n := float(maxi(1, _rounds))
+	var std_deg := _sum_std / n
+	var rear := _sum_rear / n
+	var near := _sum_near / n
+	var overlap_avg := int(round(float(_sum_overlap) / n))
+	var dmg := int(round(float(_sum_dmg) / n))
 	print(
 		(
-			"ANTI_CIRCLE %s angle_std_deg=%.2f rear_share=%.3f rear_near=%.2f "
-			+ "overlap_pairs=%d damage=%d samples=%d live=%d"
+			"ANTI_CIRCLE %s rounds=%d angle_std_deg=%.2f rear_share=%.3f rear_near=%.2f "
+			+ "overlap_pairs=%d damage=%d live=%d"
 		)
-		% [_label, std_deg, rear, near, _overlap_last, dmg, _samples, _alive_count()]
+		% [_label, _rounds, std_deg, rear, near, overlap_avg, dmg, _alive_count()]
 	)
 	print(
 		(
@@ -281,7 +338,7 @@ func _print_circle() -> void:
 			float(BEFORE["rear_near"]),
 			near,
 			int(BEFORE["overlap"]),
-			_overlap_last,
+			overlap_avg,
 			int(BEFORE["damage"]),
 			dmg,
 		]
@@ -308,7 +365,7 @@ func _print_circle() -> void:
 			int(BEFORE["overlap"]),
 			int(AFTER_FA["overlap"]),
 			int(AFTER_FB["overlap"]),
-			_overlap_last,
+			overlap_avg,
 			int(BEFORE["damage"]),
 			int(AFTER_FA["damage"]),
 			int(AFTER_FB["damage"]),
@@ -318,7 +375,7 @@ func _print_circle() -> void:
 	var ok_a := std_deg >= Config.CIRCLE_ANGLE_STD
 	var ok_b := rear < Config.CIRCLE_REAR_SHARE
 	var ok_c := near <= Config.CIRCLE_REAR_NEAR
-	var ok_d := _overlap_last <= Config.CIRCLE_OVERLAP_PAIRS
+	var ok_d := overlap_avg <= Config.CIRCLE_OVERLAP_PAIRS
 	var ok_e := dmg >= Config.CIRCLE_DAMAGE_MIN
 	print(
 		"ANTI_CIRCLE status a_std=%s b_rear=%s c_near=%s d_overlap=%s e_dmg=%s"
@@ -339,7 +396,7 @@ func _print_circle() -> void:
 		push_error("разброс углов %.2f ниже %.0f" % [std_deg, Config.CIRCLE_ANGLE_STD])
 		_fail += 1
 	if not ok_d:
-		push_error("наложений %d больше %d" % [_overlap_last, Config.CIRCLE_OVERLAP_PAIRS])
+		push_error("наложений %d больше %d" % [overlap_avg, Config.CIRCLE_OVERLAP_PAIRS])
 		_fail += 1
 	if not ok_e:
 		push_error("урон %d ниже %d" % [dmg, Config.CIRCLE_DAMAGE_MIN])
