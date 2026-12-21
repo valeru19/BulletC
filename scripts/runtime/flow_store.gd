@@ -269,6 +269,7 @@ func _write_run() -> void:
 		cfg.set_value("run", "slot_d", String(weapon.get("slot_d")))
 		cfg.set_value("run", "active_slot", int(weapon.get("active_slot")))
 		cfg.set_value("run", "guns", String(weapon.call(&"guns_blob")))
+		cfg.set_value("run", "fire_mode", String(weapon.get("fire_mode")))
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		var pack: Dictionary = board.call(&"export_state")

@@ -63,6 +63,7 @@ const HUD_GUN: Dictionary = {
 	&"shotgun": "Дробовик",
 	&"dmr": "Полуавт. СВ",
 	&"sniper": "Снайперская",
+	&"sniper_rifle": "Снайперская",
 	&"machine_gun": "Пулемёт",
 	&"launcher": "Гранатомёт",
 }
@@ -74,6 +75,7 @@ const GUN_FULL: Dictionary = {
 	&"shotgun": "Дробовик",
 	&"dmr": "Полуавтоматическая снайперская винтовка",
 	&"sniper": "Снайперская винтовка",
+	&"sniper_rifle": "Снайперская винтовка",
 	&"machine_gun": "Пулемёт",
 	&"launcher": "Гранатомёт",
 }
@@ -442,6 +444,17 @@ static func gun_hud(id: StringName) -> String:
 ## Полное имя оружия.
 static func gun_full(id: StringName) -> String:
 	return String(GUN_FULL.get(id, "Оружие"))
+
+
+## Подпись режима огня штурмовой.
+static func rifle_mode_name(mode: StringName) -> String:
+	match mode:
+		&"single":
+			return "Одиночный"
+		&"burst":
+			return "Очередь по 4"
+		_:
+			return "Автоматический"
 
 
 ## Редкость снаряжения.

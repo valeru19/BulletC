@@ -355,6 +355,8 @@ static func take_run() -> Dictionary:
 		snap["slot_d"] = String(cfg.get_value("run", "slot_d", ""))
 		snap["active_slot"] = int(cfg.get_value("run", "active_slot", 0))
 		snap["guns"] = String(cfg.get_value("run", "guns", ""))
+	if cfg.has_section_key("run", "fire_mode"):
+		snap["fire_mode"] = String(cfg.get_value("run", "fire_mode", "auto"))
 	if cfg.has_section_key("run", "start_gun"):
 		snap["start_gun"] = String(cfg.get_value("run", "start_gun", ""))
 	if cfg.has_section_key("run", "start_solo"):

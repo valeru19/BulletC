@@ -444,9 +444,9 @@ func _paint_weapon(weapon: Node, gun: StringName, mag: int, stock: int, ap: int,
 	var rifle := gun == &"rifle"
 	_mode_label.visible = rifle
 	if rifle:
-		var single: bool = weapon.get(&"fire_single") == true
 		var mode_key := Text.key_name(&"fire_mode")
-		_mode_label.text = "%s — %s" % [mode_key if mode_key != "" else "B", "одиночный" if single else "очередь"]
+		var mode := StringName(String(weapon.get(&"fire_mode")))
+		_mode_label.text = "%s — %s" % [mode_key if mode_key != "" else "B", Text.rifle_mode_name(mode)]
 	_scrap_label.text = "Средства: %d" % scrap
 	_paint_slots(weapon, active)
 

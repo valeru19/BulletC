@@ -67,7 +67,11 @@ var _frozen_pool: StringName = &"fmj"
 ## Выбранный вид патрона: обычные, бронебойные или огонь.
 var wheel: StringName = &"fmj"
 var wheel_hint: float = 0.0
+## Режим штурмовой: auto, burst, single. fire_single — совместимость HUD/проверок.
+var fire_mode: StringName = &"auto"
 var fire_single: bool = false
+var _burst_left: int = 0
+var _burst_reset: bool = false
 var _spool: float = 0.0
 var _frozen_step: float = 0.0
 var _reject: float = 0.0
@@ -154,8 +158,15 @@ func wants_reload_hint() -> bool:
 func abort_arm() -> void:
 	_arming = false
 	_arm_time = 0.0
+	_stop_burst()
 	_reload_was = Input.is_action_pressed(&"reload")
 	_fire_was = Input.is_action_pressed(&"fire")
+
+
+## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.
+func _stop_burst() -> void:
+	_burst_left = 0
+	_burst_reset = false
 
 ## Куда сдавать выпущенные пули.
 func set_pool(pool: Node) -> void:
@@ -231,26 +242,40 @@ func apply_run(data: Dictionary) -> void:
 		_guns[&"shotgun"] = {"rounds": "a".repeat(maxi(0, tube)), "reserve": shotgun_reserve, "ap": 0, "fire": 0, "shrap": 0}
 	_drop_special_slots()
 	_mirror()
+	_sync_wheel()
+	_read_fire_mode(data)
+	_stop_burst()
 	_transition(State.READY)
 	_draw_left = 0.0
 	_ready_left = 0.0
 	_need_ready = false
 	_queued_shot = false
 
-## Старый сейв: снайперская становится штурмовой, веер вычёркивается.
+## Старый сейв: веер вычёркивается. `sniper:` — снайперская игрока, не штурмовая.
 func _migrate_blob(text: String) -> String:
-	var fixed := text.replace("sniper:", "rifle:")
 	var kept: PackedStringArray = []
-	for piece: String in fixed.split("|", false):
-		if not piece.begins_with("fan:"):
-			kept.append(piece)
+	for piece: String in text.split("|", false):
+		if piece.begins_with("fan:"):
+			continue
+		if piece.begins_with("sniper:") and not piece.begins_with("sniper_rifle:"):
+			piece = "sniper_rifle:" + piece.substr("sniper:".length())
+		kept.append(piece)
 	return "|".join(kept)
 
-## Старый id ствола: веер вычёркивается. Снайперская больше не становится штурмовой.
+## Старый id ствола: веер вычёркивается. `sniper` читается как снайперская игрока.
 func _migrate_id(id: StringName) -> StringName:
 	if id == &"fan":
 		return &""
-	return id
+	return Relics.live_id(id)
+
+
+## Режим штурмовой из сейва. Старая запись без поля — автоматический.
+func _read_fire_mode(data: Dictionary) -> void:
+	var packed := StringName(String(data.get("fire_mode", "auto")))
+	if packed != &"single" and packed != &"burst":
+		packed = &"auto"
+	fire_mode = packed
+	fire_single = fire_mode == &"single"
 
 
 ## Класс ствола больше не назначает слот. Оставлено для старых вызовов.
@@ -268,6 +293,9 @@ func _transition(next: State) -> void:
 			_pending = 0
 			reload_danger = 0.0
 			_move_mult = 1.0
+			if _burst_reset:
+				spread = 0.0
+				_burst_reset = false
 			var keep_arm := _arming and previous == State.COOLDOWN and Input.is_action_pressed(&"reload")
 			if not keep_arm:
 				_arming = false
@@ -313,6 +341,7 @@ func _commit(held_long: bool) -> void:
 	if count <= 0:
 		_deny()
 		return
+	_stop_burst()
 	if pool == &"fmj":
 		_set_stock(id, _stock(id) - count)
 		if id == &"rifle":
@@ -364,11 +393,11 @@ func _trigger_down() -> bool:
 	var pressed := down and not _fire_was
 	_fire_was = down
 	_fire_edge = pressed
-	var prof := Relics.slot(active_gun())
-	if bool(prof.get("hold", false)):
+	if active_gun() == &"rifle":
+		if fire_mode == &"single" or fire_single:
+			return pressed
 		return down
-	if active_gun() == &"rifle" and fire_single:
-		return pressed
+	var prof := Relics.slot(active_gun())
 	if bool(prof.get("hold", false)):
 		return down
 	return pressed
@@ -421,6 +450,16 @@ func _fire_active() -> void:
 		_warn_low()
 	if _rounds(id).is_empty():
 		_tell_empty()
+	if id == &"rifle" and fire_mode == &"burst":
+		if _burst_left <= 0:
+			_burst_left = mini(Config.RIFLE_BURST_COUNT, text.length())
+		_burst_left -= 1
+		if _burst_left > 0:
+			_arm_cooldown(float(Relics.slot(id).get("burst_interval", Config.RIFLE_BURST_INTERVAL)))
+		else:
+			_burst_reset = true
+			_arm_cooldown(float(Relics.slot(id).get("burst_tail", Config.RIFLE_BURST_TAIL)))
+		return
 	var gap := shot_gap()
 	if id == &"machine_gun":
 		_spool += gap
@@ -462,8 +501,14 @@ func _fire_grenade() -> bool:
 func shot_gap() -> float:
 	var id := active_gun()
 	var prof := Relics.slot(id)
-	if id == &"rifle" and fire_single:
-		return float(prof.get("single", Config.RIFLE_SINGLE_INTERVAL))
+	if id == &"rifle":
+		if fire_mode == &"single" or fire_single:
+			return float(prof.get("single", Config.RIFLE_SINGLE_INTERVAL))
+		if fire_mode == &"burst":
+			if _burst_left > 0:
+				return float(prof.get("burst_interval", Config.RIFLE_BURST_INTERVAL))
+			return float(prof.get("burst_tail", Config.RIFLE_BURST_TAIL))
+		return float(prof.get("interval", Config.FIRE_INTERVAL))
 	if id == &"machine_gun":
 		var warm := float(prof.get("spool", 0.4))
 		if _spool < warm:
@@ -471,11 +516,18 @@ func shot_gap() -> float:
 		return float(prof.get("interval", 0.09))
 	return float(prof.get("interval", Config.FIRE_INTERVAL))
 
-## У штурмовой меняет очередь на одиночный и обратно.
+## У штурмовой крутит три режима. Не сбрасывает паузу следующего выстрела.
 func toggle_fire_mode() -> void:
 	if active_gun() != &"rifle":
 		return
-	fire_single = not fire_single
+	if fire_mode == &"auto":
+		fire_mode = &"burst"
+	elif fire_mode == &"burst":
+		fire_mode = &"single"
+	else:
+		fire_mode = &"auto"
+	fire_single = fire_mode == &"single"
+	_burst_left = 0
 
 ## Веер дроби одним спуском.
 func _fire_pellets(letter: String) -> bool:
@@ -679,7 +731,13 @@ func _row(id: StringName) -> Dictionary:
 
 ## Пустая запись нового ствола по его карточке.
 func _blank(id: StringName) -> Dictionary:
-	return {"rounds": "r".repeat(_fresh_count(id)), "reserve": _fresh_stock(id), "ap": 0, "fire": 0, "shrap": 0}
+	return {"rounds": "r".repeat(_fresh_count(id)), "reserve": _fresh_stock(id), "ap": 0, "fire": 0, "shrap": 0, "wheel": "fmj"}
+
+
+## Берёт выбранный тип из записи активного ствола.
+func _sync_wheel() -> void:
+	var packed := StringName(String(_row(active_gun()).get("wheel", "fmj")))
+	wheel = _wheel_id(packed)
 
 ## Сколько патронов новый ствол получает в обойма.
 func _fresh_count(id: StringName) -> int:
@@ -845,14 +903,25 @@ func _read_blob(blob: String) -> void:
 		var shrap := 0
 		if bits.size() >= 6 and _digits(bits[5]):
 			shrap = int(bits[5])
+		id = Relics.live_id(id)
+		var chosen := &"fmj"
+		if bits.size() >= 7:
+			chosen = _wheel_id(StringName(bits[6]))
 		if bits.size() == 3 and _digits(bits[2]) and _digits(bits[1]):
-			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": 0, "fire": 0, "shrap": 0}
+			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": 0, "fire": 0, "shrap": 0, "wheel": String(chosen)}
 			continue
 		var letters := _letters(bits[2])
 		if letters.is_empty() and bits[2] != "." and _digits(bits[1]) and _digits(bits[2]):
-			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": ap, "fire": fire, "shrap": shrap}
+			_guns[id] = {"rounds": "a".repeat(maxi(0, int(bits[1]))), "reserve": int(bits[2]), "ap": ap, "fire": fire, "shrap": shrap, "wheel": String(chosen)}
 			continue
-		_guns[id] = {"rounds": letters, "reserve": int(bits[1]) if _digits(bits[1]) else 0, "ap": ap, "fire": fire, "shrap": shrap}
+		_guns[id] = {"rounds": letters, "reserve": int(bits[1]) if _digits(bits[1]) else 0, "ap": ap, "fire": fire, "shrap": shrap, "wheel": String(chosen)}
+
+
+## Идентификатор типа из сейва. Номер позиции колеса не хранится.
+func _wheel_id(value: StringName) -> StringName:
+	if value == &"ap" or value == &"fire" or value == &"shrap":
+		return value
+	return &"fmj"
 
 ## В куске сейва только цифры.
 func _digits(text: String) -> bool:
