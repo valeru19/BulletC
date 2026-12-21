@@ -21,6 +21,7 @@ var _paths: Dictionary = {}
 var _stamps: Dictionary = {}
 var _post_dirty: Dictionary = {}
 var _favored: Dictionary = {}
+var _slot_ang: Dictionary = {}
 var _samples: Array = []
 var _player: Node3D
 var _danger_override: float = -1.0

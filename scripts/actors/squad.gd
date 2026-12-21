@@ -31,6 +31,14 @@ static func bound(body: Node) -> bool:
 	return _node(body) != null
 
 
+## Живые тела с учёта тактики. Пусто, если координатора нет.
+static func living(body: Node) -> Array:
+	var node := _node(body)
+	if node == null:
+		return []
+	return node.call(&"living") as Array
+
+
 ## Точка, куда тактика просит это тело идти.
 static func goal(body: Node, fallback: Vector3) -> Vector3:
 	var node := _node(body)

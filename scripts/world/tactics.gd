@@ -4,6 +4,8 @@
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics_grid.gd"
 
+const Predict := preload("res://scripts/actors/predict.gd")
+
 ## Готовит учёт тел и слушает разрушение укрытий.
 func _ready() -> void:
 	add_to_group(&"tactics")
@@ -13,6 +15,7 @@ func _ready() -> void:
 
 ## По таймеру пересчитывает роли и пути, не каждый кадр.
 func _process(delta: float) -> void:
+	Predict.note(_player_node())
 	_clock += delta
 	if _clock < Config.TACTICS_TICK:
 		return
@@ -78,6 +81,11 @@ func boss_body() -> Node:
 		_boss = null
 	return _boss
 
+## Живые тела на учёте. Для расталкивания, не get_nodes_in_group в кадре.
+func living() -> Array:
+	return _bodies
+
+
 ## Тела с этой меткой тактики.
 func marked(kind: StringName) -> Array:
 	var found: Array = []
@@ -104,6 +112,7 @@ func unregister_body(body: Node) -> void:
 	_stamps.erase(id)
 	_post_dirty.erase(id)
 	_favored.erase(id)
+	_slot_ang.erase(id)
 
 ## Берёт укрытие как твёрдую клетку.
 func register_cover(cover: Node3D) -> void:
@@ -142,6 +151,7 @@ func step() -> void:
 		last_tick_ms = float(Time.get_ticks_usec() - started) / 1000.0
 		return
 	var origin := player.global_position
+	_assign_slots(player)
 	var cap := _token_cap(true)
 	if _danger() >= Config.RELOAD_LONG_DANGER:
 		cap += int(Config.TACTIC_REACT[&"reload"][&"melee_extra"])
@@ -372,7 +382,9 @@ func _mark_pairs() -> void:
 func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node) -> Vector3:
 	var role := _role(body)
 	var id: int = body.get_instance_id()
-	if role == &"pressure" or role == &"tank":
+	if role == &"pressure":
+		return _slot_post(body, player)
+	if role == &"tank":
 		var radius := Config.RING_RADIUS
 		if _melee.has(id):
 			radius = 1.15
@@ -397,6 +409,85 @@ func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node)
 			return cover.global_position
 		return origin
 	return origin
+
+## Слоты давления вокруг предсказанной точки, привязка к ходу игрока.
+func _assign_slots(player: Node) -> void:
+	_slot_ang.clear()
+	var pack: Array = []
+	for body: Variant in _bodies:
+		if not _alive(body) or _role(body) != &"pressure":
+			continue
+		pack.append(body)
+	if pack.is_empty():
+		return
+	var face := Predict.heading()
+	var yaw := atan2(face.x, face.z)
+	var n := pack.size()
+	var bearings: Array[float] = []
+	if n <= Config.SLOT_COUNT:
+		for index: int in n:
+			bearings.append(float(Config.SLOT_BEARINGS[index]))
+	else:
+		for index: int in n:
+			bearings.append(TAU * float(index) / float(n))
+	bearings.sort()
+	_spread_bearings(bearings)
+	pack.sort_custom(func(a: Node, b: Node) -> bool:
+		return _bearing_of(a, player) < _bearing_of(b, player)
+	)
+	for index: int in pack.size():
+		_slot_ang[pack[index].get_instance_id()] = yaw + bearings[index]
+
+
+## Раздвигает углы, чтобы соседи не ближе SLOT_MIN_ANGLE.
+func _spread_bearings(bearings: Array[float]) -> void:
+	if bearings.size() < 2:
+		return
+	var gap := Config.SLOT_MIN_ANGLE
+	var cap := TAU / float(bearings.size())
+	if cap < gap:
+		gap = cap
+	for _pass: int in 4:
+		for index: int in bearings.size():
+			var nxt := (index + 1) % bearings.size()
+			var a := bearings[index]
+			var b := bearings[nxt]
+			var d := b - a
+			if nxt == 0:
+				d = b + TAU - a
+			if d >= gap:
+				continue
+			var push := (gap - d) * 0.5
+			bearings[index] = a - push
+			bearings[nxt] = b + push
+
+
+## Угол тела вокруг игрока.
+func _bearing_of(body: Node, player: Node) -> float:
+	var offset: Vector3 = (body as Node3D).global_position - (player as Node3D).global_position
+	return atan2(offset.x, offset.z)
+
+
+## Точка слота: предсказанный игрок, кольцо вида, без жетона — по касательной.
+func _slot_post(body: Node, player: Node) -> Vector3:
+	var id: int = body.get_instance_id()
+	var kind := _kind(body)
+	var wait := Config.lead_time(kind)
+	var origin := Predict.point(self, player as Node3D, wait, id)
+	var yaw := float(_slot_ang.get(id, atan2(Predict.heading().x, Predict.heading().z)))
+	yaw += _spin
+	var radius := Config.slot_radius(kind)
+	if _melee.has(id):
+		radius = Config.SLOT_CLOSE_RADIUS
+	elif _mode == &"still":
+		radius *= float(Config.TACTIC_REACT[&"still"][&"ring"])
+	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
+	var post := origin + dir * radius
+	if not _melee.has(id):
+		var tangent := Vector3(dir.z, 0.0, -dir.x)
+		post += tangent * Config.SLOT_TANGENT
+	return Steer.inside(post, Config.body_radius(kind) + 0.4)
+
 
 ## Точка стрелка: дистанция и укрытие.
 func _fire_post(body: Node, origin: Vector3, player: Node) -> Vector3:
