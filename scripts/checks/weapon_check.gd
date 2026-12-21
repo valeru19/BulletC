@@ -115,8 +115,8 @@ func _cards() -> int:
 		return _bad("в сейв снайперская пишется не как sniper")
 	if Config.WOOD_HP != 90 or Config.METAL_HP != 180 or Config.COVER_HP != 360:
 		return _bad("шкала укрытий не 90/180/360")
-	if Config.COVER_SMASH != 360 or Config.BLAST_COVER_DAMAGE != 90:
-		return _bad("удар по укрытию или взрыв укрытия не 360/90")
+	if Config.COVER_SMASH != 180 or Config.BLAST_COVER_DAMAGE != 90:
+		return _bad("удар по укрытию или взрыв укрытия не 180/90")
 	return 0
 
 

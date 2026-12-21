@@ -187,20 +187,26 @@ func _once() -> int:
 
 
 func _smash() -> int:
-	if Config.COVER_SMASH != 360:
-		return _bad("COVER_SMASH не 360")
-	var source := FileAccess.get_file_as_string("res://scripts/data/config.gd")
-	if source.contains("SIEGE_COVER_MID"):
-		return _bad("SIEGE_COVER_MID_HP осталась в коде")
-	for hp: int in [90, 180, 360]:
+	if Config.COVER_SMASH != 180:
+		return _bad("COVER_SMASH не 180")
+	if Config.SIEGE_COVER_MID_HP != 6:
+		return _bad("SIEGE_COVER_MID_HP пропала")
+	for hp: int in [90, 180]:
 		var cover := _make()
 		cover.call(&"restore", hp)
 		cover.call(&"take_damage", Config.COVER_SMASH)
 		var gone := cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
 		if not gone:
 			cover.free()
-			return _bad("smash 360 не сломал укрытие %d" % hp)
+			return _bad("smash 180 не сломал укрытие %d" % hp)
 		cover.free()
+	var stone := _make()
+	stone.call(&"restore", 360)
+	stone.call(&"take_damage", Config.COVER_SMASH)
+	if int(stone.get(&"hp")) != 180:
+		stone.free()
+		return _bad("smash 180 на бетоне оставил не 180")
+	stone.free()
 	var metal := _make()
 	metal.call(&"restore", 180)
 	metal.call(&"take_damage", Config.BLAST_COVER_DAMAGE)
@@ -208,13 +214,13 @@ func _smash() -> int:
 		metal.free()
 		return _bad("взрыв 90 на металле оставил не 90")
 	metal.free()
-	var stone := _make()
-	stone.call(&"restore", 360)
-	stone.call(&"take_damage", Config.BLAST_COVER_DAMAGE)
-	if int(stone.get(&"hp")) != 270:
-		stone.free()
+	var slab := _make()
+	slab.call(&"restore", 360)
+	slab.call(&"take_damage", Config.BLAST_COVER_DAMAGE)
+	if int(slab.get(&"hp")) != 270:
+		slab.free()
 		return _bad("взрыв 90 на бетоне оставил не 270")
-	stone.free()
+	slab.free()
 	return 0
 
 
@@ -232,13 +238,14 @@ func _charge() -> int:
 	charge.global_position = Vector3.ZERO
 	charge.set(&"life", 0.0)
 	charge._physics_process(0.0)
-	if not cover.is_queued_for_deletion() and int(cover.get(&"hp")) > 0:
+	if not is_instance_valid(cover) or int(cover.get(&"hp")) != 90:
 		fx.free()
-		return _bad("заряд диверсанта не сломал бетон")
+		return _bad("заряд диверсанта на бетоне оставил не 90")
 	if not charge.is_queued_for_deletion():
 		fx.free()
 		cover.free()
 		return _bad("заряд не снялся после взрыва")
+	cover.free()
 	fx.free()
 	return 0
 
