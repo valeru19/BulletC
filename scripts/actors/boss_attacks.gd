@@ -9,6 +9,7 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
+const Predict := preload("res://scripts/actors/predict.gd")
 
 ## Какой это босс объекта.
 var kind: StringName = &"boss_0"
@@ -46,43 +47,15 @@ var _volley: int = 0
 var _volley_tick: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _laser: MeshInstance3D
+var _dash_line: MeshInstance3D
+var _portal: MeshInstance3D
 var _material: StandardMaterial3D
-
-
-## Усиливает вызванного: больше урон и быстрее шаг, здоровье рядовое.
-func _arm(body: Node) -> void:
-	if body == null:
-		return
-	_scale_int(body, &"melee_damage")
-	_scale_int(body, &"shot_damage")
-	_scale_float(body, &"speed", Config.STOCK_ADD_PACE, 0.1)
-	_scale_float(body, &"melee_cooldown", Config.STOCK_ADD_WAIT, 0.35)
-	_scale_float(body, &"fire_interval", Config.STOCK_ADD_WAIT, 0.35)
-	var gap: Variant = body.get(&"fire_interval")
-	if typeof(gap) == TYPE_FLOAT or typeof(gap) == TYPE_INT:
-		body.set(&"_fire_wait", float(gap))
-
-
-## Умножает целое поле свиты и не даёт ему упасть ниже пола.
-func _scale_int(body: Node, key: StringName) -> void:
-	var value: Variant = body.get(key)
-	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
-		return
-	var amount := int(value)
-	if amount <= 0:
-		return
-	body.set(key, maxi(1, int(round(float(amount) * Config.STOCK_ADD_HARM))))
-
-
-## Умножает дробное поле свиты и не даёт ему упасть ниже пола.
-func _scale_float(body: Node, key: StringName, mult: float, floor: float) -> void:
-	var value: Variant = body.get(key)
-	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
-		return
-	var amount := float(value)
-	if amount <= 0.0:
-		return
-	body.set(key, maxf(floor, amount * mult))
+var _charge_at: Vector3 = Vector3.ZERO
+var _portal_at: Vector3 = Vector3.ZERO
+var _burst_left: int = 0
+var _burst_gap: float = 0.0
+var _burst_cool: float = 0.0
+var _burst_fired: int = 0
 
 
 ## Укрытие, за которым сейчас стоит игрок.
@@ -251,7 +224,7 @@ func _aim_point(player: Node3D) -> Vector3:
 ## Показывает или гасит лазер замаха.
 func _show_laser(target: Vector3, show: bool) -> void:
 	var laser_attack := (
-		_attack == &"laser" or _attack == &"break" or _attack == &"charge" or _attack == &"slam"
+		_attack == &"laser" or _attack == &"break" or _attack == &"slam"
 	)
 	if not laser_attack and show:
 		return
@@ -310,6 +283,97 @@ func _drop_fx() -> void:
 	if _laser != null:
 		_laser.queue_free()
 		_laser = null
+	if _dash_line != null:
+		_dash_line.queue_free()
+		_dash_line = null
+	if _portal != null:
+		_portal.queue_free()
+		_portal = null
+
+
+## Линия рывка или очереди по полу в точку удара.
+func _show_dash_line(target: Vector3, show: bool) -> void:
+	if not show:
+		if _dash_line != null:
+			_dash_line.visible = false
+		return
+	if _dash_line == null:
+		_dash_line = MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.18, 0.04, 1.0)
+		_dash_line.mesh = box
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Config.TELEGRAPH_LINE
+		material.emission_enabled = true
+		material.emission = Config.TELEGRAPH_LINE
+		material.emission_energy_multiplier = 2.4
+		_dash_line.material_override = material
+		add_child(_dash_line)
+	_dash_line.visible = show
+	if not show:
+		return
+	var from := global_position
+	from.y = 0.05
+	var to := target
+	to.y = 0.05
+	var length := maxf(from.distance_to(to), 0.4)
+	_dash_line.global_position = (from + to) * 0.5
+	if from.distance_squared_to(to) > 0.05:
+		_dash_line.look_at(to, Vector3.UP)
+	_dash_line.scale = Vector3(1.0, 1.0, length)
+
+
+## Метка на полу у двери: собака заходит сюда после паузы.
+func _open_portal(at: Vector3) -> void:
+	if _portal != null:
+		_portal.queue_free()
+	_portal = MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.7
+	disc.bottom_radius = 0.7
+	disc.height = 0.04
+	_portal.mesh = disc
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.65, 0.3, 0.95)
+	material.emission_enabled = true
+	material.emission = Color(0.7, 0.25, 1.0)
+	material.emission_energy_multiplier = 3.2
+	_portal.material_override = material
+	at.y = 0.04
+	add_child(_portal)
+	_portal.global_position = at
+
+
+## Ближайшая дверь, иначе ближайшая точка спавна.
+func _summon_at() -> Vector3:
+	var best := Vector3.ZERO
+	var score := 999.0
+	var found := false
+	for node in get_tree().get_nodes_in_group(&"doors"):
+		var door := node as Node3D
+		if door == null:
+			continue
+		var dist := global_position.distance_to(door.global_position)
+		if dist < score:
+			score = dist
+			best = door.global_position
+			found = true
+	if found:
+		return best
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"_spawn_points"):
+		var points: Array = scene.call(&"_spawn_points")
+		for raw: Variant in points:
+			if not (raw is Vector3):
+				continue
+			var dist := global_position.distance_to(raw)
+			if dist < score:
+				score = dist
+				best = raw
+				found = true
+	if found:
+		return best
+	return global_position + _aim * 2.4
 
 
 ## Смерть босса: эффекты и сигнал конца помещения.

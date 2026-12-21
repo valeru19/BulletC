@@ -221,6 +221,7 @@ const LEAD_ERROR: float = 0.45
 const LEAD_RUNNER: float = 0.6
 const LEAD_SWARM: float = 0.4
 const LEAD_CHARGER: float = 0.93
+const LEAD_BOSS_CHARGE: float = 1.55
 const LEAD_SHOOTER: float = 0.8
 const LEAD_GRENADE: float = 1.7
 const SLOT_COUNT: int = 10
@@ -551,6 +552,7 @@ const TELEGRAPHS: Dictionary = {
 	&"saboteur_fuse": { "warn": 3.0, "visual": &"floor", "token": &"", "hz": 170.0 },
 	&"boss_melee": { "warn": 0.45, "visual": &"floor", "token": &"", "hz": 85.0 },
 	&"boss_charge": { "warn": 0.85, "visual": &"flash", "token": &"", "hz": 90.0 },
+	&"boss_burst": { "warn": 0.6, "visual": &"floor", "token": &"", "hz": 95.0 },
 	&"boss_slam": { "warn": 0.85, "visual": &"floor", "token": &"", "hz": 80.0 },
 	&"boss_shot": { "warn": 0.50, "visual": &"line", "token": &"", "hz": 200.0 },
 	&"boss_lob": { "warn": 0.45, "visual": &"floor", "token": &"", "hz": 190.0 },
@@ -574,7 +576,7 @@ const ATTACKS_FOR: Dictionary = {
 	&"medic": [],
 	&"summoner": [&"summon_portal"],
 	&"saboteur": [&"saboteur_fuse"],
-	&"stock": [&"boss_melee", &"boss_charge", &"boss_slam"],
+	&"stock": [&"boss_melee", &"boss_charge", &"boss_slam", &"boss_burst"],
 	&"weld": [&"boss_shot", &"boss_lob", &"boss_portal"],
 	&"watch": [&"boss_laser", &"boss_blink", &"boss_break"],
 }
@@ -618,6 +620,19 @@ static func ui_test_sizes() -> Array[Vector2i]:
 static func attack_warn(key: StringName) -> float:
 	var row: Dictionary = TELEGRAPHS[key]
 	return float(row["warn"])
+
+
+## Состав свиты полной фазы. Пусто для первой фазы и для неизвестного стиля.
+static func escort_pack(style: StringName, rank: int) -> PackedStringArray:
+	if rank <= 1:
+		return PackedStringArray()
+	if style == &"stock":
+		return STOCK_PHASE2 if rank < 3 else STOCK_PHASE3
+	if style == &"weld":
+		return WELD_PHASE2 if rank < 3 else WELD_PHASE3
+	if style == &"watch":
+		return WATCH_PHASE2 if rank < 3 else WATCH_PHASE3
+	return PackedStringArray()
 
 
 ## Этот удар не требует замаха.
@@ -836,7 +851,13 @@ const BOSS_BEAM_WIDTH: float = 1.8
 const BOSS_BEAM_LENGTH: float = 16.0
 const BOSS_WIND_MELEE: float = 0.45
 const BOSS_WIND_BIG: float = 0.85
-## Свита только громилы склада. Здоровье этих тел — как у рядовых, бьют они злее.
+const BOSS_BURST_COUNT: int = 5
+const BOSS_BURST_DAMAGE: int = 6
+const BOSS_BURST_GAP: float = 0.25
+const BOSS_BURST_WAIT: float = 4.0
+const BOSS_BURST_MIN: float = 5.0
+const BOSS_BURST_MAX: float = 12.0
+## Свита полных командиров. Рядовые без усиления. Mini свиты не зовут.
 const STOCK_PHASE2: PackedStringArray = [
 	"charger",
 	"charger",
@@ -859,11 +880,38 @@ const STOCK_PHASE3: PackedStringArray = [
 	"shooter",
 	"runner",
 ]
-const STOCK_TRICKLE: PackedStringArray = ["charger", "swarm", "shooter"]
+const WELD_PHASE2: PackedStringArray = [
+	"shield",
+	"shooter",
+	"shooter",
+	"grenadier",
+	"runner",
+]
+const WELD_PHASE3: PackedStringArray = [
+	"shield",
+	"shooter",
+	"shooter",
+	"grenadier",
+	"heavy",
+	"swarm",
+	"swarm",
+]
+const WATCH_PHASE2: PackedStringArray = [
+	"shield",
+	"shooter",
+	"medic",
+	"elite",
+]
+const WATCH_PHASE3: PackedStringArray = [
+	"shield",
+	"sniper",
+	"elite",
+	"summoner",
+	"saboteur",
+	"runner",
+	"runner",
+]
 const STOCK_CALL_GAP: float = 12.0
-const STOCK_ADD_HARM: float = 1.5
-const STOCK_ADD_PACE: float = 1.25
-const STOCK_ADD_WAIT: float = 0.7
 const BARREL_PLATE_HP: int = 1
 
 # Меню этапа 14. Боевые числа выше не менялись.

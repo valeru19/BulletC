@@ -74,8 +74,14 @@ func _physics_process(delta: float) -> void:
 		return
 	if _wind > 0.0:
 		_wind -= delta
-		_show_laser(_aim_point(player), true)
 		velocity = Vector3.ZERO
+		if _attack == &"charge" or _attack == &"burst":
+			_show_dash_line(_charge_at, true)
+			_show_laser(_aim_point(player), false)
+		elif _attack == &"portal":
+			_show_laser(_aim_point(player), false)
+		else:
+			_show_laser(_aim_point(player), true)
 		if _attack == &"melee":
 			var step := player.global_position - global_position
 			step.y = 0.0
@@ -85,6 +91,7 @@ func _physics_process(delta: float) -> void:
 			_sidestep()
 		if _wind <= 0.0:
 			_show_laser(_aim_point(player), false)
+			_show_dash_line(Vector3.ZERO, false)
 			_resolve(player)
 		_apply_knock(delta)
 		move_and_slide()
@@ -99,6 +106,20 @@ func _physics_process(delta: float) -> void:
 			if not _hurt and _flat_distance(player) <= Config.BOSS_CHARGE_REACH:
 				_hurt = true
 				player.call(&"take_damage", Config.BOSS_CHARGE, title, false)
+		elif _burst_left > 0:
+			var gun := player.global_position - global_position
+			gun.y = 0.0
+			if gun.length_squared() > 0.01:
+				_aim = gun.normalized()
+			velocity = Vector3.ZERO
+			_burst_gap -= delta
+			if _burst_gap <= 0.0:
+				_burst_fired += 1
+				_shoot(Config.BOSS_BURST_DAMAGE)
+				_burst_left -= 1
+				_burst_gap = Config.BOSS_BURST_GAP
+				if _burst_left > 0:
+					_busy = maxf(_busy, _burst_gap + 0.05)
 		elif _volley > 0:
 			_sidestep()
 			_volley_tick -= delta
@@ -112,6 +133,7 @@ func _physics_process(delta: float) -> void:
 		if _busy <= 0.0:
 			_charging = false
 			_sliding = false
+			_burst_left = 0
 		_apply_knock(delta)
 		move_and_slide()
 		if _charging:
@@ -122,6 +144,8 @@ func _physics_process(delta: float) -> void:
 				_stun = Config.BOSS_STUN
 		_lock_y()
 		return
+	if _burst_cool > 0.0:
+		_burst_cool -= delta
 	var offset := player.global_position - global_position
 	offset.y = 0.0
 	var dist := offset.length()
@@ -169,14 +193,30 @@ func _begin(player: Node3D) -> void:
 	_hurt = false
 	if behavior == &"stock":
 		var cover := _player_cover(player)
-		if cover != null and offset.length() > 6.0 and not _threw:
+		var reach := offset.length()
+		if cover != null and reach > 6.0 and not _threw:
 			_threw = true
 			_rubble = cover
 			_attack = &"rubble"
 			_wind = Config.attack_warn(&"boss_slam")
-		elif offset.length() > 3.4:
+		elif (
+			phases >= 3
+			and _burst_cool <= 0.0
+			and reach >= Config.BOSS_BURST_MIN
+			and reach <= Config.BOSS_BURST_MAX
+		):
+			_attack = &"burst"
+			_wind = Config.attack_warn(&"boss_burst")
+			_charge_at = player.global_position
+		elif reach > 3.4:
 			_attack = &"charge"
 			_wind = Config.attack_warn(&"boss_charge")
+			var predicted := Predict.point(self, player, Config.LEAD_BOSS_CHARGE, get_instance_id())
+			_charge_at = predicted
+			var to_pred := predicted - global_position
+			to_pred.y = 0.0
+			if to_pred.length_squared() > 0.01:
+				_aim = to_pred.normalized()
 		elif phase >= 2 and _alt:
 			_attack = &"slam"
 			_wind = Config.attack_warn(&"boss_slam")
@@ -195,6 +235,8 @@ func _begin(player: Node3D) -> void:
 		else:
 			_attack = &"portal"
 			_wind = Config.attack_warn(&"boss_portal")
+			_portal_at = _summon_at()
+			_open_portal(_portal_at)
 	else:
 		if phase <= 1:
 			_attack = &"laser"
@@ -220,6 +262,12 @@ func _resolve(player: Node3D) -> void:
 			_charging = true
 			_busy = Config.BOSS_CHARGE_TIME
 			_cool = 1.1
+		&"burst":
+			_burst_left = Config.BOSS_BURST_COUNT
+			_burst_gap = 0.0
+			_burst_fired = 0
+			_burst_cool = Config.BOSS_BURST_WAIT
+			_busy = float(Config.BOSS_BURST_COUNT - 1) * Config.BOSS_BURST_GAP + 0.2
 		&"slam":
 			_slam(player)
 		&"shot":
@@ -241,9 +289,12 @@ func _resolve(player: Node3D) -> void:
 		&"portal":
 			var waves := get_tree().get_first_node_in_group(&"waves")
 			if waves != null:
-				var at := Steer.muster(global_position, _aim * 2.4, Config.ENEMY_RADIUS + 1.1)
+				var at := _portal_at
 				at.y = 0.4
 				waves.call(&"spawn_extra", "swarm", at)
+			if _portal != null:
+				_portal.queue_free()
+				_portal = null
 		&"laser":
 			_volley = 3
 			_volley_tick = 0.0
@@ -273,43 +324,63 @@ func _sidestep() -> void:
 	velocity = right * Steer.pace(get_tree(), speed) * 0.7
 
 
-## По таймеру зовёт очередную пачку свиты.
+## По таймеру добирает убитых до состава текущей фазы.
 func _call_escort(delta: float) -> void:
-	if behavior != &"stock" or phases < 3 or phase < 2 or _escort <= 0.0:
+	if phases < 3 or phase < 2 or _escort <= 0.0:
 		return
 	_escort -= delta
 	if _escort > 0.0:
 		return
-	_drop(Config.STOCK_TRICKLE, true)
+	_fill_escort(phase)
 	_escort = Config.STOCK_CALL_GAP
 
 
-## Добавляет свиту этой фазы: состав зависит от номера фазы.
+## На входе фазы ставит состав свиты и запускает таймер пополнения.
 func _reinforce(rank: int) -> void:
-	if behavior == &"stock" and phases >= 3:
-		var pack := Config.STOCK_PHASE2 if rank < 3 else Config.STOCK_PHASE3
-		_drop(pack, true)
-		_escort = Config.STOCK_CALL_GAP
+	if phases < 3 or rank < 2:
 		return
-	var pack: PackedStringArray = ["runner", "runner"]
-	if behavior == &"weld":
-		pack = ["shooter", "runner", "runner"]
-	elif behavior == &"watch":
-		pack = ["shield", "shooter", "medic"]
-	_drop(pack, false)
+	_fill_escort(rank)
+	_escort = Config.STOCK_CALL_GAP
 
 
-## Ставит свиту кольцом вокруг босса, но внутрь арены, не за стену.
-func _drop(pack: PackedStringArray, fierce: bool) -> void:
+## Ставит только недостающих до пачки фазы, не выше потолка вида.
+func _fill_escort(rank: int) -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves == null:
 		return
-	var count := pack.size()
-	for index: int in count:
-		var angle := TAU * float(index) / float(maxi(count, 1))
-		var ring := Vector3(sin(angle), 0.0, cos(angle)) * 2.6
-		var spot := Steer.muster(global_position, ring, Config.ENEMY_RADIUS + 1.1)
-		spot.y = 0.4
-		var body := waves.call(&"spawn_extra", String(pack[index]), spot) as Node
-		if fierce:
-			_arm(body)
+	var pack := Config.escort_pack(behavior, rank)
+	var want: Dictionary = {}
+	for kind: String in pack:
+		want[kind] = int(want.get(kind, 0)) + 1
+	var index := 0
+	for kind: String in want:
+		var need := int(want[kind])
+		var have := _kind_alive(kind)
+		var cap := int(Config.ENEMY_CAP.get(StringName(kind), 99))
+		var room := mini(need, cap) - have
+		for _n: int in maxi(0, room):
+			_drop_one(waves, kind, index)
+			index += 1
+
+
+## Сколько живых этого вида уже на поле, не считая командира.
+func _kind_alive(kind: String) -> int:
+	var n := 0
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		if node == self or not is_instance_valid(node):
+			continue
+		if int(node.get(&"hp")) <= 0:
+			continue
+		if String(node.get(&"kind")) != kind:
+			continue
+		n += 1
+	return n
+
+
+## Ставит одно тело свиты кольцом вокруг командира, внутри арены.
+func _drop_one(waves: Node, kind: String, index: int) -> void:
+	var angle := TAU * float(index) / 8.0
+	var ring := Vector3(sin(angle), 0.0, cos(angle)) * 2.6
+	var spot := Steer.muster(global_position, ring, Config.ENEMY_RADIUS + 1.1)
+	spot.y = 0.4
+	waves.call(&"spawn_extra", kind, spot)

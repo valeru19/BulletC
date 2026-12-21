@@ -173,7 +173,7 @@ static var _enemies: Dictionary = {
 		"hp": Config.BOSS_HP,
 		"speed": Config.BOSS_SPEED,
 		"color": Color(0.75, 0.22, 0.16),
-		"uses_pool": false,
+		"uses_pool": true,
 		"nvg": true,
 		"ir_light": true,
 	},
@@ -216,7 +216,7 @@ static var _enemies: Dictionary = {
 	&"mini_1": {
 		"script": _BOSS,
 		"behavior": &"weld",
-		"title": "Снайпер-разведчик",
+		"title": "Инженер наёмников",
 		"phases": 2,
 		"hp": Config.MINI_HP,
 		"speed": Config.BOSS_SPEED,
@@ -228,7 +228,7 @@ static var _enemies: Dictionary = {
 	&"mini_2": {
 		"script": _BOSS,
 		"behavior": &"watch",
-		"title": "Сапёр-подрывник",
+		"title": "Смотритель спецгруппы",
 		"phases": 2,
 		"hp": Config.MINI_HP,
 		"speed": Config.BOSS_SPEED,
