@@ -38,6 +38,15 @@ func _init() -> void:
 					waves += 1
 					if not _ok(wave, floor_index):
 						bad += 1
+	var lonely: Array = Director._repair(["sniper", "heavy"], 0)
+	var contact := false
+	for raw: Variant in lonely:
+		if String(raw).split("@")[0] in Config.CONTACT_KINDS:
+			contact = true
+	print("DIRECTOR sniper_heavy=%s contact=%s" % [str(lonely), str(contact)])
+	if not contact:
+		push_error("пачка снайпер+тяжёлый без контактного")
+		bad += 1
 	print("DIRECTOR seeds=%d waves=%d bad=%d" % [seeds, waves, bad])
 	if bad > 0:
 		push_error("директор нарушил состав")
@@ -67,7 +76,7 @@ func _ok(wave: Variant, floor_index: int) -> bool:
 	for raw: Variant in wave:
 		var id := StringName(String(raw).split("@")[0])
 		counts[id] = int(counts.get(id, 0)) + 1
-		if id in [&"runner", &"charger", &"swarm", &"heavy", &"shield", &"elite", &"sapper"]:
+		if String(id) in Config.CONTACT_KINDS:
 			melee = true
 		var cap := int(Config.ENEMY_CAP.get(id, 8))
 		if (

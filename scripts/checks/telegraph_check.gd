@@ -75,6 +75,13 @@ func _tokens() -> void:
 	if Config.TELEGRAPHS[&"shooter_burst"]["token"] != &"shot":
 		push_error("очередь стрелка не тратит жетон выстрела")
 		_bad += 1
+	for shot: StringName in [&"heavy_burst", &"shield_burst", &"elite_burst"]:
+		if Config.TELEGRAPHS[shot]["token"] != &"shot":
+			push_error("%s не на жетоне shot" % String(shot))
+			_bad += 1
+	if String(Config.TELEGRAPHS[&"officer_burst"]["token"]) != "":
+		push_error("очередь офицера всё ещё на жетоне")
+		_bad += 1
 
 
 func _no_group_scan() -> void:

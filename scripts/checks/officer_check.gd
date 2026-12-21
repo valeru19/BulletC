@@ -32,8 +32,12 @@ func _process(_delta: float) -> bool:
 		push_error("аура не режет паузу атак")
 		bad += 1
 	var warn := Config.attack_warn(&"runner_dash")
-	if not is_equal_approx(warn, 0.45):
-		push_error("телеграф сжался")
+	var table := float(Config.TELEGRAPHS[&"runner_dash"]["warn"])
+	if not is_equal_approx(warn, table) or not is_equal_approx(warn, 0.45):
+		push_error("телеграф сжался: warn=%.3f table=%.3f" % [warn, table])
+		bad += 1
+	if absf(cool - raw) < 0.01:
+		push_error("пауза не сжата, а телеграф проверять не на чем")
 		bad += 1
 	off.set(&"hp", 0)
 	off.call(&"_die")

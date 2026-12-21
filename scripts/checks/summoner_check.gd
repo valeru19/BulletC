@@ -37,10 +37,22 @@ func _process(_delta: float) -> bool:
 	if spawned > 0:
 		push_error("смерть в подготовке всё равно призвала")
 		bad += 1
-	var radio2 := _radio(Vector3(1.0, 0.7, 0.0))
 	door.free()
+	var world := Node3D.new()
+	world.set_script(DummyArena)
+	root.add_child(world)
+	current_scene = world
+	var siege := Node.new()
+	siege.set_script(DummySiege)
+	siege.add_to_group(&"siege")
+	root.add_child(siege)
+	var radio2 := _radio(Vector3(1.0, 0.7, 0.0))
 	var fallback: Vector3 = radio2.call(&"_summon_at")
-	print("SUMMON fallback=%s spawned=%d bad=%d" % [str(fallback), spawned, bad])
+	var mark := Vector3(8.0, 0.0, 0.0)
+	print("SUMMON siege_fallback=%s spawned=%d bad=%d" % [str(fallback), spawned, bad])
+	if fallback.distance_to(mark) > 1.5:
+		push_error("осада без двери не взяла точку спавна")
+		bad += 1
 	player.free()
 	if bad > 0:
 		quit(1)
@@ -73,3 +85,13 @@ func _player(at: Vector3) -> CharacterBody3D:
 	player.global_position = at
 	player.set_physics_process(false)
 	return player
+
+
+class DummySiege extends Node:
+	func active() -> bool:
+		return true
+
+
+class DummyArena extends Node3D:
+	func _spawn_points() -> Array:
+		return [Vector3(8.0, 0.0, 0.0)]

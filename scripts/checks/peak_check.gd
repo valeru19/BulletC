@@ -273,9 +273,12 @@ func _report() -> int:
 			process_worst,
 		]
 	)
+	var skips := 0
+	if _pool != null:
+		skips = int(_pool.get(&"enemy_skips"))
 	print(
-		"PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d"
-		% [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size()]
+		"PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d enemy_skips=%d"
+		% [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size(), skips]
 	)
 	var frame_worst := wall_worst
 	if _spawned < int(Config.ROOM_BODIES[2]):

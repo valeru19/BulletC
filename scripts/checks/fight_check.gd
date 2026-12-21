@@ -113,10 +113,10 @@ func _heavy() -> int:
 	return 0
 
 
-## Было: только CapsuleShape3D. Стало: шар на высоте пули. Причина: рой — SphereShape3D.
+## Живая стойка SWARM_STAND, шар на высоте пули. y=0 только в старом стенде.
 func _swarm_height() -> int:
 	var swarm := _body(Special, &"swarm", Config.SWARM_HP)
-	swarm.global_position.y = 0.0
+	swarm.call(&"_lock_y")
 	var top := -1.0
 	var bottom := 99.0
 	for child in swarm.get_children():
@@ -133,6 +133,13 @@ func _swarm_height() -> int:
 		if ball != null:
 			top = center + ball.radius
 			bottom = center - ball.radius
+			print(
+				"SWARM live_stand=%.2f ball_center=%.2f bullet=%.2f"
+				% [swarm.global_position.y, center, Config.BULLET_HEIGHT]
+			)
+			if absf(center - Config.BULLET_HEIGHT) > 0.05:
+				push_error("шар роя не на высоте пули")
+				return 1
 	if bottom > Config.BULLET_HEIGHT or top < Config.BULLET_HEIGHT:
 		push_error(
 			"рой не пересекает высоту пули %.2f, стойка %.2f..%.2f"
@@ -150,7 +157,7 @@ func _turret() -> int:
 	turret.set_physics_process(false)
 	turret.global_position = Vector3(0.0, 0.0, -6.0)
 	var bait := _body(Special, &"swarm", 3)
-	bait.global_position = Vector3(0.0, 0.28, -2.0)
+	bait.global_position = Vector3(0.0, Config.SWARM_STAND, -2.0)
 	turret.set(&"_clock", 2.0)
 	turret.call(&"_physics_process", 0.0)
 	if not bool(turret.get(&"_aiming")):

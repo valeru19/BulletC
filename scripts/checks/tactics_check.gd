@@ -23,6 +23,7 @@ func _process(_delta: float) -> bool:
 		_bad += _stuck()
 		_bad += _tokens()
 		_bad += _shooters()
+		_bad += _roles()
 		_bad += _combo()
 		_bad += _paths()
 		_prepare_wall()
@@ -166,6 +167,57 @@ func _shooters() -> int:
 		bad += 1
 	_drop(bodies)
 	_tactics.call(&"set_danger", 0.0)
+	return bad
+
+
+func _roles() -> int:
+	_player.global_position = Vector3.ZERO
+	var bad := 0
+	if Config.TACTIC_ROLES.get(&"heavy", &"") != &"fire":
+		push_error("тяжёлый не fire")
+		bad += 1
+	if Config.TACTIC_ROLES.get(&"elite", &"") != &"fire":
+		push_error("ветеран не fire")
+		bad += 1
+	if Config.TACTIC_ROLES.get(&"officer", &"") != &"support":
+		push_error("офицер не support")
+		bad += 1
+	if Config.TACTIC_ROLES.get(&"shield", &"") != &"tank":
+		push_error("щит не tank")
+		bad += 1
+	var heavy := _actor(&"heavy", Vector3(0.0, 0.0, 12.0))
+	_tactics.call(&"step")
+	if not bool(_tactics.call(&"allow_shot", heavy)):
+		push_error("тяжёлый без жетона shot")
+		bad += 1
+	if bool(_tactics.call(&"allow_melee", heavy)):
+		push_error("тяжёлый взял melee")
+		bad += 1
+	_drop([heavy])
+	var elite := _actor(&"elite", Vector3(0.0, 0.0, 12.0))
+	_tactics.call(&"step")
+	if not bool(_tactics.call(&"allow_shot", elite)):
+		push_error("ветеран без жетона shot")
+		bad += 1
+	_drop([elite])
+	var shield := _actor(&"shield", Vector3(0.0, 0.0, 4.0))
+	_tactics.call(&"step")
+	if not bool(_tactics.call(&"allow_shot", shield)):
+		push_error("щит без жетона shot")
+		bad += 1
+	if not bool(_tactics.call(&"allow_melee", shield)):
+		push_error("щит без жетона melee")
+		bad += 1
+	_drop([shield])
+	var officer := _actor(&"officer", Vector3(0.0, 0.0, 12.0))
+	_tactics.call(&"step")
+	if bool(_tactics.call(&"allow_shot", officer)):
+		push_error("офицер взял жетон shot")
+		bad += 1
+	if bool(_tactics.call(&"allow_melee", officer)):
+		push_error("офицер взял melee")
+		bad += 1
+	_drop([officer])
 	return bad
 
 

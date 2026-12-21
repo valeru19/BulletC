@@ -338,6 +338,23 @@ func _shooter_window() -> int:
 		return _bad("над стрелком осталась надпись перезарядки")
 	if float(shooter.get(&"_own_reload")) <= 0.0:
 		return _bad("окно перезарядки стрелка не открылось")
+	var weapon := get_first_node_in_group(&"weapon")
+	if weapon == null:
+		return _bad("нет оружия для reload_danger")
+	weapon.set(&"reload_danger", 1.0)
+	shooter.set(&"_own_reload", 0.0)
+	shooter.set(&"_mag", 8)
+	shooter.call(&"_begin_reload")
+	if float(shooter.get(&"_own_reload")) > 0.0:
+		return _bad("стрелок начал перезарядку при непустой обойме в окне игрока")
+	shooter.set(&"_own_reload", 0.01)
+	shooter.set(&"_fire_wait", 4.0)
+	shooter.call(&"_physics_process", 0.05)
+	if absf(float(shooter.get(&"_fire_wait"))) > 0.001:
+		return _bad("после своей перезарядки нет сразу очереди")
+	if int(shooter.get(&"_mag")) != Config.SHOOTER_MAG:
+		return _bad("обойма после перезарядки не полная")
+	weapon.set(&"reload_danger", 0.0)
 	return 0
 
 

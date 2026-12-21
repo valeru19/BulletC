@@ -25,20 +25,24 @@ func _init() -> void:
 			push_error("старый HARD_HP 1.35 остался")
 			bad += 1
 	var warehouse := _hp(0, false)
+	var yard := _hp(2, false)
 	var yard_hard := _hp(2, true)
 	var hits_wh := _hits(warehouse, Config.AP_DAMAGE)
+	var hits_y := _hits(yard, Config.AP_DAMAGE)
 	var hits_yh := _hits(yard_hard, Config.AP_DAMAGE)
 	print(
-		"HP_SCALE warehouse=%d hits=%d yard_hard=%d hits=%d"
-		% [warehouse, hits_wh, yard_hard, hits_yh]
+		"HP_SCALE warehouse=%d hits=%d yard=%d hits=%d yard_hard=%d hits=%d"
+		% [warehouse, hits_wh, yard, hits_y, yard_hard, hits_yh]
 	)
 	if warehouse != Config.RUNNER_HP or hits_wh != 3:
 		push_error("склад стандарт: ждали 30 HP и 3 попадания штурмовой")
 		bad += 1
-	if yard_hard != 45:
-		push_error("двор повышенная: ждали round(30*1.25*1.2)=45")
+	if yard != 38 or hits_y != 4:
+		push_error("двор стандарт: ждали 38 HP и 4 попадания, есть %d / %d" % [yard, hits_y])
 		bad += 1
-	print("HP_SCALE leftover_after_4=%d" % [yard_hard - Config.AP_DAMAGE * 4])
+	if yard_hard != 45 or hits_yh != 5:
+		push_error("двор повышенная: ждали 45 HP и 5 попаданий, есть %d / %d" % [yard_hard, hits_yh])
+		bad += 1
 	print("HP_SCALE bad=%d" % bad)
 	if bad > 0:
 		quit(1)

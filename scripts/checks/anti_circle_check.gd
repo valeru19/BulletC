@@ -288,6 +288,24 @@ func _print_circle() -> void:
 	)
 	print(
 		(
+			"ANTI_CIRCLE a-d до/после std=%.2f/%.2f rear=%.3f/%.3f "
+			+ "near=%.2f/%.2f overlap=%d/%d dmg=%d/%d"
+		)
+		% [
+			float(BEFORE["angle_std"]),
+			std_deg,
+			float(BEFORE["rear_share"]),
+			rear,
+			float(BEFORE["rear_near"]),
+			near,
+			int(BEFORE["overlap"]),
+			_overlap_last,
+			int(BEFORE["damage"]),
+			dmg,
+		]
+	)
+	print(
+		(
 			"ANTI_CIRCLE compare before/FA/FB/now "
 			+ "std=%.2f/%.2f/%.2f/%.2f rear=%.3f/%.3f/%.3f/%.3f "
 			+ "near=%.2f/%.2f/%.2f/%.2f overlap=%d/%d/%d/%d dmg=%d/%d/%d/%d"
@@ -423,6 +441,15 @@ func _finish() -> void:
 			_worst(_phys90),
 			_alive_count(),
 			_bodies.size(),
+		]
+	)
+	print(
+		"ANTI_CIRCLE кадр до/после phys40=%.2f/%.2f phys90=%.2f/%.2f метод=TIME_PHYSICS_PROCESS"
+		% [
+			float(BEFORE["phys40"]),
+			_mean(_phys40),
+			float(BEFORE["phys90"]),
+			_mean(_phys90),
 		]
 	)
 	print(

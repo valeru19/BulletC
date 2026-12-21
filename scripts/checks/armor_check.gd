@@ -114,6 +114,10 @@ func _boss_kind() -> int:
 	boss.set(&"plate_side", 0)
 	var facing := -boss.global_transform.basis.z
 	boss.call(&"hurt", 20, &"ap", -facing)
+	if String(boss.get(&"last_hit_kind")) != "ap":
+		boss.free()
+		push_error("hurt не записал kind ap")
+		return 1
 	if int(boss.get(&"hp")) != 1400:
 		boss.free()
 		push_error("пластина командира пропустила удар в тело")
@@ -121,6 +125,11 @@ func _boss_kind() -> int:
 	if int(boss.get(&"plate_front")) >= 40:
 		boss.free()
 		push_error("AP не дошёл до пластины командира")
+		return 1
+	boss.call(&"take_damage", 1, &"ap")
+	if String(boss.get(&"last_hit_kind")) != "ap":
+		boss.free()
+		push_error("take_damage подменил AP на fmj")
 		return 1
 	boss.set(&"plate_front", 0)
 	boss.set(&"plate_side", 0)

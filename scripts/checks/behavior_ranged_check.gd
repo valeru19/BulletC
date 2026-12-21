@@ -439,6 +439,9 @@ func _score_posts() -> void:
 	if da < Config.SHOOTER_POST_MIN - 1.5 or db < Config.SHOOTER_POST_MIN - 1.5:
 		push_error("стрелки стоят ближе 8 м")
 		_bad += 1
+	if da > Config.SHOOTER_POST_MAX + 1.5 or db > Config.SHOOTER_POST_MAX + 1.5:
+		push_error("стрелки стоят дальше 12 м")
+		_bad += 1
 	_drop(_body)
 	_drop(_other)
 

@@ -188,18 +188,23 @@ func _waves() -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var last: Array = Director.plan_siege(12, 12, rng)
-	var has_elite := false
-	var has_officer := false
+	var counts: Dictionary = {}
 	for raw: Variant in last:
 		var id := String(raw).split("@")[0]
-		if id == "elite":
-			has_elite = true
-		if id == "officer":
-			has_officer = true
+		counts[id] = int(counts.get(id, 0)) + 1
 		if id.begins_with("boss") or id.begins_with("mini"):
 			return _bad("в финале командир")
-	if not has_elite or not has_officer:
+		var cap := int(Config.ENEMY_CAP.get(StringName(id), 99))
+		if int(counts[id]) > cap:
+			return _bad("финал бьёт cap %s" % id)
+	if int(counts.get("elite", 0)) < 1 or int(counts.get("officer", 0)) != 1:
 		return _bad("финал без ветерана или офицера")
+	if int(counts.get("runner", 0)) != 3:
+		return _bad("финал без трёх боевиков")
+	if int(counts.get("charger", 0)) != 2:
+		return _bad("финал без двух таранов")
+	if int(counts.get("swarm", 0)) != 3:
+		return _bad("финал без трёх собак")
 	var early: Array = Director.plan_siege(1, 12, rng)
 	if early.is_empty():
 		return _bad("пустая первая группа")

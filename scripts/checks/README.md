@@ -52,6 +52,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `summoner_check.gd` | Дверь, отмена, fallback |
 | `saboteur_check.gd` | Полное разрушение, заряд живёт после смерти |
 | `cleanup_check.gd` | Нет stalker/drone, нет мёртвых констант |
+| `bullet_cap_check.gd` | Потолок 40 чужих пуль, счётчик пропусков |
 | `weapon_check.gd` | Слоты, числа стволов, три режима, старый id `sniper` |
 | `score_check.gd` | Счёт B1, бонус времени, пережитые волны осады |
 | `night_check.gd` | Фонарь, слух, освещённые помещения |
