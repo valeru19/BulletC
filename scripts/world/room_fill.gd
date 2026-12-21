@@ -308,10 +308,6 @@ func _open_cache() -> bool:
 	if loot.randf() < 0.5 and board != null:
 		board.call(&"set_gadget", &"medkit")
 		return true
-	if board != null:
-		var gift: Dictionary = board.call(&"offer_relic", loot)
-		if not gift.is_empty():
-			return bool(board.call(&"add_relic", StringName(gift.get("relic", &""))))
 	var player := host.get_tree().get_first_node_in_group(&"player")
 	if player != null:
 		player.call(&"heal", Config.MERCHANT_PACK_HEAL)

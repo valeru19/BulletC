@@ -123,28 +123,24 @@ func use_gadget(from: Vector3, aim: Vector3) -> bool:
 	return true
 
 
-## Множитель урона реликвий, не выше потолка.
-func tune_damage(base: int, bounced: bool) -> int:
-	var damage := base + _sum(&"burn")
-	if bounced:
-		damage += _sum(&"spark")
-	var limit := maxi(1, int(floor(float(base) * Config.DAMAGE_MULT_CAP)))
-	return mini(limit, maxi(1, damage))
+## Снаряжение не меняет урон. Каталог сохранён, эффекты выключены.
+func tune_damage(base: int, _bounced: bool) -> int:
+	return base
 
 
-## Бонус пробития, не больше плюс двух.
+## Снаряжение не даёт пробитие.
 func pierce_extra() -> int:
-	return mini(Config.PIERCE_CAP, _sum(&"pierce"))
+	return 0
 
 
-## Сколько патронов реликвии добавляют к обойме.
+## Снаряжение не увеличивает обойму.
 func mag_bonus() -> int:
-	return _sum(&"mag")
+	return 0
 
 
-## Множитель времени перезарядки, не быстрее потолка.
+## Снаряжение не ускоряет перезарядку.
 func reload_mult() -> float:
-	return maxf(Config.RELOAD_MULT_FLOOR, 1.0 - 0.12 * float(_sum(&"reload")))
+	return 1.0
 
 
 ## Множитель шага на перезарядке.
@@ -152,18 +148,14 @@ func reload_move_mult() -> float:
 	return 1.0
 
 
-## Множитель шага игрока.
+## Снаряжение не ускоряет шаг игрока.
 func player_speed_mult() -> float:
-	if speed_left <= 0.0 or _sum(&"kill_speed") <= 0:
-		return 1.0
-	var boost := 0.25 * float(_sum(&"kill_speed"))
-	return 1.0 + boost
+	return 1.0
 
 
-## Множитель взрыва реликвии, не выше потолка.
+## Взрыв от пустой обоймы выключен.
 func blast_scale() -> float:
-	var scale := 0.65 + 0.2 * float(_sum(&"empty_blast"))
-	return minf(Config.BLAST_CAP, scale)
+	return 1.0
 
 
 ## Съедает одну пластину и возвращает истину: здоровье не трогать.
@@ -174,14 +166,9 @@ func absorb_plate() -> bool:
 	return true
 
 
-## Пустая обойма: часть снаряжения срабатывает здесь.
-func on_mag_empty(place: Vector3) -> void:
-	if _sum(&"empty_blast") <= 0:
-		return
-	var effects := get_tree().get_first_node_in_group(&"effects")
-	var player := get_tree().get_first_node_in_group(&"player")
-	if effects != null:
-		effects.call("explode", place, player, blast_scale())
+## Пустая обойма больше не взрывается от снаряжения.
+func on_mag_empty(_place: Vector3) -> void:
+	return
 
 
 ## Строка набора для экрана.
@@ -196,18 +183,9 @@ func preview(id: StringName) -> String:
 	]
 
 
-## Ряд тумбы со случайной реликвией.
-func offer_relic(rng: RandomNumberGenerator) -> Dictionary:
-	var pool: Array[StringName] = []
-	for row: Dictionary in Relics.ITEMS:
-		var id := StringName(row["id"])
-		if owned.has(id):
-			continue
-		pool.append(id)
-	if pool.is_empty():
-		return {}
-	var pick: StringName = pool[rng.randi() % pool.size()]
-	return {"id": &"relic", "relic": pick, "amount": 0, "price": 0, "text": preview(pick)}
+## Снаряжение не выдаётся. Каталог ITEMS сохранён.
+func offer_relic(_rng: RandomNumberGenerator) -> Dictionary:
+	return {}
 
 
 
@@ -231,21 +209,14 @@ func import_state(data: Dictionary) -> void:
 	plates = int(data.get("plates", 0))
 
 
-## Лечение с трупа и прочие срабатывания на смерти, с потолком.
-func _on_kill(kind: StringName, _place: Vector3, _by_ap: bool) -> void:
-	var heal := _sum(&"kill_heal")
-	if kind == &"sapper":
-		heal += _sum(&"sapper")
-	var player := get_tree().get_first_node_in_group(&"player")
-	if player != null and heal > 0:
-		player.call("heal", heal)
-	if _sum(&"kill_speed") > 0:
-		speed_left = 0.9
+## Снаряжение больше не лечит и не ускоряет после убийства.
+func _on_kill(_kind: StringName, _place: Vector3, _by_ap: bool) -> void:
+	return
 
 
-## Срабатывание на сломанном укрытии.
+## Снаряжение больше не выдаёт пластины с укрытий.
 func _on_cover(_place: Vector3) -> void:
-	plates += _sum(&"cover_plate")
+	return
 
 
 ## Складывает бонусы реликвий.

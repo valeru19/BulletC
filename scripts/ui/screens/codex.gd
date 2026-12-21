@@ -76,7 +76,7 @@ func open(host: Node) -> void:
 	right.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.set_meta(&"nav_scroll", true)
 	cols.add_child(right)
-	var desc_text := ""
+	var desc_text := "Нет данных"
 	if pick >= 0 and pick < entries.size():
 		desc_text = String(entries[pick]["text"])
 	var desc := UiTheme.label(desc_text, body_px, UiTheme.MUTED)
@@ -122,13 +122,9 @@ func _guns() -> Array:
 	return list
 
 
-## Предметы.
+## Каталог снаряжения сохранён в данных, в досье не показывается.
 func _items() -> Array:
-	var list: Array = []
-	for row: Dictionary in Relics.ITEMS:
-		var title := String(row.get("name", ""))
-		list.append({"name": title, "text": Text.item_card(row)})
-	return list
+	return []
 
 
 ## Переключает вкладку.
