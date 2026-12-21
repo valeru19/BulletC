@@ -286,6 +286,9 @@ func _drop_fx() -> void:
 
 ## Смерть босса: эффекты и сигнал конца помещения.
 func _die() -> void:
+	if bool(get_meta(&"dead", false)):
+		return
+	set_meta(&"dead", true)
 	_drop_fx()
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"drop_kill_ammo"):

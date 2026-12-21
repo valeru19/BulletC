@@ -89,6 +89,9 @@ func _drop_fx() -> void:
 
 ## Смерть: эффект, дроп и снятие с волны.
 func _die() -> void:
+	if bool(get_meta(&"dead", false)):
+		return
+	set_meta(&"dead", true)
 	_drop_fx()
 	Affix.on_death(self)
 	var scene := get_tree().current_scene

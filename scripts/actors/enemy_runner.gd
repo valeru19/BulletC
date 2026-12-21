@@ -154,6 +154,9 @@ func take_damage(amount: int) -> void:
 
 ## Смерть роняет патроны ствола, который сейчас в руках.
 func _die() -> void:
+	if bool(get_meta(&"dead", false)):
+		return
+	set_meta(&"dead", true)
 	Affix.on_death(self)
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"drop_kill_ammo"):

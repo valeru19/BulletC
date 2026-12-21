@@ -100,6 +100,8 @@ static func strike(body: Node, amount: int, travel: Vector3, kind: StringName, h
 static func burn_tick(body: Node, delta: float) -> void:
 	if body.is_in_group(&"covers"):
 		return
+	if bool(body.get_meta(&"dead", false)):
+		return
 	var left := float(body.get_meta(&"burn", 0.0))
 	if left <= 0.0:
 		return
@@ -109,13 +111,19 @@ static func burn_tick(body: Node, delta: float) -> void:
 		body.set_meta(&"heal_lock", maxf(0.0, lock - delta))
 	var bucket := float(body.get_meta(&"burn_bucket", 0.0)) + delta
 	var tick := maxi(1, int(round(float(Config.BURN_DPS) * resist(_armor(body), &"burn"))))
-	while bucket >= 1.0 and int(body.get(&"hp")) > 0:
+	while bucket >= 1.0 and is_instance_valid(body) and int(body.get(&"hp")) > 0:
 		bucket -= 1.0
 		var hp_now := int(body.get(&"hp"))
-		body.set(&"hp", hp_now - tick)
-		if hp_now - tick <= 0 and body.has_method(&"_die"):
-			body.call(&"_die")
-	body.set_meta(&"burn_bucket", bucket)
+		var next := hp_now - tick
+		body.set(&"hp", next)
+		if next <= 0:
+			body.set(&"hp", 0)
+			body.set_meta(&"burn", 0.0)
+			if body.has_method(&"_die"):
+				body.call(&"_die")
+			break
+	if is_instance_valid(body):
+		body.set_meta(&"burn_bucket", bucket)
 
 
 ## Вешает горение на цель.

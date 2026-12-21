@@ -346,6 +346,9 @@ func _nearest_cover() -> Node3D:
 
 ## Смерть этой роли. Патроны роняет один раз, без второго скрипта.
 func _die() -> void:
+	if bool(get_meta(&"dead", false)):
+		return
+	set_meta(&"dead", true)
 	Affix.on_death(self)
 	if behavior == &"sapper" and not _exploded:
 		_explode()

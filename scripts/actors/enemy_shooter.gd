@@ -383,6 +383,9 @@ func _roll_box(chance: float) -> void:
 
 ## Смерть роняет патроны ствола в руках игрока.
 func _die() -> void:
+	if bool(get_meta(&"dead", false)):
+		return
+	set_meta(&"dead", true)
 	_roll_box(Config.DROP_BOX_KILL)
 	Affix.on_death(self)
 	var scene := get_tree().current_scene

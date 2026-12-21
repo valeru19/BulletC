@@ -202,7 +202,7 @@ func _damage_once(body: Object) -> void:
 	var after: int = int(target.get("hp"))
 	if from_player and letter == "r" and target.has_method(&"apply_raw_hit") and after > 0:
 		target.call("apply_raw_hit", global_position)
-	if from_player and letter == "f" and after > 0:
+	if from_player and letter == "f" and is_instance_valid(target) and int(target.get(&"hp")) > 0:
 		Harm.ignite(target)
 	_feel_hit(target, before, after)
 	if from_player and is_ap and _hit_ids.size() >= _pierce_limit():
