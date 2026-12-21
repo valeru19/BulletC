@@ -33,12 +33,23 @@ static func bound(body: Node) -> bool:
 	return _node(body) != null
 
 
+static var _live_frame: int = -1
+static var _live_cache: Array = []
+static var _off_frame: int = -1
+static var _off_cache: Node3D = null
+
+
 ## Живые тела с учёта тактики. Пусто, если координатора нет.
 static func living(body: Node) -> Array:
 	var node := _node(body)
 	if node == null:
 		return []
-	return node.call(&"living") as Array
+	var frame := Engine.get_physics_frames()
+	if frame == _live_frame:
+		return _live_cache
+	_live_frame = frame
+	_live_cache = node.call(&"living") as Array
+	return _live_cache
 
 
 ## Сдвигает слот давления на угол (после удара или укуса).
@@ -126,6 +137,20 @@ static func nearest_officer(body: Node) -> Node3D:
 	var spatial := body as Node3D
 	if spatial == null or spatial.get_tree() == null:
 		return null
+	var frame := Engine.get_physics_frames()
+	if frame != _off_frame:
+		_off_frame = frame
+		_off_cache = _scan_officer(body, spatial)
+	if _off_cache != null and is_instance_valid(_off_cache) and int(_off_cache.get(&"hp")) <= 0:
+		_off_cache = _scan_officer(body, spatial)
+	if _off_cache == null or not is_instance_valid(_off_cache):
+		return null
+	if spatial.global_position.distance_to(_off_cache.global_position) > Config.OFFICER_AURA:
+		return null
+	return _off_cache
+
+
+static func _scan_officer(body: Node, spatial: Node3D) -> Node3D:
 	var pack: Array = living(body)
 	if pack.is_empty():
 		pack = spatial.get_tree().get_nodes_in_group(&"enemies")

@@ -91,9 +91,16 @@ func boss_body() -> Node:
 	return _boss
 
 
-## Живые тела на учёте. Для расталкивания, не get_nodes_in_group в кадре.
+## Живые тела на учёте. Замершие и мёртвые не входят.
 func living() -> Array:
-	return _bodies
+	var out: Array = []
+	for body: Variant in _bodies:
+		if not _alive(body):
+			continue
+		if body is CharacterBody3D and not (body as CharacterBody3D).is_physics_processing():
+			continue
+		out.append(body)
+	return out
 
 
 ## Сдвигает назначенный угол слота. После удара боевик уходит с хвоста.

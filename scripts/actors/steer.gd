@@ -31,7 +31,11 @@ static func _officer_aura(body: Node) -> bool:
 	return sees(spatial, off.global_position)
 
 
-## Слабое расталкивание по реестру тактики, чтобы физика не склеивала толпу.
+static var _apart_frame: int = -1
+static var _apart_grid: Dictionary = {}
+
+
+## Слабое расталкивание по соседям в ячейке, не по всей комнате.
 static func apart(body: CharacterBody3D) -> void:
 	var weight := Config.SEPARATION_WEIGHT
 	if weight <= 0.0:
@@ -42,25 +46,51 @@ static func apart(body: CharacterBody3D) -> void:
 	var kind := StringName(str(body.get(&"kind")))
 	if kind == &"medic" or kind == &"summoner":
 		return
+	_fill_apart(body)
 	var self_r := Config.body_radius(kind)
+	var cell := _apart_cell(body.global_position)
 	var push := Vector3.ZERO
-	for other: Variant in Squad.living(body):
-		if other == body or other == null or not is_instance_valid(other):
-			continue
-		if not (other is Node3D):
-			continue
-		var mate := other as Node3D
-		var gap: Vector3 = body.global_position - mate.global_position
-		gap.y = 0.0
-		var his := Config.body_radius(StringName(str(mate.get(&"kind"))))
-		var need := self_r + his + 0.08
-		var dist := gap.length()
-		if dist >= need or dist < 0.0001:
-			continue
-		push += gap.normalized() * (need - dist) / need
+	for dx: int in [-1, 0, 1]:
+		for dz: int in [-1, 0, 1]:
+			var bucket: Variant = _apart_grid.get(Vector2i(cell.x + dx, cell.y + dz), [])
+			for other: Variant in bucket:
+				if other == body or other == null or not is_instance_valid(other):
+					continue
+				if not (other is Node3D):
+					continue
+				var mate := other as Node3D
+				var gap: Vector3 = body.global_position - mate.global_position
+				gap.y = 0.0
+				var his := Config.body_radius(StringName(str(mate.get(&"kind"))))
+				var need := self_r + his + 0.08
+				var dist := gap.length()
+				if dist >= need or dist < 0.0001:
+					continue
+				push += gap.normalized() * (need - dist) / need
 	if push.length_squared() < 0.0001:
 		return
 	body.velocity += push * weight
+
+
+static func _fill_apart(body: CharacterBody3D) -> void:
+	var frame := Engine.get_physics_frames()
+	if frame == _apart_frame:
+		return
+	_apart_frame = frame
+	_apart_grid.clear()
+	for other: Variant in Squad.living(body):
+		if other == null or not is_instance_valid(other) or not (other is Node3D):
+			continue
+		var mate := other as Node3D
+		var key := _apart_cell(mate.global_position)
+		if not _apart_grid.has(key):
+			_apart_grid[key] = []
+		(_apart_grid[key] as Array).append(mate)
+
+
+static func _apart_cell(at: Vector3) -> Vector2i:
+	var size := Config.APART_CELL
+	return Vector2i(int(floor(at.x / size)), int(floor(at.z / size)))
 
 
 ## Взгляд доходит до цели. Один ящик пропускает, второй и стена закрывают.
@@ -206,6 +236,9 @@ static func _stay_inside(body: CharacterBody3D) -> void:
 
 ## Выталкивает тело, которое застряло в ящике.
 static func unstick(body: CharacterBody3D) -> void:
+	var stride := maxi(1, Config.APART_STRIDE)
+	if (Engine.get_physics_frames() + body.get_instance_id()) % stride != 0:
+		return
 	_release(body)
 	if float(body.get_meta(&"buried", 0.0)) > 0.0:
 		return

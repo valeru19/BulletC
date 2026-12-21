@@ -586,7 +586,8 @@ func _gun_shot(harm: int, spread: float) -> void:
 	var origin := global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT
 	bullet.call(&"launch", forward, origin, false, harm, false, Config.ENEMY_BULLET_SPEED)
-	Squad.told_shot(self)
+	if behavior != &"officer":
+		Squad.told_shot(self)
 
 
 ## 60% предсказанный маршрут, 40% ящик. Проверка может зафиксировать долю.

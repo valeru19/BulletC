@@ -251,6 +251,7 @@ const BODY_RADIUS: Dictionary = {
 	&"medic": 0.32,
 }
 const SEPARATION_WEIGHT: float = 3.6
+const APART_CELL: float = 2.0
 const RUNNER_INTERCEPT_SHARE: float = 0.6
 const RUNNER_DIRECT_RANGE: float = 3.0
 const RUNNER_SHIFT_ANGLE: float = 1.04719755
