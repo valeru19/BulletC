@@ -1,6 +1,8 @@
-## Игрок бежит по кругу 40 с: углы врагов, хвост, наложения, урон, кадр.
-## Проверка, в игру не входит. Цели CIRCLE_* калибруются при ручном тесте.
-## Док: docs/ENEMIES.md › Как они думают
+## Игрок бежит по кругу 40 с: углы, хвост, наложения, урон.
+## Метрики (б) доля сзади и (в) ближний хвост проходили и до правок партии 1.
+## Приёмочные — (а) разброс углов, (г) наложения, (д) урон игроку.
+## Кадр 90 тел — изолированный peak_check.gd, не эта проверка.
+## Проверка, в игру не входит. Док: docs/ENEMIES.md › Как они думают
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
@@ -67,14 +69,12 @@ const AFTER_FB: Dictionary = {
 }
 
 var _built := false
-var _phase := 0
 var _elapsed := 0.0
 var _angle := 0.0
 var _player: CharacterBody3D
 var _tactics: Node
 var _pool: Node
 var _bodies: Array[Node] = []
-var _dummies: Array[Node] = []
 var _start_hp := 0
 var _samples := 0
 var _frames := 0
@@ -83,9 +83,8 @@ var _angle_sq := 0.0
 var _rear_hits := 0
 var _rear_near_sum := 0.0
 var _overlap_last := 0
-var _phys40: Array[float] = []
-var _phys90: Array[float] = []
 var _label := "after"
+var _fail := 0
 
 
 func _process(delta: float) -> bool:
@@ -93,30 +92,12 @@ func _process(delta: float) -> bool:
 		_build()
 		_built = true
 		return false
-	match _phase:
-		0:
-			_drive_circle(delta)
-			_elapsed += delta
-			if _elapsed >= Config.CIRCLE_CHECK_TIME:
-				_print_circle()
-				_elapsed = 0.0
-				_phase = 1
-				_pad_live(Config.PERF_LIVE)
-		1:
-			_drive_circle(delta)
-			_phys40.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-			_elapsed += delta
-			if _elapsed >= 3.0:
-				_elapsed = 0.0
-				_phase = 2
-				_pad_bodies(Config.PERF_BODIES)
-		2:
-			_drive_circle(delta)
-			_phys90.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-			_elapsed += delta
-			if _elapsed >= 3.0:
-				_finish()
-				return true
+	_drive_circle(delta)
+	_elapsed += delta
+	if _elapsed >= Config.CIRCLE_CHECK_TIME:
+		_print_circle()
+		_finish()
+		return true
 	return false
 
 
@@ -184,8 +165,6 @@ func _drive_circle(delta: float) -> void:
 	var pos := Vector3(cos(_angle) * radius, 0.9, sin(_angle) * radius)
 	_player.velocity = Vector3(-sin(_angle) * speed, 0.0, cos(_angle) * speed)
 	_player.global_position = pos
-	if _phase != 0:
-		return
 	if _elapsed < 1.0:
 		return
 	_sample()
@@ -333,10 +312,35 @@ func _print_circle() -> void:
 			dmg,
 		]
 	)
-	if rear > float(AFTER_FA["rear_share"]) + 0.02:
-		push_error("хвост хуже, чем на FA")
-	if near > float(AFTER_FA["rear_near"]) + 0.05:
-		push_error("ближний хвост хуже, чем на FA")
+	var ok_a := std_deg >= Config.CIRCLE_ANGLE_STD
+	var ok_b := rear < Config.CIRCLE_REAR_SHARE
+	var ok_c := near <= Config.CIRCLE_REAR_NEAR
+	var ok_d := _overlap_last <= Config.CIRCLE_OVERLAP_PAIRS
+	var ok_e := dmg >= Config.CIRCLE_DAMAGE_MIN
+	print(
+		"ANTI_CIRCLE status a_std=%s b_rear=%s c_near=%s d_overlap=%s e_dmg=%s"
+		% [
+			"PASS" if ok_a else "FAIL",
+			"PASS" if ok_b else "FAIL",
+			"PASS" if ok_c else "FAIL",
+			"PASS" if ok_d else "FAIL",
+			"PASS" if ok_e else "FAIL",
+		]
+	)
+	print("ANTI_CIRCLE (б)(в) проходили до правок; приёмочные (а)(г)(д)")
+	if not ok_b:
+		print("ANTI_CIRCLE soft FAIL (б) rear_share=%.3f порог %.2f" % [rear, Config.CIRCLE_REAR_SHARE])
+	if not ok_c:
+		print("ANTI_CIRCLE soft FAIL (в) rear_near=%.2f порог %.1f" % [near, Config.CIRCLE_REAR_NEAR])
+	if not ok_a:
+		push_error("разброс углов %.2f ниже %.0f" % [std_deg, Config.CIRCLE_ANGLE_STD])
+		_fail += 1
+	if not ok_d:
+		push_error("наложений %d больше %d" % [_overlap_last, Config.CIRCLE_OVERLAP_PAIRS])
+		_fail += 1
+	if not ok_e:
+		push_error("урон %d ниже %d" % [dmg, Config.CIRCLE_DAMAGE_MIN])
+		_fail += 1
 
 
 func _alive_count() -> int:
@@ -345,31 +349,6 @@ func _alive_count() -> int:
 		if body != null and is_instance_valid(body) and int(body.get(&"hp")) > 0:
 			n += 1
 	return n
-
-
-func _pad_live(want: int) -> void:
-	_pad_mix(want)
-
-
-func _pad_bodies(want: int) -> void:
-	_pad_mix(want)
-
-
-func _pad_mix(want: int) -> void:
-	var cursor := _bodies.size()
-	while _bodies.size() < want:
-		var spin := float(_bodies.size() / MIX.size()) * 0.15
-		var yaw := TAU * float(_bodies.size()) / float(want) + spin
-		var kind: StringName = MIX[cursor % MIX.size()]
-		cursor += 1
-		var ring := 14.0 + float(_bodies.size() / MIX.size()) * 1.1
-		var body := _spawn(kind, Vector3(cos(yaw) * ring, 0.7, sin(yaw) * ring))
-		if body == null:
-			break
-		if _bodies.size() >= Config.PERF_LIVE:
-			body.set_physics_process(false)
-			body.set_process(false)
-		_bodies.append(body)
 
 
 func _spawn(kind: StringName, at: Vector3) -> Node:
@@ -410,60 +389,11 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
-func _mean(values: Array[float]) -> float:
-	if values.is_empty():
-		return 0.0
-	var sum := 0.0
-	for value: float in values:
-		sum += value
-	return sum / float(values.size())
-
-
-func _worst(values: Array[float]) -> float:
-	var best := 0.0
-	for value: float in values:
-		if value > best:
-			best = value
-	return best
-
-
 func _finish() -> void:
-	print(
-		(
-			"ANTI_CIRCLE %s phys40_avg_ms=%.2f phys40_worst_ms=%.2f "
-			+ "phys90_avg_ms=%.2f phys90_worst_ms=%.2f live=%d real_bodies=%d"
-		)
-		% [
-			_label,
-			_mean(_phys40),
-			_worst(_phys40),
-			_mean(_phys90),
-			_worst(_phys90),
-			_alive_count(),
-			_bodies.size(),
-		]
-	)
-	print(
-		"ANTI_CIRCLE кадр до/после phys40=%.2f/%.2f phys90=%.2f/%.2f метод=TIME_PHYSICS_PROCESS"
-		% [
-			float(BEFORE["phys40"]),
-			_mean(_phys40),
-			float(BEFORE["phys90"]),
-			_mean(_phys90),
-		]
-	)
-	print(
-		"ANTI_CIRCLE perf FA/FB/now phys40=%.2f/%.2f/%.2f phys90=%.2f/%.2f/%.2f"
-		% [
-			float(AFTER_FA["phys40"]),
-			float(AFTER_FB["phys40"]),
-			_mean(_phys40),
-			float(AFTER_FA["phys90"]),
-			float(AFTER_FB["phys90"]),
-			_mean(_phys90),
-		]
-	)
-	if _worst(_phys90) > Config.PERF_FRAME_MS:
-		push_error("кадр 90 тел хуже 16.67 мс")
+	print("ANTI_CIRCLE кадр 90 тел — peak_check.gd live=%d" % _alive_count())
+	if _fail > 0:
+		print("ANTI_CIRCLE_EXIT 1")
+		quit(1)
+		return
 	print("ANTI_CIRCLE_EXIT 0")
 	quit(0)
