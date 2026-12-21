@@ -148,7 +148,11 @@ func _new_run(shell: Node) -> void:
 	shell.set(&"step", 1)
 	shell.set(&"seed_text", "42")
 	shell.call(&"open_page", &"new_run")
-	if not _has_label(shell, "Число, из которого строится операция. Одинаковый код и настройки дают одинаковую операцию."):
+	if not _has_label(
+		shell,
+		"Число, из которого строится операция. "
+		+ "Одинаковый код и настройки дают одинаковую операцию.",
+	):
 		_fail("нет пояснения кода")
 	if _button_off(shell, "В бой"):
 		_fail("В бой выключен на 42")
@@ -198,7 +202,10 @@ func _kits_layout(shell: Node) -> void:
 	else:
 		if long_btn.clip_text:
 			_fail("длинное имя обрезается clip_text")
-		if long_btn.get_minimum_size().x > long_btn.size.x + 4.0 and long_btn.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		if (
+			long_btn.get_minimum_size().x > long_btn.size.x + 4.0
+			and long_btn.autowrap_mode == TextServer.AUTOWRAP_OFF
+		):
 			_fail("длинное имя обрезано без переноса")
 		if long_btn.get_minimum_size().y > long_btn.size.y + 4.0:
 			_fail("длинное имя обрезано по высоте")
@@ -244,7 +251,9 @@ func _kit_frame(shell: Node, grid: GridContainer) -> Rect2:
 
 func _slot_visible(root: Node) -> bool:
 	for child in _all(root):
-		if child is Label and (child as Label).visible and (child as Label).text.begins_with("Слот 1:"):
+		if child is Label and (child as Label).visible and (child as Label).text.begins_with(
+				"Слот 1:"
+			):
 			return true
 	return false
 
@@ -258,7 +267,8 @@ func _button_named(root: Node, text: String) -> Button:
 
 func _label_named(root: Node, prefix: String) -> Label:
 	for child in _all(root):
-		if child is Label and (child as Label).visible and (child as Label).text.begins_with(prefix):
+		var label := child as Label
+		if child is Label and label.visible and label.text.begins_with(prefix):
 			return child as Label
 	return null
 
@@ -599,7 +609,10 @@ func _crate() -> void:
 				_fail("зазор ящика над слотами мал")
 		elif not left:
 			_fail("ящик не над слотами и не слева")
-		print("CRATE_OK %dx%d offer=%.0f,%.0f" % [int(view.x), int(view.y), offer.position.x, offer.position.y])
+		print(
+			"CRATE_OK %dx%d offer=%.0f,%.0f"
+			% [int(view.x), int(view.y), offer.position.x, offer.position.y]
+		)
 
 
 func _fps_int(box: Control) -> bool:

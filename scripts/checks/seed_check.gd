@@ -1,4 +1,5 @@
-## Повтор кода операции: карта, свет ночи, зоны осады, шесть потоков. Стартовое оружие не кормит генерацию.
+## Повтор кода операции: карта, свет ночи, зоны осады, шесть потоков.
+## Стартовое оружие не кормит генерацию.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
 ## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
@@ -25,7 +26,12 @@ func _process(_delta: float) -> bool:
 		for mode: String in _modes:
 			bad += _pair(code, StringName(mode))
 		bad += _kit_independent(code)
-	print("SEED compared=map_nodes,reach,lit,siege_zones,stream_seeds,arena_sample,enemy_sample,loot_after_map")
+	print(
+		(
+			"SEED compared=map_nodes,reach,lit,siege_zones,"
+			+ "stream_seeds,arena_sample,enemy_sample,loot_after_map"
+		)
+	)
 	print("SEED bad=%d" % bad)
 	if bad != 0:
 		quit(1)
@@ -93,13 +99,32 @@ func _snap(code: int, mode: StringName, gun: StringName) -> Dictionary:
 
 func _diff(code: int, mode: StringName, a: Dictionary, b: Dictionary, tag: String) -> int:
 	var bad := 0
-	for key: String in ["map", "reach", "lit", "siege", "seeds", "arena", "enemy", "event", "cosmetic", "loot"]:
+	for key: String in [
+		"map",
+		"reach",
+		"lit",
+		"siege",
+		"seeds",
+		"arena",
+		"enemy",
+		"event",
+		"cosmetic",
+		"loot",
+	]:
 		if str(a[key]) != str(b[key]):
 			push_error("%s code=%d mode=%s field=%s" % [tag, code, String(mode), key])
 			bad += 1
-	print("SEED_OK code=%d mode=%s tag=%s map=%s lit=%s siege=%s" % [
-		code, String(mode), tag, String(a["map"]).substr(0, 24), String(a["lit"]), String(a["siege"]).substr(0, 16),
-	])
+	print(
+		"SEED_OK code=%d mode=%s tag=%s map=%s lit=%s siege=%s"
+		% [
+			code,
+			String(mode),
+			tag,
+			String(a["map"]).substr(0, 24),
+			String(a["lit"]),
+			String(a["siege"]).substr(0, 16),
+		]
+	)
 	return bad
 
 

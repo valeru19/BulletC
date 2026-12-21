@@ -1,5 +1,6 @@
 ## Модель забега: игрок стоит и стреляет из винтовки, враги идут прямо.
-## Это не физика кадра. Ловит дыру в патронах, потолок угрозы и первую комнату, которая убивает на месте.
+## Это не физика кадра. Ловит дыру в патронах, потолок угрозы
+## и первую комнату, которая убивает на месте.
 ## Док: docs/BALANCE.md › Одна комната. Проверка, в игру не входит
 extends SceneTree
 
@@ -16,10 +17,10 @@ const STEP: float = 0.05
 func _init() -> void:
 	var bad := 0
 	var rooms := 0
-	var deaths := {0: 0, 1: 0, 2: 0}
+	var deaths := { 0: 0, 1: 0, 2: 0 }
 	var dry := 0
-	var hurt_sum := {0: 0, 1: 0, 2: 0}
-	var hurt_max := {0: 0, 1: 0, 2: 0}
+	var hurt_sum := { 0: 0, 1: 0, 2: 0 }
+	var hurt_max := { 0: 0, 1: 0, 2: 0 }
 	var combat_max := 0
 	for index: int in SEEDS:
 		var streams := StreamsScript.new()
@@ -37,7 +38,10 @@ func _init() -> void:
 					rooms += 1
 					if _threat_over(room, floor_index, streams.enemy):
 						bad += 1
-					var outcome: Dictionary = _fight(Director.plan(room, floor_index, streams.enemy), streams.event)
+					var outcome: Dictionary = _fight(
+						Director.plan(room, floor_index, streams.enemy),
+						streams.event,
+					)
 					var hurt := int(outcome["hurt"])
 					hurt_sum[floor_index] = int(hurt_sum[floor_index]) + hurt
 					hurt_max[floor_index] = maxi(int(hurt_max[floor_index]), hurt)
@@ -47,7 +51,9 @@ func _init() -> void:
 						deaths[floor_index] = int(deaths[floor_index]) + 1
 						if floor_index == 0 and room == Layout.ROOM_COMBAT:
 							bad += 1
-							push_error("обычная комната склада убивает стоячего стрелка, урон %d" % hurt)
+							push_error(
+								"обычная комната склада убивает стоячего стрелка, урон %d" % hurt
+							)
 					if bool(outcome["dry"]):
 						dry += 1
 						if floor_index == 0:
@@ -58,9 +64,10 @@ func _init() -> void:
 					break
 				node = int(nxt[0])
 	print("BALANCE rooms=%d dry=%d deaths=%s max=%s" % [rooms, dry, str(deaths), str(hurt_max)])
-	print("BALANCE mean %d / %d / %d combat0=%d" % [
-		_mean(hurt_sum, 0), _mean(hurt_sum, 1), _mean(hurt_sum, 2), combat_max,
-	])
+	print(
+		"BALANCE mean %d / %d / %d combat0=%d"
+		% [_mean(hurt_sum, 0), _mean(hurt_sum, 1), _mean(hurt_sum, 2), combat_max]
+	)
 	if bad > 0:
 		push_error("баланс или бюджет угрозы разъехались")
 		quit(1)
@@ -90,10 +97,15 @@ func _threat_over(room: StringName, floor_index: int, rng: RandomNumberGenerator
 			spent += int(Config.ENEMY_THREAT.get(StringName(id), 1))
 		bodies += (wave as Array).size()
 		if spent > Config.THREAT_BASE + 2:
-			push_error("волна %d толще бюджета %d, %s этаж %d" % [spent, Config.THREAT_BASE, room, floor_index])
+			push_error(
+				"волна %d толще бюджета %d, %s этаж %d"
+				% [spent, Config.THREAT_BASE, room, floor_index]
+			)
 			return true
 	if bodies < target:
-		push_error("комната %s этаж %d набрала %d тел, цель %d" % [room, floor_index, bodies, target])
+		push_error(
+			"комната %s этаж %d набрала %d тел, цель %d" % [room, floor_index, bodies, target]
+		)
 		return true
 	return false
 
@@ -131,7 +143,12 @@ func _fight(plan: Array, _event_rng: RandomNumberGenerator) -> Dictionary:
 					queue.append(kind)
 		elif queue.is_empty() and alive.is_empty():
 			break
-		hurt += _advance(alive, STEP, reload > 0.0, Config.PLAYER_SPEED * (Config.RELOAD_LONG_MOVE_MULT if reload > 0.0 else 1.0))
+		hurt += _advance(
+			alive,
+			STEP,
+			reload > 0.0,
+			Config.PLAYER_SPEED * (Config.RELOAD_LONG_MOVE_MULT if reload > 0.0 else 1.0),
+		)
 		_bury(alive)
 		if reload > 0.0:
 			reload -= STEP
@@ -239,7 +256,7 @@ func _close(body: Dictionary, speed: float, player_speed: float, delta: float) -
 
 
 func _heal(alive: Array) -> void:
-	var best: Dictionary = {}
+	var best: Dictionary = { }
 	var missing := 0
 	for body: Dictionary in alive:
 		var hole := int(body["max_hp"]) - int(body["hp"])
@@ -280,7 +297,9 @@ func _soon(body: Dictionary) -> float:
 	if int(body["shot"]) > 0:
 		return maxf(0.05, float(body["shot_wait"]))
 	if int(body["melee"]) > 0 and float(body["speed"]) > Config.PLAYER_SPEED:
-		return maxf(0.0, float(body["dist"]) - float(body["range"])) / (float(body["speed"]) - Config.PLAYER_SPEED)
+		return maxf(0.0, float(body["dist"]) - float(body["range"])) / (
+			float(body["speed"]) - Config.PLAYER_SPEED
+		)
 	return 40.0
 
 
@@ -290,7 +309,7 @@ func _make(raw: String, dist: float) -> Dictionary:
 		return _boss(id, dist, Config.BOSS_HP)
 	if id.begins_with("mini"):
 		return _boss(id, dist, Config.MINI_HP)
-	var row: Dictionary = Catalog.ENEMIES.get(StringName(id), {})
+	var row: Dictionary = Catalog.enemies().get(StringName(id), { })
 	var body := {
 		"id": id,
 		"hp": int(row.get("hp", 2)),

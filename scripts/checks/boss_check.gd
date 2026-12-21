@@ -16,6 +16,7 @@ class WavesStub:
 	var calls: int = 0
 	var kinds: Array[String] = []
 
+
 	func spawn_extra(kind: String, _at: Vector3) -> void:
 		calls += 1
 		kinds.append(kind)
@@ -44,7 +45,7 @@ func _orbit() -> int:
 	var boss := _boss(&"stock", Vector3.ZERO)
 	var still := 0.0
 	for _i: int in 8:
-		boss._physics_process(0.1)
+		boss.call(&"_physics_process", 0.1)
 		var wind := float(boss.get(&"_wind"))
 		var busy := float(boss.get(&"_busy"))
 		var stun := float(boss.get(&"_stun"))
@@ -66,10 +67,11 @@ func _phase() -> int:
 	var player := _player(Vector3(0.0, 0.0, 6.0))
 	var boss := _boss(&"stock", Vector3.ZERO)
 	boss.set(&"hp", int(float(Config.BOSS_HP) * 0.5))
-	boss._physics_process(0.05)
+	boss.call(&"_physics_process", 0.05)
 	if stub.calls != Config.STOCK_PHASE2.size():
 		return _bad("вторая фаза громилы не позвала свиту")
-	if not stub.kinds.has("charger") or not stub.kinds.has("swarm") or not stub.kinds.has("shooter"):
+	var pack := stub.kinds.has("charger") and stub.kinds.has("swarm")
+	if not pack or not stub.kinds.has("shooter"):
 		return _bad("свита громилы осталась из одних налётчиков")
 	_clear()
 	return 0
@@ -81,7 +83,7 @@ func _weld() -> int:
 	boss.call(&"_begin", player)
 	if StringName(boss.get(&"_attack")) != &"shot":
 		return _bad("сварщик не начал шквал")
-	boss._physics_process(0.05)
+	boss.call(&"_physics_process", 0.05)
 	if Vector2(boss.velocity.x, boss.velocity.z).length() < 0.2:
 		return _bad("сварщик стоит на замахе шквала")
 	_clear()
@@ -107,7 +109,7 @@ func _hit() -> int:
 	var boss := _boss(&"stock", Vector3.ZERO)
 	boss.call(&"_begin", player)
 	var wind := float(boss.get(&"_wind"))
-	boss._physics_process(wind + 0.05)
+	boss.call(&"_physics_process", wind + 0.05)
 	if int(player.get(&"hp")) >= Config.PLAYER_MAX_HP:
 		return _bad("удар в зоне замаха не снял здоровье")
 	_clear()
@@ -116,9 +118,9 @@ func _hit() -> int:
 	boss.call(&"_begin", player)
 	player.position = Vector3(6.0, 0.0, 8.0)
 	wind = float(boss.get(&"_wind"))
-	boss._physics_process(wind + 0.05)
+	boss.call(&"_physics_process", wind + 0.05)
 	for _step: int in 8:
-		boss._physics_process(0.1)
+		boss.call(&"_physics_process", 0.1)
 	if int(player.get(&"hp")) < Config.PLAYER_MAX_HP:
 		return _bad("таран достал игрока вне коридора")
 	_clear()
@@ -126,8 +128,8 @@ func _hit() -> int:
 	boss = _boss(&"weld", Vector3.ZERO)
 	boss.call(&"_begin", player)
 	wind = float(boss.get(&"_wind"))
-	boss._physics_process(wind + 0.05)
-	boss._physics_process(0.1)
+	boss.call(&"_physics_process", wind + 0.05)
+	boss.call(&"_physics_process", 0.1)
 	if int(player.get(&"hp")) >= Config.PLAYER_MAX_HP:
 		return _bad("шквал без пула пуль не снял здоровье")
 	_clear()

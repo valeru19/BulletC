@@ -66,9 +66,13 @@ func _scan(diff: StringName, cap: int) -> int:
 	var mean := 0.0
 	if gap_n > 0:
 		mean = sum_gap / float(gap_n)
-	print("SIEGE_INTERVAL diff=%s seeds=%d cap=%d first_bad=%d range_bad=%d min=%.4f max=%.4f mean=%.4f" % [
-		String(diff), seeds, cap, first_bad, range_bad, min_gap, max_gap, mean,
-	])
+	print(
+		(
+			"SIEGE_INTERVAL diff=%s seeds=%d cap=%d first_bad=%d "
+			+ "range_bad=%d min=%.4f max=%.4f mean=%.4f"
+		)
+		% [String(diff), seeds, cap, first_bad, range_bad, min_gap, max_gap, mean]
+	)
 	if first_bad != 0 or range_bad != 0:
 		return _bad("%s нарушения first=%d range=%d" % [String(diff), first_bad, range_bad])
 	return 0

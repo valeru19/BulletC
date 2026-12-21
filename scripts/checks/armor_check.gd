@@ -66,7 +66,9 @@ func _plates() -> int:
 	Harm.strike(body, 20, -facing, &"fmj")
 	var open := int(round(20.0 * Harm.resist(Config.HEAVY_ARMOR, &"fmj") * Config.OPEN_ZONE))
 	if before - int(body.get(&"hp")) != open:
-		push_error("открытая зона не дала x1.5, снято %d ждали %d" % [before - int(body.get(&"hp")), open])
+		push_error(
+			"открытая зона не дала x1.5, снято %d ждали %d" % [before - int(body.get(&"hp")), open]
+		)
 		return 1
 	return 0
 
@@ -83,7 +85,10 @@ func _head_order() -> int:
 	root.add_child(body)
 	Harm.strike(body, 21, Vector3.FORWARD, &"fmj", true)
 	var lost := 200 - int(body.get(&"hp"))
-	var expect := maxi(1, int(round(float(maxi(1, int(round(21.0 * Harm.resist(0.6, &"fmj"))))) * 1.5)))
+	var expect := maxi(
+		1,
+		int(round(float(maxi(1, int(round(21.0 * Harm.resist(0.6, &"fmj"))))) * 1.5)),
+	)
 	body.free()
 	if lost != expect:
 		push_error("голова не после брони: снято %d ждали %d" % [lost, expect])

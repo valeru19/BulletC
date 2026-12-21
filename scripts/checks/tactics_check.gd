@@ -61,7 +61,7 @@ func _boot() -> void:
 	_tactics.set_script(TacticsScript)
 	root.add_child(_tactics)
 	_tactics.set_process(false)
-	_tactics.call(&"bind", {"radius": 12})
+	_tactics.call(&"bind", { "radius": 12 })
 	_tactics.call(&"set_player", _player)
 	_tactics.call(&"set_danger", 0.0)
 
@@ -184,7 +184,9 @@ func _combo() -> int:
 	shooter.global_position = shooter_goal
 	var bad := 0
 	var player_at := _player.global_position
-	if shooter.global_position.distance_to(player_at) <= shield.global_position.distance_to(player_at):
+	if shooter.global_position.distance_to(player_at) <= shield.global_position.distance_to(
+		player_at
+	):
 		push_error("стрелок не за щитом")
 		bad += 1
 	var gap := shield.global_position.distance_to(shooter.global_position)
@@ -250,7 +252,10 @@ func _prepare_wall() -> void:
 	_los_body = _actor(&"shooter", Vector3(0.0, 0.0, 0.0))
 	_tactics.call(&"set_danger", 0.0)
 	_tactics.call(&"step")
-	if not bool(_tactics.call(&"allow_shot", _los_body)) or not Steer.sees(_los_body, _player.global_position):
+	if (
+		not bool(_tactics.call(&"allow_shot", _los_body))
+		or not Steer.sees(_los_body, _player.global_position)
+	):
 		push_error("чистый створ не виден")
 		_bad += 1
 	_wall = StaticBody3D.new()

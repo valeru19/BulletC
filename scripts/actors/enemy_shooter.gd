@@ -1,4 +1,4 @@
-﻿## Стрелок. Половина бьёт перехватом, половина в текущую точку. После очереди меняет пост.
+## Стрелок. Половина бьёт перехватом, половина в текущую точку. После очереди меняет пост.
 ## Темп от вашей перезарядки не меняется: hunt_interval равен fire_interval.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
@@ -91,10 +91,16 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var siege := get_tree().get_first_node_in_group(&"siege")
-	if siege != null and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		siege != null
+		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		night != null
+		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	if _own_reload > 0.0:
 		_own_reload -= delta
@@ -141,7 +147,10 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed)
 			_face(direction)
 		else:
-			var goal := player.global_position if seen else Steer.move_target(self, player.global_position)
+			var goal := player.global_position if seen else Steer.move_target(
+				self,
+				player.global_position,
+			)
 			var step := goal - global_position
 			step.y = 0.0
 			if step.length() > Config.AIM_RAY_EPSILON:
@@ -299,7 +308,14 @@ func _pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
 	if lead_aim:
 		var muzzle := global_position
 		muzzle.y = Config.BULLET_HEIGHT
-		return Predict.intercept(self, muzzle, Config.ENEMY_BULLET_SPEED, Config.LEAD_SHOOTER + extra_t, player, get_instance_id())
+		return Predict.intercept(
+			self,
+			muzzle,
+			Config.ENEMY_BULLET_SPEED,
+			Config.LEAD_SHOOTER + extra_t,
+			player,
+			get_instance_id(),
+		)
 	return player.global_position
 
 
@@ -362,7 +378,13 @@ func _shoot(direction: Vector3) -> void:
 	if night != null and player != null and not bool(night.call(&"may_attack", self, player)):
 		return
 	if night != null:
-		direction = direction.rotated(Vector3.UP, randf_range(-float(night.call(&"aim_error", self)), float(night.call(&"aim_error", self))))
+		direction = direction.rotated(
+			Vector3.UP,
+			randf_range(
+				-float(night.call(&"aim_error", self)),
+				float(night.call(&"aim_error", self)),
+			),
+		)
 	var forward: Vector3 = direction.normalized()
 	var origin: Vector3 = global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT
@@ -374,15 +396,7 @@ func _shoot(direction: Vector3) -> void:
 	var bullet := bullet_pool.call("acquire") as Node
 	if bullet == null:
 		return
-	bullet.call(
-		"launch",
-		forward,
-		origin,
-		false,
-		shot_damage,
-		false,
-		Config.ENEMY_BULLET_SPEED
-	)
+	bullet.call("launch", forward, origin, false, shot_damage, false, Config.ENEMY_BULLET_SPEED)
 	Squad.told_shot(self)
 	_mag -= 1
 	if _mag <= 0:

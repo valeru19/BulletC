@@ -8,7 +8,6 @@ const PlayerScript := preload("res://scripts/actors/player.gd")
 const RunnerScript := preload("res://scripts/actors/enemy_runner.gd")
 const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
 
-
 var _reload_down := false
 var _fire_down := false
 
@@ -166,12 +165,14 @@ func _danger(weapon: Node, player: Node3D) -> int:
 	root.add_child(runner)
 	runner.global_position = Vector3(0.0, 0.4, 8.0)
 	weapon.set("reload_danger", 1.0)
-	runner._physics_process(0.05)
+	runner.call(&"_physics_process", 0.05)
 	if not _near(runner.velocity.length(), Config.RELOAD_HUNT_SPEED, 0.15):
 		runner.free()
-		return _bad("долгая опасность не разогнала бегуна до 5.5, сейчас %.2f" % runner.velocity.length())
+		return _bad(
+			"долгая опасность не разогнала бегуна до 5.5, сейчас %.2f" % runner.velocity.length()
+		)
 	weapon.set("reload_danger", 0.3)
-	runner._physics_process(0.05)
+	runner.call(&"_physics_process", 0.05)
 	var expect := Config.RUNNER_SPEED + 0.3 * (Config.RELOAD_HUNT_SPEED - Config.RUNNER_SPEED)
 	if not _near(runner.velocity.length(), expect, 0.15):
 		runner.free()
@@ -183,8 +184,10 @@ func _danger(weapon: Node, player: Node3D) -> int:
 	shooter.global_position = Vector3(0.0, 0.4, 6.0)
 	shooter.set("_fire_wait", 0.01)
 	weapon.set("reload_danger", 0.3)
-	shooter._physics_process(0.05)
-	var gap := Config.SHOOTER_FIRE_INTERVAL + 0.3 * (Config.SHOOTER_HUNT_INTERVAL - Config.SHOOTER_FIRE_INTERVAL)
+	shooter.call(&"_physics_process", 0.05)
+	var gap := Config.SHOOTER_FIRE_INTERVAL + 0.3 * (
+		Config.SHOOTER_HUNT_INTERVAL - Config.SHOOTER_FIRE_INTERVAL
+	)
 	if not _near(float(shooter.get("_fire_wait")), gap, 0.05):
 		shooter.free()
 		return _bad("опасность 0.3 не сдвинула интервал стрелка")
@@ -212,9 +215,15 @@ func _no_click(weapon: Node, pool: Pool) -> int:
 		_press_fire(true)
 		_step(weapon, 0.02)
 		_press_fire(false)
-		if pool.shots.size() > 0 or String(weapon.call(&"chamber")) != before or int(weapon.get("_pending")) != pending:
+		if (
+			pool.shots.size() > 0 or String(weapon.call(&"chamber")) != before
+			or int(weapon.get("_pending")) != pending
+		):
 			return _bad("клик оборвал %s" % String(id))
-	if String(weapon.call(&"hud_hint")).contains("отбросить") or String(weapon.call(&"hud_hint")).contains("барабан"):
+	if (
+		String(weapon.call(&"hud_hint")).contains("отбросить")
+		or String(weapon.call(&"hud_hint")).contains("барабан")
+	):
 		return _bad("подсказка обрыва осталась")
 	return 0
 
@@ -245,7 +254,10 @@ func _ignore(weapon: Node) -> int:
 	var pending := int(weapon.get("_pending"))
 	_press_reload(true)
 	_step(weapon, 0.1)
-	if not is_equal_approx(float(weapon.get("_frozen_step")), step) or int(weapon.get("_pending")) != pending:
+	if (
+		not is_equal_approx(float(weapon.get("_frozen_step")), step)
+		or int(weapon.get("_pending")) != pending
+	):
 		return _bad("R во время быстрой изменил план")
 	if float(weapon.get("reload_danger")) > 0.5:
 		return _bad("быстрая стала долгой")
@@ -287,14 +299,17 @@ func _death(weapon: Node, player: Node3D) -> int:
 ## новым (slot_c) форматом, чтобы не зависеть от миграции.
 func _switch(weapon: Node) -> int:
 	_idle(weapon)
-	weapon.call(&"apply_run", {
-		"slot_a": &"smg",
-		"slot_b": &"rifle",
-		"slot_c": &"launcher",
-		"active_slot": 1,
-		"guns": "rifle:9:aaa|smg:10:aaaa",
-		"mag_size": int(weapon.get("mag_size")),
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": &"smg",
+			"slot_b": &"rifle",
+			"slot_c": &"launcher",
+			"active_slot": 1,
+			"guns": "rifle:9:aaa|smg:10:aaaa",
+			"mag_size": int(weapon.get("mag_size")),
+		},
+	)
 	var rifle := String(weapon.call(&"chamber"))
 	weapon.call(&"select_slot", 0)
 	var smg := String(weapon.call(&"chamber"))
@@ -319,7 +334,10 @@ func _switch(weapon: Node) -> int:
 	weapon.call(&"select_slot", _slot_of(weapon, &"revolver"))
 	weapon.call(&"select_slot", _slot_of(weapon, &"shotgun"))
 	if String(weapon.call(&"chamber")) != "ar" or int(weapon.get("shotgun_reserve")) != 5:
-		return _bad("смена после гильзы не вернула остаток, трубка %s запас %s" % [String(weapon.call(&"chamber")), str(int(weapon.get("shotgun_reserve")))])
+		return _bad(
+			"смена после гильзы не вернула остаток, трубка %s запас %s"
+			% [String(weapon.call(&"chamber")), str(int(weapon.get("shotgun_reserve")))]
+		)
 	return 0
 
 
@@ -388,7 +406,9 @@ func _shotgun_times(weapon: Node) -> int:
 		return _bad("короткий патрон не 0,35 с")
 	if not is_equal_approx(Config.SHOTGUN_SHELL_TIME * 2.0, 0.90):
 		return _bad("два долгих патрона не 0,90 с")
-	if absf(Config.SHOTGUN_FAST_SHELL_TIME - Config.SHOTGUN_SHELL_TIME * Config.SHOTGUN_FAST_SHELL_SCALE) > 0.001:
+	if absf(
+		Config.SHOTGUN_FAST_SHELL_TIME - Config.SHOTGUN_SHELL_TIME * Config.SHOTGUN_FAST_SHELL_SCALE
+	) > 0.001:
 		return _bad("короткая ускорилась через коэффициент долгой")
 	_idle(weapon)
 	_load(weapon, &"shotgun", "", 8)
@@ -515,13 +535,16 @@ func _launcher(weapon: Node, pool: Pool) -> int:
 
 func _old_save(weapon: Node, pool: Pool) -> int:
 	_idle(weapon)
-	weapon.call(&"apply_run", {
-		"slot_a": &"smg",
-		"slot_b": &"rifle",
-		"active_slot": 0,
-		"guns": "smg:24:72|rifle:6:12",
-		"has_shotgun": false,
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": &"smg",
+			"slot_b": &"rifle",
+			"active_slot": 0,
+			"guns": "smg:24:72|rifle:6:12",
+			"has_shotgun": false,
+		},
+	)
 	if String(weapon.call(&"chamber")) != "a".repeat(24):
 		return _bad("старый сейв ПП не стал бронебойным")
 	pool.shots.clear()
@@ -531,13 +554,16 @@ func _old_save(weapon: Node, pool: Pool) -> int:
 	if pool.shots.is_empty() or not bool(pool.shots[0]):
 		return _bad("старый патрон ПП не стреляет как бронебойный")
 	_idle(weapon)
-	weapon.call(&"apply_run", {
-		"slot_a": &"smg",
-		"slot_b": &"",
-		"active_slot": 0,
-		"guns": "smg:72:" + "r".repeat(20),
-		"has_shotgun": false,
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": &"smg",
+			"slot_b": &"",
+			"active_slot": 0,
+			"guns": "smg:72:" + "r".repeat(20),
+			"has_shotgun": false,
+		},
+	)
 	_run_fast(weapon)
 	_step(weapon, 1.0)
 	if not String(weapon.call(&"chamber")).ends_with("r"):
@@ -628,19 +654,28 @@ func _arm_gun(weapon: Node, id: StringName) -> void:
 		_load(weapon, id, "", 30)
 
 
-func _load(weapon: Node, id: StringName, rounds: String, stock: int, other: StringName = &"") -> void:
+func _load(
+	weapon: Node,
+	id: StringName,
+	rounds: String,
+	stock: int,
+	other: StringName = &"",
+) -> void:
 	var shown := "." if rounds.is_empty() else rounds
 	var guns := "%s:%d:%s" % [String(id), stock, shown]
 	if other != &"":
 		guns += "|%s:10:aaaa" % String(other)
-	weapon.call(&"apply_run", {
-		"slot_a": id,
-		"slot_b": other,
-		"active_slot": 0,
-		"guns": guns,
-		"has_shotgun": id == &"shotgun" or other == &"shotgun",
-		"mag_size": int(weapon.get("mag_size")),
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": id,
+			"slot_b": other,
+			"active_slot": 0,
+			"guns": guns,
+			"has_shotgun": id == &"shotgun" or other == &"shotgun",
+			"mag_size": int(weapon.get("mag_size")),
+		},
+	)
 
 
 func _has_slot(weapon: Node, id: StringName) -> bool:
@@ -661,7 +696,7 @@ func _idle(weapon: Node) -> void:
 
 
 func _step(weapon: Node, delta: float) -> void:
-	weapon._physics_process(delta)
+	weapon.call(&"_physics_process", delta)
 
 
 func _press_reload(down: bool) -> void:
@@ -709,6 +744,7 @@ func _bad(text: String) -> int:
 class Pool extends Node:
 	var shots: Array[bool] = []
 
+
 	func acquire() -> Node:
 		var shell := Shell.new()
 		shell.pool = self
@@ -718,7 +754,16 @@ class Pool extends Node:
 class Shell extends Node:
 	var pool: Pool
 
-	func launch(_forward, _origin, armor_piercing: bool, _damage, _alive, _speed, _pellet = false) -> void:
+
+	func launch(
+		_forward,
+		_origin,
+		armor_piercing: bool,
+		_damage,
+		_alive,
+		_speed,
+		_pellet = false,
+	) -> void:
 		if pool != null:
 			pool.shots.append(armor_piercing)
 
@@ -727,14 +772,18 @@ class Board extends Node:
 	var mult := 1.0
 	var bonus := 0
 
+
 	func _ready() -> void:
 		add_to_group(&"loadout")
+
 
 	func reload_mult() -> float:
 		return mult
 
+
 	func mag_bonus() -> int:
 		return bonus
+
 
 	func reload_move_mult() -> float:
 		return 1.0

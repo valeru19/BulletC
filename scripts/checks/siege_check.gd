@@ -69,7 +69,7 @@ func _layout(siege: Node) -> int:
 	var spawns: Array = layout.get("spawns", [])
 	if spawns.size() != 8:
 		return _bad("точек спавна не 8")
-	var rooms := {0: 0, 1: 0, 2: 0}
+	var rooms := { 0: 0, 1: 0, 2: 0 }
 	for row: Dictionary in spawns:
 		rooms[int(row["room"])] = int(rooms[int(row["room"])]) + 1
 	if int(rooms[0]) != 3 or int(rooms[1]) != 3 or int(rooms[2]) != 2:
@@ -93,7 +93,7 @@ func _layout(siege: Node) -> int:
 
 func _codes(siege: Node) -> int:
 	var codes: Array = [42, 7, 999999]
-	var hashes: Dictionary = {}
+	var hashes: Dictionary = { }
 	var bad := 0
 	for code: int in codes:
 		var a := _build(siege, code)
@@ -102,7 +102,10 @@ func _codes(siege: Node) -> int:
 			bad += _bad("код %d не воспроизводится" % code)
 		bad += int(a["bad"])
 		hashes[String(a["hash"])] = code
-		print("SIEGE_LAYOUT code=%d covers=%d hash=%s" % [code, int(a["covers"]), String(a["hash"]).substr(0, 48)])
+		print(
+			"SIEGE_LAYOUT code=%d covers=%d hash=%s"
+			% [code, int(a["covers"]), String(a["hash"]).substr(0, 48)]
+		)
 	print("SIEGE_LAYOUT unique=%d of %d" % [hashes.size(), codes.size()])
 	if hashes.size() != codes.size():
 		bad += _bad("раскладки кодов совпали")
@@ -125,8 +128,8 @@ func _invariants(siege: Node, layout: Dictionary) -> Dictionary:
 	if covers.size() < 17 or covers.size() > 21:
 		bad += _bad("укрытий %d, ждут около 19" % covers.size())
 	var spawns: Array = layout.get("spawns", [])
-	var rooms := {0: 0, 1: 0, 2: 0}
-	var taken: Dictionary = {}
+	var rooms := { 0: 0, 1: 0, 2: 0 }
+	var taken: Dictionary = { }
 	for row: Dictionary in covers:
 		taken[Vector2i(int(row["x"]), int(row["z"]))] = true
 	for row: Dictionary in spawns:
@@ -142,7 +145,7 @@ func _invariants(siege: Node, layout: Dictionary) -> Dictionary:
 			bad += _bad("спавн не в своём помещении")
 	if int(rooms[0]) != 3 or int(rooms[1]) != 3 or int(rooms[2]) != 2:
 		bad += _bad("спавн не 3/3/2")
-	var blocked: Dictionary = layout.get("blocked", {})
+	var blocked: Dictionary = layout.get("blocked", { })
 	for row: Dictionary in covers:
 		var cell := Vector2i(int(row["x"]), int(row["z"]))
 		if blocked.has(cell):
@@ -151,7 +154,7 @@ func _invariants(siege: Node, layout: Dictionary) -> Dictionary:
 			bad += _bad("укрытие пересекает стену")
 	if Config.SIEGE_PASS < 3.0:
 		bad += _bad("проход уже 3 м")
-	return {"bad": bad}
+	return { "bad": bad }
 
 
 func _cover_clear(cover: Dictionary, walls: Array) -> bool:
@@ -261,7 +264,7 @@ func _follow(siege: Node) -> int:
 
 
 func _flags() -> int:
-	if not Catalog.ENEMIES.has(&"officer"):
+	if not Catalog.enemies().has(&"officer"):
 		return _bad("нет офицера")
 	if String(Modes.mode_text(&"siege")).find("эвакуации") < 0:
 		return _bad("нет текста осады")

@@ -5,54 +5,44 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 
+
 ## Стебли запрещённых слов. Сборка в рантайме, чтобы файл не содержал целых игл приёмки.
 static func forbidden_stems() -> PackedStringArray:
-	return PackedStringArray([
-		"неон",
-		"алтар",
-		"реликв",
-		"скрап",
-		"кодекс",
-		"привал",
-		"сундук",
-		"мут" + "атор",
-		"услов" + "ия опер" + "ации",
-		"забег",
-		"этаж",
-		"мини-" + "босс",
-		"призывател",
-		"саботажник",
-		"магазин",
-		"конвейер",
-		"происшеств",
-		"sca" + "rce",
-		"twi" + "ns",
-		"no_" + "heal",
-		"one_" + "gun",
-	])
+	return PackedStringArray(
+		[
+			"неон",
+			"алтар",
+			"реликв",
+			"скрап",
+			"кодекс",
+			"привал",
+			"сундук",
+			"мут" + "атор",
+			"услов" + "ия опер" + "ации",
+			"забег",
+			"этаж",
+			"мини-" + "босс",
+			"призывател",
+			"саботажник",
+			"магазин",
+			"конвейер",
+			"происшеств",
+			"sca" + "rce",
+			"twi" + "ns",
+			"no_" + "heal",
+			"one_" + "gun",
+		]
+	)
 
 
 ## Запрещённые отдельные слова.
 static func forbidden_words() -> PackedStringArray:
-	return PackedStringArray([
-		"босс",
-		"сид",
-		"ты",
-		"вы",
-		"событие",
-		"комплект",
-		"сда" + "ча",
-	])
+	return PackedStringArray(["босс", "сид", "ты", "вы", "событие", "комплект", "сда" + "ча"])
 
 
-const SCAN_SKIP: PackedStringArray = [
-	"scripts/checks",
-	"scripts/data/text_ru.gd",
-]
+const SCAN_SKIP: PackedStringArray = ["scripts/checks", "scripts/data/text_ru.gd"]
 
-const TEXT_EXCEPTIONS: PackedStringArray = [
-	"ПЕРЕЗАРЯДКА",
-]
+const TEXT_EXCEPTIONS: PackedStringArray = ["ПЕРЕЗАРЯДКА"]
 
 const TITLE: String = "ПЕРЕЗАРЯДКА"
 
@@ -145,10 +135,15 @@ static func key_name(action: StringName) -> String:
 			return "ПКМ"
 		if mouse.button_index == MOUSE_BUTTON_MIDDLE:
 			return "СКМ"
-		if mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if _is_wheel(mouse):
 			return "Колесо"
 		return "Мышь"
 	return ""
+
+
+static func _is_wheel(mouse: InputEventMouseButton) -> bool:
+	var up := mouse.button_index == MOUSE_BUTTON_WHEEL_UP
+	return up or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN
 
 
 ## Имя действия в списке клавиш.
@@ -226,7 +221,7 @@ static func event_mark(event: InputEvent) -> String:
 			return "ПКМ"
 		if mouse.button_index == MOUSE_BUTTON_MIDDLE:
 			return "СКМ"
-		if mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if _is_wheel(mouse):
 			return "Колесо"
 		return "Мышь"
 	return ""
@@ -286,10 +281,19 @@ static func object_title(index: int) -> String:
 ## Брифинг перед объектом.
 static func briefing(index: int) -> String:
 	if index <= 0:
-		return "Объект 1. Склад. Задача: зачистить помещения, уничтожить командира объекта. Противник: охрана, служебные собаки."
+		return (
+			"Объект 1. Склад. Задача: зачистить помещения, уничтожить командира объекта. "
+			+ "Противник: охрана, служебные собаки."
+		)
 	if index == 1:
-		return "Объект 2. Цех. Задача: зачистить помещения, уничтожить командира объекта. Противник: контракторы."
-	return "Объект 3. Двор. Задача: зачистить помещения, уничтожить командира объекта. Противник: спецгруппа, снайперы."
+		return (
+			"Объект 2. Цех. Задача: зачистить помещения, уничтожить командира объекта. "
+			+ "Противник: контракторы."
+		)
+	return (
+		"Объект 3. Двор. Задача: зачистить помещения, уничтожить командира объекта. "
+		+ "Противник: спецгруппа, снайперы."
+	)
 
 
 ## Факт-строка объекта.
@@ -344,44 +348,53 @@ static func hazard(kind: StringName) -> String:
 ## Имя рубильника или турели.
 static func fixture(mode: StringName) -> Dictionary:
 	if mode == &"gate":
-		return {"title": "Ворота", "verb": ""}
+		return { "title": "Ворота", "verb": "" }
 	if mode == &"turret":
-		return {"title": "Турель охраны", "verb": ""}
-	return {"title": "Рубильник", "verb": "Отключить"}
+		return { "title": "Турель охраны", "verb": "" }
+	return { "title": "Рубильник", "verb": "Отключить" }
 
 
 ## Группы подсказок для панели.
 static func hint_groups() -> Array:
 	return [
-		{"title": "Движение", "rows": [
-			{"keys": _move_keys(), "text": "Движение"},
-			{"keys": key_name(&"zoom_in"), "text": "Приблизить"},
-			{"keys": key_name(&"zoom_out"), "text": "Отдалить"},
-			{"keys": key_name(&"fire"), "text": "Огонь"},
-			{"keys": key_name(&"reload"), "text": "Перезарядка"},
-			{"keys": key_name(&"melee"), "text": "Рукопашный удар"},
-			{"keys": key_name(&"fire_mode"), "text": "Режим огня"},
-		]},
-		{"title": "Оружие", "rows": [
-			{"keys": key_name(&"slot_1"), "text": "Слот 1"},
-			{"keys": key_name(&"slot_2"), "text": "Слот 2"},
-			{"keys": key_name(&"slot_3"), "text": "Слот 3"},
-			{"keys": key_name(&"slot_4"), "text": "Слот 4"},
-			{"keys": key_name(&"interact"), "text": "Взять"},
-			{"keys": key_name(&"switch_weapon"), "text": "Сменить оружие"},
-			{"keys": key_name(&"wheel_ammo"), "text": "Тип патрона"},
-		]},
-		{"title": "Снаряжение", "rows": [
-			{"keys": key_name(&"dodge"), "text": "Уклонение"},
-			{"keys": key_name(&"magnet"), "text": "Расходник"},
-			{"keys": key_name(&"throw"), "text": "Ручная граната"},
-			{"keys": key_name(&"flashlight"), "text": "Фонарь"},
-			{"keys": key_name(&"flashlight_charge"), "text": "Зарядка фонаря"},
-			{"keys": key_name(&"interact"), "text": "Взаимодействие"},
-			{"keys": key_name(&"map"), "text": "Карта"},
-			{"keys": key_name(&"pause"), "text": "Пауза"},
-			{"keys": key_name(&"hints"), "text": "Подсказки"},
-		]},
+		{
+			"title": "Движение",
+			"rows": [
+				{ "keys": _move_keys(), "text": "Движение" },
+				{ "keys": key_name(&"zoom_in"), "text": "Приблизить" },
+				{ "keys": key_name(&"zoom_out"), "text": "Отдалить" },
+				{ "keys": key_name(&"fire"), "text": "Огонь" },
+				{ "keys": key_name(&"reload"), "text": "Перезарядка" },
+				{ "keys": key_name(&"melee"), "text": "Рукопашный удар" },
+				{ "keys": key_name(&"fire_mode"), "text": "Режим огня" },
+			],
+		},
+		{
+			"title": "Оружие",
+			"rows": [
+				{ "keys": key_name(&"slot_1"), "text": "Слот 1" },
+				{ "keys": key_name(&"slot_2"), "text": "Слот 2" },
+				{ "keys": key_name(&"slot_3"), "text": "Слот 3" },
+				{ "keys": key_name(&"slot_4"), "text": "Слот 4" },
+				{ "keys": key_name(&"interact"), "text": "Взять" },
+				{ "keys": key_name(&"switch_weapon"), "text": "Сменить оружие" },
+				{ "keys": key_name(&"wheel_ammo"), "text": "Тип патрона" },
+			],
+		},
+		{
+			"title": "Снаряжение",
+			"rows": [
+				{ "keys": key_name(&"dodge"), "text": "Уклонение" },
+				{ "keys": key_name(&"magnet"), "text": "Расходник" },
+				{ "keys": key_name(&"throw"), "text": "Ручная граната" },
+				{ "keys": key_name(&"flashlight"), "text": "Фонарь" },
+				{ "keys": key_name(&"flashlight_charge"), "text": "Зарядка фонаря" },
+				{ "keys": key_name(&"interact"), "text": "Взаимодействие" },
+				{ "keys": key_name(&"map"), "text": "Карта" },
+				{ "keys": key_name(&"pause"), "text": "Пауза" },
+				{ "keys": key_name(&"hints"), "text": "Подсказки" },
+			],
+		},
 	]
 
 
@@ -564,47 +577,56 @@ static func enemy_name(id: StringName) -> String:
 	return String(id)
 
 
+static func _card(role: String, arms: String, tactic: String, best: String) -> Dictionary:
+	return { "role": role, "arms": arms, "tactic": tactic, "best": best }
+
+
 static func _enemy_lines(id: StringName) -> Dictionary:
 	match id:
 		&"runner":
-			return {"role": "сближение", "arms": "ближний бой", "tactic": "заход с края", "best": "огонь на подходе"}
+			return _card("сближение", "ближний бой", "перехват и прямое", "огонь на подходе")
 		&"shooter":
-			return {"role": "огневая точка", "arms": "винтовка", "tactic": "дистанция", "best": "укрытие и сближение"}
+			return _card("огневая точка", "винтовка", "пост и упреждение", "укрытие и сближение")
 		&"heavy":
-			return {"role": "прорыв", "arms": "броня и удар", "tactic": "лобовой заход", "best": "бронебойные"}
+			return _card("прорыв", "броня и удар", "лобовой заход", "бронебойные")
 		&"shield":
-			return {"role": "прикрытие", "arms": "щит", "tactic": "фронт", "best": "удар сбоку, AP"}
+			return _card("прикрытие", "щит", "фронт", "удар сбоку, AP")
 		&"grenadier":
-			return {"role": "площадной огонь", "arms": "гранатомёт", "tactic": "дуга", "best": "сближение"}
+			return _card("площадной огонь", "гранатомёт", "дуга в маршрут", "сближение")
 		&"sapper":
-			return {"role": "подрыв", "arms": "заряд", "tactic": "контакт", "best": "дистанция"}
+			return _card("подрыв", "заряд", "контакт", "дистанция")
 		&"elite":
-			return {"role": "ветеран", "arms": "усиленное вооружение", "tactic": "давление", "best": "укрытие"}
+			return _card("ветеран", "усиленное вооружение", "давление", "укрытие")
 		&"swarm":
-			return {"role": "служебные собаки", "arms": "клык", "tactic": "стая", "best": "очередь накоротке"}
+			return _card("служебные собаки", "клык", "дуги вокруг", "очередь накоротке")
 		&"charger":
-			return {"role": "таран", "arms": "разгон", "tactic": "прямая", "best": "укрытие сбоку"}
+			return _card("таран", "разгон", "рывок с фланга", "укрытие сбоку")
 		&"sniper":
-			return {"role": "дальняя точка", "arms": "снайперская винтовка", "tactic": "край арены", "best": "сближение"}
+			return _card(
+				"дальняя точка",
+				"снайперская винтовка",
+				"лазер и фиксация",
+				"сближение, шаг в фиксации",
+			)
 		&"medic":
-			return {"role": "поддержка", "arms": "аптечка", "tactic": "лечение своих", "best": "уничтожить первым"}
+			return _card("поддержка", "аптечка", "лечение своих", "уничтожить первым")
 		&"summoner":
-			return {"role": "вызов", "arms": "радио", "tactic": "подкрепление", "best": "уничтожить первым"}
+			return _card("вызов", "радио", "подкрепление", "уничтожить первым")
 		&"saboteur":
-			return {"role": "диверсия", "arms": "заряд на укрытии", "tactic": "ломка укрытий", "best": "не дать подойти"}
+			return _card("диверсия", "заряд на укрытии", "ломка укрытий", "не дать подойти")
 		&"boss_0":
-			return {"role": "командир объекта", "arms": "тяжёлое", "tactic": "давление склада", "best": "укрытие и пластины"}
+			return _card("командир объекта", "тяжёлое", "давление склада", "укрытие и пластины")
 		&"boss_1":
-			return {"role": "командир объекта", "arms": "сварка и жар", "tactic": "цех", "best": "дистанция"}
+			return _card("командир объекта", "сварка и жар", "цех", "дистанция")
 		&"boss_2":
-			return {"role": "командир объекта", "arms": "наблюдение", "tactic": "двор", "best": "срывать фазы"}
+			return _card("командир объекта", "наблюдение", "двор", "срывать фазы")
 		&"mini_0":
-			return {"role": "командир группы", "arms": "броня", "tactic": "прорыв", "best": "бронебойные"}
+			return _card("командир группы", "броня", "прорыв", "бронебойные")
 		&"mini_1":
-			return {"role": "командир группы", "arms": "дальняя винтовка", "tactic": "разведка", "best": "сближение"}
+			return _card("командир группы", "дальняя винтовка", "разведка", "сближение")
 		&"mini_2":
-			return {"role": "командир группы", "arms": "заряд", "tactic": "подрыв", "best": "дистанция"}
-	return {"role": "противник", "arms": "стрелковое", "tactic": "давление", "best": "укрытие"}
+			return _card("командир группы", "заряд", "подрыв", "дистанция")
+	return _card("противник", "стрелковое", "давление", "укрытие")
 
 
 ## Статус здоровья.

@@ -13,18 +13,23 @@ func _process(_delta: float) -> bool:
 	root.add_child(waves)
 	waves.set_physics_process(false)
 	waves.call(&"fight_waves", [["runner"], ["runner"]], [Vector3.ZERO])
-	waves._physics_process(0.4)
+	waves.call(&"_physics_process", 0.4)
 	var before := int(waves.call(&"remaining"))
 	var pending_before := int(waves.get("_pending_waves").size())
 	if before < 1 or pending_before != 1:
-		_fail("первая волна не вышла отдельно, живых %d, в очереди волн %d" % [before, pending_before])
+		_fail(
+			"первая волна не вышла отдельно, живых %d, в очереди волн %d" % [before, pending_before]
+		)
 		return true
-	waves._physics_process(Config.WAVE_PERIOD)
+	waves.call(&"_physics_process", Config.WAVE_PERIOD)
 	var pending_after := int(waves.get("_pending_waves").size())
 	var queued := int(waves.get("_queue").size())
 	var alive := int(waves.get("_alive"))
 	if pending_after != 0 or queued < 1 or alive < 1:
-		_fail("вторая волна не легла на живых: очередь %d живые %d хвост %d" % [queued, alive, pending_after])
+		_fail(
+			"вторая волна не легла на живых: очередь %d живые %d хвост %d"
+			% [queued, alive, pending_after]
+		)
 		return true
 	print("PRESSURE stacked alive=%d queued=%d" % [alive, queued])
 	print("PRESSURE_EXIT 0")

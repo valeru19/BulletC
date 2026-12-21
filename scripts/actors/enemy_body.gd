@@ -53,6 +53,7 @@ var _dash_line: MeshInstance3D
 var _lock_hold: bool = false
 var _lock_at: Vector3 = Vector3.ZERO
 
+
 ## Снимает здоровье особого врага. Пластина и броня решаются до тела.
 func take_damage(amount: int) -> void:
 	if hp <= 0:
@@ -65,6 +66,7 @@ func take_damage(amount: int) -> void:
 	if hp <= 0:
 		_die()
 
+
 ## Обычный удар без брони: отброс и короткое оглушение.
 func apply_raw_hit(from_position: Vector3) -> void:
 	var away := global_position - from_position
@@ -74,16 +76,22 @@ func apply_raw_hit(from_position: Vector3) -> void:
 	_knock = away.normalized() * Config.RAW_KNOCKBACK
 	_stagger = Config.RAW_STAGGER_TIME
 
+
 ## Шаг к точке. Стены и ящики не пропускает steer.
 func _walk(dest: Vector3) -> void:
 	var step := Steer.move_target(self, dest) - global_position
 	step.y = 0.0
-	velocity = Vector3.ZERO if step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * step.normalized()
+	if step.length_squared() < 0.01:
+		velocity = Vector3.ZERO
+	else:
+		velocity = Steer.pace(get_tree(), speed) * step.normalized()
+
 
 ## Убирает лазер и портал, когда тело уходит со сцены.
 func _exit_tree() -> void:
 	Squad.detach(self)
 	_drop_fx()
+
 
 ## Вспышка смерти.
 func _drop_fx() -> void:
@@ -96,6 +104,7 @@ func _drop_fx() -> void:
 	if _dash_line != null:
 		_dash_line.queue_free()
 		_dash_line = null
+
 
 ## Смерть: эффект, дроп и снятие с волны.
 func _die() -> void:
@@ -115,6 +124,7 @@ func _die() -> void:
 		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
 	queue_free()
 
+
 ## Один выстрел особого врага в эту сторону.
 func _fire(direction: Vector3) -> void:
 	if bullet_pool == null or direction.length_squared() < 0.01:
@@ -126,8 +136,17 @@ func _fire(direction: Vector3) -> void:
 		return
 	var origin := global_position + direction * 0.6
 	origin.y = Config.BULLET_HEIGHT
-	bullet.call(&"launch", direction, origin, false, Config.SNIPER_DAMAGE, false, Config.SNIPER_BULLET_SPEED)
+	bullet.call(
+		&"launch",
+		direction,
+		origin,
+		false,
+		Config.SNIPER_DAMAGE,
+		false,
+		Config.SNIPER_BULLET_SPEED,
+	)
 	Squad.told_shot(self)
+
 
 ## Лазер снайпера или смотрителя. Гаснет, когда выстрел уже решён.
 func _show_laser(target: Vector3, show: bool, locked: bool = false) -> void:
@@ -198,6 +217,7 @@ func _show_dash_line(target: Vector3, show: bool) -> void:
 	_dash_line.look_at(to, Vector3.UP)
 	_dash_line.scale = Vector3(1.0, 1.0, length)
 
+
 ## Ставит маркер призыва. Свита выйдет внутрь арены.
 func _open_portal(at: Vector3) -> void:
 	if _portal != null:
@@ -220,6 +240,7 @@ func _open_portal(at: Vector3) -> void:
 	_portal.global_position = at
 	_portal_left = Config.attack_warn(&"summon_portal")
 
+
 ## Выпускает свиту из маркера и убирает его.
 func _drop_portal() -> void:
 	if _portal == null:
@@ -231,9 +252,14 @@ func _drop_portal() -> void:
 	if waves != null:
 		at.y = 0.35
 		for index: int in Config.SUMMON_COUNT:
-			var spot := Steer.muster(at, Vector3(float(index) - 1.0, 0.0, 0.6), Config.ENEMY_RADIUS + 1.1)
+			var spot := Steer.muster(
+				at,
+				Vector3(float(index) - 1.0, 0.0, 0.6),
+				Config.ENEMY_RADIUS + 1.1,
+			)
 			spot.y = 0.35
 			waves.call(&"spawn_extra", "runner", spot)
+
 
 ## Кладёт заряд диверсанта. Попадание его гасит.
 func _plant(at: Vector3) -> void:
@@ -242,6 +268,7 @@ func _plant(at: Vector3) -> void:
 	at.y = 0.35
 	get_tree().current_scene.add_child(mark)
 	mark.global_position = at
+
 
 ## Шаг вбок, чтобы очередь не стояла на месте.
 func _sidestep(player: Node3D) -> void:
@@ -252,9 +279,11 @@ func _sidestep(player: Node3D) -> void:
 		right = right.normalized()
 	velocity = right * Steer.pace(get_tree(), speed) * 0.55
 
+
 ## Цель уже горит. Медик такую не лечит.
 func _burning(target: Node) -> bool:
 	return target.has_meta(&"burn") and float(target.get_meta(&"burn")) > 0.0
+
 
 ## Лечит союзника каналом и не трогает горящего.
 func _heal(target: Node3D) -> void:
@@ -268,6 +297,7 @@ func _heal(target: Node3D) -> void:
 		cap = int(target.get("_max_hp"))
 	target.set("hp", mini(cap, hp_now + Config.MEDIC_HEAL))
 
+
 ## У цели ещё есть запас лечения, потолок не выбран.
 func _below_cap(target: Node) -> bool:
 	var hp_now := int(target.get("hp"))
@@ -277,6 +307,7 @@ func _below_cap(target: Node) -> bool:
 	elif "_max_hp" in target:
 		cap = int(target.get("_max_hp"))
 	return hp_now < cap
+
 
 ## Ближайший раненый союзник, которого медик может лечить.
 func _wounded(from: Node3D) -> Node3D:
@@ -303,6 +334,7 @@ func _wounded(from: Node3D) -> Node3D:
 			best = enemy
 	return best
 
+
 ## Свободное укрытие, куда диверсант кладёт заряд.
 func _free_cover() -> Node3D:
 	var best: Node3D = null
@@ -316,6 +348,7 @@ func _free_cover() -> Node3D:
 			score = distance
 			best = cover
 	return best
+
 
 ## Собирает капсулу, цвет и лазер под эту роль.
 func _build_body() -> void:
@@ -373,16 +406,19 @@ func _build_body() -> void:
 	mesh_node.material_override = material
 	add_child(mesh_node)
 
+
 ## Звук появления этой роли.
 func _spawn_cue() -> void:
 	var tone: StringName = behavior
 	_cue(float(Config.SPAWN_HZ.get(tone, 220.0)))
+
 
 ## Короткий звук на заданной частоте.
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
+
 
 ## Красит тело. На замахе цвет предупреждает удар.
 func _paint(wind: bool) -> void:
@@ -400,17 +436,20 @@ func _paint(wind: bool) -> void:
 	_material.emission_energy_multiplier = energy
 	Affix.apply_flash(self, _material)
 
+
 ## Вектор к игроку по полу.
 func _flat(player: Node3D) -> Vector3:
 	var offset := player.global_position - global_position
 	offset.y = 0.0
 	return offset
 
+
 ## Нормализованный горизонтальный вектор.
 func _dir(offset: Vector3) -> Vector3:
 	if offset.length_squared() < 0.01:
 		return Vector3.FORWARD
 	return offset.normalized()
+
 
 ## Точка шага роя или тарана относительно игрока.
 func _step(player: Node3D) -> Vector3:
@@ -420,11 +459,13 @@ func _step(player: Node3D) -> Vector3:
 		return Vector3.ZERO
 	return goal.normalized()
 
+
 ## Поворачивает корпус к направлению.
 func _face(direction: Vector3) -> void:
 	if direction.length_squared() < 0.01:
 		return
 	look_at(global_position + direction, Vector3.UP)
+
 
 ## Держит тело на высоте пола.
 func _lock_y() -> void:

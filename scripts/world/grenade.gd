@@ -33,7 +33,13 @@ func _ready() -> void:
 
 
 ## Бросает гранату по дуге в точку.
-func launch(from_position: Vector3, to_position: Vector3, blast_damage: int = 0, blast_radius: float = 0.0, cover_damage: int = 0) -> void:
+func launch(
+	from_position: Vector3,
+	to_position: Vector3,
+	blast_damage: int = 0,
+	blast_radius: float = 0.0,
+	cover_damage: int = 0,
+) -> void:
 	_from = from_position
 	_to = to_position
 	_blast_damage = blast_damage

@@ -10,7 +10,6 @@ const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
 const FlowStore := preload("res://scripts/runtime/flow_store.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
-
 var _reload_down := false
 
 
@@ -170,12 +169,10 @@ func _launcher(weapon: Node) -> int:
 
 func _old_blob(weapon: Node) -> int:
 	_idle(weapon)
-	weapon.call(&"apply_run", {
-		"slot_a": &"smg",
-		"slot_b": &"rifle",
-		"active_slot": 0,
-		"guns": "smg:24:72|rifle:6:12",
-	})
+	weapon.call(
+		&"apply_run",
+		{ "slot_a": &"smg", "slot_b": &"rifle", "active_slot": 0, "guns": "smg:24:72|rifle:6:12" },
+	)
 	if String(weapon.call(&"chamber")) != "a".repeat(24):
 		return _bad("старый сейв из трёх полей не прочитался")
 	if int(weapon.call(&"special_stock", &"smg", &"ap")) != 0:
@@ -185,13 +182,16 @@ func _old_blob(weapon: Node) -> int:
 
 func _five_blob(weapon: Node) -> int:
 	_idle(weapon)
-	weapon.call(&"apply_run", {
-		"slot_a": &"revolver",
-		"slot_b": &"rifle",
-		"slot_c": &"",
-		"active_slot": 1,
-		"guns": "rifle:11:rr:4:2",
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": &"revolver",
+			"slot_b": &"rifle",
+			"slot_c": &"",
+			"active_slot": 1,
+			"guns": "rifle:11:rr:4:2",
+		},
+	)
 	if String(weapon.call(&"chamber")) != "rr":
 		return _bad("пять полей потеряли магазин")
 	if int(weapon.call(&"special_stock", &"rifle", &"ap")) != 4:
@@ -203,17 +203,23 @@ func _five_blob(weapon: Node) -> int:
 
 func _wheel_keep(weapon: Node) -> int:
 	_idle(weapon)
-	weapon.call(&"apply_run", {
-		"slot_a": &"rifle",
-		"slot_b": &"smg",
-		"active_slot": 0,
-		"guns": "rifle:20:rrr|smg:10:rrr",
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": &"rifle",
+			"slot_b": &"smg",
+			"active_slot": 0,
+			"guns": "rifle:20:rrr|smg:10:rrr",
+		},
+	)
 	weapon.call(&"select_wheel", &"ap")
 	if StringName(weapon.get(&"wheel")) != &"ap":
 		return _bad("выбор типа не запомнился")
 	weapon.call(&"select_slot", 1)
-	if StringName(weapon.get(&"wheel")) == &"ap" and StringName(weapon.call(&"active_gun")) != &"rifle":
+	if (
+		StringName(weapon.get(&"wheel")) == &"ap"
+		and StringName(weapon.call(&"active_gun")) != &"rifle"
+	):
 		pass
 	weapon.call(&"select_slot", 0)
 	if StringName(weapon.get(&"wheel")) != &"ap":
@@ -221,11 +227,7 @@ func _wheel_keep(weapon: Node) -> int:
 	var blob := String(weapon.call(&"guns_blob"))
 	if not blob.contains(":ap"):
 		return _bad("сейв не записал выбранный тип")
-	weapon.call(&"apply_run", {
-		"slot_a": &"rifle",
-		"active_slot": 0,
-		"guns": "rifle:20:rrr",
-	})
+	weapon.call(&"apply_run", { "slot_a": &"rifle", "active_slot": 0, "guns": "rifle:20:rrr" })
 	if StringName(weapon.get(&"wheel")) != &"fmj":
 		return _bad("старая запись без поля типа не стала обычной")
 	return 0
@@ -233,13 +235,16 @@ func _wheel_keep(weapon: Node) -> int:
 
 func _save_iso(weapon: Node) -> int:
 	var before := UserFiles.real_records_hash()
-	weapon.call(&"apply_run", {
-		"slot_a": &"revolver",
-		"slot_b": &"sniper_rifle",
-		"active_slot": 1,
-		"guns": "sniper_rifle:8:rrrr:0:0:0:fire",
-		"scrap": 0,
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": &"revolver",
+			"slot_b": &"sniper_rifle",
+			"active_slot": 1,
+			"guns": "sniper_rifle:8:rrrr:0:0:0:fire",
+			"scrap": 0,
+		},
+	)
 	var store := Node.new()
 	store.set_script(FlowStore)
 	root.add_child(store)
@@ -256,7 +261,10 @@ func _save_iso(weapon: Node) -> int:
 	store.free()
 	if UserFiles.real_records_hash() != before:
 		return _bad("сейв проверки тронул профиль игрока")
-	if guns.contains("sniper_rifle") or slot_b.contains("sniper_rifle") or start.contains("sniper_rifle"):
+	if (
+		guns.contains("sniper_rifle") or slot_b.contains("sniper_rifle")
+		or start.contains("sniper_rifle")
+	):
 		return _bad("файл сейва содержит sniper_rifle")
 	if not guns.contains("sniper:") or slot_b != "sniper" or start != "sniper":
 		return _bad("файл сейва не пишет sniper")
@@ -300,7 +308,7 @@ func _bullet(weapon: Node) -> int:
 		return _bad("зажигательная пуля помечена неверно")
 	var pocket := Pocket.new()
 	root.add_child(pocket)
-	bullet._damage_once(pocket)
+	bullet.call(&"_damage_once", pocket)
 	if pocket.hp >= 40 or not pocket.has_meta(&"burn") or pocket.has_meta(&"raw"):
 		return _bad("зажигательная не подожгла цель")
 	weapon.set_meta(&"round_letter", "a")
@@ -335,13 +343,16 @@ func _shooter_window() -> int:
 
 func _load(weapon: Node, id: StringName, rounds: String, stock: int) -> void:
 	var shown := "." if rounds.is_empty() else rounds
-	weapon.call(&"apply_run", {
-		"slot_a": id,
-		"slot_b": &"",
-		"active_slot": 0,
-		"guns": "%s:%d:%s" % [String(id), stock, shown],
-		"mag_size": int(weapon.get("mag_size")),
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": id,
+			"slot_b": &"",
+			"active_slot": 0,
+			"guns": "%s:%d:%s" % [String(id), stock, shown],
+			"mag_size": int(weapon.get("mag_size")),
+		},
+	)
 
 
 func _idle(weapon: Node) -> void:
@@ -360,7 +371,7 @@ func _run_fast(weapon: Node) -> int:
 
 
 func _step(weapon: Node, delta: float) -> void:
-	weapon._physics_process(delta)
+	weapon.call(&"_physics_process", delta)
 
 
 func _press(down: bool) -> void:
@@ -383,6 +394,7 @@ class Pocket:
 	var hp: int = 40
 	var kind: StringName = &"runner"
 	var killed_by_ap: bool = false
+
 
 	func hurt(amount: int, _kind: StringName, _travel: Vector3, _head: bool = false) -> void:
 		hp -= amount

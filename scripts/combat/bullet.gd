@@ -1,6 +1,7 @@
 ## Пуля из пула. Бронебойная пробивает и рикошетит. Сырая останавливается на первом враге.
 ## launch() сбрасывает возраст, исключения и пробития, потому что тело используется снова.
-## Док: docs/DESIGN_BIBLE.md › 4. Патроны; docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь
+## Док: docs/DESIGN_BIBLE.md › 4. Патроны
+## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
@@ -50,7 +51,7 @@ func launch(
 	bullet_damage: int,
 	from_player_bullet: bool = true,
 	bullet_speed: float = -1.0,
-	pellet: bool = false
+	pellet: bool = false,
 ) -> void:
 	_spent = false
 	_age = 0.0
@@ -516,7 +517,10 @@ func _jerk(target: Node) -> void:
 	if not ("_knock" in target):
 		return
 	var label := str(target.get("kind"))
-	var heavy := label == "shield" or label == "heavy" or label == "elite" or label.begins_with("boss") or label.begins_with("mini")
+	var heavy := (
+		label == "shield" or label == "heavy" or label == "elite"
+		or label.begins_with("boss") or label.begins_with("mini")
+	)
 	var scale := Config.JERK_HEAVY if heavy else Config.JERK_LIGHT
 	scale *= clampf(float(damage) / 12.0, 0.45, 2.0)
 	var knock: Vector3 = target.get("_knock")
@@ -569,7 +573,8 @@ func _suppress_near_player() -> void:
 		_player_node = get_tree().get_first_node_in_group(&"player") as Node3D
 	if _player_node == null:
 		return
-	if global_position.distance_squared_to(_player_node.global_position) > Config.SUPPRESS_RADIUS * Config.SUPPRESS_RADIUS:
+	var reach := Config.SUPPRESS_RADIUS * Config.SUPPRESS_RADIUS
+	if global_position.distance_squared_to(_player_node.global_position) > reach:
 		return
 	_suppress_left = 0.25
 	_player_node.call("add_aim_shake", Config.SUPPRESS_SHAKE)

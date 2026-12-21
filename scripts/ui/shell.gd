@@ -28,7 +28,7 @@ var step: int = 0
 var settings_tab: int = 0
 var codex_tab: int = 0
 var codex_page: int = 0
-var settings: Dictionary = {}
+var settings: Dictionary = { }
 var mode: StringName = &"operation"
 var start_gun: StringName = &"revolver"
 var difficulty: StringName = &"normal"
@@ -104,7 +104,19 @@ func _ready() -> void:
 	if flow != null:
 		settings = flow.call(&"load_settings")
 	if settings.is_empty():
-		settings = {"fullscreen": true, "vsync": true, "fx": 1, "shake": 1.0, "fps": false, "master": 0.8, "sfx": 0.7, "ui": 0.6, "ui_scale": 1.0, "panel_alpha": 0.7, "hints": "auto"}
+		settings = {
+			"fullscreen": true,
+			"vsync": true,
+			"fx": 1,
+			"shake": 1.0,
+			"fps": false,
+			"master": 0.8,
+			"sfx": 0.7,
+			"ui": 0.6,
+			"ui_scale": 1.0,
+			"panel_alpha": 0.7,
+			"hints": "auto",
+		}
 	settings["gore"] = int(settings.get("gore", 1))
 	_read_extra()
 	_push_settings()
@@ -197,11 +209,14 @@ func launch() -> void:
 		return
 	if kit_index >= 0 and kit_index < Relics.KITS.size():
 		start_gun = StringName(Relics.KITS[kit_index].get("weapon", &""))
-	flow.call(&"arm_rules", {
-		"mode": String(Modes.migrate(mode)),
-		"difficulty": String(difficulty),
-		"start_gun": String(start_gun),
-	})
+	flow.call(
+		&"arm_rules",
+		{
+			"mode": String(Modes.migrate(mode)),
+			"difficulty": String(difficulty),
+			"start_gun": String(start_gun),
+		},
+	)
 	pending_kit = kit_index
 	var text := seed_text.strip_edges()
 	if not Config.seed_text_ok(text):
@@ -517,7 +532,10 @@ func _focus() -> void:
 ## Ищет кнопку с этим именем.
 func _find_focus(node: Node, want: StringName) -> Control:
 	for child in node.get_children():
-		if child is Control and child.has_meta(&"nav_focus") and StringName(child.get_meta(&"nav_focus")) == want:
+		if (
+			child is Control and child.has_meta(&"nav_focus")
+			and StringName(child.get_meta(&"nav_focus")) == want
+		):
 			return child as Control
 		var nested := _find_focus(child, want)
 		if nested != null:
@@ -687,7 +705,9 @@ func _read_extra() -> void:
 	if cfg.load(UserFiles.file("settings.cfg")) != OK:
 		return
 	settings["ui_scale"] = float(cfg.get_value("ui", "scale", settings.get("ui_scale", 1.0)))
-	settings["panel_alpha"] = float(cfg.get_value("ui", "panel_alpha", settings.get("panel_alpha", 0.7)))
+	settings["panel_alpha"] = float(
+		cfg.get_value("ui", "panel_alpha", settings.get("panel_alpha", 0.7))
+	)
 	settings["hints"] = String(cfg.get_value("ui", "hints", settings.get("hints", "auto")))
 	settings["gore"] = int(cfg.get_value("video", "gore", settings.get("gore", 1)))
 
@@ -712,8 +732,6 @@ func _copy_rules(flow: Node) -> void:
 
 ## Затемнение за карточкой меню.
 class Backdrop extends Control:
-	const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-
 	## Рисует затемнение за карточкой.
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)

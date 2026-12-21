@@ -113,7 +113,7 @@ func _boot() -> void:
 	_tactics = Node.new()
 	_tactics.set_script(TacticsScript)
 	_world.add_child(_tactics)
-	_tactics.call(&"bind", {"radius": 16})
+	_tactics.call(&"bind", { "radius": 16 })
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
 	_world.add_child(_player)
@@ -262,9 +262,17 @@ func _score_lead() -> void:
 	var share := 0.0
 	if _lead_shots > 0:
 		share = float(_lead_hits) / float(_lead_shots)
-	print("RANGED lead shots=%d hits=%d share=%.2f aim=%s player=%s vel=%s" % [
-		_lead_shots, _lead_hits, share, str(_body.get(&"_aim_point")), str(_player.global_position), str(Predict.velocity())
-	])
+	print(
+		"RANGED lead shots=%d hits=%d share=%.2f aim=%s player=%s vel=%s"
+		% [
+			_lead_shots,
+			_lead_hits,
+			share,
+			str(_body.get(&"_aim_point")),
+			str(_player.global_position),
+			str(Predict.velocity()),
+		]
+	)
 	if _lead_shots < 4:
 		push_error("стрелок с упреждением почти не стрелял")
 		_bad += 1
@@ -346,9 +354,16 @@ func _score_sniper(turn: bool) -> void:
 			push_error("снайпер попал после поворота в окне фиксации")
 			_bad += 1
 	else:
-		print("RANGED sniper_uniform lock=%s lost=%d lock_at=%s player=%s vel=%s" % [
-			str(_saw_lock), lost, str(_body.get(&"_lock_at")), str(_player.global_position), str(Predict.velocity())
-		])
+		print(
+			"RANGED sniper_uniform lock=%s lost=%d lock_at=%s player=%s vel=%s"
+			% [
+				str(_saw_lock),
+				lost,
+				str(_body.get(&"_lock_at")),
+				str(_player.global_position),
+				str(Predict.velocity()),
+			]
+		)
 		if lost < Config.SNIPER_DAMAGE:
 			print("RANGED sniper_lock_ahead=%s" % str(_lock_ahead))
 			if not _lock_ahead:
@@ -383,7 +398,10 @@ func _score_grenade() -> void:
 	var share := 0.0
 	if _grenade_n > 0:
 		share = float(_grenade_ok) / float(_grenade_n)
-	print("RANGED grenade n=%d ok=%d share=%.2f floor=%s" % [_grenade_n, _grenade_ok, share, str(_saw_floor)])
+	print(
+		"RANGED grenade n=%d ok=%d share=%.2f floor=%s"
+		% [_grenade_n, _grenade_ok, share, str(_saw_floor)]
+	)
 	if not _saw_floor:
 		push_error("нет круга на полу в точке падения")
 		_bad += 1
@@ -452,7 +470,7 @@ func _spawn_shooter(lead: bool, at: Vector3) -> CharacterBody3D:
 
 
 func _spawn_kind(kind: StringName, at: Vector3) -> CharacterBody3D:
-	var row: Dictionary = Catalog.ENEMIES[kind]
+	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set(&"kind", kind)

@@ -11,7 +11,10 @@ const Harm := preload("res://scripts/combat/harm.gd")
 
 func _init() -> void:
 	var bad := 0
-	print("CALC scale player=%d rifle=%d interval=%.2f hard_hp=%.2f" % [Config.PLAYER_MAX_HP, Config.AP_DAMAGE, Config.FIRE_INTERVAL, Config.HARD_HP])
+	print(
+		"CALC scale player=%d rifle=%d interval=%.2f hard_hp=%.2f"
+		% [Config.PLAYER_MAX_HP, Config.AP_DAMAGE, Config.FIRE_INTERVAL, Config.HARD_HP]
+	)
 	bad += _row(&"swarm", &"smg", &"fmj", 0.20, 0.40)
 	for kind: StringName in [&"runner", &"shooter", &"grenadier", &"charger"]:
 		bad += _row(kind, &"rifle", &"fmj", 0.7, 1.2)
@@ -28,21 +31,27 @@ func _init() -> void:
 	bad += _row(&"mini_0", &"rifle", &"fmj", 25.0, 40.0)
 	bad += _row(&"mini_1", &"rifle", &"fmj", 25.0, 40.0)
 	bad += _row(&"mini_2", &"rifle", &"fmj", 25.0, 40.0)
-	print("CALC floors runner hp %d / %d / %d" % [_scaled(Config.RUNNER_HP, 0), _scaled(Config.RUNNER_HP, 1), _scaled(Config.RUNNER_HP, 2)])
+	print(
+		"CALC floors runner hp %d / %d / %d"
+		% [_scaled(Config.RUNNER_HP, 0), _scaled(Config.RUNNER_HP, 1), _scaled(Config.RUNNER_HP, 2)]
+	)
 	print("CALC_DRIFT %d" % bad)
 	print("CALC_EXIT 0")
 	quit(0)
 
 
 func _row(kind: StringName, gun: StringName, ammo: StringName, low: float, high: float) -> int:
-	var hp := int(Catalog.ENEMIES[kind]["hp"])
+	var hp := int(Catalog.enemies()[kind]["hp"])
 	var armor := _armor(kind)
 	var per := _dealt(gun, ammo, armor)
 	var interval := _interval(gun)
 	var shots := int(ceil(float(hp) / float(maxi(1, per))))
 	var seconds := float(maxi(0, shots - 1)) * interval
 	var ok := 1 if seconds >= low and seconds <= high else 0
-	print("CALC TTK kind=%s gun=%s ammo=%s hp=%d per=%d hits=%d seconds=%.2f band=%.1f-%.1f ok=%d" % [kind, gun, ammo, hp, per, shots, seconds, low, high, ok])
+	print(
+		"CALC TTK kind=%s gun=%s ammo=%s hp=%d per=%d hits=%d seconds=%.2f band=%.1f-%.1f ok=%d"
+		% [kind, gun, ammo, hp, per, shots, seconds, low, high, ok]
+	)
 	return 0 if ok == 1 else 1
 
 
@@ -53,7 +62,13 @@ func _shield_face() -> int:
 	var shots := shield_hits + body_hits
 	var seconds := float(maxi(0, shots - 1)) * Config.FIRE_INTERVAL
 	var ok := 1 if seconds >= 5.0 and seconds <= 7.0 else 0
-	print("CALC TTK kind=shield gun=rifle ammo=face hp=%d pool=%d hits=%d seconds=%.2f band=5.0-7.0 ok=%d" % [Config.SHIELD_HP, Config.SHIELD_POOL, shots, seconds, ok])
+	print(
+		(
+			"CALC TTK kind=shield gun=rifle ammo=face hp=%d pool=%d "
+			+ "hits=%d seconds=%.2f band=5.0-7.0 ok=%d"
+		)
+		% [Config.SHIELD_HP, Config.SHIELD_POOL, shots, seconds, ok]
+	)
 	return 0 if ok == 1 else 1
 
 
@@ -62,7 +77,13 @@ func _shield_flank() -> int:
 	var shots := int(ceil(float(Config.SHIELD_HP) / float(per)))
 	var seconds := float(maxi(0, shots - 1)) * Config.FIRE_INTERVAL
 	var ok := 1 if seconds >= 2.0 and seconds <= 3.0 else 0
-	print("CALC TTK kind=shield gun=rifle ammo=flank hp=%d per=%d hits=%d seconds=%.2f band=2.0-3.0 ok=%d" % [Config.SHIELD_HP, per, shots, seconds, ok])
+	print(
+		(
+			"CALC TTK kind=shield gun=rifle ammo=flank hp=%d per=%d "
+			+ "hits=%d seconds=%.2f band=2.0-3.0 ok=%d"
+		)
+		% [Config.SHIELD_HP, per, shots, seconds, ok]
+	)
 	return 0 if ok == 1 else 1
 
 
@@ -71,7 +92,9 @@ func _dealt(gun: StringName, ammo: StringName, armor: float) -> int:
 	if gun != &"rifle":
 		base = int(Relics.gun(gun).get("damage", 1))
 	if ammo == &"ap":
-		base = int(Relics.gun(gun).get("ap_damage", int(round(float(base) * Config.AP_DAMAGE_FACTOR))))
+		base = int(
+			Relics.gun(gun).get("ap_damage", int(round(float(base) * Config.AP_DAMAGE_FACTOR)))
+		)
 	return maxi(1, int(round(float(base) * Harm.resist(armor, ammo))))
 
 

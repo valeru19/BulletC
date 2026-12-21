@@ -1,4 +1,4 @@
-﻿## Аффиксы элиты и поздних волн. Ореол и подпись видны до первого удара.
+## Аффиксы элиты и поздних волн. Ореол и подпись видны до первого удара.
 ## Цифры лежат в config.gd. На боссах аффиксов нет: у них фазы.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/AUDIT_COMBAT.md › 4. Враги
 extends RefCounted
@@ -10,8 +10,14 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
 
 
-## Выбирает метки рядовому. На первом объекте вычёркивает raw: обычная пуля и так почти ничего не снимает.
-static func roll(rng: RandomNumberGenerator, kind: StringName, floor_index: int, room: StringName) -> PackedStringArray:
+## Выбирает метки рядовому. На первом объекте вычёркивает raw:
+## обычная пуля и так почти ничего не снимает.
+static func roll(
+	rng: RandomNumberGenerator,
+	kind: StringName,
+	floor_index: int,
+	room: StringName,
+) -> PackedStringArray:
 	if kind == &"swarm" or String(kind).begins_with("boss") or String(kind).begins_with("mini"):
 		return PackedStringArray()
 	var count := 0
@@ -45,12 +51,15 @@ static func dress(body: Node3D) -> void:
 		body.set("speed", float(body.get("speed")) * Config.AFFIX_FAST)
 		if body.get("hunt_speed") != null:
 			body.set("hunt_speed", float(body.get("hunt_speed")) * Config.AFFIX_FAST)
-	body.set_meta(&"affix", {
-		"plates": 1 if list.has(&"plate") else 0,
-		"regen": 0.0,
-		"blink": 0.0,
-		"max_hp": int(body.get("hp")),
-	})
+	body.set_meta(
+		&"affix",
+		{
+			"plates": 1 if list.has(&"plate") else 0,
+			"regen": 0.0,
+			"blink": 0.0,
+			"max_hp": int(body.get("hp")),
+		},
+	)
 	var halo := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = Config.ENEMY_RADIUS + 0.18
@@ -71,7 +80,10 @@ static func filter(body: Node, amount: int) -> int:
 	var list: Array = body.get("affixes") if body.get("affixes") != null else []
 	if list.is_empty():
 		return amount
-	if list.has(&"raw") and body.has_meta(&"hit_raw") and bool(body.get_meta(&"hit_raw")) and amount > 1:
+	if (
+		list.has(&"raw") and body.has_meta(&"hit_raw")
+		and bool(body.get_meta(&"hit_raw")) and amount > 1
+	):
 		amount = 1
 	if body.has_meta(&"hit_raw"):
 		body.remove_meta(&"hit_raw")

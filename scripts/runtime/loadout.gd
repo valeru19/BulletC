@@ -1,4 +1,4 @@
-﻿## Состояние операции: реликвии, гаджет и стартовый набор.
+## Состояние операции: реликвии, гаджет и стартовый набор.
 ## Узел сцены, не автозагрузка. Цифры предметов лежат в data/relics.gd.
 ## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки; docs/IMPLEMENTED.md › Прокачка
 extends Node
@@ -128,9 +128,7 @@ func preview(id: StringName) -> String:
 
 ## Снаряжение не выдаётся. Каталог ITEMS сохранён.
 func offer_relic(_rng: RandomNumberGenerator) -> Dictionary:
-	return {}
-
-
+	return { }
 
 
 ## Снимок набора в сейв.
@@ -139,7 +137,7 @@ func export_state() -> Dictionary:
 	for id: StringName in owned:
 		ids.append(String(id))
 	var packed := String(gadget) if gadget == &"medkit" else ""
-	return {"relics": ",".join(ids), "gadget": packed, "kit": kit_chosen, "plates": plates}
+	return { "relics": ",".join(ids), "gadget": packed, "kit": kit_chosen, "plates": plates }
 
 
 ## Читает набор из сейва.

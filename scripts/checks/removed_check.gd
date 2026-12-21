@@ -87,7 +87,10 @@ func _file(path: String) -> int:
 		return 0
 	if base.begins_with("AUDIT_"):
 		return 0
-	if not (path.ends_with(".gd") or path.ends_with(".md") or path.ends_with(".cfg") or path.ends_with(".tscn")):
+	if not (
+		path.ends_with(".gd") or path.ends_with(".md")
+		or path.ends_with(".cfg") or path.ends_with(".tscn")
+	):
 		return 0
 	var text := FileAccess.get_file_as_string(path)
 	if text == "":
@@ -98,7 +101,10 @@ func _file(path: String) -> int:
 			push_error("%s содержит %s" % [path, needle])
 			bad += 1
 	if path.ends_with("floor_map.gd") or path.ends_with("layout.gd"):
-		if text.find("ROOM_EVENT") >= 0 or text.find("\"event\"") >= 0 or text.find("&\"event\"") >= 0:
+		if (
+			text.find("ROOM_EVENT") >= 0 or text.find("\"event\"") >= 0
+			or text.find("&\"event\"") >= 0
+		):
 			push_error("%s ещё знает комнату event" % path)
 			bad += 1
 	return bad
@@ -151,7 +157,7 @@ func _cache() -> int:
 	host.add_child(player)
 	var fill := RoomFill.new()
 	fill.host = host
-	var offer := {"id": &"cache", "amount": 0, "price": 0, "text": "cache"}
+	var offer := { "id": &"cache", "amount": 0, "price": 0, "text": "cache" }
 	var first := bool(fill.apply_offer(offer))
 	var second := bool(fill.apply_offer(offer))
 	var ap := int(weapon.call(&"special_stock", &"revolver", &"ap"))
@@ -188,7 +194,13 @@ func _shop() -> int:
 	if rows.size() < 3 or rows.size() > 5:
 		push_error("лавка даёт %d рядов" % rows.size())
 		return 1
-	var allowed: Dictionary = {&"ammo": true, &"heal": true, &"noop": true, &"shell": true, &"shotgun": true}
+	var allowed: Dictionary = {
+		&"ammo": true,
+		&"heal": true,
+		&"noop": true,
+		&"shell": true,
+		&"shotgun": true,
+	}
 	for row: Dictionary in rows:
 		var id := StringName(row.get("id", &""))
 		if not allowed.has(id):
@@ -223,13 +235,16 @@ func _upgrades() -> int:
 	var path := UserFiles.file("run.cfg")
 	var cfg := ConfigFile.new()
 	cfg.set_value("run", "seed", 11)
-	cfg.set_value("run", "upgrades", {})
+	cfg.set_value("run", "upgrades", { })
 	cfg.set_value("run", "curse_legacy", 1)
 	cfg.set_value("run", "unknown_field", "x")
 	cfg.save(path)
 	var snap: Dictionary = Flow.take_run()
 	var failed := 0
-	if not snap.has("upgrades") or not (snap["upgrades"] is Dictionary) or not (snap["upgrades"] as Dictionary).is_empty():
+	if (
+		not snap.has("upgrades") or not (snap["upgrades"] is Dictionary)
+		or not (snap["upgrades"] as Dictionary).is_empty()
+	):
 		push_error("upgrades не пустой словарь после чтения")
 		failed = 1
 	if snap.has("curse_legacy") or snap.has("unknown_field"):
@@ -243,13 +258,16 @@ func _upgrades() -> int:
 	root.add_child(weapon)
 	weapon.set_physics_process(false)
 	weapon.call(&"reset_slots")
-	weapon.set("upgrades", {"ghost": 1})
+	weapon.set("upgrades", { "ghost": 1 })
 	var packed: Variant = weapon.get("upgrades")
 	if not (packed is Dictionary) or int((packed as Dictionary).get("ghost", 0)) != 1:
 		push_error("upgrades не читается в состоянии оружия")
 		failed = 1
-	weapon.set("upgrades", {})
-	if not (weapon.get("upgrades") is Dictionary) or not (weapon.get("upgrades") as Dictionary).is_empty():
+	weapon.set("upgrades", { })
+	if (
+		not (weapon.get("upgrades") is Dictionary)
+		or not (weapon.get("upgrades") as Dictionary).is_empty()
+	):
 		push_error("пустое upgrades нельзя записать")
 		failed = 1
 	weapon.free()
@@ -265,7 +283,7 @@ func _gadget_grenade() -> int:
 		board.free()
 		push_error("слот расходника принял гранату")
 		return 1
-	board.call(&"import_state", {"relics": "", "gadget": "grenade", "kit": true, "plates": 0})
+	board.call(&"import_state", { "relics": "", "gadget": "grenade", "kit": true, "plates": 0 })
 	if StringName(board.get(&"gadget")) != &"":
 		board.free()
 		push_error("старый сейв с gadget=grenade не очистился")
@@ -289,7 +307,10 @@ func _gadget_grenade() -> int:
 	if fill_src.contains("&\"grenade\"") or fill_src.contains("\"grenade\""):
 		push_error("выдача расходника всё ещё даёт гранату")
 		return 1
-	if Config.START_GRENADES != 2 or Config.PLAYER_GRENADE_DAMAGE != 90 or Config.BLAST_PLAYER_DAMAGE != 18:
+	if (
+		Config.START_GRENADES != 2 or Config.PLAYER_GRENADE_DAMAGE != 90
+		or Config.BLAST_PLAYER_DAMAGE != 18
+	):
 		push_error("ручная граната или чужой взрыв сменили цифры")
 		return 1
 	return 0
@@ -298,14 +319,18 @@ func _gadget_grenade() -> int:
 class _FlowStub extends Node:
 	var taken := false
 
+
 	func _ready() -> void:
 		add_to_group(&"flow")
+
 
 	func reward_taken() -> bool:
 		return taken
 
+
 	func mark_reward() -> void:
 		taken = true
+
 
 	func priced(base: int) -> int:
 		return base
@@ -314,11 +339,14 @@ class _FlowStub extends Node:
 class _PlayerStub extends Node:
 	var hp := 80
 
+
 	func _ready() -> void:
 		add_to_group(&"player")
 
+
 	func heal(amount: int) -> void:
 		hp += amount
+
 
 	func clamp_to_max() -> void:
 		pass

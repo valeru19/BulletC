@@ -83,5 +83,7 @@ func _check_doors() -> void:
 		push_error("дверь не ведёт в следующую комнату")
 		quit(1)
 		return
-	print("NEXT state=%d covers=%d" % [int(_flow.get("state")), get_nodes_in_group(&"covers").size()])
+	print(
+		"NEXT state=%d covers=%d" % [int(_flow.get("state")), get_nodes_in_group(&"covers").size()]
+	)
 	quit(0)

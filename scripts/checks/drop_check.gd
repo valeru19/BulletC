@@ -39,7 +39,16 @@ func _spans() -> int:
 
 
 func _rolls() -> int:
-	for kind: StringName in [&"swarm", &"runner", &"shooter", &"sniper", &"heavy", &"elite", &"boss_0", &"courier"]:
+	for kind: StringName in [
+		&"swarm",
+		&"runner",
+		&"shooter",
+		&"sniper",
+		&"heavy",
+		&"elite",
+		&"boss_0",
+		&"courier",
+	]:
 		var span := Config.ammo_span(kind)
 		for _i: int in 24:
 			var rolled := Config.roll_ammo(kind)

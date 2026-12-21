@@ -9,6 +9,7 @@ var marker: float = 0.0
 var marker_rank: int = 0
 var marker_color: Color = Color.WHITE
 
+
 ## Прицел. Расходится от разброса, вспыхивает на попадании.
 func _draw() -> void:
 	var center := size * 0.5

@@ -1,4 +1,4 @@
-﻿## Сетка помещения и путь врага в обход ящиков.
+## Сетка помещения и путь врага в обход ящиков.
 ## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
 extends Node
 
@@ -12,18 +12,18 @@ var _shift: int = 0
 var _bodies: Array = []
 var _boss: Node = null
 var _covers: Array = []
-var _known: Dictionary = {}
-var _rated: Dictionary = {}
-var _wish: Dictionary = {}
-var _melee: Dictionary = {}
-var _shots: Dictionary = {}
-var _paths: Dictionary = {}
-var _stamps: Dictionary = {}
-var _post_dirty: Dictionary = {}
-var _favored: Dictionary = {}
-var _slot_ang: Dictionary = {}
-var _fire_ang: Dictionary = {}
-var _fire_rad: Dictionary = {}
+var _known: Dictionary = { }
+var _rated: Dictionary = { }
+var _wish: Dictionary = { }
+var _melee: Dictionary = { }
+var _shots: Dictionary = { }
+var _paths: Dictionary = { }
+var _stamps: Dictionary = { }
+var _post_dirty: Dictionary = { }
+var _favored: Dictionary = { }
+var _slot_ang: Dictionary = { }
+var _fire_ang: Dictionary = { }
+var _fire_rad: Dictionary = { }
 var _samples: Array = []
 var _player: Node3D
 var _danger_override: float = -1.0
@@ -31,6 +31,7 @@ var _mode: StringName = &"press"
 var _clock: float = 0.0
 var _spin: float = 0.0
 var _cursor: int = 0
+
 
 ## Пересчитывает несколько путей за шаг, не все сразу.
 func _refresh_paths() -> void:
@@ -61,6 +62,7 @@ func _refresh_paths() -> void:
 		_build_path(body)
 		built += 1
 
+
 ## Строит путь одного тела по клеткам до его точки.
 func _build_path(body: Node) -> void:
 	paths_built += 1
@@ -76,6 +78,7 @@ func _build_path(body: Node) -> void:
 	if _grid.is_point_solid(start) or _grid.is_point_solid(finish):
 		return
 	_paths[id] = _grid.get_id_path(start, finish)
+
 
 ## Ближняя проходимая клетка, если точка попала в ящик.
 func _nearest_open(cell: Vector2i) -> Vector2i:
@@ -94,6 +97,7 @@ func _nearest_open(cell: Vector2i) -> Vector2i:
 				best = next
 	return best
 
+
 ## Следующая точка пути, к которой тело ещё не пришло.
 func _waypoint(body: Node3D, path: PackedVector2Array) -> Vector3:
 	var here := _cell(body.global_position)
@@ -106,6 +110,7 @@ func _waypoint(body: Node3D, path: PackedVector2Array) -> Vector3:
 	if body.global_position.distance_to(point) < 0.45 and next + 1 < path.size():
 		point = _world(Vector2i(path[next + 1]))
 	return point
+
 
 ## По прямой до цели нет ящика, путь не нужен.
 func _line_open(from: Vector3, to: Vector3) -> bool:
@@ -120,6 +125,7 @@ func _line_open(from: Vector3, to: Vector3) -> bool:
 		if _grid.is_point_solid(cell):
 			return false
 	return true
+
 
 ## Клетки отрезка по сетке.
 func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
@@ -144,6 +150,7 @@ func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 			z += sz
 	return cells
 
+
 ## У тела ещё есть здоровье.
 func _alive(body: Node) -> bool:
 	if body == null or not is_instance_valid(body):
@@ -153,23 +160,34 @@ func _alive(body: Node) -> bool:
 		value = body.get_meta(&"hp", 1)
 	return int(value) > 0
 
+
 ## Помечает клетку непроходимой.
 func _solid(cell: Vector2i) -> void:
 	if _grid != null and _inside(cell):
 		_grid.set_point_solid(cell, true)
 
+
 ## Клетка внутри сетки помещения.
 func _inside(cell: Vector2i) -> bool:
 	return _grid != null and _grid.region.has_point(cell)
 
+
 ## Клетка сетки под точкой мира.
 func _cell(world: Vector3) -> Vector2i:
-	return _stored(Vector2i(int(round(world.x / Config.GRID_STEP)), int(round(world.z / Config.GRID_STEP))))
+	return _stored(
+		Vector2i(int(round(world.x / Config.GRID_STEP)), int(round(world.z / Config.GRID_STEP)))
+	)
+
 
 ## Клетка в координатах сетки, со сдвигом от центра.
 func _stored(raw: Vector2i) -> Vector2i:
 	return Vector2i(raw.x + _shift, raw.y + _shift)
 
+
 ## Точка мира в центре клетки.
 func _world(cell: Vector2i) -> Vector3:
-	return Vector3(float(cell.x - _shift) * Config.GRID_STEP, 0.0, float(cell.y - _shift) * Config.GRID_STEP)
+	return Vector3(
+		float(cell.x - _shift) * Config.GRID_STEP,
+		0.0,
+		float(cell.y - _shift) * Config.GRID_STEP,
+	)

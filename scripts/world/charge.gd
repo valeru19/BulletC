@@ -53,6 +53,9 @@ func _physics_process(delta: float) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
 		effects.call(&"explode", global_position, self, 0.55)
-	if is_instance_valid(nearest) and nearest.has_method(&"take_damage") and int(nearest.get(&"hp")) > 0:
+	if (
+		is_instance_valid(nearest) and nearest.has_method(&"take_damage")
+		and int(nearest.get(&"hp")) > 0
+	):
 		nearest.call(&"take_damage", Config.COVER_SMASH)
 	queue_free()

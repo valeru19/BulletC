@@ -70,7 +70,7 @@ func _binds() -> int:
 
 
 func _text() -> int:
-	var row: Dictionary = {}
+	var row: Dictionary = { }
 	for item: Dictionary in Modes.MODES:
 		if item["id"] == &"night":
 			row = item
@@ -140,7 +140,10 @@ func _nvg(night: Node, player: Node3D, sniper: Node3D, shooter: Node3D) -> int:
 
 func _battery(night: Node) -> int:
 	night.begin()
-	if not bool(night.get(&"lamp_on")) or absf(float(night.get(&"battery")) - Config.FLASHLIGHT_BATTERY) > 0.01:
+	if (
+		not bool(night.get(&"lamp_on"))
+		or absf(float(night.get(&"battery")) - Config.FLASHLIGHT_BATTERY) > 0.01
+	):
 		return _bad("старт не с полной батареей")
 	night.set(&"room_lit", false)
 	night.set(&"lamp_on", true)

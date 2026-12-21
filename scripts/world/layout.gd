@@ -1,4 +1,4 @@
-﻿## Вход в карту объекта и в сетку помещения. Сами шаги лежат в floor_map.gd и arena_stamp.gd.
+## Вход в карту объекта и в сетку помещения. Сами шаги лежат в floor_map.gd и arena_stamp.gd.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
@@ -36,5 +36,10 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 
 
 ## Просит сетку помещения у arena_stamp.
-static func make_arena(rng: RandomNumberGenerator, biome: int, radius: int, exits: int) -> Dictionary:
+static func make_arena(
+	rng: RandomNumberGenerator,
+	biome: int,
+	radius: int,
+	exits: int,
+) -> Dictionary:
 	return ArenaStamp.make_arena(rng, biome, radius, exits)

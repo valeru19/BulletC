@@ -102,11 +102,21 @@ func _tag(size: Vector2i, scale: float, mode: String) -> String:
 	return "%dx%d x%.1f %s" % [size.x, size.y, scale, mode]
 
 
-func _walk(node: Node, safe: Rect2, center: Rect2, zones: Array[Rect2], names: PackedStringArray, mode: String) -> int:
+func _walk(
+	node: Node,
+	safe: Rect2,
+	center: Rect2,
+	zones: Array[Rect2],
+	names: PackedStringArray,
+	mode: String,
+) -> int:
 	var bad := 0
 	if node is Control and (node as CanvasItem).is_visible_in_tree():
 		var control := node as Control
-		if control.mouse_filter != Control.MOUSE_FILTER_IGNORE and not control.has_meta(&"hud_press"):
+		if (
+			control.mouse_filter != Control.MOUSE_FILTER_IGNORE
+			and not control.has_meta(&"hud_press")
+		):
 			bad += 1
 			print("мышь %s" % control.name)
 		if control.has_meta(&"hud_zone"):
@@ -129,7 +139,10 @@ func _walk(node: Node, safe: Rect2, center: Rect2, zones: Array[Rect2], names: P
 			if label.text != "" and label.get_minimum_size().y > label.size.y + 2.0:
 				bad += 1
 				print("обрезано по высоте «%s»" % label.text.substr(0, 24))
-			if label.autowrap_mode == TextServer.AUTOWRAP_OFF and label.get_minimum_size().x > label.size.x + 2.0:
+			if (
+				label.autowrap_mode == TextServer.AUTOWRAP_OFF
+				and label.get_minimum_size().x > label.size.x + 2.0
+			):
 				bad += 1
 				print("обрезано по ширине «%s»" % label.text.substr(0, 24))
 	for child: Node in node.get_children():

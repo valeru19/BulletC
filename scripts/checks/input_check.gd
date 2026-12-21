@@ -69,7 +69,7 @@ func _run(shell: Node, flow: Node) -> void:
 
 
 func _ui_rows(shell: Node) -> void:
-	var seen: Dictionary = {}
+	var seen: Dictionary = { }
 	for node: Node in _walk(shell):
 		if node.has_meta(&"bind_id"):
 			seen[StringName(node.get_meta(&"bind_id"))] = true

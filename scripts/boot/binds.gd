@@ -7,36 +7,33 @@ const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
 ## Действия вкладки «Игра» в порядке таблицы I.
 const LIST: Array = [
-	{&"id": &"move_forward", &"key": KEY_W, &"mouse": 0, &"remap": true},
-	{&"id": &"move_back", &"key": KEY_S, &"mouse": 0, &"remap": true},
-	{&"id": &"move_left", &"key": KEY_A, &"mouse": 0, &"remap": true},
-	{&"id": &"move_right", &"key": KEY_D, &"mouse": 0, &"remap": true},
-	{&"id": &"fire", &"key": KEY_NONE, &"mouse": MOUSE_BUTTON_LEFT, &"remap": true},
-	{&"id": &"reload", &"key": KEY_R, &"mouse": 0, &"remap": true},
-	{&"id": &"melee", &"key": KEY_V, &"mouse": 0, &"remap": true},
-	{&"id": &"throw", &"key": KEY_G, &"mouse": 0, &"remap": true},
-	{&"id": &"slot_1", &"key": KEY_1, &"mouse": 0, &"remap": true},
-	{&"id": &"slot_2", &"key": KEY_2, &"mouse": 0, &"remap": true},
-	{&"id": &"slot_3", &"key": KEY_3, &"mouse": 0, &"remap": true},
-	{&"id": &"slot_4", &"key": KEY_4, &"mouse": 0, &"remap": true},
-	{&"id": &"switch_weapon", &"key": KEY_F, &"mouse": 0, &"remap": true},
-	{&"id": &"wheel_ammo", &"key": KEY_NONE, &"mouse": 0, &"remap": false, &"wheel": true},
-	{&"id": &"fire_mode", &"key": KEY_B, &"mouse": 0, &"remap": true},
-	{&"id": &"dodge", &"key": KEY_SPACE, &"mouse": 0, &"remap": true},
-	{&"id": &"interact", &"key": KEY_E, &"mouse": 0, &"remap": true},
-	{&"id": &"map", &"key": KEY_M, &"mouse": 0, &"remap": true},
-	{&"id": &"pause", &"key": KEY_ESCAPE, &"mouse": 0, &"remap": false},
-	{&"id": &"hints", &"key": KEY_H, &"mouse": 0, &"remap": true},
-	{&"id": &"flashlight", &"key": KEY_T, &"mouse": 0, &"remap": true},
-	{&"id": &"flashlight_charge", &"key": KEY_C, &"mouse": 0, &"remap": true},
-	{&"id": &"zoom_in", &"key": KEY_EQUAL, &"mouse": 0, &"remap": true},
-	{&"id": &"zoom_out", &"key": KEY_MINUS, &"mouse": 0, &"remap": true},
+	{ &"id": &"move_forward", &"key": KEY_W, &"mouse": 0, &"remap": true },
+	{ &"id": &"move_back", &"key": KEY_S, &"mouse": 0, &"remap": true },
+	{ &"id": &"move_left", &"key": KEY_A, &"mouse": 0, &"remap": true },
+	{ &"id": &"move_right", &"key": KEY_D, &"mouse": 0, &"remap": true },
+	{ &"id": &"fire", &"key": KEY_NONE, &"mouse": MOUSE_BUTTON_LEFT, &"remap": true },
+	{ &"id": &"reload", &"key": KEY_R, &"mouse": 0, &"remap": true },
+	{ &"id": &"melee", &"key": KEY_V, &"mouse": 0, &"remap": true },
+	{ &"id": &"throw", &"key": KEY_G, &"mouse": 0, &"remap": true },
+	{ &"id": &"slot_1", &"key": KEY_1, &"mouse": 0, &"remap": true },
+	{ &"id": &"slot_2", &"key": KEY_2, &"mouse": 0, &"remap": true },
+	{ &"id": &"slot_3", &"key": KEY_3, &"mouse": 0, &"remap": true },
+	{ &"id": &"slot_4", &"key": KEY_4, &"mouse": 0, &"remap": true },
+	{ &"id": &"switch_weapon", &"key": KEY_F, &"mouse": 0, &"remap": true },
+	{ &"id": &"wheel_ammo", &"key": KEY_NONE, &"mouse": 0, &"remap": false, &"wheel": true },
+	{ &"id": &"fire_mode", &"key": KEY_B, &"mouse": 0, &"remap": true },
+	{ &"id": &"dodge", &"key": KEY_SPACE, &"mouse": 0, &"remap": true },
+	{ &"id": &"interact", &"key": KEY_E, &"mouse": 0, &"remap": true },
+	{ &"id": &"map", &"key": KEY_M, &"mouse": 0, &"remap": true },
+	{ &"id": &"pause", &"key": KEY_ESCAPE, &"mouse": 0, &"remap": false },
+	{ &"id": &"hints", &"key": KEY_H, &"mouse": 0, &"remap": true },
+	{ &"id": &"flashlight", &"key": KEY_T, &"mouse": 0, &"remap": true },
+	{ &"id": &"flashlight_charge", &"key": KEY_C, &"mouse": 0, &"remap": true },
+	{ &"id": &"zoom_in", &"key": KEY_EQUAL, &"mouse": 0, &"remap": true },
+	{ &"id": &"zoom_out", &"key": KEY_MINUS, &"mouse": 0, &"remap": true },
 ]
 
-const EXTRA: Dictionary = {
-	&"zoom_in": [KEY_KP_ADD],
-	&"zoom_out": [KEY_KP_SUBTRACT],
-}
+const EXTRA: Dictionary = { &"zoom_in": [KEY_KP_ADD], &"zoom_out": [KEY_KP_SUBTRACT] }
 
 
 ## Объявляет действия, ставит дефолты, читает [input].
@@ -137,7 +134,10 @@ static func decode(raw: String) -> InputEvent:
 		var code := int(text)
 		if code <= 0:
 			return null
-		if code == int(MOUSE_BUTTON_LEFT) or code == int(MOUSE_BUTTON_RIGHT) or code == int(MOUSE_BUTTON_MIDDLE):
+		if (
+			code == int(MOUSE_BUTTON_LEFT) or code == int(MOUSE_BUTTON_RIGHT)
+			or code == int(MOUSE_BUTTON_MIDDLE)
+		):
 			return _mouse(code as MouseButton)
 		return _key(code as Key)
 	return null
@@ -155,7 +155,10 @@ static func primary(action: StringName) -> InputEvent:
 			continue
 		if bool(_row(action).get(&"wheel", false)) and event is InputEventMouseButton:
 			var mouse := event as InputEventMouseButton
-			if mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if (
+				mouse.button_index == MOUSE_BUTTON_WHEEL_UP
+				or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN
+			):
 				return event
 		return event
 	return null
@@ -215,7 +218,9 @@ static func same(a: InputEvent, b: InputEvent) -> bool:
 	if a is InputEventKey and b is InputEventKey:
 		return (a as InputEventKey).physical_keycode == (b as InputEventKey).physical_keycode
 	if a is InputEventMouseButton and b is InputEventMouseButton:
-		return (a as InputEventMouseButton).button_index == (b as InputEventMouseButton).button_index
+		return (a as InputEventMouseButton).button_index == (
+			b as InputEventMouseButton
+		).button_index
 	return false
 
 
@@ -224,7 +229,7 @@ static func _row(action: StringName) -> Dictionary:
 	for row: Dictionary in LIST:
 		if StringName(row[&"id"]) == action:
 			return row
-	return {}
+	return { }
 
 
 ## Дефолт одной строки.

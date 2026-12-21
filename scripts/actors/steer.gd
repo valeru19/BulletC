@@ -1,4 +1,4 @@
-﻿## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
+## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
 ## где луч дальше проходит, и ближе к цели.
 ## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
 extends RefCounted
@@ -68,7 +68,7 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array) -> Dictionary:
 	var world := body.get_world_3d()
 	if world == null:
-		return {}
+		return { }
 	var params := PhysicsRayQueryParameters3D.create(from, to)
 	params.collision_mask = Config.MASK_SOLID
 	var exclude: Array[RID] = []
@@ -103,7 +103,9 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 	var right_point := from - left * Config.ENEMY_FLANK_STEP
 	var pick_left := left_open > right_open + 0.25
 	if absf(left_open - right_open) <= 0.25:
-		pick_left = left_point.distance_squared_to(flat_goal) <= right_point.distance_squared_to(flat_goal)
+		pick_left = left_point.distance_squared_to(flat_goal) <= right_point.distance_squared_to(
+			flat_goal
+		)
 	var side := left if pick_left else -left
 	# Шаг в основном к цели: боковой сдвиг только обходит ящик, а не выводит из зоны.
 	var step := minf(wish.length(), 1.6)

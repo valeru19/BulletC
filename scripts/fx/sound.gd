@@ -1,4 +1,4 @@
-﻿## Процедурный звук без файлов. Выстрелы, удары и фон — короткие волны в памяти.
+## Процедурный звук без файлов. Выстрелы, удары и фон — короткие волны в памяти.
 ## В headless молчит. Игроки — STREAM: SAMPLE на части драйверов Windows не играет.
 ## Док: docs/IMPLEMENTED.md › Эффекты
 extends Node
@@ -6,13 +6,13 @@ extends Node
 const Config := preload("res://scripts/data/config.gd")
 
 const TONES: Dictionary = {
-	&"rifle": {"freq": 180.0, "noise": 0.62, "seconds": 0.08, "gain": 0.55},
-	&"shotgun": {"freq": 90.0, "noise": 0.9, "seconds": 0.14, "gain": 0.7},
-	&"smg": {"freq": 460.0, "noise": 0.35, "seconds": 0.03, "gain": 0.35},
-	&"revolver": {"freq": 140.0, "noise": 0.5, "seconds": 0.1, "gain": 0.6},
-	&"sniper": {"freq": 720.0, "noise": 0.25, "seconds": 0.11, "gain": 0.5},
-	&"launcher": {"freq": 70.0, "noise": 0.85, "seconds": 0.2, "gain": 0.65},
-	&"fan": {"freq": 880.0, "noise": 0.75, "seconds": 0.07, "gain": 0.42},
+	&"rifle": { "freq": 180.0, "noise": 0.62, "seconds": 0.08, "gain": 0.55 },
+	&"shotgun": { "freq": 90.0, "noise": 0.9, "seconds": 0.14, "gain": 0.7 },
+	&"smg": { "freq": 460.0, "noise": 0.35, "seconds": 0.03, "gain": 0.35 },
+	&"revolver": { "freq": 140.0, "noise": 0.5, "seconds": 0.1, "gain": 0.6 },
+	&"sniper": { "freq": 720.0, "noise": 0.25, "seconds": 0.11, "gain": 0.5 },
+	&"launcher": { "freq": 70.0, "noise": 0.85, "seconds": 0.2, "gain": 0.65 },
+	&"fan": { "freq": 880.0, "noise": 0.75, "seconds": 0.07, "gain": 0.42 },
 }
 
 var master: float = 0.8

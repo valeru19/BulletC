@@ -1,4 +1,4 @@
-﻿## Карта объекта слева направо и выбор стартового набора.
+## Карта объекта слева направо и выбор стартового набора.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
@@ -50,9 +50,16 @@ func _build_map() -> void:
 	info.add_child(UiTheme.label(mood, cap_px, UiTheme.MUTED))
 	info.add_child(UiTheme.label(progress, cap_px))
 	info.add_child(UiTheme.label(_vitals(), cap_px))
-	info.add_child(UiTheme.label("Зачистка, пункт снабжения, ящик, командир объекта.", cap_px, UiTheme.DIM))
+	info.add_child(
+		UiTheme.label("Зачистка, пункт снабжения, ящик, командир объекта.", cap_px, UiTheme.DIM)
+	)
 	if flow != null and int(flow.get(&"node_id")) >= 0:
-		var back := UiTheme.button("Назад в помещение", "", "normal", UiTheme.button_h(view.y, user))
+		var back := UiTheme.button(
+			"Назад в помещение",
+			"",
+			"normal",
+			UiTheme.button_h(view.y, user),
+		)
 		back.pressed.connect(_back_room)
 		info.add_child(back)
 	var graph := Graph.new()
@@ -110,12 +117,11 @@ static func _nodes(flow: Node) -> Array:
 
 ## Граф помещений объекта: слои слева направо и линии между ними.
 class Graph extends Control:
-	const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-	const Layout := preload("res://scripts/world/layout.gd")
 	var host: Node
 	var _flow: Node
 	var _tip: Label
 	var _buttons: Array[Button] = []
+
 
 	## Собирает граф помещений.
 	func setup(flow: Node, cap_px: int) -> void:
@@ -147,7 +153,10 @@ class Graph extends Control:
 			button.set_meta(&"room_layer", int(node.get("layer", 0)))
 			UiTheme.tag(button)
 			var hidden := bool(node.get("hidden", false)) and not bool(flow.call(&"seen", index))
-			var title := "?" if hidden else Layout.room_title(StringName(node.get("type", &"combat")), false)
+			var title := "?" if hidden else Layout.room_title(
+				StringName(node.get("type", &"combat")),
+				false,
+			)
 			button.text = title
 			button.clip_text = true
 			button.pressed.connect(_travel.bind(index))
@@ -160,11 +169,13 @@ class Graph extends Control:
 		_place()
 		resized.connect(_place)
 
+
 	## Вход в выбранную помещение.
 	func _travel(index: int) -> void:
 		if _flow == null or not bool(_flow.call(&"can_travel", index)):
 			return
 		_flow.call(&"travel", index)
+
 
 	## Подпись помещения под курсором.
 	func _hover(index: int) -> void:
@@ -178,12 +189,13 @@ class Graph extends Control:
 		var kind := StringName(node.get("type", &"combat"))
 		_tip.text = _blurb(kind, hidden)
 
+
 	## Раскладывает кнопки помещений по слоям.
 	func _place() -> void:
 		if _buttons.is_empty() or _flow == null:
 			return
 		var nodes := _pack()
-		var layers: Dictionary = {}
+		var layers: Dictionary = { }
 		var order: Array[int] = []
 		for index: int in nodes.size():
 			var layer := int(nodes[index].get("layer", 0))
@@ -210,14 +222,23 @@ class Graph extends Control:
 				var h := minf(node_h, 64.0)
 				button.custom_minimum_size = Vector2(w, h)
 				button.size = Vector2(w, h)
-				var x := clampf(col_w * (float(layer_index) + 0.5) - w * 0.5, 0.0, maxf(0.0, size.x - w))
-				var y := clampf(row_h * (float(row_index) + 0.5) - h * 0.5, 0.0, maxf(0.0, size.y - h))
+				var x := clampf(
+					col_w * (float(layer_index) + 0.5) - w * 0.5,
+					0.0,
+					maxf(0.0, size.x - w),
+				)
+				var y := clampf(
+					row_h * (float(row_index) + 0.5) - h * 0.5,
+					0.0,
+					maxf(0.0, size.y - h),
+				)
 				button.position = Vector2(x, y)
 				_paint_room(button, room, nodes[room])
 		_link(order, layers)
 
+
 	## Красит кнопку: тип, скрытая, уже пройдена.
-	func _paint_room(button: Button, index: int, node: Dictionary) -> void:
+	func _paint_room(button: Button, index: int, _node: Dictionary) -> void:
 		var here := index == int(_flow.get(&"node_id"))
 		var seen := bool(_flow.call(&"seen", index))
 		var open := bool(_flow.call(&"can_travel", index)) or here
@@ -230,6 +251,7 @@ class Graph extends Control:
 		button.modulate = Color(0.55, 0.58, 0.62) if seen and not here else Color.WHITE
 		if not open and not here:
 			button.modulate = Color(0.45, 0.48, 0.52)
+
 
 	## Рисует линии между помещениями.
 	func _link(order: Array[int], layers: Dictionary) -> void:
@@ -254,6 +276,7 @@ class Graph extends Control:
 					button.focus_neighbor_top = _buttons[int(members[row - 1])].get_path()
 				if row >= 0 and row + 1 < members.size():
 					button.focus_neighbor_bottom = _buttons[int(members[row + 1])].get_path()
+
 
 	## Слои графа слева направо.
 	func _pack() -> Array:
@@ -295,6 +318,7 @@ class Graph extends Control:
 			_:
 				return "Помещение"
 
+
 	## Рисует линии графа или иконку помещения.
 	func _draw() -> void:
 		if _flow == null or _buttons.is_empty():
@@ -309,7 +333,13 @@ class Graph extends Control:
 				if target < 0 or target >= _buttons.size():
 					continue
 				var to: Vector2 = _buttons[target].position + _buttons[target].size * 0.5
-				draw_line(from, to, Color(UiTheme.CYAN.r, UiTheme.CYAN.g, UiTheme.CYAN.b, 0.85), 2.0)
+				draw_line(
+					from,
+					to,
+					Color(UiTheme.CYAN.r, UiTheme.CYAN.g, UiTheme.CYAN.b, 0.85),
+					2.0,
+				)
+
 
 	## Подсветка наведения.
 	func _process(_delta: float) -> void:
@@ -326,13 +356,14 @@ class Graph extends Control:
 
 ## Иконка типа помещения на карте.
 class Icon extends Control:
-	const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 	var kind: String = "combat"
+
 
 	## Готовит иконку помещения.
 	func _ready() -> void:
 		custom_minimum_size = Vector2(18, 18)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 
 	## Рисует линии графа или иконку помещения.
 	func _draw() -> void:
@@ -350,6 +381,9 @@ class Icon extends Control:
 			"rest":
 				draw_rect(Rect2(4, 4, 10, 10), UiTheme.TEXT)
 			"elite":
-				draw_colored_polygon(PackedVector2Array([Vector2(9, 1), Vector2(16, 16), Vector2(2, 16)]), UiTheme.AMBER)
+				draw_colored_polygon(
+					PackedVector2Array([Vector2(9, 1), Vector2(16, 16), Vector2(2, 16)]),
+					UiTheme.AMBER,
+				)
 			_:
 				draw_circle(Vector2(9, 9), 5, UiTheme.CYAN)

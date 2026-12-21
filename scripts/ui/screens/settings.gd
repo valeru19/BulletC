@@ -105,7 +105,15 @@ func _video(grid: GridContainer, body_px: int) -> void:
 ## Громкость.
 func _sound(grid: GridContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
-	_slider(grid, "Общая громкость", "master", float(data.get("master", 0.8)), body_px, cap_px, true)
+	_slider(
+		grid,
+		"Общая громкость",
+		"master",
+		float(data.get("master", 0.8)),
+		body_px,
+		cap_px,
+		true,
+	)
 	_slider(grid, "Звуковые эффекты", "sfx", float(data.get("sfx", 0.7)), body_px, cap_px, true)
 	_slider(grid, "Интерфейс", "ui", float(data.get("ui", 0.6)), body_px, cap_px, true)
 
@@ -113,8 +121,24 @@ func _sound(grid: GridContainer, body_px: int, cap_px: int) -> void:
 ## Масштаб, прозрачность панели, подсказки.
 func _interface(grid: GridContainer, body_px: int, cap_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
-	_slider(grid, "Масштаб интерфейса", "ui_scale", float(data.get("ui_scale", 1.0)), body_px, cap_px, false)
-	_slider(grid, "Прозрачность панели", "panel_alpha", float(data.get("panel_alpha", 0.7)), body_px, cap_px, true)
+	_slider(
+		grid,
+		"Масштаб интерфейса",
+		"ui_scale",
+		float(data.get("ui_scale", 1.0)),
+		body_px,
+		cap_px,
+		false,
+	)
+	_slider(
+		grid,
+		"Прозрачность панели",
+		"panel_alpha",
+		float(data.get("panel_alpha", 0.7)),
+		body_px,
+		cap_px,
+		true,
+	)
 	_choice(grid, "Подсказки", body_px, _hints_button(data))
 
 
@@ -223,7 +247,15 @@ func _switch(grid: GridContainer, title: String, on: bool, key: String, body_px:
 
 
 ## Ползунок громкости или масштаба.
-func _slider(grid: GridContainer, title: String, key: String, value: float, body_px: int, cap_px: int, percent: bool) -> void:
+func _slider(
+	grid: GridContainer,
+	title: String,
+	key: String,
+	value: float,
+	body_px: int,
+	cap_px: int,
+	percent: bool,
+) -> void:
 	_caption(grid, title, body_px)
 	var slider := HSlider.new()
 	slider.min_value = 0.3 if key == "panel_alpha" else 0.8 if key == "ui_scale" else 0.0
@@ -236,7 +268,9 @@ func _slider(grid: GridContainer, title: String, key: String, value: float, body
 	UiTheme.tag(slider)
 	slider.value_changed.connect(_slide.bind(key))
 	grid.add_child(slider)
-	var shown := "%d%%" % int(round(value * 100.0)) if percent else "×%s" % ("%.1f" % value).replace(".", ",")
+	var shown := "%d%%" % int(round(value * 100.0)) if percent else "×%s" % (
+		"%.1f" % value
+	).replace(".", ",")
 	var cell := _value(shown, cap_px)
 	grid.add_child(cell)
 
@@ -334,7 +368,10 @@ func _input(event: InputEvent) -> void:
 		if button == MOUSE_BUTTON_WHEEL_UP or button == MOUSE_BUTTON_WHEEL_DOWN:
 			get_viewport().set_input_as_handled()
 			return
-		if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT and button != MOUSE_BUTTON_MIDDLE:
+		if (
+			button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT
+			and button != MOUSE_BUTTON_MIDDLE
+		):
 			return
 	elif not event is InputEventKey:
 		return
@@ -344,7 +381,7 @@ func _input(event: InputEvent) -> void:
 
 ## Начинает захват. Для проверки.
 func begin_bind(action: StringName) -> void:
-	var row: Dictionary = {}
+	var row: Dictionary = { }
 	for item: Dictionary in Binds.LIST:
 		if StringName(item[&"id"]) == action:
 			row = item
@@ -410,7 +447,10 @@ func _is_esc(event: InputEvent) -> bool:
 	if not event.is_pressed() or event.is_echo():
 		return false
 	if event is InputEventKey:
-		return (event as InputEventKey).physical_keycode == KEY_ESCAPE or (event as InputEventKey).keycode == KEY_ESCAPE
+		return (
+			(event as InputEventKey).physical_keycode == KEY_ESCAPE
+			or (event as InputEventKey).keycode == KEY_ESCAPE
+		)
 	return false
 
 

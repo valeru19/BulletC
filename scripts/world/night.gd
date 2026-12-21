@@ -1,4 +1,4 @@
-﻿## Ночная операция: батарея, конус фонаря, слух, скрытие вне света.
+## Ночная операция: батарея, конус фонаря, слух, скрытие вне света.
 ## ПНВ видит в темноте. Луч упирается в стены и укрытия.
 ## T включает луч, C заряжает 8 с. Батарея 240 с в темноте (FLASHLIGHT_BATTERY).
 ## Связан с: player.gd, enemy_shooter.gd (патруль), beam_check.gd.
@@ -26,9 +26,9 @@ var test_input: bool = false
 var test_charge_held: bool = false
 var _muzzle: float = 0.0
 var _blink: float = 0.0
-var _lit_by_floor: Dictionary = {}
-var _search: Dictionary = {}
-var _blind: Dictionary = {}
+var _lit_by_floor: Dictionary = { }
+var _search: Dictionary = { }
+var _blind: Dictionary = { }
 var _spot: SpotLight3D
 var _glow: OmniLight3D
 var _player: Node3D
@@ -340,13 +340,18 @@ func _tick_charge(delta: float) -> void:
 	charging = held
 	if not held:
 		return
-	battery = minf(Config.FLASHLIGHT_BATTERY, battery + (Config.FLASHLIGHT_BATTERY / Config.FLASHLIGHT_CHARGE) * delta)
+	battery = minf(
+		Config.FLASHLIGHT_BATTERY,
+		battery + (Config.FLASHLIGHT_BATTERY / Config.FLASHLIGHT_CHARGE) * delta,
+	)
 
 
 func _charge_held() -> bool:
 	if test_input:
 		return test_charge_held
-	return InputMap.has_action(&"flashlight_charge") and Input.is_action_pressed(&"flashlight_charge")
+	return (
+		InputMap.has_action(&"flashlight_charge") and Input.is_action_pressed(&"flashlight_charge")
+	)
 
 
 func _tick_battery(delta: float) -> void:
@@ -369,7 +374,7 @@ func _hear(place: Vector3, radius: float) -> void:
 			continue
 		if body.global_position.distance_to(place) > radius:
 			continue
-		_search[body.get_instance_id()] = {"pos": place, "left": Config.SEARCH_TIME}
+		_search[body.get_instance_id()] = { "pos": place, "left": Config.SEARCH_TIME }
 
 
 func _age_search(delta: float) -> void:
@@ -612,7 +617,9 @@ func arm_patrol(body: Node3D, rng: RandomNumberGenerator = null) -> void:
 	var height := body.global_position.y
 	var points: Array = []
 	for _i: int in count:
-		points.append(Vector3(roll.randf_range(-limit, limit), height, roll.randf_range(-limit, limit)))
+		points.append(
+			Vector3(roll.randf_range(-limit, limit), height, roll.randf_range(-limit, limit))
+		)
 	_set_flag(body, &"patrol", true)
 	body.set(&"patrol_points", points)
 	body.set_meta(&"patrol_points", points)
@@ -627,7 +634,7 @@ func _break_patrol(body: Node, player: Node3D) -> void:
 		return
 	var id := body.get_instance_id()
 	if not _search.has(id):
-		_search[id] = {"pos": player.global_position, "left": Config.SEARCH_TIME}
+		_search[id] = { "pos": player.global_position, "left": Config.SEARCH_TIME }
 
 
 func _flag(body: Node, key: StringName) -> bool:

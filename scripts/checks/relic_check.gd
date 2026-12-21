@@ -14,7 +14,7 @@ func _init() -> void:
 		push_error("каталог короче обещанного")
 		quit(1)
 		return
-	var unique: Dictionary = {}
+	var unique: Dictionary = { }
 	for seed: int in 40:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed + 1
@@ -44,7 +44,10 @@ func _init() -> void:
 		push_error("снаряжение всё ещё предлагается")
 		quit(1)
 		return
-	if board.has_method(&"tune_damage") or board.has_method(&"pierce_extra") or board.has_method(&"on_mag_empty") or board.has_method(&"_sum"):
+	if (
+		board.has_method(&"tune_damage") or board.has_method(&"pierce_extra")
+		or board.has_method(&"on_mag_empty") or board.has_method(&"_sum")
+	):
 		push_error("боевые обработчики снаряжения ещё в коде")
 		quit(1)
 		return

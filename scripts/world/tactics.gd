@@ -1,4 +1,4 @@
-﻿## Жетоны ближнего и дальнего удара, путь по сетке в обход ящиков.
+## Жетоны ближнего и дальнего удара, путь по сетке в обход ящиков.
 ## Пересчёт хода не чаще чем раз в 0,4 с, одновременно не больше четырёх путей.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
@@ -6,12 +6,14 @@ extends "res://scripts/world/tactics_grid.gd"
 
 const Predict := preload("res://scripts/actors/predict.gd")
 
+
 ## Готовит учёт тел и слушает разрушение укрытий.
 func _ready() -> void:
 	add_to_group(&"tactics")
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.connect(&"cover_destroyed", Callable(self, &"_on_cover_destroyed"))
+
 
 ## По таймеру пересчитывает роли и пути, не каждый кадр.
 func _process(delta: float) -> void:
@@ -21,6 +23,7 @@ func _process(delta: float) -> void:
 		return
 	_clock = 0.0
 	step()
+
 
 ## Принимает сетку помещения: где стены и ящики. В осаде span из layout, не квадрат арены.
 func bind(layout: Dictionary) -> void:
@@ -41,20 +44,23 @@ func bind(layout: Dictionary) -> void:
 	_grid.offset = Vector2(-float(span) * Config.GRID_STEP, -float(span) * Config.GRID_STEP)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_AT_LEAST_ONE_WALKABLE
 	_grid.update()
-	var blocked: Dictionary = layout.get("blocked", {})
+	var blocked: Dictionary = layout.get("blocked", { })
 	for key: Variant in blocked.keys():
 		if key is Vector2i:
 			var raw: Vector2i = key
 			_solid(_stored(raw))
 	_grid.update()
 
+
 ## Кого считать игроком, если группа ещё не собрана.
 func set_player(body: Node3D) -> void:
 	_player = body
 
+
 ## Подменяет опасность перезарядки, нужно проверкам.
 func set_danger(value: float) -> void:
 	_danger_override = value
+
 
 ## Берёт врага на учёт.
 func register_body(body: Node) -> void:
@@ -66,20 +72,24 @@ func register_body(body: Node) -> void:
 	_bodies.append(body)
 	_known[body.get_instance_id()] = true
 
+
 ## Запоминает босса отдельно от рядовых.
 func bind_boss(body: Node) -> void:
 	_boss = body
+
 
 ## Забывает босса, когда тот умер.
 func clear_boss(body: Node) -> void:
 	if _boss == body:
 		_boss = null
 
+
 ## Текущий босс или пусто.
 func boss_body() -> Node:
 	if _boss != null and not is_instance_valid(_boss):
 		_boss = null
 	return _boss
+
 
 ## Живые тела на учёте. Для расталкивания, не get_nodes_in_group в кадре.
 func living() -> Array:
@@ -106,6 +116,7 @@ func marked(kind: StringName) -> Array:
 			found.append(node)
 	return found
 
+
 ## Снимает тело с учёта.
 func unregister_body(body: Node) -> void:
 	if body == null:
@@ -125,6 +136,7 @@ func unregister_body(body: Node) -> void:
 	_fire_ang.erase(id)
 	_fire_rad.erase(id)
 
+
 ## Берёт укрытие как твёрдую клетку.
 func register_cover(cover: Node3D) -> void:
 	if cover == null or _covers.has(cover):
@@ -137,6 +149,7 @@ func register_cover(cover: Node3D) -> void:
 		_grid.set_point_solid(cell, true)
 		_grid.update()
 
+
 ## Убирает укрытие из учёта.
 func unregister_cover(cover: Node) -> void:
 	if cover == null:
@@ -148,6 +161,7 @@ func unregister_cover(cover: Node) -> void:
 
 var last_tick_ms: float = 0.0
 var last_paths: int = 0
+
 
 ## Пересчитывает, кто давит, кто стреляет и куда кому идти.
 func step() -> void:
@@ -215,6 +229,7 @@ func step() -> void:
 	last_paths = paths_built - paths_before
 	last_tick_ms = float(Time.get_ticks_usec() - started) / 1000.0
 
+
 ## Точка, куда это тело должно идти.
 func goal(body: Node) -> Variant:
 	var id: int = body.get_instance_id()
@@ -229,6 +244,7 @@ func goal(body: Node) -> Variant:
 		return wish
 	return _waypoint(body as Node3D, found)
 
+
 ## Выдать ли жетон ближнего удара.
 func allow_melee(body: Node) -> bool:
 	var id: int = body.get_instance_id()
@@ -238,6 +254,7 @@ func allow_melee(body: Node) -> bool:
 	if role != &"pressure" and role != &"tank":
 		return false
 	return _melee.has(id)
+
 
 ## Выдать ли жетон выстрела.
 func allow_shot(body: Node) -> bool:
@@ -256,8 +273,9 @@ func allow_shot(body: Node) -> bool:
 		return _grenade_sees(body, player.global_position)
 	return Steer.sees(body as Node3D, player.global_position)
 
+
 ## Какой удар роли сейчас разрешён.
-func strike(body: Node) -> Variant:
+func strike(_body: Node) -> Variant:
 	var player := _player_node()
 	if player == null:
 		return null
@@ -269,12 +287,14 @@ func strike(body: Node) -> Variant:
 		return cover.global_position
 	return null
 
+
 ## Какое укрытие это тело должно ломать или занимать.
 func focus_cover(_body: Node) -> Node:
 	var player := _player_node()
 	if player == null:
 		return null
 	return _nearest_cover(player.global_position)
+
 
 ## Напарник пары щит-стрелок.
 func partner(body: Node) -> Node:
@@ -285,6 +305,7 @@ func partner(body: Node) -> Node:
 		return heavy
 	return _nearest_of(body, &"elite")
 
+
 ## Тело выстрелило, жетон можно отдать другому.
 func note_shot(body: Node) -> void:
 	var role := _role(body)
@@ -292,9 +313,11 @@ func note_shot(body: Node) -> void:
 		return
 	_post_dirty[body.get_instance_id()] = true
 
+
 ## Тело попало.
 func note_hit(body: Node) -> void:
 	note_shot(body)
+
 
 ## Клетки пути этого тела в обход ящиков.
 func path_of(body: Node) -> PackedVector2Array:
@@ -304,13 +327,16 @@ func path_of(body: Node) -> PackedVector2Array:
 		raw.append(Vector2(point.x - float(_shift), point.y - float(_shift)))
 	return raw
 
+
 ## Сколько раз путь этого тела уже пересчитывали.
 func path_stamp(body: Node) -> int:
 	return int(_stamps.get(body.get_instance_id(), 0))
 
+
 ## Просит пересчитать путь на следующем шаге.
 func repath(body: Node) -> void:
 	_build_path(body)
+
 
 ## Клетка стала твёрдой.
 func block_at(place: Vector3) -> void:
@@ -322,6 +348,7 @@ func block_at(place: Vector3) -> void:
 	_grid.set_point_solid(cell, true)
 	_grid.update()
 
+
 ## Укрытие сломано, клетка снова проходима.
 func cover_gone(place: Vector3) -> void:
 	if _grid == null:
@@ -332,9 +359,11 @@ func cover_gone(place: Vector3) -> void:
 	_grid.set_point_solid(cell, false)
 	_grid.update()
 
+
 ## Слушает сигнал сломанного укрытия.
 func _on_cover_destroyed(place: Vector3) -> void:
 	cover_gone(place)
+
 
 ## Смотрит, как двигается игрок: стоит, кружит или прячется.
 func _observe() -> void:
@@ -347,13 +376,17 @@ func _observe() -> void:
 		speed = Vector2(velocity.x, velocity.z).length()
 	var hiding := false
 	var cover := _nearest_cover(player.global_position)
-	if cover != null and cover.global_position.distance_to(player.global_position) <= Config.HIDE_DISTANCE:
+	var hide_gap := 999.0
+	if cover != null:
+		hide_gap = cover.global_position.distance_to(player.global_position)
+	if cover != null and hide_gap <= Config.HIDE_DISTANCE:
 		hiding = true
-	_samples.append({"t": Time.get_ticks_msec(), "s": speed, "h": hiding})
+	_samples.append({ "t": Time.get_ticks_msec(), "s": speed, "h": hiding })
 	var cutoff := Time.get_ticks_msec() - int(Config.TACTIC_WINDOW * 1000.0)
 	while _samples.size() > 0 and int(_samples[0]["t"]) < cutoff:
 		_samples.pop_front()
 	_mode = _mode_from_samples()
+
 
 ## По последним точкам игрока выбирает ответ тактики.
 func _mode_from_samples() -> StringName:
@@ -380,6 +413,7 @@ func _mode_from_samples() -> StringName:
 		return &"circle"
 	return &"press"
 
+
 ## Собирает пары: щит к стрелку, подрыв к укрытию.
 func _mark_pairs() -> void:
 	for body: Variant in _bodies:
@@ -390,6 +424,7 @@ func _mark_pairs() -> void:
 			mate = _nearest_of(body, &"charger")
 		if mate != null:
 			_favored[mate.get_instance_id()] = true
+
 
 ## Куда это тело хочет встать относительно игрока и своей роли.
 func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node) -> Vector3:
@@ -421,6 +456,7 @@ func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node)
 		return origin
 	return origin
 
+
 func _is_true(body: Node, key: StringName) -> bool:
 	var raw: Variant = body.get(key)
 	return raw is bool and raw == true
@@ -440,7 +476,7 @@ func _num(body: Node, key: StringName) -> float:
 
 ## Слоты давления вокруг предсказанной точки, привязка к ходу игрока.
 func _assign_slots(player: Node) -> void:
-	var kept: Dictionary = {}
+	var kept: Dictionary = { }
 	var interceptors: Array = []
 	var directs: Array = []
 	var dogs: Array = []
@@ -479,7 +515,13 @@ func _assign_fire(player: Node) -> void:
 	_place_posts(&"grenadier", origin, Config.GRENADE_POST_MIN, Config.GRENADE_POST_MAX, false)
 
 
-func _place_posts(kind: StringName, origin: Vector3, rmin: float, rmax: float, opposite: bool) -> void:
+func _place_posts(
+	kind: StringName,
+	origin: Vector3,
+	rmin: float,
+	rmax: float,
+	opposite: bool,
+) -> void:
 	var pack: Array = []
 	for body: Variant in _bodies:
 		if _alive(body) and _kind(body) == kind:
@@ -502,8 +544,11 @@ func _place_posts(kind: StringName, origin: Vector3, rmin: float, rmax: float, o
 		var node: Node3D = body as Node3D
 		var d := node.global_position - origin
 		d.y = 0.0
-		rows.append({"id": node.get_instance_id(), "ang": atan2(d.x, d.z)})
-	rows.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a["ang"]) < float(b["ang"]))
+		rows.append({ "id": node.get_instance_id(), "ang": atan2(d.x, d.z) })
+	rows.sort_custom(
+		func(a: Variant, b: Variant) -> bool:
+			return float(a["ang"]) < float(b["ang"]),
+	)
 	var last := -10.0
 	for row: Variant in rows:
 		var ang: float = float(row["ang"])
@@ -559,11 +604,13 @@ func _fill_slots(pack: Array, player: Node, yaw: float, template: Array[float]) 
 			bearings.append(template[index])
 	else:
 		for index: int in n:
-			bearings.append(template[index % template.size()] + TAU * float(index / template.size()) * 0.12)
+			var spin := TAU * float(index / template.size()) * 0.12
+			bearings.append(template[index % template.size()] + spin)
 	bearings.sort()
 	_spread_bearings(bearings)
-	pack.sort_custom(func(a: Node, b: Node) -> bool:
-		return _bearing_of(a, player) < _bearing_of(b, player)
+	pack.sort_custom(
+		func(a: Node, b: Node) -> bool:
+			return _bearing_of(a, player) < _bearing_of(b, player),
 	)
 	for index: int in pack.size():
 		var body: Node = pack[index]
@@ -612,7 +659,8 @@ func _slot_post(body: Node, player: Node) -> Vector3:
 	var gap := here.distance_to(now)
 	var peeling := _num(body, &"peel") > 0.0
 	if kind == &"runner" and not peeling:
-		if _is_false(body, &"intercept") or (_is_true(body, &"intercept") and gap <= Config.RUNNER_DIRECT_RANGE):
+		var cut := gap <= Config.RUNNER_DIRECT_RANGE and _is_true(body, &"intercept")
+		if _is_false(body, &"intercept") or cut:
 			return now
 	var wait := Config.lead_time(kind)
 	var origin := Predict.point(self, player as Node3D, wait, id)
@@ -679,57 +727,25 @@ func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 		var post := origin + spin * r
 		post.y = 0.0
 		post = Steer.inside(post, 1.0)
-		if far and kind == &"sniper" and old.distance_to(post) < Config.SNIPER_REPOST and attempt < 6:
+		var too_close := far and kind == &"sniper" and old.distance_to(post) < Config.SNIPER_REPOST
+		if too_close and attempt < 6:
 			continue
 		if Steer.sees_from(body as Node3D, post, origin):
 			return post
 	return origin + dir * r
 
-## Точка у ящика, из-за которого стреляют или который ломают.
-func _post_near_cover(origin: Vector3, dir: Vector3, cover: Node3D, blend: bool) -> Vector3:
-	var post := origin + dir * Config.MIN_SHOOTER_RANGE
-	if cover == null or not blend:
-		return post
-	var mixed := post.lerp(cover.global_position, 0.35)
-	mixed.y = 0.0
-	var away := mixed - origin
-	away.y = 0.0
-	if away.length() < Config.MIN_SHOOTER_RANGE:
-		if away.length_squared() < 0.01:
-			away = dir
-		return origin + away.normalized() * Config.MIN_SHOOTER_RANGE
-	return origin + away
 
 ## Включена ли такая реакция на поведение игрока.
 func _flag(key: StringName) -> bool:
 	var value: Variant = _react(key, false)
 	return value == true
 
-## Число из карточки реакции.
-func _amount(key: StringName) -> float:
-	var value: Variant = _react(key, 0.0)
-	if value is bool:
-		return 1.0 if value else 0.0
-	if value == null:
-		return 0.0
-	return float(value)
 
 ## Карточка ответа на то, как ведёт себя игрок.
 func _react(key: StringName, fallback: Variant) -> Variant:
-	var row: Dictionary = Config.TACTIC_REACT.get(_mode, {})
+	var row: Dictionary = Config.TACTIC_REACT.get(_mode, { })
 	return row.get(key, fallback)
 
-## Куда встать гранатомётчику.
-func _grenade_post(origin: Vector3) -> Vector3:
-	var cover := _nearest_cover(origin)
-	if cover == null:
-		return origin + Vector3(4.0, 0.0, 4.0)
-	var away := cover.global_position - origin
-	away.y = 0.0
-	if away.length_squared() < 0.01:
-		away = Vector3.FORWARD
-	var side := Vector3(-away.z, 0.0, away.x).normalized()
-	return cover.global_position + side * 3.0
 
 ## Куда встать медику или призывателю.
 func _support_post(body: Node, origin: Vector3) -> Vector3:
@@ -759,9 +775,10 @@ func _support_post(body: Node, origin: Vector3) -> Vector3:
 		rear = Vector3.BACK
 	return origin + rear.normalized() * 8.0
 
+
 ## Раздаёт точкам пар их места.
 func _apply_pairs(origin: Vector3) -> void:
-	var used: Dictionary = {}
+	var used: Dictionary = { }
 	for body: Variant in _bodies:
 		if not _alive(body) or _kind(body) != &"shield":
 			continue
@@ -784,6 +801,7 @@ func _apply_pairs(origin: Vector3) -> void:
 		_wish[body.get_instance_id()] = shield_goal
 		_wish[shooter.get_instance_id()] = shooter_goal
 
+
 ## Сортирует тела по дистанции. Снайпер может идти первым.
 func _by_distance(list: Array, origin: Vector3, snipers_first: bool) -> Array:
 	var ranked: Array = []
@@ -794,16 +812,21 @@ func _by_distance(list: Array, origin: Vector3, snipers_first: bool) -> Array:
 			score -= 100000.0
 		if _favored.has(body.get_instance_id()):
 			score -= 50000.0
-		ranked.append({"d": score, "n": body})
-	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
+		ranked.append({ "d": score, "n": body })
+	ranked.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["d"]) < float(b["d"]),
+	)
 	var ordered: Array = []
 	for row: Variant in ranked:
 		ordered.append(row["n"])
 	return ordered
 
+
 ## Ближайшее живое тело этой роли.
 func _nearest_of(from: Node, kind: StringName) -> Node:
-	return _nearest_free(from, kind, {})
+	return _nearest_free(from, kind, { })
+
 
 ## Ближайшее тело роли, которое ещё не занято в пару.
 func _nearest_free(from: Node, kind: StringName, used: Dictionary) -> Node:
@@ -822,6 +845,7 @@ func _nearest_free(from: Node, kind: StringName, used: Dictionary) -> Node:
 			best_d = dist
 			best = body
 	return best
+
 
 ## Ближайшее живое укрытие.
 func _nearest_cover(origin: Vector3) -> Node3D:
@@ -842,9 +866,11 @@ func _nearest_cover(origin: Vector3) -> Node3D:
 			best = node
 	return best
 
+
 ## Тело видит точку сквозь один ящик.
 func _sees(body: Node, origin: Vector3) -> bool:
 	return Steer.sees(body as Node3D, origin)
+
 
 ## Гранатомётчик видит укрытие или игрока за ним.
 func _grenade_sees(body: Node, origin: Vector3) -> bool:
@@ -852,6 +878,7 @@ func _grenade_sees(body: Node, origin: Vector3) -> bool:
 	if cover != null and Steer.sees(body as Node3D, cover.global_position):
 		return true
 	return _sees(body, origin)
+
 
 ## Сколько жетонов ближнего или дальнего боя на этом объекте.
 func _token_cap(melee: bool) -> int:
@@ -867,6 +894,7 @@ func _token_cap(melee: bool) -> int:
 			if raw is int or raw is float:
 				floor = clampi(int(raw), 0, row.size() - 1)
 	return int(row[floor])
+
 
 ## Насколько опасна текущая перезарядка игрока.
 func _danger() -> float:
@@ -885,6 +913,7 @@ func _danger() -> float:
 		return 0.0
 	return float(value)
 
+
 ## Тело игрока.
 func _player_node() -> Node3D:
 	if _player != null and is_instance_valid(_player):
@@ -894,6 +923,7 @@ func _player_node() -> Node3D:
 		return null
 	_player = tree.get_first_node_in_group(&"player") as Node3D
 	return _player
+
 
 ## Выкидывает мёртвые тела и сломанные укрытия из учёта.
 func _prune() -> void:
@@ -910,12 +940,14 @@ func _prune() -> void:
 			covers.append(cover)
 	_covers = covers
 
+
 ## Вид тела.
 func _kind(body: Node) -> StringName:
 	var value = body.get("kind")
 	if value != null:
 		return StringName(value)
 	return StringName(body.get_meta(&"kind", &"runner"))
+
 
 ## Роль тактики по виду: давление, огонь, щит, поддержка.
 func _role(body: Node) -> StringName:

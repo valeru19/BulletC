@@ -1,4 +1,4 @@
-﻿## Карта объекта: слои помещений слева направо и тип каждого помещения.
+## Карта объекта: слои помещений слева направо и тип каждого помещения.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 
 extends RefCounted
@@ -29,12 +29,14 @@ const _PATTERNS: Array = [
 	[1, 2, 3, 2, 1, 1],
 ]
 
+
 ## Три объекта: на каждом слои помещений слева направо и босс в конце.
 static func make_map(rng: RandomNumberGenerator) -> Dictionary:
 	var floors: Array = []
 	for biome: int in Config.MAP_FLOOR_COUNT:
 		floors.append(_floor(rng, biome))
-	return {"floors": floors}
+	return { "floors": floors }
+
 
 ## Из первой помещения можно дойти до каждой, и последняя — босс.
 static func map_reaches_boss(map: Dictionary) -> bool:
@@ -42,7 +44,7 @@ static func map_reaches_boss(map: Dictionary) -> bool:
 		var nodes: Array = floor_row["nodes"]
 		if nodes.is_empty():
 			return false
-		var seen: Dictionary = {0: true}
+		var seen: Dictionary = { 0: true }
 		var queue: Array[int] = [0]
 		while not queue.is_empty():
 			var current: int = queue.pop_front()
@@ -60,14 +62,14 @@ static func map_reaches_boss(map: Dictionary) -> bool:
 				return false
 	return true
 
+
 ## В этой помещении есть бой: обычная, элита, мини-босс или босс.
 static func fights(room_type: StringName) -> bool:
 	return (
-		room_type == ROOM_COMBAT
-		or room_type == ROOM_ELITE
-		or room_type == ROOM_MINIBOSS
-		or room_type == ROOM_BOSS
+		room_type == ROOM_COMBAT or room_type == ROOM_ELITE
+		or room_type == ROOM_MINIBOSS or room_type == ROOM_BOSS
 	)
+
 
 ## Подпись помещения.
 static func room_title(room_type: StringName, hidden: bool) -> String:
@@ -92,6 +94,7 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 			return "Командир объекта"
 	return "Помещение"
 
+
 ## Один объект: слои, связи и тип каждой помещения.
 static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 	var pattern: Array = _PATTERNS[rng.randi() % _PATTERNS.size()]
@@ -101,12 +104,7 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 		var layer: Array[int] = []
 		for _slot: int in int(pattern[layer_index]):
 			layer.append(nodes.size())
-			nodes.append({
-				"layer": layer_index,
-				"type": ROOM_COMBAT,
-				"next": [],
-				"hidden": false,
-			})
+			nodes.append({ "layer": layer_index, "type": ROOM_COMBAT, "next": [], "hidden": false })
 		layers.append(layer)
 	for layer_index: int in layers.size() - 1:
 		var left: Array = layers[layer_index]
@@ -140,11 +138,8 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 		var layer: int = int(nodes[index]["layer"])
 		nodes[index]["type"] = _roll_type(rng, layer)
 		nodes[index]["hidden"] = false
-	return {
-		"biome": biome,
-		"name": Config.BIOME_NAMES[biome],
-		"nodes": nodes,
-	}
+	return { "biome": biome, "name": Config.BIOME_NAMES[biome], "nodes": nodes }
+
 
 ## Случайный тип помещения. Ближние слои проще, дальние чаще с элитой и тайником.
 static func _roll_type(rng: RandomNumberGenerator, layer: int) -> StringName:

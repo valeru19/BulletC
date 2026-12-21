@@ -31,12 +31,18 @@ func _process(_delta: float) -> bool:
 
 
 func _data() -> int:
-	print("TIME_BONUS max=%d full=%d span=%d" % [Config.TIME_BONUS_MAX, Config.TIME_BONUS_FULL, Config.TIME_BONUS_SPAN])
+	print(
+		"TIME_BONUS max=%d full=%d span=%d"
+		% [Config.TIME_BONUS_MAX, Config.TIME_BONUS_FULL, Config.TIME_BONUS_SPAN]
+	)
 	if Config.SCORE_KILL != 10 or Config.SCORE_ROOM != 50 or Config.SCORE_OBJECT != 300:
 		return _bad("поля убийств, помещений или объектов")
 	if Config.SCORE_WAVE != 50 or Config.SCORE_WIN != 1000:
 		return _bad("поля волн или победы")
-	if Config.TIME_BONUS_MAX != 500 or Config.TIME_BONUS_FULL != 1200 or Config.TIME_BONUS_SPAN != 3600:
+	if (
+		Config.TIME_BONUS_MAX != 500 or Config.TIME_BONUS_FULL != 1200
+		or Config.TIME_BONUS_SPAN != 3600
+	):
 		return _bad("поля бонуса времени")
 	if Config.START_REVOLVER_SCORE_MULT != 1.25:
 		return _bad("множитель старта")
@@ -230,7 +236,10 @@ func _table() -> int:
 		var got := int(flow.call(&"compute_score"))
 		var want := int(row["want"])
 		var parts := _parts(flow)
-		print("SCORE_ROW %s mode=%s want=%d got=%d %s" % [String(row["name"]), String(row["mode"]), want, got, parts])
+		print(
+			"SCORE_ROW %s mode=%s want=%d got=%d %s"
+			% [String(row["name"]), String(row["mode"]), want, got, parts]
+		)
 		if got != want:
 			bad += _bad("%s want %d got %d" % [String(row["name"]), want, got])
 		flow.free()
@@ -251,7 +260,13 @@ func _parts(flow: Node) -> String:
 		waves = 0
 	var win_n := Config.SCORE_WIN if bool(flow.get(&"victory")) else 0
 	return "kills=%d rooms=%d objects=%d waves=%d time=%d win=%d solo=%s" % [
-		kills, rooms, objects, waves, time_n, win_n, str(bool(flow.get(&"start_solo"))),
+		kills,
+		rooms,
+		objects,
+		waves,
+		time_n,
+		win_n,
+		str(bool(flow.get(&"start_solo"))),
 	]
 
 

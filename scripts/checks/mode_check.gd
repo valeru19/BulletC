@@ -31,7 +31,10 @@ func _process(_delta: float) -> bool:
 		if ids.has(old):
 			bad += 1
 			push_error("старые режимы остались в таблице")
-	if Modes.migrate(&"run") != &"operation" or Modes.migrate(StringName("end" + "less")) != &"operation":
+	if (
+		Modes.migrate(&"run") != &"operation"
+		or Modes.migrate(StringName("end" + "less")) != &"operation"
+	):
 		bad += 1
 		push_error("миграция не даёт Операцию")
 	if Modes.migrate(&"night") != &"night":

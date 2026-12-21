@@ -25,7 +25,10 @@ func open(host: Node) -> void:
 	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hold.add_theme_constant_override(&"margin_left", int(round(left_pad)))
 	hold.add_theme_constant_override(&"margin_top", int(round(UiTheme.PAGE_PAD * scale)))
-	hold.add_theme_constant_override(&"margin_bottom", int(round(float(UiTheme.STEP) * 2.0 * scale)))
+	hold.add_theme_constant_override(
+		&"margin_bottom",
+		int(round(float(UiTheme.STEP) * 2.0 * scale)),
+	)
 	add_child(hold)
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(wide, 0)
@@ -41,7 +44,12 @@ func open(host: Node) -> void:
 		resume.set_meta(&"nav_focus", &"primary")
 		resume.pressed.connect(_go.bind(&"continue"))
 		col.add_child(resume)
-	var fresh := UiTheme.button("Новая операция", "" if saved else "Enter", "primary" if not saved else "normal", height)
+	var fresh := UiTheme.button(
+		"Новая операция",
+		"" if saved else "Enter",
+		"primary" if not saved else "normal",
+		height,
+	)
 	if not saved:
 		fresh.set_meta(&"nav_focus", &"primary")
 	fresh.pressed.connect(_go.bind(&"new_run"))

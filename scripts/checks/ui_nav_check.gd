@@ -107,7 +107,10 @@ func _walk(node: Node, origin: Vector2, safe: Rect2, view: Vector2, page: String
 					push_error("%s %s за краем «%s»" % [_size_text(view), page, _name_of(control)])
 			if control is Label and control.visible:
 				var label := control as Label
-				if label.autowrap_mode == TextServer.AUTOWRAP_OFF and label.get_minimum_size().x > label.size.x + 2.0:
+				if (
+					label.autowrap_mode == TextServer.AUTOWRAP_OFF
+					and label.get_minimum_size().x > label.size.x + 2.0
+				):
 					_bad += 1
 					push_error("%s %s обрезано по ширине" % [_size_text(view), page])
 				if label.get_minimum_size().y > label.size.y + 2.0:

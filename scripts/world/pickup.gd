@@ -114,7 +114,18 @@ func _physics_process(delta: float) -> void:
 			return
 		if not Input.is_action_just_pressed(&"interact"):
 			return
-		var answer := String(weapon.call(&"try_take_gun", gun_id, rounds, amount, ap_count, fire_count, 0, shrap_count))
+		var answer := String(
+			weapon.call(
+				&"try_take_gun",
+				gun_id,
+				rounds,
+				amount,
+				ap_count,
+				fire_count,
+				0,
+				shrap_count,
+			)
+		)
 		if answer == "taken":
 			queue_free()
 		elif answer == "wait":

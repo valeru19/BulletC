@@ -1,4 +1,4 @@
-﻿## Спавнит группу из каталога. В операции по карте одна стычка на боевое помещение,
+## Спавнит группу из каталога. В операции по карте одна стычка на боевое помещение,
 ## точки берёт у генератора.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и помещения
 extends Node
@@ -191,7 +191,7 @@ func _spawn(kind: String, at: Variant = null) -> Node:
 		base = parts[0]
 		for piece: String in parts[1].split("+"):
 			marks.append(StringName(piece))
-	var row: Dictionary = Catalog.ENEMIES.get(StringName(base), {})
+	var row: Dictionary = Catalog.enemies().get(StringName(base), { })
 	if row.is_empty():
 		return null
 	var body := CharacterBody3D.new()
@@ -279,7 +279,9 @@ func _spread_spawn(spot: Vector3, radius: float) -> Vector3:
 				continue
 			var other := node as Node3D
 			var his := Config.body_radius(StringName(str(other.get(&"kind"))))
-			var gap := Vector2(held.x - other.global_position.x, held.z - other.global_position.z).length()
+			var dx := held.x - other.global_position.x
+			var dz := held.z - other.global_position.z
+			var gap := Vector2(dx, dz).length()
 			if gap < need + his:
 				hit = true
 				var yaw := TAU * float(attempt) / 12.0 + float(attempt) * 0.37
@@ -309,7 +311,10 @@ func _edge_position() -> Vector3:
 				pos = Vector3(-limit, height, along)
 			_:
 				pos = Vector3(limit, height, along)
-		if player == null or player.global_position.distance_to(pos) >= Config.SPAWN_MIN_PLAYER_DISTANCE:
+		var far := player == null
+		if not far:
+			far = player.global_position.distance_to(pos) >= Config.SPAWN_MIN_PLAYER_DISTANCE
+		if far:
 			return pos
 	return fallback
 

@@ -13,11 +13,25 @@ const PlayerScript := preload("res://scripts/actors/player.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 
 const MIX: Array[StringName] = [
-	&"runner", &"runner", &"runner", &"runner", &"runner", &"runner",
-	&"swarm", &"swarm", &"swarm", &"swarm", &"swarm", &"swarm",
-	&"charger", &"charger",
-	&"shooter", &"shooter", &"shooter",
-	&"sniper", &"sniper",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"swarm",
+	&"swarm",
+	&"swarm",
+	&"swarm",
+	&"swarm",
+	&"swarm",
+	&"charger",
+	&"charger",
+	&"shooter",
+	&"shooter",
+	&"shooter",
+	&"sniper",
+	&"sniper",
 	&"grenadier",
 ]
 
@@ -125,7 +139,7 @@ func _build() -> void:
 	_tactics = Node.new()
 	_tactics.set_script(TacticsScript)
 	world.add_child(_tactics)
-	_tactics.call(&"bind", {"radius": 16})
+	_tactics.call(&"bind", { "radius": 16 })
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
 	world.add_child(_player)
@@ -157,7 +171,10 @@ func _build() -> void:
 		var body := _spawn(MIX[index], Vector3(cos(yaw) * 14.0, 0.7, sin(yaw) * 14.0))
 		if body != null:
 			_bodies.append(body)
-	print("ANTI_CIRCLE start label=%s live=%d mask_move=%d" % [_label, _bodies.size(), Config.MASK_MOVE])
+	print(
+		"ANTI_CIRCLE start label=%s live=%d mask_move=%d"
+		% [_label, _bodies.size(), Config.MASK_MOVE]
+	)
 
 
 func _drive_circle(delta: float) -> void:
@@ -250,20 +267,54 @@ func _print_circle() -> void:
 	if _frames > 0:
 		near = _rear_near_sum / float(_frames)
 	var dmg := _start_hp - int(_player.hp)
-	print("ANTI_CIRCLE %s angle_std_deg=%.2f rear_share=%.3f rear_near=%.2f overlap_pairs=%d damage=%d samples=%d live=%d" % [
-		_label, std_deg, rear, near, _overlap_last, dmg, _samples, _alive_count()
-	])
-	print("ANTI_CIRCLE %s targets std>=%.0f rear<%.2f near<=%.1f overlap<=%d dmg>=%d calibrate=%s" % [
-		_label, Config.CIRCLE_ANGLE_STD, Config.CIRCLE_REAR_SHARE, Config.CIRCLE_REAR_NEAR,
-		Config.CIRCLE_OVERLAP_PAIRS, Config.CIRCLE_DAMAGE_MIN, str(Config.CIRCLE_CALIBRATE)
-	])
-	print("ANTI_CIRCLE compare before/FA/FB/now std=%.2f/%.2f/%.2f/%.2f rear=%.3f/%.3f/%.3f/%.3f near=%.2f/%.2f/%.2f/%.2f overlap=%d/%d/%d/%d dmg=%d/%d/%d/%d" % [
-		float(BEFORE["angle_std"]), float(AFTER_FA["angle_std"]), float(AFTER_FB["angle_std"]), std_deg,
-		float(BEFORE["rear_share"]), float(AFTER_FA["rear_share"]), float(AFTER_FB["rear_share"]), rear,
-		float(BEFORE["rear_near"]), float(AFTER_FA["rear_near"]), float(AFTER_FB["rear_near"]), near,
-		int(BEFORE["overlap"]), int(AFTER_FA["overlap"]), int(AFTER_FB["overlap"]), _overlap_last,
-		int(BEFORE["damage"]), int(AFTER_FA["damage"]), int(AFTER_FB["damage"]), dmg
-	])
+	print(
+		(
+			"ANTI_CIRCLE %s angle_std_deg=%.2f rear_share=%.3f rear_near=%.2f "
+			+ "overlap_pairs=%d damage=%d samples=%d live=%d"
+		)
+		% [_label, std_deg, rear, near, _overlap_last, dmg, _samples, _alive_count()]
+	)
+	print(
+		"ANTI_CIRCLE %s targets std>=%.0f rear<%.2f near<=%.1f overlap<=%d dmg>=%d calibrate=%s"
+		% [
+			_label,
+			Config.CIRCLE_ANGLE_STD,
+			Config.CIRCLE_REAR_SHARE,
+			Config.CIRCLE_REAR_NEAR,
+			Config.CIRCLE_OVERLAP_PAIRS,
+			Config.CIRCLE_DAMAGE_MIN,
+			str(Config.CIRCLE_CALIBRATE),
+		]
+	)
+	print(
+		(
+			"ANTI_CIRCLE compare before/FA/FB/now "
+			+ "std=%.2f/%.2f/%.2f/%.2f rear=%.3f/%.3f/%.3f/%.3f "
+			+ "near=%.2f/%.2f/%.2f/%.2f overlap=%d/%d/%d/%d dmg=%d/%d/%d/%d"
+		)
+		% [
+			float(BEFORE["angle_std"]),
+			float(AFTER_FA["angle_std"]),
+			float(AFTER_FB["angle_std"]),
+			std_deg,
+			float(BEFORE["rear_share"]),
+			float(AFTER_FA["rear_share"]),
+			float(AFTER_FB["rear_share"]),
+			rear,
+			float(BEFORE["rear_near"]),
+			float(AFTER_FA["rear_near"]),
+			float(AFTER_FB["rear_near"]),
+			near,
+			int(BEFORE["overlap"]),
+			int(AFTER_FA["overlap"]),
+			int(AFTER_FB["overlap"]),
+			_overlap_last,
+			int(BEFORE["damage"]),
+			int(AFTER_FA["damage"]),
+			int(AFTER_FB["damage"]),
+			dmg,
+		]
+	)
 	if rear > float(AFTER_FA["rear_share"]) + 0.02:
 		push_error("хвост хуже, чем на FA")
 	if near > float(AFTER_FA["rear_near"]) + 0.05:
@@ -289,7 +340,8 @@ func _pad_bodies(want: int) -> void:
 func _pad_mix(want: int) -> void:
 	var cursor := _bodies.size()
 	while _bodies.size() < want:
-		var yaw := TAU * float(_bodies.size()) / float(want) + float(_bodies.size() / MIX.size()) * 0.15
+		var spin := float(_bodies.size() / MIX.size()) * 0.15
+		var yaw := TAU * float(_bodies.size()) / float(want) + spin
 		var kind: StringName = MIX[cursor % MIX.size()]
 		cursor += 1
 		var ring := 14.0 + float(_bodies.size() / MIX.size()) * 1.1
@@ -303,7 +355,7 @@ func _pad_mix(want: int) -> void:
 
 
 func _spawn(kind: StringName, at: Vector3) -> Node:
-	var row: Dictionary = Catalog.ENEMIES[kind]
+	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set(&"kind", kind)
@@ -358,13 +410,32 @@ func _worst(values: Array[float]) -> float:
 
 
 func _finish() -> void:
-	print("ANTI_CIRCLE %s phys40_avg_ms=%.2f phys40_worst_ms=%.2f phys90_avg_ms=%.2f phys90_worst_ms=%.2f live=%d real_bodies=%d" % [
-		_label, _mean(_phys40), _worst(_phys40), _mean(_phys90), _worst(_phys90), _alive_count(), _bodies.size()
-	])
-	print("ANTI_CIRCLE perf FA/FB/now phys40=%.2f/%.2f/%.2f phys90=%.2f/%.2f/%.2f" % [
-		float(AFTER_FA["phys40"]), float(AFTER_FB["phys40"]), _mean(_phys40),
-		float(AFTER_FA["phys90"]), float(AFTER_FB["phys90"]), _mean(_phys90)
-	])
+	print(
+		(
+			"ANTI_CIRCLE %s phys40_avg_ms=%.2f phys40_worst_ms=%.2f "
+			+ "phys90_avg_ms=%.2f phys90_worst_ms=%.2f live=%d real_bodies=%d"
+		)
+		% [
+			_label,
+			_mean(_phys40),
+			_worst(_phys40),
+			_mean(_phys90),
+			_worst(_phys90),
+			_alive_count(),
+			_bodies.size(),
+		]
+	)
+	print(
+		"ANTI_CIRCLE perf FA/FB/now phys40=%.2f/%.2f/%.2f phys90=%.2f/%.2f/%.2f"
+		% [
+			float(AFTER_FA["phys40"]),
+			float(AFTER_FB["phys40"]),
+			_mean(_phys40),
+			float(AFTER_FA["phys90"]),
+			float(AFTER_FB["phys90"]),
+			_mean(_phys90),
+		]
+	)
 	if _worst(_phys90) > Config.PERF_FRAME_MS:
 		push_error("кадр 90 тел хуже 16.67 мс")
 	print("ANTI_CIRCLE_EXIT 0")

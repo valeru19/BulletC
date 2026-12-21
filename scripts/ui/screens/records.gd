@@ -1,4 +1,5 @@
-## Таблица результатов: три сценария и две сложности, порядок MODES×DIFFICULTIES, лучший счёт связки.
+## Таблица результатов: три сценария и две сложности.
+## Порядок MODES×DIFFICULTIES, лучший счёт связки.
 ## Док: docs/IMPLEMENTED.md › Навигация
 ## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
@@ -45,7 +46,9 @@ func open(host: Node) -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override(&"separation", 8)
 	scroll.add_child(list)
-	list.add_child(_line(["Сценарий", "Сложность", "Счёт", "Время", "Прогресс"], cap_px, UiTheme.MUTED, true))
+	list.add_child(
+		_line(["Сценарий", "Сложность", "Счёт", "Время", "Прогресс"], cap_px, UiTheme.MUTED, true)
+	)
 	if shown.is_empty():
 		var empty := UiTheme.label("Нет результатов", cap_px, UiTheme.MUTED)
 		empty.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -57,13 +60,20 @@ func open(host: Node) -> void:
 		var score_s := str(int(row.get("score", 0)))
 		if bool(row.get("solo", false)):
 			score_s += " ×1,25"
-		list.add_child(_line([
-			String(row.get("name", "")),
-			String(row.get("diff_name", "")),
-			score_s,
-			Text.clock(int(row.get("time", 0))),
-			progress,
-		], cap_px, UiTheme.TEXT, false))
+		list.add_child(
+			_line(
+				[
+					String(row.get("name", "")),
+					String(row.get("diff_name", "")),
+					score_s,
+					Text.clock(int(row.get("time", 0))),
+					progress,
+				],
+				cap_px,
+				UiTheme.TEXT,
+				false,
+			)
+		)
 	var actions := HBoxContainer.new()
 	page.add_child(actions)
 	var back := UiTheme.button("Назад", "Esc", "ghost", height)
@@ -75,7 +85,7 @@ func open(host: Node) -> void:
 
 
 ## Строка таблицы. Прогресс переносится в своей колонке.
-func _line(cells: PackedStringArray, cap_px: int, color: Color, head: bool) -> HBoxContainer:
+func _line(cells: PackedStringArray, cap_px: int, color: Color, _head: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override(&"separation", 8)

@@ -68,10 +68,16 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var siege := get_tree().get_first_node_in_group(&"siege")
-	if siege != null and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		siege != null
+		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		night != null
+		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	if _stagger > 0.0:
 		_stagger -= delta
@@ -114,7 +120,9 @@ func _physics_process(delta: float) -> void:
 			peel = Config.RUNNER_PEEL_TIME
 			var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
 			Squad.shift_slot(self, side * Config.RUNNER_SHIFT_ANGLE)
-	elif not Squad.may_melee(self) or (distance > melee_range and distance > Config.AIM_RAY_EPSILON):
+	elif not Squad.may_melee(self) or (
+		distance > melee_range and distance > Config.AIM_RAY_EPSILON
+	):
 		var goal := Steer.move_target(self, dest)
 		var step := goal - global_position
 		step.y = 0.0

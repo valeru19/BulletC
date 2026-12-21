@@ -1,4 +1,4 @@
-﻿## Узкая панель справа. Не ставит игру на паузу и не закрывает арену.
+## Узкая панель справа. Не ставит игру на паузу и не закрывает арену.
 ## Награда и привал сгорают после выбора. Лавка остаётся, пока стоишь рядом.
 ## Док: docs/IMPLEMENTED.md › Прокачка; docs/BALANCE.md › Деньги и модель склада
 extends CanvasLayer
@@ -130,12 +130,7 @@ func layout_view(view: Vector2) -> void:
 static func place_rect(view: Vector2, hud: Dictionary, size: Vector2) -> Rect2:
 	var pad := 16.0
 	var weapon: Rect2 = hud["weapon"]
-	var blocked: Array[Rect2] = [
-		hud["weapon"],
-		hud["vitals"],
-		hud["status"],
-		fps_rect(view),
-	]
+	var blocked: Array[Rect2] = [hud["weapon"], hud["vitals"], hud["status"], fps_rect(view)]
 	var hints: Rect2 = hud["hints"]
 	if hints.size.x > 1.0 and hints.size.y > 1.0:
 		blocked.append(hints)

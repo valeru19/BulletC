@@ -1,4 +1,4 @@
-﻿## Осада: три помещения в ряд, волны по таймеру, эвакуация.
+## Осада: три помещения в ряд, волны по таймеру, эвакуация.
 ## Фонарь не активен. Командиров объекта нет. Гарнизонов нет.
 ## Раскладка укрытий и дверей 3/3/2 — поток арены кода операции. Раздел B: пауза групп 40–60 с.
 ## Связан с: director.gd (состав), siege_crate.gd, main.gd (сборка оболочки).
@@ -19,15 +19,15 @@ var follow_left: float = 0.0
 var room: int = 0
 var final_left: float = -1.0
 var biome: int = 0
-var _layout: Dictionary = {}
+var _layout: Dictionary = { }
 var _spawns: Array = []
-var _wave_left: Dictionary = {}
+var _wave_left: Dictionary = { }
 var _wait: Array = []
 var _looter: int = 0
 var _loot_left: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var _loot := RandomNumberGenerator.new()
-var _hold: Dictionary = {}
+var _hold: Dictionary = { }
 var _started: bool = false
 var _done: bool = false
 var _static_mid: bool = false
@@ -82,13 +82,13 @@ func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 	biome = biome_id
 	_rng = rng
 	_pass_shift = float(rng.randi_range(-1, 1)) * Config.GRID_STEP
-	var taken: Dictionary = {Vector2i(-8, 0): true}
+	var taken: Dictionary = { Vector2i(-8, 0): true }
 	_spawns = _stamp_spawns(rng, taken)
 	var covers: Array = []
 	_stamp_start(covers, rng, taken)
 	_stamp_mid(covers, rng, taken)
 	_stamp_last(covers, rng, taken)
-	var blocked: Dictionary = {}
+	var blocked: Dictionary = { }
 	_block_wall(blocked, -4)
 	_block_wall(blocked, 4)
 	_layout = {
@@ -99,7 +99,7 @@ func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 		"hazards": [],
 		"doors": _spawns.duplicate(true),
 		"spawns": _spawns,
-		"player": {"x": -8, "z": 0},
+		"player": { "x": -8, "z": 0 },
 		"blocked": blocked,
 		"walls": _wall_boxes(),
 	}
@@ -110,14 +110,14 @@ func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 func _stamp_spawns(rng: RandomNumberGenerator, taken: Dictionary) -> Array:
 	var rows: Array = []
 	for z: int in _pick_ints([-3, -2, -1, 0, 1, 2, 3], 3, rng):
-		rows.append({"x": -12, "z": z, "room": 0})
+		rows.append({ "x": -12, "z": z, "room": 0 })
 		taken[Vector2i(-12, z)] = true
 	var mid_z := -4 if rng.randi_range(0, 1) == 0 else 4
 	for x: int in _pick_ints([-2, -1, 0, 1, 2], 3, rng):
-		rows.append({"x": x, "z": mid_z, "room": 1})
+		rows.append({ "x": x, "z": mid_z, "room": 1 })
 		taken[Vector2i(x, mid_z)] = true
 	for z: int in _pick_ints([-3, -2, -1, 0, 1, 2, 3], 2, rng):
-		rows.append({"x": 12, "z": z, "room": 2})
+		rows.append({ "x": 12, "z": z, "room": 2 })
 		taken[Vector2i(12, z)] = true
 	return rows
 
@@ -144,7 +144,11 @@ func _stamp_last(covers: Array, rng: RandomNumberGenerator, taken: Dictionary) -
 func _emit_covers(covers: Array, cells: Array, boxes: int, _mid: bool) -> void:
 	for index: int in cells.size():
 		var cell: Vector2i = cells[index]
-		var row: Dictionary = {"kind": &"box" if index < boxes else &"column", "x": cell.x, "z": cell.y}
+		var row: Dictionary = {
+			"kind": &"box" if index < boxes else &"column",
+			"x": cell.x,
+			"z": cell.y,
+		}
 		covers.append(row)
 
 
@@ -175,19 +179,27 @@ func _wall_boxes() -> Array:
 	var south_z := -hz + south * 0.5
 	var north_z := hz - north * 0.5
 	return [
-		{"size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, -hz - t * 0.5)},
-		{"size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, hz + t * 0.5)},
-		{"size": Vector3(t, h, side), "pos": Vector3(-hx - t * 0.5, lift, 0.0)},
-		{"size": Vector3(t, h, side), "pos": Vector3(hx + t * 0.5, lift, 0.0)},
-		{"size": Vector3(t, h, south), "pos": Vector3(-8.0, lift, south_z)},
-		{"size": Vector3(t, h, north), "pos": Vector3(-8.0, lift, north_z)},
-		{"size": Vector3(t, h, south), "pos": Vector3(8.0, lift, south_z)},
-		{"size": Vector3(t, h, north), "pos": Vector3(8.0, lift, north_z)},
+		{ "size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, -hz - t * 0.5) },
+		{ "size": Vector3(along_x, h, t), "pos": Vector3(0.0, lift, hz + t * 0.5) },
+		{ "size": Vector3(t, h, side), "pos": Vector3(-hx - t * 0.5, lift, 0.0) },
+		{ "size": Vector3(t, h, side), "pos": Vector3(hx + t * 0.5, lift, 0.0) },
+		{ "size": Vector3(t, h, south), "pos": Vector3(-8.0, lift, south_z) },
+		{ "size": Vector3(t, h, north), "pos": Vector3(-8.0, lift, north_z) },
+		{ "size": Vector3(t, h, south), "pos": Vector3(8.0, lift, south_z) },
+		{ "size": Vector3(t, h, north), "pos": Vector3(8.0, lift, north_z) },
 	]
 
 
 ## Берёт count клеток из прямоугольника, без занятых.
-func _pick_cells(x0: int, x1: int, z0: int, z1: int, count: int, rng: RandomNumberGenerator, taken: Dictionary) -> Array:
+func _pick_cells(
+	x0: int,
+	x1: int,
+	z0: int,
+	z1: int,
+	count: int,
+	rng: RandomNumberGenerator,
+	taken: Dictionary,
+) -> Array:
 	var pool: Array = []
 	for x: int in range(x0, x1 + 1):
 		for z: int in range(z0, z1 + 1):
@@ -260,7 +272,9 @@ func spawn_points() -> Array:
 	for row: Dictionary in _spawns:
 		if int(row.get("room", 0)) != room:
 			continue
-		points.append(Vector3(float(row["x"]) * Config.GRID_STEP, 0.9, float(row["z"]) * Config.GRID_STEP))
+		points.append(
+			Vector3(float(row["x"]) * Config.GRID_STEP, 0.9, float(row["z"]) * Config.GRID_STEP)
+		)
 	return points
 
 
@@ -386,7 +400,7 @@ func _release_wave() -> void:
 	if wave >= wave_max:
 		final_left = Config.SIEGE_FINAL_TIMEOUT
 	for kind: Variant in pack:
-		_wait.append({"kind": String(kind), "wave": wave})
+		_wait.append({ "kind": String(kind), "wave": wave })
 	_flush_wait()
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
@@ -565,7 +579,11 @@ func build_shell(host: Node) -> void:
 	var floor_body := StaticBody3D.new()
 	floor_body.add_to_group(&"siege_shell")
 	floor_body.collision_layer = Config.LAYER_WORLD
-	var floor_size := Vector3(Config.SIEGE_HALF_X * 2.0 + 2.0, Config.FLOOR_THICKNESS, Config.SIEGE_HALF_Z * 2.0 + 2.0)
+	var floor_size := Vector3(
+		Config.SIEGE_HALF_X * 2.0 + 2.0,
+		Config.FLOOR_THICKNESS,
+		Config.SIEGE_HALF_Z * 2.0 + 2.0,
+	)
 	var fshape := CollisionShape3D.new()
 	var fbox := BoxShape3D.new()
 	fbox.size = floor_size
@@ -578,7 +596,11 @@ func build_shell(host: Node) -> void:
 		door.set_script(DoorScript)
 		door.set(&"room", int(row["room"]))
 		host.add_child(door)
-		door.global_position = Vector3(float(row["x"]) * Config.GRID_STEP, 0.0, float(row["z"]) * Config.GRID_STEP)
+		door.global_position = Vector3(
+			float(row["x"]) * Config.GRID_STEP,
+			0.0,
+			float(row["z"]) * Config.GRID_STEP,
+		)
 
 
 ## Удержание у ящика: не стреляет, уязвим. Задержка следования — только чужое помещение.

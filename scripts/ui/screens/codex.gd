@@ -104,10 +104,10 @@ func _entries(tab: int) -> Array:
 ## Противники.
 func _enemies() -> Array:
 	var list: Array = []
-	var keys: Array = Catalog.ENEMIES.keys()
+	var keys: Array = Catalog.enemies().keys()
 	for key: Variant in keys:
 		var id := StringName(String(key))
-		list.append({"name": Text.enemy_name(id), "text": Text.enemy_dossier(id)})
+		list.append({ "name": Text.enemy_name(id), "text": Text.enemy_dossier(id) })
 	return list
 
 
@@ -118,7 +118,7 @@ func _guns() -> Array:
 	keys.insert(0, &"rifle")
 	for key: Variant in keys:
 		var id := StringName(String(key))
-		list.append({"name": Relics.gun_name(id), "text": Relics.gun_name(id)})
+		list.append({ "name": Relics.gun_name(id), "text": Relics.gun_name(id) })
 	return list
 
 

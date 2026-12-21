@@ -8,7 +8,6 @@ const Relics := preload("res://scripts/data/relics.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const MainScript := preload("res://scripts/main.gd")
 
-
 var _fire_down := false
 
 
@@ -50,22 +49,22 @@ func _spread(weapon: Node, player: CharacterBody3D) -> int:
 	weapon.call(&"equip_slot", &"smg")
 	weapon.set("spread", 0.0)
 	player.velocity = Vector3(4.0, 0.0, 0.0)
-	weapon._physics_process(1.0)
+	weapon.call(&"_physics_process", 1.0)
 	var moved := float(weapon.get("spread"))
 	if moved < 0.02:
 		return _bad("разброс не растёт на ходу, сейчас %.3f" % moved)
 	player.velocity = Vector3.ZERO
-	weapon._physics_process(1.0)
+	weapon.call(&"_physics_process", 1.0)
 	if float(weapon.get("spread")) >= moved - 0.01:
 		return _bad("разброс не спадает в покое")
 	weapon.set("spread", 0.0)
 	_press_fire(true)
-	weapon._physics_process(0.0)
+	weapon.call(&"_physics_process", 0.0)
 	_press_fire(false)
 	if float(weapon.get("spread")) < 0.01:
 		return _bad("очередь не раздувает разброс")
 	var peaked := float(weapon.get("spread"))
-	weapon._physics_process(1.0)
+	weapon.call(&"_physics_process", 1.0)
 	if float(weapon.get("spread")) >= peaked:
 		return _bad("после очереди разброс не вернулся")
 	return 0
@@ -76,7 +75,7 @@ func _spread(weapon: Node, player: CharacterBody3D) -> int:
 func _draw(weapon: Node, pool: Pool) -> int:
 	pool.shots.clear()
 	_press_fire(false)
-	weapon._physics_process(0.0)
+	weapon.call(&"_physics_process", 0.0)
 	weapon.call(&"equip_slot", &"smg")
 	weapon.call(&"equip_slot", &"rifle")
 	var rounds := String(weapon.call(&"chamber"))
@@ -85,15 +84,15 @@ func _draw(weapon: Node, pool: Pool) -> int:
 	if not bool(weapon.call(&"drawing")):
 		return _bad("смена ствола не начала доставание")
 	_press_fire(true)
-	weapon._physics_process(0.0)
+	weapon.call(&"_physics_process", 0.0)
 	_press_fire(false)
 	if String(weapon.call(&"chamber")) != rounds or not pool.shots.is_empty():
 		return _bad("выстрел прошёл, пока ствол достаётся")
-	weapon._physics_process(float(Relics.feel(&"rifle").get("draw", 0.25)))
+	weapon.call(&"_physics_process", float(Relics.feel(&"rifle").get("draw", 0.25)))
 	if bool(weapon.call(&"drawing")):
 		return _bad("доставание не кончилось")
 	_press_fire(true)
-	weapon._physics_process(0.0)
+	weapon.call(&"_physics_process", 0.0)
 	_press_fire(false)
 	if pool.shots.size() != 1 or String(weapon.call(&"chamber")) == rounds:
 		return _bad("после доставания штурмовая не выстрелила")
@@ -117,7 +116,7 @@ func _camera_and_sparks() -> int:
 	var main := Node3D.new()
 	main.set_script(MainScript)
 	root.add_child(main)
-	main.call(&"apply_video", {"shake": 0.0, "fx": 0})
+	main.call(&"apply_video", { "shake": 0.0, "fx": 0 })
 	main.call(&"add_kick", Vector3.RIGHT, 1.0)
 	if float(main.call(&"kick_length")) > 0.0001:
 		return _bad("нулевая тряска толкнула камеру")
@@ -161,6 +160,7 @@ func _bad(text: String) -> int:
 class Pool extends Node:
 	var shots: Array[bool] = []
 
+
 	func acquire() -> Node:
 		var shell := Shell.new()
 		shell.pool = self
@@ -169,6 +169,7 @@ class Pool extends Node:
 
 class Shell extends Node:
 	var pool: Pool
+
 
 	func launch(_forward, _origin, armor_piercing: bool, _damage, _alive, _speed) -> void:
 		if pool != null:

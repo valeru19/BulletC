@@ -37,7 +37,9 @@ func open(host: Node) -> void:
 	box.add_child(UiTheme.label("Пауза", title_px))
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
-		box.add_child(UiTheme.label("Код операции: %d" % int(flow.get(&"seed_value")), body_px, UiTheme.MUTED))
+		box.add_child(
+			UiTheme.label("Код операции: %d" % int(flow.get(&"seed_value")), body_px, UiTheme.MUTED)
+		)
 	var resume := UiTheme.button("Продолжить", "Esc", "primary", height)
 	resume.set_meta(&"nav_focus", &"continue")
 	resume.pressed.connect(_resume)

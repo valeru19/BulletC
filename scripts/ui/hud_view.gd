@@ -1,4 +1,4 @@
-﻿## Сборка панелей интерфейса боя: статус, ствол, жизнь, подсказки.
+## Сборка панелей интерфейса боя: статус, ствол, жизнь, подсказки.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends CanvasLayer
 
@@ -92,6 +92,7 @@ var _signature: String = ""
 var _rooms_lock: int = -1
 var _bar_fill: StyleBoxFlat
 
+
 ## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
 func _ready() -> void:
 	add_to_group(&"hud")
@@ -167,6 +168,7 @@ func _ready() -> void:
 	_pause_root = _build_pause(root)
 	_end_root = _build_end(root)
 
+
 ## Стрелки к врагам за краем экрана.
 func _edge_arrows() -> void:
 	if _arrows.is_empty():
@@ -203,7 +205,10 @@ func _edge_arrows() -> void:
 		var node := body as Node3D
 		var screen := camera.unproject_position(node.global_position)
 		var behind := camera.is_position_behind(node.global_position)
-		var inside := not behind and screen.x >= 0.0 and screen.y >= 0.0 and screen.x <= size.x and screen.y <= size.y
+		var inside := (
+			not behind and screen.x >= 0.0 and screen.y >= 0.0
+			and screen.x <= size.x and screen.y <= size.y
+		)
 		var arrow := _arrows[used]
 		used += 1
 		if inside:
@@ -220,6 +225,7 @@ func _edge_arrows() -> void:
 	for index: int in range(used, _arrows.size()):
 		_arrows[index].visible = false
 
+
 ## Слой хроматической вспышки.
 func _build_chroma(root: Control) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -228,11 +234,21 @@ func _build_chroma(root: Control) -> void:
 	_chroma.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_chroma.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader := Shader.new()
-	shader.code = "shader_type canvas_item; uniform sampler2D screen_tex : hint_screen_texture, filter_linear; uniform float amount = 0.0; void fragment() { vec2 uv = SCREEN_UV; float shift = amount * 0.008; float r = texture(screen_tex, uv + vec2(shift, 0.0)).r; float g = texture(screen_tex, uv).g; float b = texture(screen_tex, uv - vec2(shift, 0.0)).b; COLOR = vec4(r, g, b, amount); }"
+	shader.code = (
+		"shader_type canvas_item; "
+		+ "uniform sampler2D screen_tex : hint_screen_texture, filter_linear; "
+		+ "uniform float amount = 0.0; "
+		+ "void fragment() { vec2 uv = SCREEN_UV; float shift = amount * 0.008; "
+		+ "float r = texture(screen_tex, uv + vec2(shift, 0.0)).r; "
+		+ "float g = texture(screen_tex, uv).g; "
+		+ "float b = texture(screen_tex, uv - vec2(shift, 0.0)).b; "
+		+ "COLOR = vec4(r, g, b, amount); }"
+	)
 	_chroma_mat = ShaderMaterial.new()
 	_chroma_mat.shader = shader
 	_chroma.material = _chroma_mat
 	root.add_child(_chroma)
+
 
 ## Масштаб и прозрачность из настроек. Панель ствола всегда справа снизу.
 func apply_ui(data: Dictionary) -> void:
@@ -244,11 +260,13 @@ func apply_ui(data: Dictionary) -> void:
 	_view_size = Vector2.ZERO
 	_signature = ""
 
+
 ## Сообщает оболочке, какой режим подсказок выбран.
 func _note_shell() -> void:
 	var shell := get_tree().get_first_node_in_group(&"shell")
 	if shell != null and shell.has_method(&"note_hints"):
 		shell.call(&"note_hints", _hint_mode)
+
 
 ## Высоты панелей для раскладки.
 static func measure(view: Vector2, user_scale: float, hint_state: int) -> Dictionary:
@@ -267,7 +285,12 @@ static func measure(view: Vector2, user_scale: float, hint_state: int) -> Dictio
 	var outer := view.x * 0.30 - margin - gap
 	side = minf(side, outer)
 	side = maxf(side, 128.0)
-	var status := Rect2(margin, margin, minf(side, 280.0 * maxf(scale, 0.75)), float(font) * 4.8 + 28.0)
+	var status := Rect2(
+		margin,
+		margin,
+		minf(side, 280.0 * maxf(scale, 0.75)),
+		float(font) * 4.8 + 28.0,
+	)
 	var banner_left := status.end.x + gap
 	var banner_w := minf(view.x * 0.60, view.x - margin - banner_left)
 	banner_w = maxf(80.0, banner_w)
@@ -288,8 +311,18 @@ static func measure(view: Vector2, user_scale: float, hint_state: int) -> Dictio
 		if hints.position.y < ceiling:
 			hints.size.y = maxf(float(font) * 2.0, hints.end.y - ceiling)
 			hints.position.y = ceiling
-	var boss := Rect2(banner.position.x, banner.end.y + gap, minf(banner.size.x, 460.0 * maxf(scale, 0.75)), float(font) * 2.4)
-	var center := Rect2(view.x * 0.30, view.y * 0.62, view.x * 0.40, view.y - margin - view.y * 0.62)
+	var boss := Rect2(
+		banner.position.x,
+		banner.end.y + gap,
+		minf(banner.size.x, 460.0 * maxf(scale, 0.75)),
+		float(font) * 2.4,
+	)
+	var center := Rect2(
+		view.x * 0.30,
+		view.y * 0.62,
+		view.x * 0.40,
+		view.y - margin - view.y * 0.62,
+	)
 	return {
 		"status": status,
 		"banner": banner,
@@ -304,6 +337,7 @@ static func measure(view: Vector2, user_scale: float, hint_state: int) -> Dictio
 		"scale": scale,
 	}
 
+
 ## Читает масштаб и подсказки из файла настроек.
 func _load_ui_settings() -> void:
 	_ensure_boss()
@@ -312,6 +346,7 @@ func _load_ui_settings() -> void:
 		apply_ui(flow.call(&"load_settings"))
 	elif is_inside_tree():
 		apply_layout(get_viewport().get_visible_rect().size)
+
 
 ## Пишет, спрятаны ли подсказки.
 func _persist_hints() -> void:
@@ -326,6 +361,7 @@ func _persist_hints() -> void:
 	data["panel_alpha"] = _panel_alpha
 	flow.call(&"store_settings", data)
 
+
 ## Стеклянная панель.
 func _panel() -> Panel:
 	var panel := Panel.new()
@@ -333,6 +369,7 @@ func _panel() -> Panel:
 	panel.clip_contents = true
 	panel.add_theme_stylebox_override(&"panel", _flat(Color(0.25, 0.95, 1.0, 0.55)))
 	return panel
+
 
 ## Плоский стиль панели.
 func _flat(border: Color, alpha: float = Config.UI_PANEL_ALPHA) -> StyleBoxFlat:
@@ -347,6 +384,7 @@ func _flat(border: Color, alpha: float = Config.UI_PANEL_ALPHA) -> StyleBoxFlat:
 	box.content_margin_bottom = 8.0
 	return box
 
+
 ## Вертикальный столбец внутри панели.
 func _column(panel: Control) -> VBoxContainer:
 	var box := VBoxContainer.new()
@@ -359,6 +397,7 @@ func _column(panel: Control) -> VBoxContainer:
 	box.add_theme_constant_override(&"separation", 4)
 	panel.add_child(box)
 	return box
+
 
 ## Собирает панель ствола: имя, клетки обоймы, три вида патрона, слоты.
 func _build_weapon(panel: Panel) -> void:
@@ -444,6 +483,7 @@ func _build_weapon(panel: Panel) -> void:
 		slot.add_child(count)
 		_slot_row.add_child(slot)
 
+
 ## Собирает жизнь, пластины, кувырок и гранаты.
 func _build_vitals(panel: Panel) -> void:
 	panel.set_meta(&"hud_zone", &"vitals")
@@ -500,6 +540,7 @@ func _build_vitals(panel: Panel) -> void:
 	_melee_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_melee_bar)
 
+
 ## Собирает окно подсказок и кнопку «Скрыть».
 func _build_hints(panel: Panel) -> void:
 	panel.set_meta(&"hud_zone", &"hints")
@@ -541,6 +582,7 @@ func _build_hints(panel: Panel) -> void:
 	_hint_body.add_theme_constant_override(&"separation", 1)
 	box.add_child(_hint_body)
 
+
 ## Подпись левой панели.
 func _status_meta() -> void:
 	_status_panel.set_meta(&"hud_zone", &"status")
@@ -548,12 +590,14 @@ func _status_meta() -> void:
 	_banner_host.set_meta(&"hud_zone", &"banner")
 	_info = _status_label
 
+
 ## Имя гаджета на панели.
 func _gadget_name(id: StringName) -> String:
 	match id:
 		&"medkit":
 			return "Аптечка"
 	return "расходник"
+
 
 ## Стиль полоски.
 func _style_bar() -> void:
@@ -563,6 +607,7 @@ func _style_bar() -> void:
 	_bar_fill.bg_color = Config.UI_NEON
 	_bar.add_theme_stylebox_override(&"background", background)
 	_bar.add_theme_stylebox_override(&"fill", _bar_fill)
+
 
 ## Старый корень паузы. Паузу рисует оболочка, этот корень скрыт.
 func _build_pause(parent: Node) -> Control:
@@ -586,6 +631,7 @@ func _build_pause(parent: Node) -> Control:
 	box.add_child(title)
 	box.add_child(hint)
 	return overlay
+
 
 ## Старый корень конца. Конец рисует оболочка.
 func _build_end(parent: Node) -> Control:
@@ -622,11 +668,12 @@ func _build_end(parent: Node) -> Control:
 	restart.text = "Новая операция"
 	restart.custom_minimum_size = Vector2(
 		Config.HUD_END_PANEL_WIDTH - Config.SHOP_PANEL_PADDING * 2.0,
-		Config.SHOP_BUTTON_HEIGHT
+		Config.SHOP_BUTTON_HEIGHT,
 	)
 	restart.pressed.connect(Callable(self, &"_on_restart"))
 	box.add_child(restart)
 	return overlay
+
 
 ## Затемнение на паузе и конце.
 func _dim_overlay(parent: Node) -> Control:
@@ -641,6 +688,7 @@ func _dim_overlay(parent: Node) -> Control:
 	overlay.add_child(dim)
 	parent.add_child(overlay)
 	return overlay
+
 
 ## Раскладывает панели по окну.
 func apply_layout(view: Vector2) -> void:
@@ -688,6 +736,7 @@ func apply_layout(view: Vector2) -> void:
 		if offers != null and offers.has_method(&"layout_view"):
 			offers.call(&"layout_view", view)
 
+
 ## Подгоняет ширину боковой панели.
 func _fit_side() -> void:
 	if _vitals_panel == null or _status_panel == null or _vitals_panel.size.y < 8.0:
@@ -712,6 +761,7 @@ func _fit_side() -> void:
 	_hints_panel.position.y = room_bottom - hints_h
 	_hints_panel.size.y = hints_h
 
+
 ## Минимальная высота панели по содержимому.
 func _panel_need(panel: Control) -> float:
 	if panel.get_child_count() == 0:
@@ -723,6 +773,7 @@ func _panel_need(panel: Control) -> float:
 	if inner < 8.0:
 		return panel.size.y
 	return inner + 16.0
+
 
 ## Ставит контрол в прямоугольник.
 func _place(control: Control, rect: Rect2) -> void:
@@ -736,6 +787,7 @@ func _place(control: Control, rect: Rect2) -> void:
 	control.position = rect.position
 	control.size = rect.size
 
+
 ## Подсказки видны, спрятаны или только в бою.
 func _hint_state() -> int:
 	if _hint_mode == "off":
@@ -746,6 +798,7 @@ func _hint_state() -> int:
 		return 2
 	return 1
 
+
 ## Сколько помещений пройдено.
 func _rooms() -> int:
 	if _rooms_lock >= 0:
@@ -753,6 +806,7 @@ func _rooms() -> int:
 	if _flow != null and is_instance_valid(_flow) and _flow.has_method(&"rooms_seen"):
 		return int(_flow.call(&"rooms_seen"))
 	return 0
+
 
 ## Собирает полоску босса, когда он появляется.
 func _ensure_boss() -> void:
@@ -772,6 +826,7 @@ func _ensure_boss() -> void:
 	_boss_bar.visible = false
 	_boss_bar.set_meta(&"hud_zone", &"boss")
 	root.add_child(_boss_bar)
+
 
 ## Четыре слота: силуэт и патроны в стволе и в запасе.
 func _paint_slots(weapon: Node, active: int) -> void:
@@ -798,7 +853,11 @@ func _paint_slots(weapon: Node, active: int) -> void:
 			count.add_theme_color_override(&"font_color", Color(0.45, 0.45, 0.48))
 		else:
 			count.text = "Патроны: %d/%d" % [pack.x, pack.y]
-			count.add_theme_color_override(&"font_color", Config.HUD_LOSS_COLOR if pack.x <= 0 else Config.HUD_TEXT_COLOR)
+			count.add_theme_color_override(
+				&"font_color",
+				Config.HUD_LOSS_COLOR if pack.x <= 0 else Config.HUD_TEXT_COLOR,
+			)
+
 
 ## Строки подсказок.
 func _fill_hints() -> void:
@@ -822,6 +881,7 @@ func _fill_hints() -> void:
 			note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(note)
 
+
 ## Капсула одной подсказки.
 func _capsule(text: String) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -841,21 +901,38 @@ func _capsule(text: String) -> PanelContainer:
 	panel.add_child(label)
 	return panel
 
+
 ## Размер шрифта панелей от масштаба.
 func _apply_fonts() -> void:
-	var labels: Array[Label] = [_weapon_name, _ammo_title, _type_label, _special_label, _wheel_label, _mode_label, _status_label, _hp_label, _grenade_label, _scrap_label, _battery_label, _hint_chip, _boss_label]
+	var labels: Array[Label] = [
+		_weapon_name,
+		_ammo_title,
+		_type_label,
+		_special_label,
+		_wheel_label,
+		_mode_label,
+		_status_label,
+		_hp_label,
+		_grenade_label,
+		_scrap_label,
+		_battery_label,
+		_hint_chip,
+		_boss_label,
+	]
 	for label: Label in labels:
 		if label != null:
 			label.add_theme_font_size_override(&"font_size", _font_px)
 	if _ammo != null:
 		_ammo.add_theme_font_size_override(&"font_size", _ammo_px)
 
+
 ## Цифры одной ширины, чтобы обойма не прыгал.
 func _tabular(label: Label) -> void:
 	var variation := FontVariation.new()
 	variation.base_font = ThemeDB.fallback_font
-	variation.opentype_features = {"tnum": 1}
+	variation.opentype_features = { "tnum": 1 }
 	label.add_theme_font_override(&"font", variation)
+
 
 ## Класс ствола для силуэта.
 func _class_of(id: StringName) -> String:
@@ -865,6 +942,7 @@ func _class_of(id: StringName) -> String:
 		return "shotgun"
 	return String(id)
 
+
 ## Подпись панели.
 func _make_label(font_size: int) -> Label:
 	var label := Label.new()
@@ -873,6 +951,7 @@ func _make_label(font_size: int) -> Label:
 	label.add_theme_font_size_override(&"font_size", font_size)
 	label.add_theme_color_override(&"font_color", Config.HUD_TEXT_COLOR)
 	return label
+
 
 ## Первый узел группы.
 func _first_in_group(group_name: StringName) -> Node:

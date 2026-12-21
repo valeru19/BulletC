@@ -50,9 +50,13 @@ func open(host: Node) -> void:
 		if StringName(flow.get(&"mode")) == &"siege":
 			grid.add_child(UiTheme.label(_wave(flow), cap_px))
 		else:
-			grid.add_child(UiTheme.label("Объект: %d" % (int(flow.get(&"floor_index")) + 1), cap_px))
+			grid.add_child(
+				UiTheme.label("Объект: %d" % (int(flow.get(&"floor_index")) + 1), cap_px)
+			)
 			grid.add_child(UiTheme.label("Помещение: %s" % _room_n(flow), cap_px))
-		grid.add_child(UiTheme.label("Уничтожено противников: %d" % int(flow.get(&"kills")), cap_px))
+		grid.add_child(
+			UiTheme.label("Уничтожено противников: %d" % int(flow.get(&"kills")), cap_px)
+		)
 		grid.add_child(UiTheme.label("Время: %s" % _clock(flow), cap_px))
 		grid.add_child(UiTheme.label("Точность: %s" % _accuracy(flow), cap_px))
 		grid.add_child(UiTheme.label("Основное оружие: %s" % _gun(), cap_px))
@@ -66,7 +70,12 @@ func open(host: Node) -> void:
 		var progress := ""
 		if flow.has_method(&"progress_line"):
 			progress = String(flow.call(&"progress_line"))
-		box.add_child(UiTheme.label("Счёт: %d. Время: %s. %s" % [score, Text.clock(seconds), progress], body_px))
+		box.add_child(
+			UiTheme.label(
+				"Счёт: %d. Время: %s. %s" % [score, Text.clock(seconds), progress],
+				body_px,
+			)
+		)
 		if bool(flow.get(&"start_solo")):
 			box.add_child(UiTheme.label("Множитель старта: ×1,25", cap_px, UiTheme.SAND))
 	var seed_row := HBoxContainer.new()
@@ -114,7 +123,12 @@ func _reason(flow: Node) -> String:
 	if raw.begins_with("Причина:"):
 		return raw
 	if raw != "" and raw != "Операция выполнена":
-		return Text.abort_reason(StringName(String(flow.get(&"mode"))), object_n, room_n, _wave_n(flow))
+		return Text.abort_reason(
+			StringName(String(flow.get(&"mode"))),
+			object_n,
+			room_n,
+			_wave_n(flow),
+		)
 	return Text.fail_reason(object_n, room_n, "")
 
 

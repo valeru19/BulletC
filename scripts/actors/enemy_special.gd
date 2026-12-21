@@ -6,6 +6,7 @@ extends "res://scripts/actors/enemy_body.gd"
 
 const Predict := preload("res://scripts/actors/predict.gd")
 
+
 ## Собирает особого врага и выбирает роль по behavior.
 func _ready() -> void:
 	add_to_group(&"enemies")
@@ -15,12 +16,16 @@ func _ready() -> void:
 		_sniper_mag = Config.SNIPER_MAG
 	collision_layer = Config.LAYER_ENEMY
 	Squad.attach(self)
-	collision_mask = Config.MASK_MOVE if behavior == &"swarm" or behavior == &"charger" else Config.MASK_SOLID
+	if behavior == &"swarm" or behavior == &"charger":
+		collision_mask = Config.MASK_MOVE
+	else:
+		collision_mask = Config.MASK_SOLID
 	motion_mode = MOTION_MODE_FLOATING
 	max_slides = 4
 	_build_body()
 	_spawn_cue()
 	Affix.dress(self)
+
 
 ## Отдаёт кадр роли: снайпер, таран, рой, медик, призыватель или диверсант.
 func _physics_process(delta: float) -> void:
@@ -42,10 +47,16 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var siege := get_tree().get_first_node_in_group(&"siege")
-	if siege != null and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		siege != null
+		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		night != null
+		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	match behavior:
 		&"sniper":
@@ -63,6 +74,7 @@ func _physics_process(delta: float) -> void:
 	Steer.apart(self)
 	move_and_slide()
 	_lock_y()
+
 
 ## 0,7 с лазер следит, 0,3 с фиксация предсказанной точки, выстрел в неё.
 func _sniper(delta: float, player: Node3D) -> void:
@@ -105,7 +117,14 @@ func _sniper(delta: float, player: Node3D) -> void:
 				_lock_hold = true
 				var muzzle := global_position
 				muzzle.y = Config.BULLET_HEIGHT
-				_lock_at = Predict.intercept(self, muzzle, Config.SNIPER_BULLET_SPEED, Config.SNIPER_LOCK + 0.55, player, get_instance_id())
+				_lock_at = Predict.intercept(
+					self,
+					muzzle,
+					Config.SNIPER_BULLET_SPEED,
+					Config.SNIPER_LOCK + 0.55,
+					player,
+					get_instance_id(),
+				)
 			var lock_off := _lock_at - global_position
 			lock_off.y = 0.0
 			if lock_off.length_squared() > 0.01:
@@ -149,6 +168,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 	_show_laser(player.global_position, true, false)
 	velocity = Vector3.ZERO
 
+
 ## Таран по коридору после замаха. В стену рядовой не оглушается.
 func _charger(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
@@ -179,7 +199,10 @@ func _charger(delta: float, player: Node3D) -> void:
 		var rest_dest := Squad.goal(self, player.global_position)
 		var rest_step := Steer.move_target(self, rest_dest) - global_position
 		rest_step.y = 0.0
-		velocity = Vector3.ZERO if rest_step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * 0.55 * rest_step.normalized()
+		velocity = Vector3.ZERO if rest_step.length_squared() < 0.01 else Steer.pace(
+			get_tree(),
+			speed,
+		) * 0.55 * rest_step.normalized()
 		return
 	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
 	var to_pred := predicted - global_position
@@ -196,7 +219,10 @@ func _charger(delta: float, player: Node3D) -> void:
 		dest = _charger_flank(player)
 	var step := Steer.move_target(self, dest) - global_position
 	step.y = 0.0
-	velocity = Vector3.ZERO if step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * step.normalized()
+	if step.length_squared() < 0.01:
+		velocity = Vector3.ZERO
+	else:
+		velocity = Steer.pace(get_tree(), speed) * step.normalized()
 
 
 ## Рывок с ≥ 5 м поперёк хода игрока, 45–90°.
@@ -228,6 +254,7 @@ func _charger_flank(player: Node3D) -> Vector3:
 	var origin := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
 	return Steer.inside(origin + side * 6.2 + head * 1.2, Config.body_radius(&"charger") + 0.4)
 
+
 ## Кусает, только если игрок ближе дистанции внимания.
 func _swarm(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
@@ -249,7 +276,10 @@ func _swarm(delta: float, player: Node3D) -> void:
 				_wait = melee_cooldown
 				_try_bite(player, offset)
 			return
-		var dest := Squad.goal(self, Predict.point(self, player, Config.LEAD_SWARM, get_instance_id()))
+		var dest := Squad.goal(
+			self,
+			Predict.point(self, player, Config.LEAD_SWARM, get_instance_id()),
+		)
 		_walk_arc(dest)
 		return
 	_search_left -= delta
@@ -292,6 +322,7 @@ func _walk_arc(dest: Vector3) -> void:
 		sign = -sign
 	var side := Vector3(-to.z, 0.0, to.x).normalized() * sign * minf(2.2, dist * 0.42)
 	_walk(global_position + to * 0.55 + side)
+
 
 ## Лечит раненого союзника. Если лечить некого, стреляет из пистолета.
 func _medic(delta: float, player: Node3D) -> void:
@@ -343,6 +374,7 @@ func _medic(delta: float, player: Node3D) -> void:
 		return
 	_wait = Config.MEDIC_INTERVAL
 
+
 ## Ставит маркер и выпускает свиту. В ожидании не стоит столбом.
 func _summoner(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
@@ -364,7 +396,9 @@ func _summoner(delta: float, player: Node3D) -> void:
 	if _portal_left > 0.0:
 		_portal_left -= delta
 		if _portal != null:
-			_portal.scale = Vector3.ONE * (1.0 - _portal_left / Config.attack_warn(&"summon_portal"))
+			_portal.scale = Vector3.ONE * (
+				1.0 - _portal_left / Config.attack_warn(&"summon_portal")
+			)
 		if _portal_left <= 0.0:
 			_drop_portal()
 		return
@@ -373,6 +407,7 @@ func _summoner(delta: float, player: Node3D) -> void:
 		return
 	_wait = Config.SUMMON_INTERVAL
 	_open_portal(global_position + _dir(offset) * 2.2)
+
 
 ## Кладёт заряд у укрытия. Попадание заряд гасит.
 func _saboteur(delta: float, player: Node3D) -> void:
@@ -400,4 +435,7 @@ func _saboteur(delta: float, player: Node3D) -> void:
 			_plant(global_position)
 			_wait = 2.0
 		return
-	velocity = Vector3.ZERO if steered.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * steered.normalized()
+	if steered.length_squared() < 0.01:
+		velocity = Vector3.ZERO
+	else:
+		velocity = Steer.pace(get_tree(), speed) * steered.normalized()

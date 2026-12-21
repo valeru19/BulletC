@@ -44,7 +44,10 @@ func launch(kind: StringName, place: Vector3, color: Color, impulse: Vector3, li
 	elif kind == &"gore":
 		_mesh.scale = Vector3(0.4, 0.4, 0.4)
 	else:
-		_mesh.scale = Vector3(0.35, 0.35, 0.7) if kind == &"casing" or kind == &"chunk" else Vector3.ONE
+		if kind == &"casing" or kind == &"chunk":
+			_mesh.scale = Vector3(0.35, 0.35, 0.7)
+		else:
+			_mesh.scale = Vector3.ONE
 	_mesh.position = Vector3.ZERO
 
 

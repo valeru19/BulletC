@@ -116,7 +116,14 @@ func _step_code(body: VBoxContainer, body_px: int, cap_px: int, height: float) -
 	random.custom_minimum_size = Vector2(140, height)
 	random.pressed.connect(_seed_random)
 	top.add_child(random)
-	body.add_child(UiTheme.label("Число, из которого строится операция. Одинаковый код и настройки дают одинаковую операцию.", cap_px, UiTheme.MUTED))
+	body.add_child(
+		UiTheme.label(
+			"Число, из которого строится операция. "
+			+ "Одинаковый код и настройки дают одинаковую операцию.",
+			cap_px,
+			UiTheme.MUTED,
+		)
+	)
 	_seed_error = UiTheme.label("Код: только цифры от 1 до 2147483646", cap_px, UiTheme.DANGER)
 	_seed_error.visible = false
 	body.add_child(_seed_error)
@@ -151,12 +158,21 @@ func _step_code(body: VBoxContainer, body_px: int, cap_px: int, height: float) -
 	foot.add_theme_constant_override(&"separation", 4)
 	body.add_child(foot)
 	foot.add_child(UiTheme.label(_slot_line(picked), cap_px, UiTheme.MUTED))
-	if picked >= 0 and picked < Relics.KITS.size() and bool(Relics.KITS[picked].get("score_mult", false)):
+	if (
+		picked >= 0 and picked < Relics.KITS.size()
+		and bool(Relics.KITS[picked].get("score_mult", false))
+	):
 		foot.add_child(UiTheme.label("Множитель счёта: ×1,25", cap_px, UiTheme.SAND))
 
 
 ## Карточка старта: силуэт, имя, роль.
-func _kit_card(kit: Dictionary, index: int, picked: int, cap_px: int, height: float) -> PanelContainer:
+func _kit_card(
+	kit: Dictionary,
+	index: int,
+	picked: int,
+	cap_px: int,
+	height: float,
+) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.panel(panel)

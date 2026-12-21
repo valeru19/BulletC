@@ -60,7 +60,10 @@ func _degrade() -> int:
 	for child in cover.get_children():
 		if String(child.name).to_lower().contains("crack"):
 			cracked = true
-	print("COVER degrade color=%s scale=%.3f cracks=%s" % [str(mat.albedo_color), mesh.scale.x, str(cracked)])
+	print(
+		"COVER degrade color=%s scale=%.3f cracks=%s"
+		% [str(mat.albedo_color), mesh.scale.x, str(cracked)]
+	)
 	cover.free()
 	if cracked:
 		return 0
@@ -73,7 +76,9 @@ func _break() -> int:
 	cover.call(&"restore", 10)
 	cover.call(&"take_damage", 10)
 	var gone := cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
-	print("COVER break queued=%s hp=%d" % [str(cover.is_queued_for_deletion()), int(cover.get(&"hp"))])
+	print(
+		"COVER break queued=%s hp=%d" % [str(cover.is_queued_for_deletion()), int(cover.get(&"hp"))]
+	)
 	if not gone:
 		cover.free()
 		return _bad("при нуле укрытие не ломается")
@@ -104,9 +109,15 @@ func _bars(node: Node) -> int:
 
 
 func _scale() -> int:
-	if Catalog.cover_hp(&"wood") != 90 or Catalog.cover_hp(&"metal") != 180 or Catalog.cover_hp(&"concrete") != 360:
+	if (
+		Catalog.cover_hp(&"wood") != 90 or Catalog.cover_hp(&"metal") != 180
+		or Catalog.cover_hp(&"concrete") != 360
+	):
 		return _bad("каталог укрытий не 90/180/360")
-	var wood := _hits(90, [[90, 1], [120, 1], [11, 9], [22, 5], [6, 15], [10, 9], [38, 3], [120, 1], [60, 2]])
+	var wood := _hits(
+		90,
+		[[90, 1], [120, 1], [11, 9], [22, 5], [6, 15], [10, 9], [38, 3], [120, 1], [60, 2]],
+	)
 	if wood != 0:
 		return wood
 	var metal := _hits(180, [[90, 2], [120, 2], [11, 17], [120, 2], [60, 3]])
@@ -238,7 +249,7 @@ func _charge() -> int:
 	charge.set_physics_process(false)
 	charge.global_position = Vector3.ZERO
 	charge.set(&"life", 0.0)
-	charge._physics_process(0.0)
+	charge.call(&"_physics_process", 0.0)
 	if not is_instance_valid(cover) or int(cover.get(&"hp")) != 90:
 		fx.free()
 		return _bad("заряд диверсанта на бетоне оставил не 90")

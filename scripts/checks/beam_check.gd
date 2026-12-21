@@ -23,11 +23,20 @@ func _process(_delta: float) -> bool:
 	print("open_beam=%s" % str(_night.call(&"in_player_beam", _player, Vector3(0, 0.9, -1.5))))
 	print("through_wall=%s" % str(_night.call(&"in_player_beam", _player, Vector3(0, 0.9, -6))))
 	_enemy.global_position = Vector3(0, 0.9, -6)
-	print("enemy_behind_wall_beam=%s" % str(_night.call(&"in_player_beam", _player, _enemy.global_position)))
+	print(
+		"enemy_behind_wall_beam=%s"
+		% str(_night.call(&"in_player_beam", _player, _enemy.global_position))
+	)
 	print("sees_behind_wall=%s" % str(_night.call(&"sees_player", _enemy, _player)))
 	_enemy.global_position = Vector3(2.5, 0.9, -4)
-	print("behind_cover_beam=%s" % str(_night.call(&"in_player_beam", _player, _enemy.global_position)))
-	print("MASK_MOVE=%d LAYER_WORLD=%d LAYER_COVER=%d" % [Config.MASK_MOVE, Config.LAYER_WORLD, Config.LAYER_COVER])
+	print(
+		"behind_cover_beam=%s"
+		% str(_night.call(&"in_player_beam", _player, _enemy.global_position))
+	)
+	print(
+		"MASK_MOVE=%d LAYER_WORLD=%d LAYER_COVER=%d"
+		% [Config.MASK_MOVE, Config.LAYER_WORLD, Config.LAYER_COVER]
+	)
 	print("BEAM bad=0")
 	print("BEAM_EXIT 0")
 	quit(0)

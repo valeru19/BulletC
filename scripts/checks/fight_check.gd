@@ -69,10 +69,19 @@ func _heavy() -> int:
 	var heavy := _body(Profile, &"heavy", Config.HEAVY_HP)
 	var facing := _aim(heavy)
 	heavy.call(&"absorb_hit", Config.AP_DAMAGE, -facing, 0, false)
-	var armored := maxi(1, int(round(float(Config.AP_DAMAGE) * Harm.resist(Config.HEAVY_ARMOR, &"fmj"))))
-	var plate_left := Config.HEAVY_PLATE_FRONT - maxi(1, int(round(float(armored) * Config.PLATE_FMJ)))
+	var armored := maxi(
+		1,
+		int(round(float(Config.AP_DAMAGE) * Harm.resist(Config.HEAVY_ARMOR, &"fmj"))),
+	)
+	var plate_left := Config.HEAVY_PLATE_FRONT - maxi(
+		1,
+		int(round(float(armored) * Config.PLATE_FMJ)),
+	)
 	if int(heavy.get(&"hp")) != Config.HEAVY_HP or int(heavy.get(&"plate_front")) != plate_left:
-		push_error("пластина груди не приняла FMJ, hp=%d plate=%d" % [int(heavy.get(&"hp")), int(heavy.get(&"plate_front"))])
+		push_error(
+			"пластина груди не приняла FMJ, hp=%d plate=%d"
+			% [int(heavy.get(&"hp")), int(heavy.get(&"plate_front"))]
+		)
 		return 1
 	heavy.call(&"absorb_hit", Config.AP_DAMAGE, facing, 0, false)
 	var fmj := int(round(float(Config.AP_DAMAGE) * (1.0 - Config.HEAVY_ARMOR)))
@@ -80,7 +89,9 @@ func _heavy() -> int:
 		push_error("FMJ в спину снял %d, ждали %d" % [Config.HEAVY_HP - int(heavy.get(&"hp")), fmj])
 		return 1
 	heavy.call(&"absorb_hit", Config.AP_DAMAGE, facing, 0, true)
-	var ap := int(round(float(Config.AP_DAMAGE) * (1.0 - Config.HEAVY_ARMOR * (1.0 - Config.AP_ARMOR_IGNORE))))
+	var ap := int(
+		round(float(Config.AP_DAMAGE) * (1.0 - Config.HEAVY_ARMOR * (1.0 - Config.AP_ARMOR_IGNORE)))
+	)
 	if int(heavy.get(&"hp")) != Config.HEAVY_HP - fmj - ap:
 		push_error("AP в спину снял не %d" % ap)
 		return 1
@@ -118,7 +129,10 @@ func _swarm_height() -> int:
 		top = center + capsule.height * 0.5
 		bottom = center - capsule.height * 0.5
 	if bottom > Config.BULLET_HEIGHT or top < Config.BULLET_HEIGHT:
-		push_error("рой не пересекает высоту пули %.2f, стойка %.2f..%.2f" % [Config.BULLET_HEIGHT, bottom, top])
+		push_error(
+			"рой не пересекает высоту пули %.2f, стойка %.2f..%.2f"
+			% [Config.BULLET_HEIGHT, bottom, top]
+		)
 		return 1
 	return 0
 
@@ -133,13 +147,13 @@ func _turret() -> int:
 	var bait := _body(Special, &"swarm", 3)
 	bait.global_position = Vector3(0.0, 0.28, -2.0)
 	turret.set(&"_clock", 2.0)
-	turret._physics_process(0.0)
+	turret.call(&"_physics_process", 0.0)
 	if not bool(turret.get(&"_aiming")):
 		push_error("турель не взяла цель")
 		return 1
 	turret.call(&"calm")
 	turret.set(&"_clock", 5.0)
-	turret._physics_process(0.0)
+	turret.call(&"_physics_process", 0.0)
 	if bool(turret.get(&"_aiming")) or bool(turret.get(&"_aim_player")):
 		push_error("после рубильника турель снова целится")
 		return 1
@@ -294,12 +308,14 @@ class DummyFlow extends Node:
 	func damage_mult() -> float:
 		return 2.0
 
+
 	func hard_damage_mult() -> float:
 		return 3.0
 
 
 class DummyWaves extends Node:
 	var died: int = 0
+
 
 	func enemy_died() -> void:
 		died += 1
@@ -309,9 +325,11 @@ class DummyBus extends Node:
 	var kills: int = 0
 	signal enemy_killed(kind: StringName, place: Vector3, by_ap: bool)
 
+
 	func _ready() -> void:
 		add_to_group(&"bus")
 		enemy_killed.connect(_on_kill)
+
 
 	func _on_kill(_kind: StringName, _place: Vector3, _by_ap: bool) -> void:
 		kills += 1

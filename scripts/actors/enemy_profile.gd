@@ -73,7 +73,13 @@ func _ready() -> void:
 
 
 ## Пластина или щит съедают удар раньше здоровья.
-func absorb_hit(amount: int, travel: Vector3, _ricochets: int, armor_piercing: bool, head: bool = false) -> void:
+func absorb_hit(
+	amount: int,
+	travel: Vector3,
+	_ricochets: int,
+	armor_piercing: bool,
+	head: bool = false,
+) -> void:
 	var kind: StringName = &"ap" if armor_piercing else &"fmj"
 	Harm.strike(self, amount, travel, kind, head)
 
@@ -119,10 +125,16 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var siege := get_tree().get_first_node_in_group(&"siege")
-	if siege != null and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		siege != null
+		and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed))):
+	if (
+		night != null
+		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed)))
+	):
 		return
 	if _avoid_grenade():
 		_paint(false)
@@ -253,7 +265,7 @@ func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: 
 
 
 ## Подрыв ближайшего укрытия, за которым прячется игрок.
-func _act_sapper(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
+func _act_sapper(delta: float, player: Node3D, _direction: Vector3, distance: float) -> void:
 	var cover: Node3D = null
 	var goal := player.global_position
 	if Squad.bound(self):
@@ -356,7 +368,8 @@ func _avoid_grenade() -> bool:
 			continue
 		var offset := global_position - grenade.global_position
 		offset.y = 0.0
-		if offset.length() > Config.BLAST_RADIUS or offset.length_squared() < Config.AIM_RAY_EPSILON:
+		var far := offset.length() > Config.BLAST_RADIUS
+		if far or offset.length_squared() < Config.AIM_RAY_EPSILON:
 			continue
 		away += offset.normalized()
 	if away.length_squared() < Config.AIM_RAY_EPSILON:
@@ -420,7 +433,9 @@ func _paint(warning: bool) -> void:
 		energy += sin(float(Time.get_ticks_msec()) * 0.008) * 0.9
 	_material.emission_energy_multiplier = energy
 	if _mark != null:
-		_mark.visible = _telegraph > 0.0 and str(Config.TELEGRAPHS[_attack_key()].get("visual", &"")) == "floor"
+		_mark.visible = (
+			_telegraph > 0.0 and str(Config.TELEGRAPHS[_attack_key()].get("visual", &"")) == "floor"
+		)
 	Affix.apply_flash(self, _material)
 
 

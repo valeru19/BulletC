@@ -98,12 +98,18 @@ func _process(delta: float) -> bool:
 				_mode = &"charge_miss" if _turn_setup else &"charge_hit"
 		&"charge_hit":
 			_elapsed += delta
-			if _charger != null and is_instance_valid(_charger) and float(_charger.get(&"_wind")) > 0.0:
+			if (
+				_charger != null and is_instance_valid(_charger)
+				and float(_charger.get(&"_wind")) > 0.0
+			):
 				_saw_wind = true
 			if int(_player.hp) < 400:
 				_charge_hit = true
 			if _elapsed >= 4.0:
-				print("CLOSE charger_uniform hit=%s wind=%s hp=%d" % [str(_charge_hit), str(_saw_wind), int(_player.hp)])
+				print(
+					"CLOSE charger_uniform hit=%s wind=%s hp=%d"
+					% [str(_charge_hit), str(_saw_wind), int(_player.hp)]
+				)
 				if not _charge_hit:
 					push_error("таран не попал при ровном ходе")
 					_bad += 1
@@ -117,7 +123,10 @@ func _process(delta: float) -> bool:
 			if int(_player.hp) < 400:
 				_turn_hit = true
 			if _elapsed >= 4.5:
-				print("CLOSE charger_turn hit=%s wind=%s hp=%d" % [str(_turn_hit), str(_saw_wind), int(_player.hp)])
+				print(
+					"CLOSE charger_turn hit=%s wind=%s hp=%d"
+					% [str(_turn_hit), str(_saw_wind), int(_player.hp)]
+				)
 				if _turn_hit:
 					push_error("таран попал после смены направления")
 					_bad += 1
@@ -144,7 +153,7 @@ func _boot() -> void:
 	_tactics = Node.new()
 	_tactics.set_script(TacticsScript)
 	_world.add_child(_tactics)
-	_tactics.call(&"bind", {"radius": 16})
+	_tactics.call(&"bind", { "radius": 16 })
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
 	_world.add_child(_player)
@@ -169,7 +178,7 @@ func _drive_player(delta: float) -> void:
 
 
 func _spawn_runner(cut: bool) -> void:
-	var row: Dictionary = Catalog.ENEMIES[&"runner"]
+	var row: Dictionary = Catalog.enemies()[&"runner"]
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set(&"kind", &"runner")
@@ -192,7 +201,8 @@ func _spawn_runner(cut: bool) -> void:
 func _touched(body: Node) -> bool:
 	if body == null or not is_instance_valid(body):
 		return false
-	return (body as Node3D).global_position.distance_to(_player.global_position) <= Config.RUNNER_MELEE_RANGE
+	var here := (body as Node3D).global_position
+	return here.distance_to(_player.global_position) <= Config.RUNNER_MELEE_RANGE
 
 
 func _begin_dogs() -> void:
@@ -278,7 +288,10 @@ func _tick_bites() -> void:
 
 
 func _score_bites() -> void:
-	print("CLOSE bites first=%s lands=%d of extra=%d" % [str(_first_land), _lands, maxi(_bites - 1, 0)])
+	print(
+		"CLOSE bites first=%s lands=%d of extra=%d"
+		% [str(_first_land), _lands, maxi(_bites - 1, 0)]
+	)
 	if not _first_land:
 		push_error("первый укус собаки не прошёл")
 		_bad += 1
@@ -305,7 +318,7 @@ func _begin_charger(turn: bool) -> void:
 
 
 func _spawn_kind(kind: StringName, at: Vector3) -> CharacterBody3D:
-	var row: Dictionary = Catalog.ENEMIES[kind]
+	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set(&"kind", kind)

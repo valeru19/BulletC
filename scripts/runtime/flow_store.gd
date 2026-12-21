@@ -15,7 +15,14 @@ const Modes := preload("res://scripts/data/modes.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
 ## Состояния операции.
-enum State { MAIN_MENU, MAP, ROOM, CLEARED, PAUSED, RUN_END }
+enum State {
+	MAIN_MENU,
+	MAP,
+	ROOM,
+	CLEARED,
+	PAUSED,
+	RUN_END,
+}
 
 
 ## Текущее состояние операции.
@@ -30,7 +37,7 @@ var kills: int = 0
 var shots: int = 0
 var hits: int = 0
 ## Карта объектов.
-var run_map: Dictionary = {}
+var run_map: Dictionary = { }
 ## Номер объекта, с нуля.
 var floor_index: int = 0
 ## Номер помещения на объекте.
@@ -45,31 +52,36 @@ var score_waves: int = -1
 ## Для проверки счёта: секунды операции, −1 значит время с старта.
 var score_elapsed: int = -1
 
-var _edges: Dictionary = {}
-var _visited: Dictionary = {}
-var _done: Dictionary = {}
-var _rewarded: Dictionary = {}
+var _edges: Dictionary = { }
+var _visited: Dictionary = { }
+var _done: Dictionary = { }
+var _rewarded: Dictionary = { }
 var _resume_state: int = State.ROOM
+
 
 ## Помечает помещение посещённым.
 func _mark(target: int) -> void:
 	_put(_visited, floor_index, target)
 
+
 ## Помечает помещение в выбранной книге: посещено, зачищено, награда взята.
 func _mark_set(book: Dictionary) -> void:
 	_put(book, floor_index, node_id)
 
+
 ## Помещение есть в этой книге.
 func _has_set(book: Dictionary) -> bool:
-	return book.get(floor_index, {}).has(node_id)
+	return book.get(floor_index, { }).has(node_id)
+
 
 ## Пишет объект и номер помещения в книгу.
 func _put(book: Dictionary, floor_key: int, room_key: int) -> void:
 	if room_key < 0:
 		return
 	if not book.has(floor_key):
-		book[floor_key] = {}
+		book[floor_key] = { }
 	book[floor_key][room_key] = true
+
 
 ## Книга в строку сейва.
 func _blob(book: Dictionary) -> String:
@@ -80,9 +92,10 @@ func _blob(book: Dictionary) -> String:
 			parts.append("%s:%s" % [floor_key, room_key])
 	return ",".join(parts)
 
+
 ## Строка сейва в книгу.
 func _read_blob(text: String) -> Dictionary:
-	var book: Dictionary = {}
+	var book: Dictionary = { }
 	if text == "":
 		return book
 	for piece in text.split(",", false):
@@ -92,9 +105,11 @@ func _read_blob(text: String) -> Dictionary:
 		_put(book, int(bits[0]), int(bits[1]))
 	return book
 
+
 ## На диске есть незакрытая операция.
 func has_run_file() -> bool:
 	return FileAccess.file_exists(UserFiles.file("run.cfg"))
+
 
 ## Читает видео и звук из settings.cfg. Клавиши читает binds.gd из [input].
 func load_settings() -> Dictionary:
@@ -124,6 +139,7 @@ func load_settings() -> Dictionary:
 	data["ui"] = float(cfg.get_value("audio", "ui", 0.6))
 	return data
 
+
 ## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом. [input] не затирает.
 func store_settings(data: Dictionary) -> void:
 	var cfg := ConfigFile.new()
@@ -138,6 +154,7 @@ func store_settings(data: Dictionary) -> void:
 	cfg.set_value("audio", "ui", float(data.get("ui", 0.6)))
 	cfg.save(UserFiles.file("settings.cfg"))
 
+
 ## Строки рекордов для экрана. Без поля счёта не показываются.
 func load_records() -> PackedStringArray:
 	var cfg := ConfigFile.new()
@@ -146,15 +163,20 @@ func load_records() -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for row: Dictionary in record_table(cfg):
 		if int(row.get("score", 0)) <= 0:
-			lines.append("%s, %s: Нет результатов" % [String(row["name"]), String(row["diff_name"])])
+			lines.append(
+				"%s, %s: Нет результатов" % [String(row["name"]), String(row["diff_name"])]
+			)
 			continue
-		lines.append("%s, %s: %d, %s, %s" % [
-			String(row["name"]),
-			String(row["diff_name"]),
-			int(row["score"]),
-			_clock_text(int(row.get("time", 0))),
-			String(row.get("progress", "")),
-		])
+		lines.append(
+			"%s, %s: %d, %s, %s"
+			% [
+				String(row["name"]),
+				String(row["diff_name"]),
+				int(row["score"]),
+				_clock_text(int(row.get("time", 0))),
+				String(row.get("progress", "")),
+			]
+		)
 	return lines
 
 
@@ -217,15 +239,17 @@ func _read_entries(cfg: ConfigFile) -> Array:
 		var scenario := Modes.migrate(raw)
 		if raw != scenario and raw != &"run" and raw != &"":
 			continue
-		out.append({
-			"mode": String(scenario),
-			"difficulty": String(cfg.get_value("result", "e%d_diff" % index, "normal")),
-			"score": score,
-			"time": int(cfg.get_value("result", "e%d_time" % index, 0)),
-			"progress": String(cfg.get_value("result", "e%d_progress" % index, "")),
-			"seed": int(cfg.get_value("result", "e%d_seed" % index, 0)),
-			"solo": bool(cfg.get_value("result", "e%d_solo" % index, false)),
-		})
+		out.append(
+			{
+				"mode": String(scenario),
+				"difficulty": String(cfg.get_value("result", "e%d_diff" % index, "normal")),
+				"score": score,
+				"time": int(cfg.get_value("result", "e%d_time" % index, 0)),
+				"progress": String(cfg.get_value("result", "e%d_progress" % index, "")),
+				"seed": int(cfg.get_value("result", "e%d_seed" % index, 0)),
+				"solo": bool(cfg.get_value("result", "e%d_solo" % index, false)),
+			}
+		)
 	return out
 
 
@@ -240,6 +264,7 @@ func progress_line() -> String:
 			return "До первой волны"
 		return "Волна %d" % wave
 	return "Объект %d, помещение %d" % [floor_index + 1, maxi(node_id, 0) + 1]
+
 
 ## Пишет текущую операцию в run.cfg.
 func _write_run() -> void:
@@ -259,15 +284,31 @@ func _write_run() -> void:
 		cfg.set_value("run", "scale_v2", true)
 		cfg.set_value("run", "mag_size", int(weapon.get("mag_size")))
 		var packed: Variant = weapon.get("upgrades")
-		cfg.set_value("run", "upgrades", packed if packed is Dictionary else {})
+		cfg.set_value("run", "upgrades", packed if packed is Dictionary else { })
 		cfg.set_value("run", "using_shotgun", false)
 		cfg.set_value("run", "has_shotgun", weapon.get("has_shotgun") == true)
 		cfg.set_value("run", "tube", int(weapon.get("tube")))
 		cfg.set_value("run", "shotgun_reserve", int(weapon.get("shotgun_reserve")))
-		cfg.set_value("run", "slot_a", String(Relics.save_id(StringName(String(weapon.get("slot_a"))))))
-		cfg.set_value("run", "slot_b", String(Relics.save_id(StringName(String(weapon.get("slot_b"))))))
-		cfg.set_value("run", "slot_c", String(Relics.save_id(StringName(String(weapon.get("slot_c"))))))
-		cfg.set_value("run", "slot_d", String(Relics.save_id(StringName(String(weapon.get("slot_d"))))))
+		cfg.set_value(
+			"run",
+			"slot_a",
+			String(Relics.save_id(StringName(String(weapon.get("slot_a"))))),
+		)
+		cfg.set_value(
+			"run",
+			"slot_b",
+			String(Relics.save_id(StringName(String(weapon.get("slot_b"))))),
+		)
+		cfg.set_value(
+			"run",
+			"slot_c",
+			String(Relics.save_id(StringName(String(weapon.get("slot_c"))))),
+		)
+		cfg.set_value(
+			"run",
+			"slot_d",
+			String(Relics.save_id(StringName(String(weapon.get("slot_d"))))),
+		)
 		cfg.set_value("run", "active_slot", int(weapon.get("active_slot")))
 		cfg.set_value("run", "guns", String(weapon.call(&"guns_blob")))
 		cfg.set_value("run", "fire_mode", String(weapon.get("fire_mode")))
@@ -292,6 +333,7 @@ func _write_run() -> void:
 	if waves != null:
 		cfg.set_value("run", "wave", int(waves.get("wave")))
 	cfg.save(UserFiles.file("run.cfg"))
+
 
 ## Счёт операции по B1. Сложность не влияет. Множитель старта — в конце.
 func compute_score() -> int:
@@ -354,6 +396,7 @@ func _elapsed_sec() -> int:
 func rules_line() -> String:
 	return "%s, %s" % [Modes.mode_name(mode), Modes.difficulty_name(difficulty)]
 
+
 ## Дописывает итог операции в результаты.
 func _write_record() -> void:
 	var elapsed := 0
@@ -369,21 +412,24 @@ func _write_record() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(UserFiles.file("records.cfg"))
 	var entries: Array = _read_entries(cfg)
-	entries.append({
-		"mode": String(scenario),
-		"difficulty": String(difficulty),
-		"score": score,
-		"time": elapsed,
-		"progress": progress_line(),
-		"seed": seed_value,
-		"solo": start_solo,
-	})
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if String(a.get("mode", "")) != String(b.get("mode", "")):
-			return String(a.get("mode", "")) < String(b.get("mode", ""))
-		if String(a.get("difficulty", "")) != String(b.get("difficulty", "")):
-			return String(a.get("difficulty", "")) < String(b.get("difficulty", ""))
-		return int(a.get("score", 0)) > int(b.get("score", 0))
+	entries.append(
+		{
+			"mode": String(scenario),
+			"difficulty": String(difficulty),
+			"score": score,
+			"time": elapsed,
+			"progress": progress_line(),
+			"seed": seed_value,
+			"solo": start_solo,
+		}
+	)
+	entries.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			if String(a.get("mode", "")) != String(b.get("mode", "")):
+				return String(a.get("mode", "")) < String(b.get("mode", ""))
+			if String(a.get("difficulty", "")) != String(b.get("difficulty", "")):
+				return String(a.get("difficulty", "")) < String(b.get("difficulty", ""))
+			return int(a.get("score", 0)) > int(b.get("score", 0)),
 	)
 	_write_entries(cfg, entries)
 	var key := "%s|%s" % [String(scenario), String(difficulty)]

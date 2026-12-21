@@ -1,4 +1,4 @@
-﻿## Опасность биома. Сначала предупреждает, потом бьёт и игрока, и врагов.
+## Опасность биома. Сначала предупреждает, потом бьёт и игрока, и врагов.
 ## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 extends StaticBody3D
 
@@ -59,10 +59,19 @@ func _physics_process(delta: float) -> void:
 func _plate() -> void:
 	var cycle := Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN + Config.HAZARD_PLATE_ON
 	var at := fmod(_clock, cycle)
-	var warning := at >= Config.HAZARD_PLATE_OFF and at < Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN
+	var warning := (
+		at >= Config.HAZARD_PLATE_OFF and at < Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN
+	)
 	var hot := at >= Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN
-	_paint(Color(0.2, 0.85, 1.0) if warning or hot else Color(0.15, 0.25, 0.35), 2.4 if hot else 0.4)
-	if hot and at - get_physics_process_delta_time() < Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN:
+	_paint(
+		Color(0.2, 0.85, 1.0) if warning or hot else Color(0.15, 0.25, 0.35),
+		2.4 if hot else 0.4,
+	)
+	if (
+		hot
+		and at - get_physics_process_delta_time()
+		< Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN
+	):
 		_hurt(Config.HAZARD_PLATE_DAMAGE, "плита")
 
 

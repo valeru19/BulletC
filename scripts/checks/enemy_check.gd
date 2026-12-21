@@ -34,7 +34,7 @@ func _medic() -> int:
 	var wounded := _special(&"runner", Vector3(1.2, 0, 0))
 	wounded.set(&"hp", 10)
 	wounded.set(&"_max_hp", 30)
-	medic._physics_process(0.05)
+	medic.call(&"_physics_process", 0.05)
 	if int(wounded.get(&"hp")) <= 10:
 		return _bad("медик не лечит раненого")
 	var burning := _special(&"runner", Vector3(-1.2, 0, 0))
@@ -59,7 +59,7 @@ func _radio() -> int:
 	radio.set(&"_wait", 20.0)
 	var still := 0.0
 	for _i: int in 16:
-		radio._physics_process(0.1)
+		radio.call(&"_physics_process", 0.1)
 		var flat := Vector2(radio.velocity.x, radio.velocity.z).length()
 		if flat < 0.2:
 			still += 0.1
@@ -89,7 +89,7 @@ func _marksman() -> int:
 	var still := 0.0
 	var wound := 0.0
 	for _i: int in 30:
-		body._physics_process(0.1)
+		body.call(&"_physics_process", 0.1)
 		wound = float(body.get(&"_wind"))
 		if wound >= 0.4:
 			break

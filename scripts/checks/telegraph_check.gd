@@ -23,9 +23,9 @@ func _initialize() -> void:
 
 
 func _walk_catalog() -> void:
-	for id: Variant in Catalog.ENEMIES:
+	for id: Variant in Catalog.enemies():
 		var kind := StringName(id)
-		var row: Dictionary = Catalog.ENEMIES[kind]
+		var row: Dictionary = Catalog.enemies()[kind]
 		var lookup := kind
 		if str(kind).begins_with("boss_") or str(kind).begins_with("mini_"):
 			lookup = row["behavior"]

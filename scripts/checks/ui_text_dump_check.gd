@@ -52,7 +52,7 @@ func _process(_delta: float) -> bool:
 
 
 func _dump(shell: Node, flow: Node) -> void:
-	for kind: StringName in Catalog.ENEMIES.keys():
+	for kind: StringName in Catalog.enemies().keys():
 		_scan_text("name", Text.enemy_name(kind))
 	shell.call(&"open_page", &"menu")
 	_walk(shell, "menu")

@@ -16,7 +16,7 @@ var _sniper: CharacterBody3D
 var _phase := 0
 var _acc := 0.0
 var _log: PackedStringArray = PackedStringArray()
-var _seen: Dictionary = {}
+var _seen: Dictionary = { }
 var _bad := 0
 var _shot := false
 
@@ -98,7 +98,7 @@ func _build() -> void:
 
 
 func _spawn(kind: StringName) -> CharacterBody3D:
-	var row: Dictionary = Catalog.ENEMIES[kind]
+	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set(&"kind", kind)
@@ -121,11 +121,10 @@ func _setup_a() -> void:
 	rng.seed = 7
 	_shooter.set(&"night_alert", false)
 	_night.call(&"arm_patrol", _shooter, rng)
-	_shooter.set(&"patrol_points", [
-		Vector3(-2.0, 0.9, -16.0),
-		Vector3(2.0, 0.9, -16.5),
-		Vector3(0.0, 0.9, -17.0),
-	])
+	_shooter.set(
+		&"patrol_points",
+		[Vector3(-2.0, 0.9, -16.0), Vector3(2.0, 0.9, -16.5), Vector3(0.0, 0.9, -17.0)],
+	)
 
 
 func _setup_b() -> void:
@@ -139,10 +138,7 @@ func _setup_b() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	_night.call(&"arm_patrol", _shooter, rng)
-	_shooter.set(&"patrol_points", [
-		Vector3(0.0, 0.9, -8.0),
-		Vector3(0.2, 0.9, -8.2),
-	])
+	_shooter.set(&"patrol_points", [Vector3(0.0, 0.9, -8.0), Vector3(0.2, 0.9, -8.2)])
 
 
 func _setup_c() -> void:
@@ -155,10 +151,7 @@ func _setup_c() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 13
 	_night.call(&"arm_patrol", _shooter, rng)
-	_shooter.set_meta(&"patrol_points", [
-		Vector3(-1.0, 0.9, -8.0),
-		Vector3(1.0, 0.9, -8.5),
-	])
+	_shooter.set_meta(&"patrol_points", [Vector3(-1.0, 0.9, -8.0), Vector3(1.0, 0.9, -8.5)])
 	_shooter.set(&"patrol_points", _shooter.get_meta(&"patrol_points"))
 
 
@@ -177,7 +170,13 @@ func _sample(tag: String) -> void:
 		var key := "%s:%s" % [tag, name]
 		if reason != "" and not bool(_seen.get(key, false)):
 			_seen[key] = true
-			var line := "t=%.1f scene=%s who=%s reason=%s patrol=%s" % [_acc, tag, name, reason, str(_night.call(&"on_patrol", body))]
+			var line := "t=%.1f scene=%s who=%s reason=%s patrol=%s" % [
+				_acc,
+				tag,
+				name,
+				reason,
+				str(_night.call(&"on_patrol", body)),
+			]
 			_log.append(line)
 			print(line)
 	if bool(_night.call(&"on_patrol", _shooter)) and (_phase != 3 or _shot):

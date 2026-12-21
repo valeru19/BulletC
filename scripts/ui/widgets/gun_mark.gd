@@ -1,4 +1,4 @@
-﻿## Силуэт ствола в слоте панели. Пустой слот серый, сухой обойма красный.
+## Силуэт ствола в слоте панели. Пустой слот серый, сухой обойма красный.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends Control
 
@@ -6,6 +6,7 @@ var kind: String = ""
 var empty: bool = false
 var dry: bool = false
 var active: bool = false
+
 
 ## Силуэт ствола в слоте. Пустой серый, сухой обойма красный.
 func _draw() -> void:

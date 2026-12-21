@@ -12,8 +12,16 @@ const PAUSED := 4
 const END := 5
 
 const PAGES: Array[StringName] = [
-	&"menu", &"new_run", &"settings", &"codex", &"records",
-	&"map", &"kit", &"pause", &"confirm", &"end",
+	&"menu",
+	&"new_run",
+	&"settings",
+	&"codex",
+	&"records",
+	&"map",
+	&"kit",
+	&"pause",
+	&"confirm",
+	&"end",
 ]
 
 

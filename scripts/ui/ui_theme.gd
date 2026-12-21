@@ -1,4 +1,4 @@
-﻿## Общие цвета и стили меню. Бой этот файл не читает.
+## Общие цвета и стили меню. Бой этот файл не читает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
@@ -85,7 +85,10 @@ static func content_width(view: Vector2, user: float) -> float:
 ## Размер модального окна внутри доступной области.
 static func modal_size(want: Vector2, view: Vector2) -> Vector2:
 	var pad := margin(view) + float(STEP * 2)
-	return Vector2(minf(want.x, maxf(320.0, view.x - pad * 2.0)), minf(want.y, maxf(240.0, view.y - pad * 2.0)))
+	return Vector2(
+		minf(want.x, maxf(320.0, view.x - pad * 2.0)),
+		minf(want.y, maxf(240.0, view.y - pad * 2.0)),
+	)
 
 
 ## Помечает узел ролью навигации.
@@ -187,8 +190,16 @@ static func paint_button(node: Button, kind: String, _padded: bool) -> void:
 	node.add_theme_stylebox_override(&"hover", _box(fill.lightened(0.06), SAND, 2, left))
 	node.add_theme_stylebox_override(&"pressed", _box(fill.darkened(0.08), border, 2, left))
 	node.add_theme_stylebox_override(&"focus", _box(fill, FOCUS, 2, left))
-	node.add_theme_stylebox_override(&"disabled", _box(Color(0.12, 0.13, 0.14, 0.8), Color(0.3, 0.32, 0.34), 1, left))
-	for key: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
+	node.add_theme_stylebox_override(
+		&"disabled",
+		_box(Color(0.12, 0.13, 0.14, 0.8), Color(0.3, 0.32, 0.34), 1, left),
+	)
+	for key: StringName in [
+		&"font_color",
+		&"font_hover_color",
+		&"font_pressed_color",
+		&"font_focus_color",
+	]:
 		node.add_theme_color_override(key, ink)
 	node.add_theme_color_override(&"font_disabled_color", DIM)
 	node.add_theme_font_size_override(&"font_size", text_px)
@@ -206,7 +217,10 @@ static func make_switch(on: bool) -> Button:
 	node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tag(node)
 	paint_switch(node)
-	node.toggled.connect(func(_v: bool) -> void: paint_switch(node))
+	node.toggled.connect(
+		func(_v: bool) -> void:
+			paint_switch(node),
+	)
 	return node
 
 
@@ -242,7 +256,10 @@ static func _collect(node: Node, list: Array[Control]) -> void:
 	for child in node.get_children():
 		if child is Control:
 			var control := child as Control
-			var focusable := control is Button or control is LineEdit or control is HSlider or control is OptionButton
+			var focusable := (
+				control is Button or control is LineEdit
+				or control is HSlider or control is OptionButton
+			)
 			if focusable and control.focus_mode != Control.FOCUS_NONE and control.visible:
 				list.append(control)
 			_collect(control, list)
@@ -280,10 +297,12 @@ static func _switch_box(fill: Color, border: Color, thickness: int) -> StyleBoxF
 class Mark extends Control:
 	var gun: StringName = &"revolver"
 
+
 	## Готовит метку.
 	func _ready() -> void:
 		custom_minimum_size = Vector2(84, 32)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 
 	## Рисует метку.
 	func _draw() -> void:

@@ -14,14 +14,46 @@ const CoverScript := preload("res://scripts/world/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
 const MIX: Array[StringName] = [
-	&"runner", &"runner", &"runner", &"runner", &"runner", &"runner", &"runner", &"runner",
-	&"shooter", &"shooter", &"shooter", &"shooter", &"shooter", &"shooter", &"shooter", &"shooter",
-	&"heavy", &"heavy", &"heavy", &"shield", &"shield", &"shield",
-	&"grenadier", &"grenadier", &"grenadier",
-	&"medic", &"medic", &"sniper", &"sniper",
-	&"sapper", &"sapper", &"saboteur", &"saboteur",
-	&"summoner", &"summoner", &"charger", &"charger", &"charger",
-	&"swarm", &"swarm",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"runner",
+	&"shooter",
+	&"shooter",
+	&"shooter",
+	&"shooter",
+	&"shooter",
+	&"shooter",
+	&"shooter",
+	&"shooter",
+	&"heavy",
+	&"heavy",
+	&"heavy",
+	&"shield",
+	&"shield",
+	&"shield",
+	&"grenadier",
+	&"grenadier",
+	&"grenadier",
+	&"medic",
+	&"medic",
+	&"sniper",
+	&"sniper",
+	&"sapper",
+	&"sapper",
+	&"saboteur",
+	&"saboteur",
+	&"summoner",
+	&"summoner",
+	&"charger",
+	&"charger",
+	&"charger",
+	&"swarm",
+	&"swarm",
 ]
 
 var _built := false
@@ -85,7 +117,7 @@ func _build() -> void:
 	_tactics = Node.new()
 	_tactics.set_script(TacticsScript)
 	world.add_child(_tactics)
-	_tactics.call(&"bind", {"radius": 16})
+	_tactics.call(&"bind", { "radius": 16 })
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
 	world.add_child(_player)
@@ -166,7 +198,7 @@ func _fill_live() -> void:
 
 
 func _spawn(kind: StringName, at: Vector3, pool: Node) -> Node:
-	var row: Dictionary = Catalog.ENEMIES[kind]
+	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set(&"kind", kind)
@@ -205,7 +237,10 @@ func _make_bullet(pool: Node) -> Node:
 
 func _report() -> int:
 	var raw_wall := _worst(_wall_ms)
-	print("PEAK raw_wall_worst_ms=%.2f raw_wall_at=%d" % [raw_wall, _index_of_from(_wall_ms, raw_wall, 0)])
+	print(
+		"PEAK raw_wall_worst_ms=%.2f raw_wall_at=%d"
+		% [raw_wall, _index_of_from(_wall_ms, raw_wall, 0)]
+	)
 	var build_wall := _wall_ms[0] if not _wall_ms.is_empty() else 0.0
 	var warm := 8
 	var wall_avg := _mean_from(_wall_ms, warm)
@@ -220,11 +255,33 @@ func _report() -> int:
 		paths_worst = maxi(paths_worst, value)
 	var physics_worst := _worst_from(_physics_ms, warm)
 	var process_worst := _worst_from(_process_ms, warm)
-	print("PEAK build_wall_ms=%.2f frames=%d wall_avg_ms=%.2f wall_worst_ms=%.2f wall_worst_at=%d cpu_avg_ms=%.2f cpu_worst_ms=%.2f physics_worst_ms=%.2f process_worst_ms=%.2f" % [build_wall, maxi(0, _wall_ms.size() - warm), wall_avg, wall_worst, _index_of_from(_wall_ms, wall_worst, warm), cpu_avg, cpu_worst, physics_worst, process_worst])
-	print("PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d" % [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size()])
+	print(
+		(
+			"PEAK build_wall_ms=%.2f frames=%d wall_avg_ms=%.2f wall_worst_ms=%.2f "
+			+ "wall_worst_at=%d cpu_avg_ms=%.2f cpu_worst_ms=%.2f "
+			+ "physics_worst_ms=%.2f process_worst_ms=%.2f"
+		)
+		% [
+			build_wall,
+			maxi(0, _wall_ms.size() - warm),
+			wall_avg,
+			wall_worst,
+			_index_of_from(_wall_ms, wall_worst, warm),
+			cpu_avg,
+			cpu_worst,
+			physics_worst,
+			process_worst,
+		]
+	)
+	print(
+		"PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d"
+		% [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size()]
+	)
 	var frame_worst := wall_worst
 	if _spawned < int(Config.ROOM_BODIES[2]):
-		push_error("пик не добрал спавны объекта 3: %d из %d" % [_spawned, int(Config.ROOM_BODIES[2])])
+		push_error(
+			"пик не добрал спавны объекта 3: %d из %d" % [_spawned, int(Config.ROOM_BODIES[2])]
+		)
 		print("PEAK_EXIT 1")
 		return 1
 	if frame_worst > 1000.0 / 60.0:

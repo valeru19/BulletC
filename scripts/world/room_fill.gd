@@ -1,4 +1,4 @@
-﻿## Награды помещения, ряды пункта снабжения и выдача покупки со Средств.
+## Награды помещения, ряды пункта снабжения и выдача покупки со Средств.
 ## Ходит по группам weapon, player, loadout и flow через host, саму сцену не собирает.
 ## Док: docs/IMPLEMENTED.md › Прокачка; docs/BALANCE.md › Деньги
 extends RefCounted
@@ -12,6 +12,7 @@ const MerchantScript := preload("res://scripts/world/merchant.gd")
 
 ## Узел сцены. Через него группы и постановка тумбы.
 var host: Node
+
 
 ## Игрок выбрал ряд. Ствол или бесплатная выдача.
 func apply_offer(offer: Dictionary) -> bool:
@@ -35,6 +36,7 @@ func apply_offer(offer: Dictionary) -> bool:
 			rules.call(&"mark_reward")
 	return given
 
+
 ## Покупка ствола в свободный слот или вопрос замены.
 func _buy_gun(offer: Dictionary) -> bool:
 	if not _can_give(offer):
@@ -53,13 +55,16 @@ func _buy_gun(offer: Dictionary) -> bool:
 	else:
 		letters = String(weapon.call(&"partial_rounds", gun))
 		stock = int(weapon.call(&"partial_stock", gun))
-	var answer := String(weapon.call(&"try_take_gun", gun, letters, stock, 0, 0, int(offer.get("price", 0))))
+	var answer := String(
+		weapon.call(&"try_take_gun", gun, letters, stock, 0, 0, int(offer.get("price", 0)))
+	)
 	if answer != "taken":
 		return false
 	var rules := host.get_tree().get_first_node_in_group(&"flow")
 	if rules != null:
 		rules.call(&"mark_reward")
 	return true
+
 
 ## Этот ряд сейчас можно выдать: есть кому его принять.
 func _can_give(offer: Dictionary) -> bool:
@@ -81,6 +86,7 @@ func _can_give(offer: Dictionary) -> bool:
 	if offer_id == &"gun":
 		return weapon != null
 	return false
+
 
 ## Кладёт патроны, лечение, реликвию или гаджет.
 func _give_offer(offer: Dictionary) -> bool:
@@ -125,15 +131,15 @@ func _give_offer(offer: Dictionary) -> bool:
 		return true
 	return false
 
+
 ## Ставит тумбу, снабженца или ничего, смотря какой это тип помещения.
-func _furnish(flow: Node, node: Dictionary) -> void:
-	host._free_group(&"goods")
+func furnish(flow: Node, node: Dictionary) -> void:
+	host.free_group(&"goods")
 	var room_type := StringName(node.get("type", &""))
 	var spot := _reward_spot()
 	var loot: RandomNumberGenerator = flow.get("streams").get("loot")
 	var rich := (
-		room_type == Layout.ROOM_ELITE
-		or room_type == Layout.ROOM_MINIBOSS
+		room_type == Layout.ROOM_ELITE or room_type == Layout.ROOM_MINIBOSS
 		or room_type == Layout.ROOM_BOSS
 	)
 	if room_type == Layout.ROOM_SHOP:
@@ -146,18 +152,28 @@ func _furnish(flow: Node, node: Dictionary) -> void:
 	if room_type == Layout.ROOM_CACHE:
 		if bool(flow.call(&"reward_taken")):
 			return
-		_place_pedestal("Тайник", [{
-			"id": &"cache",
-			"amount": 0,
-			"price": 0,
-			"text": "Тайник. Содержимое: дефицитные патроны для одного оружия или другой лут.",
-		}], spot)
+		_place_pedestal(
+			"Тайник",
+			[
+				{
+					"id": &"cache",
+					"amount": 0,
+					"price": 0,
+					"text": (
+						"Тайник. Содержимое: дефицитные патроны "
+						+ "для одного оружия или другой лут."
+					),
+				}
+			],
+			spot,
+		)
 		return
 	if bool(flow.call(&"reward_taken")):
 		return
 	if Layout.fights(room_type) or room_type == Layout.ROOM_CHEST:
 		var item_choice := room_type == Layout.ROOM_BOSS or room_type == Layout.ROOM_MINIBOSS
 		_place_pedestal("Награда", _reward_rows(loot, rich, item_choice), spot)
+
 
 ## Ставит тумбу с этими рядами.
 func _place_pedestal(title: String, rows: Array, spot: Vector3) -> void:
@@ -170,6 +186,7 @@ func _place_pedestal(title: String, rows: Array, spot: Vector3) -> void:
 	pedestal.position = spot
 	host.add_child(pedestal)
 
+
 ## Ставит снабженца. На объекте, где его нет, ряды пустые.
 func _place_merchant(flow: Node, spot: Vector3, loot: RandomNumberGenerator) -> void:
 	var merchant := Node3D.new()
@@ -181,19 +198,42 @@ func _place_merchant(flow: Node, spot: Vector3, loot: RandomNumberGenerator) -> 
 	merchant.position = spot + Vector3(2.2, 0.0, 0.0)
 	host.add_child(merchant)
 
+
 ## Точка награды на сетке помещения.
 func _reward_spot() -> Vector3:
-	var cell: Dictionary = host._layout.get("reward", {"x": 0, "z": 0})
-	return Vector3(float(cell.get("x", 0)) * Config.GRID_STEP, 0.0, float(cell.get("z", 0)) * Config.GRID_STEP)
+	var cell: Dictionary = host.room_layout().get("reward", { "x": 0, "z": 0 })
+	return Vector3(
+		float(cell.get("x", 0)) * Config.GRID_STEP,
+		0.0,
+		float(cell.get("z", 0)) * Config.GRID_STEP,
+	)
+
 
 ## Ряды после боя или сундука: патроны, лечение и ещё один выбор.
 func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = false) -> Array:
 	var scale := Config.ELITE_REWARD_MULT if rich else 1
 	var rows: Array = [
-		{"id": &"ammo", "amount": Config.REWARD_AMMO * scale, "price": 0, "text": "Патроны: +%d" % (Config.REWARD_AMMO * scale)},
-		{"id": &"heal", "amount": Config.REWARD_HEAL * scale, "price": 0, "text": "Здоровье: +%d" % (Config.REWARD_HEAL * scale)},
+		{
+			"id": &"ammo",
+			"amount": Config.REWARD_AMMO * scale,
+			"price": 0,
+			"text": "Патроны: +%d" % (Config.REWARD_AMMO * scale),
+		},
+		{
+			"id": &"heal",
+			"amount": Config.REWARD_HEAL * scale,
+			"price": 0,
+			"text": "Здоровье: +%d" % (Config.REWARD_HEAL * scale),
+		},
 	]
-	rows.append({"id": &"shell", "amount": Config.REWARD_SHELLS * scale, "price": 0, "text": "Патроны дробовика: +%d" % (Config.REWARD_SHELLS * scale)})
+	rows.append(
+		{
+			"id": &"shell",
+			"amount": Config.REWARD_SHELLS * scale,
+			"price": 0,
+			"text": "Патроны дробовика: +%d" % (Config.REWARD_SHELLS * scale),
+		}
+	)
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
 	if board == null:
 		return rows
@@ -215,6 +255,7 @@ func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = f
 			rows[rows.size() - 1] = gun_row
 	return rows
 
+
 ## Ряд со стволом, которого ещё нет на поясе.
 func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
 	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
@@ -229,7 +270,7 @@ func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
 		if not held.has(id):
 			pool.append(id)
 	if pool.is_empty():
-		return {}
+		return { }
 	var pick: StringName = pool[loot.randi() % pool.size()]
 	return {
 		"id": &"gun",
@@ -239,10 +280,11 @@ func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
 		"text": "Взять оружие: %s." % Relics.gun_name(pick),
 	}
 
+
 ## Ряд с гаджетом в единственный слот.
 func _gadget_row(loot: RandomNumberGenerator) -> Dictionary:
 	var ids: Array[StringName] = [&"medkit"]
-	var names := {&"medkit": "Аптечка"}
+	var names := { &"medkit": "Аптечка" }
 	var pick: StringName = ids[loot.randi() % ids.size()]
 	return {
 		"id": &"gadget",
@@ -252,12 +294,12 @@ func _gadget_row(loot: RandomNumberGenerator) -> Dictionary:
 		"text": "Расходник: %s." % String(names[pick]),
 	}
 
+
 ## Медпункт: лечение.
-func _rest_rows(loot: RandomNumberGenerator) -> Array:
+func _rest_rows(_loot: RandomNumberGenerator) -> Array:
 	var heal := int(Config.PLAYER_MAX_HP * Config.REST_HEAL_FRACTION)
-	return [
-		{"id": &"heal", "amount": heal, "price": 0, "text": "Здоровье: +%d" % heal},
-	]
+	return [{ "id": &"heal", "amount": heal, "price": 0, "text": "Здоровье: +%d" % heal }]
+
 
 ## Ряды снабженца за Средства.
 func _merchant_rows(loot: RandomNumberGenerator) -> Array:
@@ -265,14 +307,31 @@ func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 	var heal_cost := _priced(Config.MERCHANT_HEAL_COST)
 	var shell_cost := _priced(Config.MERCHANT_SHELL_COST)
 	var rows: Array = [
-		{"id": &"ammo", "amount": Config.MERCHANT_PACK_AMMO, "price": ammo_cost, "text": "Патроны +%d — %d" % [Config.MERCHANT_PACK_AMMO, ammo_cost]},
-		{"id": &"heal", "amount": Config.MERCHANT_PACK_HEAL, "price": heal_cost, "text": "Аптечка +%d — %d" % [Config.MERCHANT_PACK_HEAL, heal_cost]},
-		{"id": &"shell", "amount": Config.MERCHANT_PACK_SHELLS, "price": shell_cost, "text": "Патроны дробовика +%d — %d" % [Config.MERCHANT_PACK_SHELLS, shell_cost]},
+		{
+			"id": &"ammo",
+			"amount": Config.MERCHANT_PACK_AMMO,
+			"price": ammo_cost,
+			"text": "Патроны +%d — %d" % [Config.MERCHANT_PACK_AMMO, ammo_cost],
+		},
+		{
+			"id": &"heal",
+			"amount": Config.MERCHANT_PACK_HEAL,
+			"price": heal_cost,
+			"text": "Аптечка +%d — %d" % [Config.MERCHANT_PACK_HEAL, heal_cost],
+		},
+		{
+			"id": &"shell",
+			"amount": Config.MERCHANT_PACK_SHELLS,
+			"price": shell_cost,
+			"text": "Патроны дробовика +%d — %d" % [Config.MERCHANT_PACK_SHELLS, shell_cost],
+		},
 	]
 	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null and not bool(weapon.get("has_shotgun")):
 		var gun_cost := _priced(Config.MERCHANT_SHOTGUN_COST)
-		rows.append({"id": &"shotgun", "amount": 0, "price": gun_cost, "text": "Дробовик — %d" % gun_cost})
+		rows.append(
+			{ "id": &"shotgun", "amount": 0, "price": gun_cost, "text": "Дробовик — %d" % gun_cost }
+		)
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		var relic_row: Dictionary = board.call(&"offer_relic", loot)
@@ -280,6 +339,7 @@ func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 			relic_row["price"] = _priced(Config.MERCHANT_HEAL_COST)
 			rows.append(relic_row)
 	return rows
+
 
 ## Один раз: спецпатроны к носимому стволу или аптечка/снаряжение.
 func _open_cache() -> bool:
@@ -313,6 +373,7 @@ func _open_cache() -> bool:
 		player.call(&"heal", Config.MERCHANT_PACK_HEAL)
 		return true
 	return false
+
 
 ## Цена с множителем объекта.
 func _priced(base: int) -> int:

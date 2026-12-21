@@ -24,7 +24,10 @@ func _init() -> void:
 					continue
 				if room == &"boss":
 					var last: Array = plan[plan.size() - 1]
-					if plan.size() != 2 or last.size() != 1 or String(last[0]) != "boss_%d" % floor_index:
+					if (
+						plan.size() != 2 or last.size() != 1
+						or String(last[0]) != "boss_%d" % floor_index
+					):
 						bad += 1
 				if room == &"miniboss" and not String(plan[0][0]).begins_with("mini_"):
 					bad += 1
@@ -59,7 +62,7 @@ func _room_size(plan: Array, floor_index: int) -> bool:
 
 
 func _ok(wave: Variant, floor_index: int) -> bool:
-	var counts: Dictionary = {}
+	var counts: Dictionary = { }
 	var melee := false
 	for raw: Variant in wave:
 		var id := StringName(String(raw).split("@")[0])
@@ -67,7 +70,10 @@ func _ok(wave: Variant, floor_index: int) -> bool:
 		if id in [&"runner", &"charger", &"swarm", &"heavy", &"shield", &"elite", &"sapper"]:
 			melee = true
 		var cap := int(Config.ENEMY_CAP.get(id, 8))
-		if int(counts[id]) > cap and not String(id).begins_with("boss") and not String(id).begins_with("mini"):
+		if (
+			int(counts[id]) > cap and not String(id).begins_with("boss")
+			and not String(id).begins_with("mini")
+		):
 			return false
 	if counts.has(&"sapper") and counts.has(&"saboteur"):
 		return false
@@ -76,7 +82,10 @@ func _ok(wave: Variant, floor_index: int) -> bool:
 	if counts.has(&"sniper") and not melee:
 		return false
 	var type_cap := Config.WAVE_TYPES_LATE if floor_index >= 2 else Config.WAVE_TYPES_EARLY
-	if counts.size() > type_cap and not counts.has(&"boss_0") and not counts.has(&"boss_1") and not counts.has(&"boss_2"):
+	if (
+		counts.size() > type_cap and not counts.has(&"boss_0")
+		and not counts.has(&"boss_1") and not counts.has(&"boss_2")
+	):
 		if not counts.has(&"mini_0") and not counts.has(&"mini_1") and not counts.has(&"mini_2"):
 			return false
 	return true

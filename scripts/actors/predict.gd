@@ -20,7 +20,7 @@ static func note(player: Node3D) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var now := Time.get_ticks_msec()
-	_stamp.append({"t": now, "p": player.global_position})
+	_stamp.append({ "t": now, "p": player.global_position })
 	var cut := now - int(Config.PREDICT_WINDOW * 1000.0)
 	while _stamp.size() > 1 and int(_stamp[0]["t"]) < cut:
 		_stamp.pop_front()
@@ -61,7 +61,14 @@ static func point(_space: Node, player: Node3D, t: float, seed_id: int = 0) -> V
 
 
 ## Перехват снаряда: t, где путь пули равен пути цели, не больше max_t.
-static func intercept(_space: Node, muzzle: Vector3, speed: float, max_t: float, player: Node3D, seed_id: int = 0) -> Vector3:
+static func intercept(
+	_space: Node,
+	muzzle: Vector3,
+	speed: float,
+	max_t: float,
+	player: Node3D,
+	seed_id: int = 0,
+) -> Vector3:
 	var cap := maxf(max_t, 0.05)
 	if player == null:
 		return Vector3.ZERO

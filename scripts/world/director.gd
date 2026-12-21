@@ -1,4 +1,4 @@
-﻿## Бюджет угрозы. Ранние волны не шире трёх типов, у каждого вида свой потолок.
+## Бюджет угрозы. Ранние волны не шире трёх типов, у каждого вида свой потолок.
 ## Снайпер не остаётся без ближнего боя, медик не выходит один.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб
 extends RefCounted
@@ -22,7 +22,12 @@ static func plan_siege(wave: int, wave_max: int, rng: RandomNumberGenerator) -> 
 	if floor >= 1:
 		pool.append(&"elite")
 	var budget := Config.THREAT_BASE + mini(4, wave / 3)
-	return _pair(_repair(_fill(budget, pool, floor, Layout.ROOM_COMBAT, rng), floor), budget, pool, floor)
+	return _pair(
+		_repair(_fill(budget, pool, floor, Layout.ROOM_COMBAT, rng), floor),
+		budget,
+		pool,
+		floor,
+	)
 
 
 ## Список видов на эту помещение: сколько волн и кто в каждой.
@@ -30,7 +35,12 @@ static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGener
 	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
 	var pool := _pool(room_type, floor)
 	if room_type == Layout.ROOM_BOSS:
-		var escort := _pair(_repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor), Config.THREAT_BASE, pool, floor)
+		var escort := _pair(
+			_repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor),
+			Config.THREAT_BASE,
+			pool,
+			floor,
+		)
 		return [escort, ["boss_%d" % floor]]
 	if room_type == Layout.ROOM_MINIBOSS:
 		var packed := _repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor)
@@ -44,7 +54,12 @@ static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGener
 	var guard := 0
 	while bodies < target and guard < target:
 		guard += 1
-		var wave := _pair(_repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor), Config.THREAT_BASE, pool, floor)
+		var wave := _pair(
+			_repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor),
+			Config.THREAT_BASE,
+			pool,
+			floor,
+		)
 		if wave.is_empty():
 			break
 		waves.append(wave)
@@ -55,17 +70,26 @@ static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGener
 ## Какие виды вообще можно ставить на этом объекте и в этом типе помещения.
 static func _pool(room_type: StringName, floor_index: int) -> Array[StringName]:
 	var pool: Array[StringName] = Biomes.enemies(floor_index)
-	if room_type == Layout.ROOM_ELITE or room_type == Layout.ROOM_BOSS or room_type == Layout.ROOM_MINIBOSS:
+	if (
+		room_type == Layout.ROOM_ELITE or room_type == Layout.ROOM_BOSS
+		or room_type == Layout.ROOM_MINIBOSS
+	):
 		pool.append(&"elite")
 	return pool
 
 
 ## Набирает одну пачку из пула, пока не кончится бюджет тел.
-static func _fill(budget: int, pool: Array[StringName], floor_index: int, room: StringName, rng: RandomNumberGenerator) -> Array:
+static func _fill(
+	budget: int,
+	pool: Array[StringName],
+	floor_index: int,
+	room: StringName,
+	rng: RandomNumberGenerator,
+) -> Array:
 	var kinds: Array = []
 	var spent := 0
-	var used: Dictionary = {}
-	var counts: Dictionary = {}
+	var used: Dictionary = { }
+	var counts: Dictionary = { }
 	var type_cap := Config.WAVE_TYPES_LATE if floor_index >= 2 else Config.WAVE_TYPES_EARLY
 	var guard := 0
 	while spent < budget and guard < 24:
@@ -114,7 +138,12 @@ static func _weight(kind: StringName, floor_index: int) -> int:
 
 
 ## Роль вида для пары: давление, огонь, щит.
-static func _tag(kind: StringName, floor_index: int, room: StringName, rng: RandomNumberGenerator) -> String:
+static func _tag(
+	kind: StringName,
+	floor_index: int,
+	room: StringName,
+	rng: RandomNumberGenerator,
+) -> String:
 	var marks := Affix.roll(rng, kind, floor_index, room)
 	if marks.is_empty():
 		return String(kind)
@@ -142,9 +171,20 @@ static func _repair(kinds: Array, floor_index: int) -> Array:
 		out.append(text)
 	var melee := false
 	for id: Variant in names:
-		if String(id) in ["runner", "charger", "swarm", "heavy", "shield", "elite", "officer", "sapper"]:
+		if String(id) in [
+			"runner",
+			"charger",
+			"swarm",
+			"heavy",
+			"shield",
+			"elite",
+			"officer",
+			"sapper",
+		]:
 			melee = true
-	var lonely := names.has("sniper") or names.has("summoner") or (names.size() == 1 and names.has("medic"))
+	var lonely := (
+		names.has("sniper") or names.has("summoner") or (names.size() == 1 and names.has("medic"))
+	)
 	if lonely and not melee:
 		var replaced := false
 		for index: int in out.size():
@@ -161,7 +201,7 @@ static func _repair(kinds: Array, floor_index: int) -> Array:
 ## Swap one extra runner for a partner when the wave still has budget and a type slot.
 static func _pair(kinds: Array, budget: int, pool: Array[StringName], floor_index: int) -> Array:
 	var out: Array = kinds.duplicate()
-	var counts: Dictionary = {}
+	var counts: Dictionary = { }
 	var spent := 0
 	for raw: Variant in out:
 		var id := String(raw).split("@")[0]
@@ -174,7 +214,10 @@ static func _pair(kinds: Array, budget: int, pool: Array[StringName], floor_inde
 		spent = _swap_runner(out, counts, spent, &"shield")
 	if _can_swap(counts, spent, budget, cap, pool, &"medic", &"heavy"):
 		spent = _swap_runner(out, counts, spent, &"medic")
-	if _can_swap(counts, spent, budget, cap, pool, &"grenadier", &"runner") and _pressure(counts) >= 2:
+	if (
+		_can_swap(counts, spent, budget, cap, pool, &"grenadier", &"runner")
+		and _pressure(counts) >= 2
+	):
 		spent = _swap_runner(out, counts, spent, &"grenadier")
 	if _can_swap(counts, spent, budget, cap, pool, &"shooter", &"shield"):
 		spent = _swap_runner(out, counts, spent, &"shooter")
@@ -184,7 +227,15 @@ static func _pair(kinds: Array, budget: int, pool: Array[StringName], floor_inde
 
 
 ## Этого бегуна можно заменить на стрелка, не сломав бюджет.
-static func _can_swap(counts: Dictionary, spent: int, budget: int, cap: int, pool: Array[StringName], partner: StringName, need: StringName) -> bool:
+static func _can_swap(
+	counts: Dictionary,
+	spent: int,
+	budget: int,
+	cap: int,
+	pool: Array[StringName],
+	partner: StringName,
+	need: StringName,
+) -> bool:
 	if not pool.has(partner):
 		return false
 	var name := String(partner)
@@ -198,7 +249,9 @@ static func _can_swap(counts: Dictionary, spent: int, budget: int, cap: int, poo
 		return false
 	if counts.size() >= cap:
 		return false
-	var cost := int(Config.ENEMY_THREAT.get(partner, 1)) - int(Config.ENEMY_THREAT.get(&"runner", 1))
+	var cost := int(Config.ENEMY_THREAT.get(partner, 1)) - int(
+		Config.ENEMY_THREAT.get(&"runner", 1)
+	)
 	if budget - spent < cost:
 		return false
 	if int(Config.ENEMY_CAP.get(partner, 4)) < 1:
@@ -208,7 +261,9 @@ static func _can_swap(counts: Dictionary, spent: int, budget: int, cap: int, poo
 
 ## Пачке не хватает ближних.
 static func _pressure(counts: Dictionary) -> int:
-	return int(counts.get("runner", 0)) + int(counts.get("charger", 0)) + int(counts.get("swarm", 0))
+	return int(counts.get("runner", 0)) + int(counts.get("charger", 0)) + int(
+		counts.get("swarm", 0)
+	)
 
 
 ## После этой замены ближних ещё достаточно.
@@ -237,7 +292,9 @@ static func _swap_runner(out: Array, counts: Dictionary, spent: int, partner: St
 		if int(counts["runner"]) <= 0:
 			counts.erase("runner")
 		counts[name] = int(counts.get(name, 0)) + 1
-		var delta := int(Config.ENEMY_THREAT.get(partner, 1)) - int(Config.ENEMY_THREAT.get(&"runner", 1))
+		var delta := int(Config.ENEMY_THREAT.get(partner, 1)) - int(
+			Config.ENEMY_THREAT.get(&"runner", 1)
+		)
 		return spent + delta
 	return spent
 
@@ -245,7 +302,7 @@ static func _swap_runner(out: Array, counts: Dictionary, spent: int, partner: St
 ## В пачке есть тот, кто смотрит в игрока, а не только поддержка.
 static func _with_face(kinds: Array, face: String) -> Array:
 	var wave: Array = [face]
-	var types: Dictionary = {StringName(face): true}
+	var types: Dictionary = { StringName(face): true }
 	for raw: Variant in kinds:
 		var id := StringName(String(raw).split("@")[0])
 		if types.has(id):

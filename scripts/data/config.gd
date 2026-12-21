@@ -1,4 +1,4 @@
-﻿## Здесь лежат все числа игры.
+## Здесь лежат все числа игры.
 ## Скрипты подключают файл через preload. На холодном запуске class_name Config ещё не в кэше.
 ## Док: docs/BALANCE.md › Баланс по коду; docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 class_name Config
@@ -109,10 +109,16 @@ const COVER_HIDE_DISTANCE: float = 2.6
 const COVER_LINE_TOLERANCE: float = 1.5
 const SHOOTER_TARGET_INTERVAL: float = 0.5
 const COVER_COLUMN_POSITIONS: Array[Vector3] = [
-	Vector3(7, 0, 7), Vector3(7, 0, -7), Vector3(-7, 0, 7), Vector3(-7, 0, -7)
+	Vector3(7, 0, 7),
+	Vector3(7, 0, -7),
+	Vector3(-7, 0, 7),
+	Vector3(-7, 0, -7),
 ]
 const COVER_BOX_POSITIONS: Array[Vector3] = [
-	Vector3(12, 0, 0), Vector3(-12, 0, 0), Vector3(0, 0, 12), Vector3(0, 0, -12)
+	Vector3(12, 0, 0),
+	Vector3(-12, 0, 0),
+	Vector3(0, 0, 12),
+	Vector3(0, 0, -12),
 ]
 
 # Волны
@@ -162,6 +168,7 @@ const PLAYER_NOSE_SIZE: Vector3 = Vector3(0.16, 0.16, 0.45)
 const PLAYER_NOSE_OFFSET: float = 0.55
 const CAMERA_FOLLOW_SPEED: float = 8.0
 
+
 ## Шаг зума внутри массива, без выхода за края.
 static func zoom_index(index: int) -> int:
 	return clampi(index, 0, CAMERA_ZOOM_STEPS.size() - 1)
@@ -176,6 +183,7 @@ static func zoom_distance(index: int) -> float:
 static func camera_offset_at(distance: float) -> Vector3:
 	var pitch: float = deg_to_rad(CAMERA_PITCH_DEGREES)
 	return Vector3(0.0, distance * sin(pitch), distance * cos(pitch))
+
 
 const AIM_PLANE_Y: float = 0.0
 const AIM_MIN_DISTANCE: float = 0.15
@@ -207,7 +215,6 @@ const SHOT_TOKENS: Array = [3, 5, 7]
 const MELEE_RELOAD_EXTRA: int = 2
 const MAX_SHOOTERS_ACTIVE: int = 3
 const RING_RADIUS: float = 4.0
-const MIN_SHOOTER_RANGE: float = 6.0
 # Упреждение, слоты окружения, тела. Калибруются при ручном тесте.
 const PREDICT_WINDOW: float = 0.25
 const LEAD_ERROR: float = 0.45
@@ -220,13 +227,18 @@ const SLOT_COUNT: int = 10
 const SLOT_MIN_ANGLE: float = 0.436332313
 const SLOT_TANGENT: float = 1.15
 const SLOT_CLOSE_RADIUS: float = 1.15
-const SLOT_RADIUS: Dictionary = {
-	&"runner": 4.0,
-	&"swarm": 2.25,
-	&"charger": 5.5,
-}
+const SLOT_RADIUS: Dictionary = { &"runner": 4.0, &"swarm": 2.25, &"charger": 5.5 }
 const SLOT_BEARINGS: Array[float] = [
-	0.0, 0.384, -0.384, 1.309, -1.309, 1.833, -1.833, 3.1416, 2.618, -2.618,
+	0.0,
+	0.384,
+	-0.384,
+	1.309,
+	-1.309,
+	1.833,
+	-1.833,
+	3.1416,
+	2.618,
+	-2.618,
 ]
 const BODY_RADIUS: Dictionary = {
 	&"swarm": 0.25,
@@ -288,12 +300,19 @@ const TACTIC_WINDOW: float = 6.0
 const HIDE_DISTANCE: float = 1.8
 const STILL_SPEED: float = 0.4
 const TACTIC_ROLES: Dictionary = {
-	&"runner": &"pressure", &"charger": &"pressure", &"swarm": &"pressure",
-	&"shooter": &"fire", &"sniper": &"fire",
-	&"medic": &"support", &"summoner": &"support",
-	&"heavy": &"tank", &"shield": &"tank", &"elite": &"tank",
+	&"runner": &"pressure",
+	&"charger": &"pressure",
+	&"swarm": &"pressure",
+	&"shooter": &"fire",
+	&"sniper": &"fire",
+	&"medic": &"support",
+	&"summoner": &"support",
+	&"heavy": &"tank",
+	&"shield": &"tank",
+	&"elite": &"tank",
 	&"grenadier": &"grenade",
-	&"sapper": &"breaker", &"saboteur": &"breaker",
+	&"sapper": &"breaker",
+	&"saboteur": &"breaker",
 }
 const TACTIC_REACT: Dictionary = {
 	&"hide": {
@@ -315,7 +334,7 @@ const TACTIC_REACT: Dictionary = {
 		&"pressure": true,
 		&"ring": 0.75,
 	},
-	&"press": {},
+	&"press": { },
 	&"reload": {
 		&"when": "долгая перезарядка",
 		&"answer": "ближних больше, пока перезарядка идёт",
@@ -448,13 +467,10 @@ const HEAVY_SPEED: float = 1.8
 const HEAVY_ARMOR: float = 0.45
 const HEAVY_PLATE_FRONT: int = 18
 const HEAVY_PLATE_SIDE: int = 10
-const HEAVY_RAW_DAMAGE: int = 1
 const SHIELD_HP: int = 50
 const SHIELD_POOL: int = 48
 const SHIELD_SPEED: float = 2.2
 const SHIELD_BLOCK_DOT: float = 0.35
-const SHIELD_BLOCK_HITS: int = 4
-const SHIELD_OPEN_TIME: float = 1.4
 const GRENADE_TIME: float = 1.1
 const GRENADE_WARN: float = 0.45
 const GRENADE_INTERVAL: float = 3.2
@@ -471,28 +487,34 @@ const HEAVY_STOMP_RADIUS: float = 2.2
 const EDGE_ARROW_COUNT: int = 5
 const EDGE_ARROW_MARGIN: float = 28.0
 const TELEGRAPHS: Dictionary = {
-	&"runner_dash": {"warn": 0.45, "visual": &"flash", "token": &"melee", "hz": 180.0},
-	&"shooter_burst": {"warn": 0.45, "visual": &"line", "token": &"shot", "hz": 440.0},
-	&"heavy_stomp": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 95.0},
-	&"shield_bash": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 260.0},
-	&"elite_bash": {"warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 310.0},
-	&"grenade_lob": {"warn": 0.45, "visual": &"floor", "token": &"shot", "hz": 120.0},
-	&"grenade_pred": {"warn": 0.6, "visual": &"floor", "token": &"shot", "hz": 120.0},
-	&"sapper_blast": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 150.0},
-	&"swarm_bite": {"warn": 0.0, "visual": &"none", "token": &"melee", "hz": 700.0, "exempt": true},
-	&"charger_dash": {"warn": 0.55, "visual": &"flash", "token": &"melee", "hz": 230.0},
-	&"sniper_laser": {"warn": 1.0, "visual": &"line", "token": &"shot", "hz": 760.0},
-	&"summon_portal": {"warn": 1.5, "visual": &"floor", "token": &"", "hz": 360.0},
-	&"saboteur_fuse": {"warn": 3.0, "visual": &"floor", "token": &"", "hz": 170.0},
-	&"boss_melee": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 85.0},
-	&"boss_charge": {"warn": 0.85, "visual": &"flash", "token": &"", "hz": 90.0},
-	&"boss_slam": {"warn": 0.85, "visual": &"floor", "token": &"", "hz": 80.0},
-	&"boss_shot": {"warn": 0.50, "visual": &"line", "token": &"", "hz": 200.0},
-	&"boss_lob": {"warn": 0.45, "visual": &"floor", "token": &"", "hz": 190.0},
-	&"boss_portal": {"warn": 1.0, "visual": &"floor", "token": &"", "hz": 330.0},
-	&"boss_laser": {"warn": 1.0, "visual": &"line", "token": &"", "hz": 800.0},
-	&"boss_blink": {"warn": 0.70, "visual": &"flash", "token": &"", "hz": 540.0},
-	&"boss_break": {"warn": 1.0, "visual": &"line", "token": &"", "hz": 640.0},
+	&"runner_dash": { "warn": 0.45, "visual": &"flash", "token": &"melee", "hz": 180.0 },
+	&"shooter_burst": { "warn": 0.45, "visual": &"line", "token": &"shot", "hz": 440.0 },
+	&"heavy_stomp": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 95.0 },
+	&"shield_bash": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 260.0 },
+	&"elite_bash": { "warn": 0.45, "visual": &"floor", "token": &"melee", "hz": 310.0 },
+	&"grenade_lob": { "warn": 0.45, "visual": &"floor", "token": &"shot", "hz": 120.0 },
+	&"grenade_pred": { "warn": 0.6, "visual": &"floor", "token": &"shot", "hz": 120.0 },
+	&"sapper_blast": { "warn": 0.45, "visual": &"floor", "token": &"", "hz": 150.0 },
+	&"swarm_bite": {
+		"warn": 0.0,
+		"visual": &"none",
+		"token": &"melee",
+		"hz": 700.0,
+		"exempt": true,
+	},
+	&"charger_dash": { "warn": 0.55, "visual": &"flash", "token": &"melee", "hz": 230.0 },
+	&"sniper_laser": { "warn": 1.0, "visual": &"line", "token": &"shot", "hz": 760.0 },
+	&"summon_portal": { "warn": 1.5, "visual": &"floor", "token": &"", "hz": 360.0 },
+	&"saboteur_fuse": { "warn": 3.0, "visual": &"floor", "token": &"", "hz": 170.0 },
+	&"boss_melee": { "warn": 0.45, "visual": &"floor", "token": &"", "hz": 85.0 },
+	&"boss_charge": { "warn": 0.85, "visual": &"flash", "token": &"", "hz": 90.0 },
+	&"boss_slam": { "warn": 0.85, "visual": &"floor", "token": &"", "hz": 80.0 },
+	&"boss_shot": { "warn": 0.50, "visual": &"line", "token": &"", "hz": 200.0 },
+	&"boss_lob": { "warn": 0.45, "visual": &"floor", "token": &"", "hz": 190.0 },
+	&"boss_portal": { "warn": 1.0, "visual": &"floor", "token": &"", "hz": 330.0 },
+	&"boss_laser": { "warn": 1.0, "visual": &"line", "token": &"", "hz": 800.0 },
+	&"boss_blink": { "warn": 0.70, "visual": &"flash", "token": &"", "hz": 540.0 },
+	&"boss_break": { "warn": 1.0, "visual": &"line", "token": &"", "hz": 640.0 },
 }
 const ATTACKS_FOR: Dictionary = {
 	&"runner": [&"runner_dash"],
@@ -514,10 +536,23 @@ const ATTACKS_FOR: Dictionary = {
 	&"watch": [&"boss_laser", &"boss_blink", &"boss_break"],
 }
 const SPAWN_HZ: Dictionary = {
-	&"runner": 180.0, &"shooter": 440.0, &"heavy": 95.0, &"shield": 260.0,
-	&"elite": 310.0, &"officer": 310.0, &"grenadier": 120.0, &"sapper": 150.0, &"medic": 520.0,
-	&"saboteur": 170.0, &"swarm": 700.0, &"charger": 230.0, &"sniper": 760.0,
-	&"summoner": 360.0, &"stock": 85.0, &"weld": 190.0, &"watch": 800.0,
+	&"runner": 180.0,
+	&"shooter": 440.0,
+	&"heavy": 95.0,
+	&"shield": 260.0,
+	&"elite": 310.0,
+	&"officer": 310.0,
+	&"grenadier": 120.0,
+	&"sapper": 150.0,
+	&"medic": 520.0,
+	&"saboteur": 170.0,
+	&"swarm": 700.0,
+	&"charger": 230.0,
+	&"sniper": 760.0,
+	&"summoner": 360.0,
+	&"stock": 85.0,
+	&"weld": 190.0,
+	&"watch": 800.0,
 }
 
 
@@ -591,8 +626,9 @@ static func lead_time(kind: StringName) -> float:
 ## Радиус слота окружения для вида.
 static func slot_radius(kind: StringName) -> float:
 	return float(SLOT_RADIUS.get(kind, RING_RADIUS))
+
+
 const AP_PIERCE_LIMIT: int = 8
-const SHOOTER_LEAD_TIME: float = 0.35
 const SHOOTER_RETREAT_TIME: float = 0.45
 
 # Дробовик: трубка 8, запас 36. Урон за дробину — docs/WEAPONS.md.
@@ -678,9 +714,19 @@ const ENEMY_THREAT: Dictionary = {
 	&"summoner": 4,
 }
 const ENEMY_CAP: Dictionary = {
-	&"runner": 6, &"shooter": 4, &"heavy": 2, &"shield": 2, &"grenadier": 2,
-	&"sapper": 2, &"elite": 2, &"swarm": 6, &"charger": 3, &"sniper": 2,
-	&"medic": 1, &"saboteur": 2, &"summoner": 1,
+	&"runner": 6,
+	&"shooter": 4,
+	&"heavy": 2,
+	&"shield": 2,
+	&"grenadier": 2,
+	&"sapper": 2,
+	&"elite": 2,
+	&"swarm": 6,
+	&"charger": 3,
+	&"sniper": 2,
+	&"medic": 1,
+	&"saboteur": 2,
+	&"summoner": 1,
 }
 const WAVE_TYPES_EARLY: int = 3
 const WAVE_TYPES_LATE: int = 4
@@ -706,7 +752,6 @@ const MEDIC_CHANNEL: float = 2.0
 const MEDIC_PISTOL: int = 5
 const MEDIC_PISTOL_RANGE: float = 12.0
 const MEDIC_INTERVAL: float = 2.4
-const MEDIC_CHAIN: float = 3.2
 const SUMMON_HP: int = 45
 const SUMMON_SPEED: float = 2.0
 const SUMMON_INTERVAL: float = 15.0
@@ -746,8 +791,28 @@ const BOSS_BEAM_LENGTH: float = 16.0
 const BOSS_WIND_MELEE: float = 0.45
 const BOSS_WIND_BIG: float = 0.85
 ## Свита только громилы склада. Здоровье этих тел — как у рядовых, бьют они злее.
-const STOCK_PHASE2: PackedStringArray = ["charger", "charger", "swarm", "swarm", "swarm", "shooter", "shooter", "runner"]
-const STOCK_PHASE3: PackedStringArray = ["charger", "charger", "charger", "swarm", "swarm", "swarm", "swarm", "shooter", "shooter", "runner"]
+const STOCK_PHASE2: PackedStringArray = [
+	"charger",
+	"charger",
+	"swarm",
+	"swarm",
+	"swarm",
+	"shooter",
+	"shooter",
+	"runner",
+]
+const STOCK_PHASE3: PackedStringArray = [
+	"charger",
+	"charger",
+	"charger",
+	"swarm",
+	"swarm",
+	"swarm",
+	"swarm",
+	"shooter",
+	"shooter",
+	"runner",
+]
 const STOCK_TRICKLE: PackedStringArray = ["charger", "swarm", "shooter"]
 const STOCK_CALL_GAP: float = 12.0
 const STOCK_ADD_HARM: float = 1.5
@@ -867,7 +932,6 @@ const PLATE_AP: float = 0.85
 const PLATE_FIRE: float = 0.4
 const PLATE_BLAST: float = 1.0
 const OPEN_ZONE: float = 1.5
-const SHIELD_BLAST_IGNORE: float = 0.5
 const BURN_DPS: int = 12
 const BURN_TIME: float = 3.0
 const BURN_HEAL_LOCK: float = 4.0
@@ -906,7 +970,12 @@ static func time_bonus(elapsed: int) -> int:
 
 
 ## Пережитые волны осады: при победе все; иначе пришедшие минус текущая, если в ней погибли.
-static func siege_scored_waves(arrived: int, died_in_current: bool, victory: bool, wave_cap: int) -> int:
+static func siege_scored_waves(
+	arrived: int,
+	died_in_current: bool,
+	victory: bool,
+	wave_cap: int,
+) -> int:
 	if victory:
 		return maxi(0, wave_cap)
 	var n := arrived

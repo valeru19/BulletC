@@ -1,4 +1,4 @@
-﻿## Тело игрока. Прицел — луч камеры в пол. На перезарядке ход медленнее.
+## Тело игрока. Прицел — луч камеры в пол. На перезарядке ход медленнее.
 ## Смена оружия сначала возвращает патрон, уже взятый в перезарядку, и только потом меняет ствол.
 ## Здоровье, уклонение, удар V и бросок G. Ствол — отдельный узел weapon.
 ## Связан с: weapon.gd, loadout.gd, night.gd (зарядка фонаря), steer.gd (ход).
@@ -37,7 +37,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"wheel_ammo") or event.is_echo():
 		return
 	var step := 1
-	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP:
+	if (
+		event is InputEventMouseButton
+		and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP
+	):
 		step = -1
 	var weapon := get_node_or_null("Weapon")
 	if weapon != null and weapon.has_method(&"cycle_wheel"):
@@ -74,7 +77,7 @@ func _physics_process(delta: float) -> void:
 	var input := Vector3(
 		Input.get_axis(&"move_left", &"move_right"),
 		0.0,
-		Input.get_axis(&"move_forward", &"move_back")
+		Input.get_axis(&"move_forward", &"move_back"),
 	)
 	input = input.limit_length(1.0)
 	var speed: float = Config.PLAYER_SPEED
@@ -95,7 +98,10 @@ func _physics_process(delta: float) -> void:
 		_dodge = maxf(0.0, _dodge - delta)
 		speed = Config.DODGE_SPEED
 	var focus_free := get_viewport().gui_get_focus_owner() == null
-	if focus_free and Input.is_action_just_pressed(&"dodge") and board != null and bool(board.call(&"try_dodge")):
+	if (
+		focus_free and Input.is_action_just_pressed(&"dodge")
+		and board != null and bool(board.call(&"try_dodge"))
+	):
 		_dodge = Config.DODGE_IFRAME
 		_iframe = Config.DODGE_IFRAME
 		speed = Config.DODGE_SPEED
@@ -184,7 +190,14 @@ func _throw() -> void:
 	var shell := Node3D.new()
 	shell.set_script(GrenadeScript)
 	get_tree().current_scene.add_child(shell)
-	shell.call(&"launch", global_position + Vector3(0.0, 1.1, 0.0), aim, Config.PLAYER_GRENADE_DAMAGE, Config.BLAST_RADIUS, Config.PLAYER_GRENADE_COVER)
+	shell.call(
+		&"launch",
+		global_position + Vector3(0.0, 1.1, 0.0),
+		aim,
+		Config.PLAYER_GRENADE_DAMAGE,
+		Config.BLAST_RADIUS,
+		Config.PLAYER_GRENADE_COVER,
+	)
 
 
 ## Входящий урон. Живая пластина съедает удар и здоровье не трогает.
@@ -192,9 +205,14 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 	if hp <= 0 or _iframe > 0.0:
 		return
 	var rules := get_tree().get_first_node_in_group(&"flow")
-	if source_name != "плита" and source_name != "лужа" and source_name != "обломок" and source_name != "свой взрыв":
+	if (
+		source_name != "плита" and source_name != "лужа"
+		and source_name != "обломок" and source_name != "свой взрыв"
+	):
 		if rules != null:
-			var mult := float(rules.call(&"damage_mult")) if ranked else float(rules.call(&"hard_damage_mult"))
+			var mult := float(rules.call(&"damage_mult")) if ranked else float(
+				rules.call(&"hard_damage_mult")
+			)
 			amount = maxi(1, int(round(float(amount) * mult)))
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	var night := get_tree().get_first_node_in_group(&"night")
@@ -222,7 +240,11 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 		if rules != null:
 			object_n = int(rules.get("floor_index")) + 1
 			room_n = int(rules.get("node_id")) + 1
-		scene.call("end_game", false, Text.fail_reason(object_n, room_n, Text.source_label(source_name)))
+		scene.call(
+			"end_game",
+			false,
+			Text.fail_reason(object_n, room_n, Text.source_label(source_name)),
+		)
 
 
 ## Сколько замаха удара ещё осталось, для дуги на экране.
@@ -287,9 +309,14 @@ func _aim_at_cursor(delta: float) -> void:
 	_aim_point = Vector3(hit.x, 0.0, hit.z)
 	var flat := Vector3(hit.x, global_position.y, hit.z)
 	if _aim_shake > 0.0:
-		flat += Vector3(randf_range(-_aim_shake, _aim_shake), 0.0, randf_range(-_aim_shake, _aim_shake))
+		flat += Vector3(
+			randf_range(-_aim_shake, _aim_shake),
+			0.0,
+			randf_range(-_aim_shake, _aim_shake),
+		)
 		_aim_shake = move_toward(_aim_shake, 0.0, delta * 2.0)
-	if global_position.distance_squared_to(flat) < Config.AIM_MIN_DISTANCE * Config.AIM_MIN_DISTANCE:
+	var aim_min := Config.AIM_MIN_DISTANCE * Config.AIM_MIN_DISTANCE
+	if global_position.distance_squared_to(flat) < aim_min:
 		return
 	var rate := 22.0
 	var kick := 0.0
@@ -362,7 +389,12 @@ func kick_gun(distance: float, time: float) -> void:
 	_gun.position = _gun_rest
 	_gun.rotation = Vector3.ZERO
 	_gun_tween = create_tween()
-	_gun_tween.tween_property(_gun, "position", _gun_rest + Vector3(0.0, 0.0, distance), maxf(time * 0.35, 0.01))
+	_gun_tween.tween_property(
+		_gun,
+		"position",
+		_gun_rest + Vector3(0.0, 0.0, distance),
+		maxf(time * 0.35, 0.01),
+	)
 	_gun_tween.tween_property(_gun, "position", _gun_rest, maxf(time * 0.65, 0.01))
 
 

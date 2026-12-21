@@ -70,7 +70,10 @@ func _steps() -> int:
 	if start >= far:
 		push_error("старт не ближе дальнего шага")
 		bad += 1
-	print("ZOOM steps=%d start=%d dist=%.1f far=%.1f" % [steps.size(), Config.CAMERA_ZOOM_START, start, far])
+	print(
+		"ZOOM steps=%d start=%d dist=%.1f far=%.1f"
+		% [steps.size(), Config.CAMERA_ZOOM_START, start, far]
+	)
 	return bad
 
 
@@ -92,7 +95,10 @@ func _binds() -> int:
 		for event: InputEvent in InputMap.action_get_events(&"wheel_ammo"):
 			if event is InputEventMouseButton:
 				var mouse := event as InputEventMouseButton
-				if mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				if (
+					mouse.button_index == MOUSE_BUTTON_WHEEL_UP
+					or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN
+				):
 					wheel = true
 	if not wheel:
 		push_error("колесо патрона снято")

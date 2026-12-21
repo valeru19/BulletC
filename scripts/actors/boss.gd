@@ -3,6 +3,7 @@
 ## Связан с: catalog.gd и wave_manager.gd.
 extends "res://scripts/actors/boss_attacks.gd"
 
+
 ## Ставит босса в группы, собирает тело и привязывает его к тактике.
 func _ready() -> void:
 	add_to_group(&"enemies")
@@ -24,15 +25,18 @@ var plate_side: int = 0
 var front_open: bool = false
 var side_open: bool = false
 
+
 ## Принимает пулю. Дальше удар идёт через hurt, с фазами и пластиной.
 func take_damage(amount: int) -> void:
 	hurt(amount, &"fmj", -global_transform.basis.z)
+
 
 ## Снимает здоровье после потолка урона и решает, сменить ли фазу.
 func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) -> void:
 	if hp <= 0 or amount <= 0:
 		return
 	Harm.strike(self, amount, travel, kind, head)
+
 
 ## Держит фазу: замах, удар, шаг в сторону и вызов свиты.
 func _physics_process(delta: float) -> void:
@@ -42,10 +46,11 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var siege := get_tree().get_first_node_in_group(&"siege")
-	if siege != null and bool(siege.call(&"tick_actor", self, player, Steer.pace(get_tree(), speed))):
+	var stride := Steer.pace(get_tree(), speed)
+	if siege != null and bool(siege.call(&"tick_actor", self, player, stride)):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed))):
+	if night != null and bool(night.call(&"tick_night", self, player, stride)):
 		return
 	phase = _phase_now()
 	_call_escort(delta)
@@ -130,6 +135,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_lock_y()
 
+
 ## Номер фазы по тому, сколько здоровья осталось.
 func _phase_now() -> int:
 	var ratio := float(hp) / float(maxi(1, _max_hp))
@@ -144,6 +150,7 @@ func _phase_now() -> int:
 			_cue(140.0)
 			_reinforce(next)
 	return next
+
 
 ## Начинает замах текущей атаки и показывает, куда она придёт.
 func _begin(player: Node3D) -> void:
@@ -190,6 +197,7 @@ func _begin(player: Node3D) -> void:
 			_attack = &"break"
 			_wind = Config.attack_warn(&"boss_break")
 	_paint(true)
+
 
 ## Наносит удар, если игрок ещё в зоне после замаха.
 func _resolve(player: Node3D) -> void:
@@ -245,6 +253,7 @@ func _resolve(player: Node3D) -> void:
 			_busy = 0.32
 	_attack = &""
 
+
 ## Сдвигает босса в сторону, чтобы удар не стоял на месте.
 func _sidestep() -> void:
 	var right := _aim.cross(Vector3.UP)
@@ -253,6 +262,7 @@ func _sidestep() -> void:
 	else:
 		right = right.normalized()
 	velocity = right * Steer.pace(get_tree(), speed) * 0.7
+
 
 ## По таймеру зовёт очередную пачку свиты.
 func _call_escort(delta: float) -> void:
@@ -263,6 +273,7 @@ func _call_escort(delta: float) -> void:
 		return
 	_drop(Config.STOCK_TRICKLE, true)
 	_escort = Config.STOCK_CALL_GAP
+
 
 ## Добавляет свиту этой фазы: состав зависит от номера фазы.
 func _reinforce(rank: int) -> void:
@@ -278,6 +289,7 @@ func _reinforce(rank: int) -> void:
 		pack = ["shield", "shooter", "medic"]
 	_drop(pack, false)
 
+
 ## Ставит свиту кольцом вокруг босса, но внутрь арены, не за стену.
 func _drop(pack: PackedStringArray, fierce: bool) -> void:
 	var waves := get_tree().get_first_node_in_group(&"waves")
@@ -286,7 +298,8 @@ func _drop(pack: PackedStringArray, fierce: bool) -> void:
 	var count := pack.size()
 	for index: int in count:
 		var angle := TAU * float(index) / float(maxi(count, 1))
-		var spot := Steer.muster(global_position, Vector3(sin(angle), 0.0, cos(angle)) * 2.6, Config.ENEMY_RADIUS + 1.1)
+		var ring := Vector3(sin(angle), 0.0, cos(angle)) * 2.6
+		var spot := Steer.muster(global_position, ring, Config.ENEMY_RADIUS + 1.1)
 		spot.y = 0.4
 		var body := waves.call(&"spawn_extra", String(pack[index]), spot) as Node
 		if fierce:

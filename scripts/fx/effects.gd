@@ -61,11 +61,21 @@ func _process(delta: float) -> void:
 	if _muzzle_time <= 0.0:
 		return
 	_muzzle_time -= delta
-	_muzzle.light_energy = Config.MUZZLE_LIGHT_ENERGY * clampf(_muzzle_time / Config.MUZZLE_LIGHT_TIME, 0.0, 1.0)
+	_muzzle.light_energy = Config.MUZZLE_LIGHT_ENERGY * clampf(
+		_muzzle_time / Config.MUZZLE_LIGHT_TIME,
+		0.0,
+		1.0,
+	)
 
 
 ## Взрыв с заданным радиусом и уроном. Самоурон — 40 без множителей.
-func explode_tuned(place: Vector3, source: Node, radius: float, damage: int, cover_damage: int) -> void:
+func explode_tuned(
+	place: Vector3,
+	source: Node,
+	radius: float,
+	damage: int,
+	cover_damage: int,
+) -> void:
 	var self_hit := int(Relics.gun(&"launcher").get("self_damage", Config.BARREL_PLAYER_DAMAGE))
 	_detonate(place, source, damage, radius, self_hit, cover_damage, radius, false, true)
 
@@ -75,7 +85,17 @@ func explode(place: Vector3, source: Node, scale: float = 1.0, player_override: 
 	var radius := Config.BLAST_RADIUS * scale
 	var player_hit := player_override if player_override >= 0 else Config.BLAST_PLAYER_DAMAGE
 	var scale_player := player_override < 0
-	_detonate(place, source, Config.BLAST_DAMAGE, radius, player_hit, Config.BLAST_COVER_DAMAGE, Config.BARREL_CHAIN_RADIUS * scale, scale_player, false)
+	_detonate(
+		place,
+		source,
+		Config.BLAST_DAMAGE,
+		radius,
+		player_hit,
+		Config.BLAST_COVER_DAMAGE,
+		Config.BARREL_CHAIN_RADIUS * scale,
+		scale_player,
+		false,
+	)
 
 
 ## Шум взрыва для ночного слуха.
@@ -113,7 +133,14 @@ func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 	var side := direction.cross(Vector3.UP)
 	if side.length_squared() < Config.AIM_RAY_EPSILON:
 		side = Vector3.RIGHT
-	_play(_casing_pool, &"casing", place, Config.RAW_BULLET_COLOR, side.normalized() * 1.5 + Vector3.UP, Config.CASING_LIFETIME)
+	_play(
+		_casing_pool,
+		&"casing",
+		place,
+		Config.RAW_BULLET_COLOR,
+		side.normalized() * 1.5 + Vector3.UP,
+		Config.CASING_LIFETIME,
+	)
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	var gun := &"rifle"
 	if weapon != null:
@@ -140,7 +167,14 @@ func _on_hit(victim: StringName, source: StringName, place: Vector3, _damage: in
 	if victim != &"cover":
 		_burst(_fx_pool, kind, place, color, 2, Config.FX_LIFETIME)
 	if source == &"player_bullet" and victim != &"cover":
-		_play(_decal_pool, &"decal", place + Vector3(0.0, 0.04, 0.0), color, Vector3.ZERO, Config.DECAL_LIFETIME * 0.35)
+		_play(
+			_decal_pool,
+			&"decal",
+			place + Vector3(0.0, 0.04, 0.0),
+			color,
+			Vector3.ZERO,
+			Config.DECAL_LIFETIME * 0.35,
+		)
 		var label := String(victim)
 		if label == "elite" or label.begins_with("boss_") or label.begins_with("mini_"):
 			var scene := get_tree().current_scene
@@ -156,12 +190,19 @@ func _on_hit(victim: StringName, source: StringName, place: Vector3, _damage: in
 
 
 ## Кровь и куски на смерти.
-func _on_kill(kind: StringName, place: Vector3, by_ap: bool) -> void:
+func _on_kill(kind: StringName, place: Vector3, _by_ap: bool) -> void:
 	var color := Config.RUNNER_COLOR
 	if kind == &"shooter" or kind == &"grenadier":
 		color = Config.SHOOTER_COLOR
 	_burst(_debris_pool, &"chunk", place, color, 3, Config.DEBRIS_LIFETIME)
-	_play(_blood_pool, &"blood", place + Vector3(0.0, 0.015, 0.0), Config.BLOOD_COLOR, Vector3.ZERO, 0.0)
+	_play(
+		_blood_pool,
+		&"blood",
+		place + Vector3(0.0, 0.015, 0.0),
+		Config.BLOOD_COLOR,
+		Vector3.ZERO,
+		0.0,
+	)
 	var stop := 0.04
 	var gun := &"rifle"
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -188,7 +229,14 @@ func _on_kill(kind: StringName, place: Vector3, by_ap: bool) -> void:
 ## Обломки сломанного укрытия.
 func _on_cover(place: Vector3) -> void:
 	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR, 3, Config.DEBRIS_LIFETIME)
-	_play(_decal_pool, &"decal", place + Vector3(0.0, 0.05, 0.0), Config.COVER_COLOR_BROKEN, Vector3.ZERO, Config.DECAL_LIFETIME)
+	_play(
+		_decal_pool,
+		&"decal",
+		place + Vector3(0.0, 0.05, 0.0),
+		Config.COVER_COLOR_BROKEN,
+		Vector3.ZERO,
+		Config.DECAL_LIFETIME,
+	)
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"add_shake"):
 		scene.call("add_shake", Config.SHAKE_BREAK)
@@ -196,7 +244,14 @@ func _on_cover(place: Vector3) -> void:
 
 ## След на стене от пули.
 func mark_wall(place: Vector3, normal: Vector3) -> void:
-	_play(_decal_pool, &"decal", place + normal * 0.05, Config.WALL_COLOR.lightened(0.2), Vector3.ZERO, Config.DECAL_LIFETIME)
+	_play(
+		_decal_pool,
+		&"decal",
+		place + normal * 0.05,
+		Config.WALL_COLOR.lightened(0.2),
+		Vector3.ZERO,
+		Config.DECAL_LIFETIME,
+	)
 
 
 ## Просит звук у узла звука.
@@ -281,14 +336,32 @@ func impact(place: Vector3, kind: StringName) -> void:
 
 
 ## Пачка искр или крови в точке.
-func _burst(pool: Node, kind: StringName, place: Vector3, color: Color, count: int, life: float) -> void:
+func _burst(
+	pool: Node,
+	kind: StringName,
+	place: Vector3,
+	color: Color,
+	count: int,
+	life: float,
+) -> void:
 	for _i: int in count:
-		var impulse := Vector3(randf_range(-1.0, 1.0), randf_range(0.5, 2.0), randf_range(-1.0, 1.0))
+		var impulse := Vector3(
+			randf_range(-1.0, 1.0),
+			randf_range(0.5, 2.0),
+			randf_range(-1.0, 1.0),
+		)
 		_play(pool, kind, place, color, impulse, life)
 
 
 ## Запускает одну вспышку из пула.
-func _play(pool: Node, kind: StringName, place: Vector3, color: Color, impulse: Vector3, life: float) -> void:
+func _play(
+	pool: Node,
+	kind: StringName,
+	place: Vector3,
+	color: Color,
+	impulse: Vector3,
+	life: float,
+) -> void:
 	if pool == null:
 		return
 	if pool == _fx_pool and _quality <= 0:
@@ -302,7 +375,17 @@ func _play(pool: Node, kind: StringName, place: Vector3, color: Color, impulse: 
 
 
 ## Один расчёт взрыва: цели, радиус, спад, укрытия, бочки.
-func _detonate(place: Vector3, source: Node, enemy_damage: int, radius: float, player_damage: int, cover_damage: int, chain_radius: float, scale_player: bool, hit_stop: bool) -> void:
+func _detonate(
+	place: Vector3,
+	source: Node,
+	enemy_damage: int,
+	radius: float,
+	player_damage: int,
+	cover_damage: int,
+	chain_radius: float,
+	scale_player: bool,
+	hit_stop: bool,
+) -> void:
 	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"add_shake"):

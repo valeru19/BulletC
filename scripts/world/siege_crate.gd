@@ -21,7 +21,11 @@ func _ready() -> void:
 	mesh.size = Vector3(0.9, 0.55, 0.7)
 	mesh_node.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.72, 0.55, 0.22) if crate_kind == &"last" else Color(0.55, 0.4, 0.18)
+	material.albedo_color = Color(0.72, 0.55, 0.22) if crate_kind == &"last" else Color(
+		0.55,
+		0.4,
+		0.18,
+	)
 	material.emission_enabled = true
 	material.emission = material.albedo_color
 	mesh_node.material_override = material
@@ -75,10 +79,34 @@ func _guns() -> Array[StringName]:
 func _ammo(scene: Node, place: Vector3, all_types: bool) -> void:
 	if all_types:
 		scene.call(&"spawn_pickup", &"ammo", place, 20, 0.0)
-		scene.call(&"spawn_pickup", &"box", place + Vector3(0.4, 0.0, 0.2), 10, 0.0, &"rifle", &"ap")
-		scene.call(&"spawn_pickup", &"box", place + Vector3(0.8, 0.0, 0.2), 8, 0.0, &"rifle", &"fire")
+		scene.call(
+			&"spawn_pickup",
+			&"box",
+			place + Vector3(0.4, 0.0, 0.2),
+			10,
+			0.0,
+			&"rifle",
+			&"ap",
+		)
+		scene.call(
+			&"spawn_pickup",
+			&"box",
+			place + Vector3(0.8, 0.0, 0.2),
+			8,
+			0.0,
+			&"rifle",
+			&"fire",
+		)
 		scene.call(&"spawn_pickup", &"grenade", place + Vector3(0.2, 0.0, 0.5), 1, 0.0)
-		scene.call(&"spawn_pickup", &"box", place + Vector3(0.6, 0.0, 0.5), 2, 0.0, &"launcher", &"shrap")
+		scene.call(
+			&"spawn_pickup",
+			&"box",
+			place + Vector3(0.6, 0.0, 0.5),
+			2,
+			0.0,
+			&"launcher",
+			&"shrap",
+		)
 		return
 	var roll := _roll()
 	if roll < 0.60:

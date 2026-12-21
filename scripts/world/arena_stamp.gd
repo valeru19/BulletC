@@ -1,4 +1,4 @@
-﻿## Клетки одной помещения: укрытия, двери, точки выхода врагов.
+## Клетки одной помещения: укрытия, двери, точки выхода врагов.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 
 extends RefCounted
@@ -23,12 +23,13 @@ const _TEMPLATES: Array = [
 
 const _KINDS: Array[StringName] = [&"column", &"box", &"wood"]
 
+
 ## Собирает одну помещение: укрытия, двери, спавн. Если шаблон плох, берёт запасной.
 static func make_arena(
 	rng: RandomNumberGenerator,
 	biome: int,
 	radius: int,
-	exits: int
+	exits: int,
 ) -> Dictionary:
 	var names: PackedStringArray = []
 	var first_why := ""
@@ -51,6 +52,7 @@ static func make_arena(
 	_spread(fallback, rng)
 	return fallback
 
+
 ## Выбирает шаблон укрытий. Этаж чаще берёт свой набор.
 static func _pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 	var prefer: Array = Biomes.templates(biome)
@@ -58,11 +60,12 @@ static func _pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 		return int(prefer[rng.randi() % prefer.size()])
 	return rng.randi() % _TEMPLATES.size()
 
+
 ## Раскладывает ловушки, рубильник и турель по свободным клеткам.
 static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var biome := int(built.get("biome", 0))
 	var radius := int(built.get("radius", 6))
-	var blocked: Dictionary = built.get("blocked", {})
+	var blocked: Dictionary = built.get("blocked", { })
 	var open: Array[Vector2i] = []
 	for z: int in range(-radius + 2, radius - 1):
 		for x: int in range(-radius + 2, radius - 1):
@@ -80,11 +83,7 @@ static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 			break
 		var spot: Vector2i = open[rng.randi() % open.size()]
 		open.erase(spot)
-		hazards.append({
-			"x": spot.x,
-			"z": spot.y,
-			"kind": kinds[index % kinds.size()],
-		})
+		hazards.append({ "x": spot.x, "z": spot.y, "kind": kinds[index % kinds.size()] })
 	var gate_z := -radius + 2
 	var switch_cell := Vector2i(3, gate_z + 2)
 	var turret_cell := Vector2i(radius - 2, 1)
@@ -100,18 +99,14 @@ static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 			best_turret = turret_distance
 			turret_cell = cell
 	built["hazards"] = hazards
-	built["gate"] = {"x": 0, "z": gate_z}
-	built["switch"] = {"x": switch_cell.x, "z": switch_cell.y}
-	built["turret"] = {"x": turret_cell.x, "z": turret_cell.y}
+	built["gate"] = { "x": 0, "z": gate_z }
+	built["switch"] = { "x": switch_cell.x, "z": switch_cell.y }
+	built["turret"] = { "x": turret_cell.x, "z": turret_cell.y }
+
 
 ## Накладывает шаблоны, зеркало и бочку, пока помещение принимается.
-static func _compose(
-	rng: RandomNumberGenerator,
-	biome: int,
-	radius: int,
-	exits: int
-) -> Dictionary:
-	var blocked: Dictionary = {}
+static func _compose(rng: RandomNumberGenerator, biome: int, radius: int, exits: int) -> Dictionary:
+	var blocked: Dictionary = { }
 	var names := PackedStringArray()
 	var band: int = [-2, 0, 2][rng.randi() % 3]
 	var shift: int = rng.randi() % _KINDS.size()
@@ -123,7 +118,14 @@ static func _compose(
 	names.append("каркас-%d" % band)
 	var anchor: int = _pick_template(rng, biome)
 	var anchored: Dictionary = blocked.duplicate()
-	_stamp(anchored, _TEMPLATES[anchor], rng.randi() % 4, rng.randf() < 0.5, Vector2i(-4, band), radius)
+	_stamp(
+		anchored,
+		_TEMPLATES[anchor],
+		rng.randi() % 4,
+		rng.randf() < 0.5,
+		Vector2i(-4, band),
+		radius,
+	)
 	if _accepts(anchored, biome, radius, exits, names):
 		blocked = anchored
 		names.append("якорь-%d" % anchor)
@@ -154,9 +156,10 @@ static func _compose(
 		blocked = with_barrel
 	return _pack(blocked, biome, radius, exits, names)
 
+
 ## Простая помещение, если ни один шаблон не прошёл проверку.
 static func _fallback(biome: int, radius: int, exits: int) -> Dictionary:
-	var blocked: Dictionary = {}
+	var blocked: Dictionary = { }
 	for z: int in [-2, 0, 2]:
 		for x: int in [-7, -5, -3, 3, 5, 7]:
 			if _reserved(x, z, radius) or absi(x) > radius or absi(z) > radius:
@@ -165,6 +168,7 @@ static func _fallback(biome: int, radius: int, exits: int) -> Dictionary:
 	_barrel(blocked, radius, null)
 	return _pack(blocked, biome, radius, exits, PackedStringArray(["запасной"]))
 
+
 ## Ставит клетки шаблона со сдвигом и поворотом.
 static func _stamp(
 	blocked: Dictionary,
@@ -172,7 +176,7 @@ static func _stamp(
 	turns: int,
 	mirror: bool,
 	origin: Vector2i,
-	radius: int
+	radius: int,
 ) -> void:
 	for cell: Array in cells:
 		var point := _rot(int(cell[0]), int(cell[1]), turns)
@@ -180,6 +184,7 @@ static func _stamp(
 			point.x = -point.x
 		var placed := Vector2i(origin.x + point.x, origin.y + point.y)
 		_put(blocked, placed.x, placed.y, radius, _KINDS[absi(placed.x + placed.y) % _KINDS.size()])
+
 
 ## Отражает укрытия на другую сторону, не залезая в проходы.
 static func _mirror(blocked: Dictionary, radius: int) -> void:
@@ -198,6 +203,7 @@ static func _mirror(blocked: Dictionary, radius: int) -> void:
 	for index: int in copies.size():
 		blocked[copies[index]] = kinds[index]
 
+
 ## Ставит одну клетку укрытия, если она не в двери и не в спавне.
 static func _put(blocked: Dictionary, x: int, z: int, radius: int, kind: StringName) -> void:
 	if absi(x) > radius or absi(z) > radius:
@@ -209,6 +215,7 @@ static func _put(blocked: Dictionary, x: int, z: int, radius: int, kind: StringN
 		return
 	blocked[cell] = kind
 
+
 ## Эта клетка занята точкой выхода врагов.
 static func _spawn_cell(x: int, z: int, radius: int) -> bool:
 	return (
@@ -217,15 +224,17 @@ static func _spawn_cell(x: int, z: int, radius: int) -> bool:
 		or Vector2i(x, z) == Vector2i(-radius + 2, -radius + 4)
 	)
 
+
 ## Шаблон проходит проверку прохода, плотности и видимости.
 static func _accepts(
 	blocked: Dictionary,
 	biome: int,
 	radius: int,
 	exits: int,
-	names: PackedStringArray
+	names: PackedStringArray,
 ) -> bool:
 	return _valid(_pack(blocked, biome, radius, exits, names), radius)
+
 
 ## Ставит одну бочку рядом с уже стоящим укрытием.
 static func _barrel(blocked: Dictionary, radius: int, rng: RandomNumberGenerator) -> bool:
@@ -239,7 +248,10 @@ static func _barrel(blocked: Dictionary, radius: int, rng: RandomNumberGenerator
 			var spot := key + offset
 			if absi(spot.x) > radius or absi(spot.y) > radius:
 				continue
-			if blocked.has(spot) or _reserved(spot.x, spot.y, radius) or _spawn_cell(spot.x, spot.y, radius):
+			if (
+				blocked.has(spot) or _reserved(spot.x, spot.y, radius)
+				or _spawn_cell(spot.x, spot.y, radius)
+			):
 				continue
 			if absi(spot.y - (radius - 1)) + absi(spot.x) < 4:
 				continue
@@ -247,41 +259,43 @@ static func _barrel(blocked: Dictionary, radius: int, rng: RandomNumberGenerator
 			return true
 	return false
 
+
 ## Складывает клетки в словарь, который читает main: укрытия, двери, игрок, спавн.
 static func _pack(
 	blocked: Dictionary,
 	biome: int,
 	radius: int,
 	exits: int,
-	names: PackedStringArray
+	names: PackedStringArray,
 ) -> Dictionary:
 	var covers: Array = []
 	for key: Vector2i in blocked.keys():
-		covers.append({"x": key.x, "z": key.y, "kind": blocked[key]})
+		covers.append({ "x": key.x, "z": key.y, "kind": blocked[key] })
 	var player := Vector2i(0, radius - 1)
-	var doors: Array = [{"x": 0, "z": -radius, "slot": 0}]
+	var doors: Array = [{ "x": 0, "z": -radius, "slot": 0 }]
 	if exits > 1:
-		doors.append({"x": radius, "z": 0, "slot": 1})
+		doors.append({ "x": radius, "z": 0, "slot": 1 })
 	if exits > 2:
-		doors.append({"x": -radius, "z": 0, "slot": 2})
+		doors.append({ "x": -radius, "z": 0, "slot": 2 })
 	var spawns: Array = [
-		{"x": -radius + 2, "z": -radius + 2},
-		{"x": radius - 2, "z": -radius + 2},
-		{"x": -radius + 2, "z": -radius + 4},
+		{ "x": -radius + 2, "z": -radius + 2 },
+		{ "x": radius - 2, "z": -radius + 2 },
+		{ "x": -radius + 2, "z": -radius + 4 },
 	]
 	return {
 		"biome": biome,
 		"radius": radius,
 		"covers": covers,
 		"blocked": blocked,
-		"player": {"x": player.x, "z": player.y},
+		"player": { "x": player.x, "z": player.y },
 		"doors": doors,
 		"spawns": spawns,
-		"reward": {"x": 0, "z": 0},
+		"reward": { "x": 0, "z": 0 },
 		"names": names,
 		"ok": false,
 		"attempts": 1,
 	}
+
 
 ## Клетка занята коридором игрока или дверью, укрытие туда не встаёт.
 static func _reserved(x: int, z: int, radius: int) -> bool:
@@ -297,6 +311,7 @@ static func _reserved(x: int, z: int, radius: int) -> bool:
 		return true
 	return false
 
+
 ## Поворачивает клетку шаблона на четверти круга.
 static func _rot(x: int, z: int, turns: int) -> Vector2i:
 	var rx := x
@@ -307,6 +322,7 @@ static func _rot(x: int, z: int, turns: int) -> Vector2i:
 		rx = next_x
 		rz = next_z
 	return Vector2i(rx, rz)
+
 
 ## Комната связана, двери открыты, спавн не виден напрямую и плотность в допуске.
 static func _valid(built: Dictionary, radius: int) -> bool:
@@ -348,7 +364,9 @@ static func _valid(built: Dictionary, radius: int) -> bool:
 		if not reached.has(cell):
 			built["why"] = "спавн"
 			return false
-		var world := Vector2(cell.x - int(player["x"]), cell.y - int(player["z"])) * Config.GRID_STEP
+		var dx := cell.x - int(player["x"])
+		var dz := cell.y - int(player["z"])
+		var world := Vector2(dx, dz) * Config.GRID_STEP
 		if world.length() < Config.SPAWN_MIN_PLAYER_DISTANCE:
 			built["why"] = "близко"
 			return false
@@ -366,6 +384,7 @@ static func _valid(built: Dictionary, radius: int) -> bool:
 		return false
 	return true
 
+
 ## Порог двери свободен от укрытий.
 static func _pad_clear(blocked: Dictionary, x: int, z: int, radius: int) -> bool:
 	for dz: int in range(-1, 2):
@@ -377,9 +396,10 @@ static func _pad_clear(blocked: Dictionary, x: int, z: int, radius: int) -> bool
 				return false
 	return true
 
+
 ## Какие клетки достижимы от игрока.
 static func _flood(blocked: Dictionary, radius: int, sx: int, sz: int) -> Dictionary:
-	var seen: Dictionary = {}
+	var seen: Dictionary = { }
 	var queue: Array[Vector2i] = [Vector2i(sx, sz)]
 	seen[queue[0]] = true
 	while not queue.is_empty():
@@ -393,6 +413,7 @@ static func _flood(blocked: Dictionary, radius: int, sx: int, sz: int) -> Dictio
 			seen[nxt] = true
 			queue.append(nxt)
 	return seen
+
 
 ## Прямая по клеткам не упирается в укрытие.
 static func _sees(blocked: Dictionary, x0: int, z0: int, x1: int, z1: int) -> bool:
@@ -418,9 +439,10 @@ static func _sees(blocked: Dictionary, x0: int, z0: int, x1: int, z1: int) -> bo
 			z += sz
 	return true
 
+
 ## Сколько отдельных куч укрытий.
 static func _clusters(blocked: Dictionary) -> int:
-	var seen: Dictionary = {}
+	var seen: Dictionary = { }
 	var count := 0
 	for key: Vector2i in blocked.keys():
 		if seen.has(key):
@@ -430,12 +452,16 @@ static func _clusters(blocked: Dictionary) -> int:
 		seen[key] = true
 		while not queue.is_empty():
 			var cell: Vector2i = queue.pop_front()
-			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var dirs: Array[Vector2i] = [
+				Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
+			]
+			for step: Vector2i in dirs:
 				var nxt := cell + step
 				if blocked.has(nxt) and not seen.has(nxt):
 					seen[nxt] = true
 					queue.append(nxt)
 	return count
+
 
 ## Какая доля укрытий имеет пару на другой стороне.
 static func _symmetry(blocked: Dictionary) -> float:

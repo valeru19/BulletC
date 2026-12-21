@@ -6,6 +6,7 @@ extends Control
 var filled: int = 0
 var slots: int = 3
 
+
 ## Пластины: клеток столько, сколько можно носить.
 func _draw() -> void:
 	var count := maxi(1, slots)

@@ -11,7 +11,7 @@ func _init() -> void:
 	var regen := 0
 	var total := 0
 	var bad := 0
-	var signatures: Dictionary = {}
+	var signatures: Dictionary = { }
 	for biome: int in Config.MAP_FLOOR_COUNT:
 		for radius: int in [Config.ARENA_SIZE_SMALL, Config.ARENA_SIZE_MEDIUM]:
 			for seed_index: int in 1000:
@@ -44,7 +44,10 @@ func _init() -> void:
 				if node["next"].size() >= 3:
 					triple += 1
 	var rate := float(regen) / float(total)
-	print("ARENA total=%d regen=%d bad=%d maps_bad=%d rate=%.3f unique20=%d triple=%d" % [total, regen, bad, maps_bad, rate, signatures.size(), triple])
+	print(
+		"ARENA total=%d regen=%d bad=%d maps_bad=%d rate=%.3f unique20=%d triple=%d"
+		% [total, regen, bad, maps_bad, rate, signatures.size(), triple]
+	)
 	if bad != 0 or maps_bad != 0 or rate >= 0.15 or signatures.size() < 12 or triple == 0:
 		quit(1)
 	else:

@@ -1,6 +1,7 @@
 ## Формула удара: броня, пластины, щит, падение на дистанции, потолки снаряжения.
 ## Числа — config.gd. Связан с: weapon_fire.gd, enemy_body.gd, player.gd.
-## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь; docs/DESIGN_BIBLE.md › 3. Потолки прокачки
+## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь
+## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
@@ -66,7 +67,13 @@ static func boss_cap(amount: int, max_hp: int, weak: bool) -> int:
 
 
 ## Считает итог удара: щит, броня, верхняя зона, пластина, потолки.
-static func strike(body: Node, amount: int, travel: Vector3, kind: StringName, head: bool = false) -> int:
+static func strike(
+	body: Node,
+	amount: int,
+	travel: Vector3,
+	kind: StringName,
+	head: bool = false,
+) -> int:
 	if amount <= 0:
 		return 0
 	var hp := int(body.get(&"hp"))

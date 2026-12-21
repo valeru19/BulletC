@@ -67,7 +67,16 @@ func _table() -> int:
 
 
 func _eight(weapon: Node, player: Node, board: Node) -> int:
-	var order: Array[StringName] = [&"", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper_rifle", &"machine_gun", &"launcher"]
+	var order: Array[StringName] = [
+		&"",
+		&"smg",
+		&"rifle",
+		&"shotgun",
+		&"dmr",
+		&"sniper_rifle",
+		&"machine_gun",
+		&"launcher",
+	]
 	for index: int in Relics.KITS.size():
 		board.call(&"apply_kit", index)
 		var second := order[index]
@@ -148,14 +157,17 @@ func _swap(weapon: Node) -> int:
 
 
 func _old(weapon: Node) -> int:
-	weapon.call(&"apply_run", {
-		"slot_a": &"revolver",
-		"slot_b": &"smg",
-		"slot_c": &"rifle",
-		"active_slot": 1,
-		"guns": "revolver:6:rrrrrr|smg:20:rrrr|rifle:12:aaa",
-		"scrap": 0,
-	})
+	weapon.call(
+		&"apply_run",
+		{
+			"slot_a": &"revolver",
+			"slot_b": &"smg",
+			"slot_c": &"rifle",
+			"active_slot": 1,
+			"guns": "revolver:6:rrrrrr|smg:20:rrrr|rifle:12:aaa",
+			"scrap": 0,
+		},
+	)
 	if weapon.get("slot_d") != &"":
 		return _bad("сейв из трёх слотов не дал пустой четвёртый")
 	if weapon.get("slot_b") != &"smg" or weapon.get("slot_c") != &"rifle":
