@@ -31,6 +31,16 @@ const BEFORE: Dictionary = {
 	"phys40": 7.54,
 	"phys90": 8.68,
 }
+## Этап FA, 20 живых шести видов, 90 тел с болванками.
+const AFTER_FA: Dictionary = {
+	"angle_std": 62.19,
+	"rear_share": 0.334,
+	"rear_near": 0.58,
+	"overlap": 0,
+	"damage": 72,
+	"phys40": 13.26,
+	"phys90": 16.59,
+}
 
 var _built := false
 var _phase := 0
@@ -237,11 +247,13 @@ func _print_circle() -> void:
 		_label, Config.CIRCLE_ANGLE_STD, Config.CIRCLE_REAR_SHARE, Config.CIRCLE_REAR_NEAR,
 		Config.CIRCLE_OVERLAP_PAIRS, Config.CIRCLE_DAMAGE_MIN, str(Config.CIRCLE_CALIBRATE)
 	])
-	if _label == "after" and float(BEFORE.get("angle_std", -1.0)) >= 0.0:
-		print("ANTI_CIRCLE before angle_std_deg=%.2f rear_share=%.3f rear_near=%.2f overlap_pairs=%d damage=%d phys40_ms=%.2f phys90_ms=%.2f" % [
-			float(BEFORE["angle_std"]), float(BEFORE["rear_share"]), float(BEFORE["rear_near"]),
-			int(BEFORE["overlap"]), int(BEFORE["damage"]), float(BEFORE["phys40"]), float(BEFORE["phys90"])
-		])
+	print("ANTI_CIRCLE compare before/FA/now std=%.2f/%.2f/%.2f rear=%.3f/%.3f/%.3f near=%.2f/%.2f/%.2f overlap=%d/%d/%d dmg=%d/%d/%d" % [
+		float(BEFORE["angle_std"]), float(AFTER_FA["angle_std"]), std_deg,
+		float(BEFORE["rear_share"]), float(AFTER_FA["rear_share"]), rear,
+		float(BEFORE["rear_near"]), float(AFTER_FA["rear_near"]), near,
+		int(BEFORE["overlap"]), int(AFTER_FA["overlap"]), _overlap_last,
+		int(BEFORE["damage"]), int(AFTER_FA["damage"]), dmg
+	])
 
 
 func _alive_count() -> int:
@@ -253,36 +265,27 @@ func _alive_count() -> int:
 
 
 func _pad_live(want: int) -> void:
-	var extra: Array[StringName] = [&"runner", &"shooter", &"swarm", &"heavy"]
-	var cursor := 0
-	while _bodies.size() < want:
-		var yaw := TAU * float(_bodies.size()) / float(want)
-		var kind: StringName = extra[cursor % extra.size()]
-		cursor += 1
-		var body := _spawn(kind, Vector3(cos(yaw) * 15.0, 0.7, sin(yaw) * 15.0))
-		if body == null:
-			break
-		_bodies.append(body)
+	_pad_mix(want)
 
 
 func _pad_bodies(want: int) -> void:
-	var scene := current_scene
-	while _bodies.size() + _dummies.size() < want:
-		var i := _dummies.size()
-		var yaw := TAU * float(i) / 24.0
-		var dummy := CharacterBody3D.new()
-		dummy.collision_layer = Config.LAYER_ENEMY
-		dummy.collision_mask = Config.MASK_MOVE
-		dummy.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-		var shape_node := CollisionShape3D.new()
-		var cap := CapsuleShape3D.new()
-		cap.radius = Config.ENEMY_RADIUS
-		cap.height = Config.ENEMY_HEIGHT
-		shape_node.shape = cap
-		dummy.add_child(shape_node)
-		dummy.position = Vector3(cos(yaw) * 8.0 + float(i / 24) * 1.2, 0.7, sin(yaw) * 8.0)
-		scene.add_child(dummy)
-		_dummies.append(dummy)
+	_pad_mix(want)
+
+
+func _pad_mix(want: int) -> void:
+	var cursor := _bodies.size()
+	while _bodies.size() < want:
+		var yaw := TAU * float(_bodies.size()) / float(want) + float(_bodies.size() / MIX.size()) * 0.15
+		var kind: StringName = MIX[cursor % MIX.size()]
+		cursor += 1
+		var ring := 14.0 + float(_bodies.size() / MIX.size()) * 1.1
+		var body := _spawn(kind, Vector3(cos(yaw) * ring, 0.7, sin(yaw) * ring))
+		if body == null:
+			break
+		if _bodies.size() >= Config.PERF_LIVE:
+			body.set_physics_process(false)
+			body.set_process(false)
+		_bodies.append(body)
 
 
 func _spawn(kind: StringName, at: Vector3) -> Node:
@@ -341,8 +344,9 @@ func _worst(values: Array[float]) -> float:
 
 
 func _finish() -> void:
-	print("ANTI_CIRCLE %s phys40_avg_ms=%.2f phys40_worst_ms=%.2f phys90_avg_ms=%.2f phys90_worst_ms=%.2f live=%d dummies=%d" % [
-		_label, _mean(_phys40), _worst(_phys40), _mean(_phys90), _worst(_phys90), _bodies.size(), _dummies.size()
+	print("ANTI_CIRCLE %s phys40_avg_ms=%.2f phys40_worst_ms=%.2f phys90_avg_ms=%.2f phys90_worst_ms=%.2f live=%d real_bodies=%d" % [
+		_label, _mean(_phys40), _worst(_phys40), _mean(_phys90), _worst(_phys90), _alive_count(), _bodies.size()
 	])
+	print("ANTI_CIRCLE FA_perf phys40=%.2f phys90=%.2f (90 then used dummies)" % [float(AFTER_FA["phys40"]), float(AFTER_FA["phys90"])])
 	print("ANTI_CIRCLE_EXIT 0")
 	quit(0)
