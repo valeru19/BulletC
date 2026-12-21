@@ -89,8 +89,8 @@ func _flags() -> int:
 		return _bad("ПНВ не на командирах")
 	if Catalog.nvg(&"runner") or Catalog.nvg(&"shooter"):
 		return _bad("ПНВ на рядовых без прибора")
-	if not Catalog.nvg(&"drone") or not Catalog.ir_light(&"drone"):
-		return _bad("нет флагов дрона")
+	if not Catalog.nvg(&"swarm") or not Catalog.ir_light(&"swarm"):
+		return _bad("нет флагов ПНВ у служебных собак")
 	if not Catalog.nvg(&"officer"):
 		return _bad("нет флага офицера")
 	return 0

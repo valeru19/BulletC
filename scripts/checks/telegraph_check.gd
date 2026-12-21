@@ -67,7 +67,7 @@ func _expect(attack: StringName, owner: StringName) -> void:
 
 
 func _tokens() -> void:
-	var melee: Array[StringName] = [&"runner_dash", &"heavy_stomp", &"shield_bash"]
+	var melee: Array[StringName] = [&"runner_dash", &"shield_bash"]
 	for attack: StringName in melee:
 		if Config.TELEGRAPHS[attack]["token"] != &"melee":
 			push_error("%s не тратит жетон ближнего" % String(attack))

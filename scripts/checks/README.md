@@ -43,6 +43,15 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `ui_nav_check.gd` | Текст меню не обрезается на четырёх размерах окна |
 | `ui_check.gd` | Меню, FPS, прерывание осады, карточки старта, ящик |
 | `zoom_check.gd` | Пять шагов +/−, зажим краёв, луч мыши, пауза |
+| `hp_scale_check.gd` | FLOOR_HP ×1,0/1,1/1,25, HARD_HP ×1,2, попадания штурмовой |
+| `heavy_check.gd` | Очередь 12, отход, нет топа |
+| `shield_check.gd` | Щит опущен на очереди и после, кулак в упор |
+| `sapper_check.gd` | Телеграф 0,45 с, смерть отменяет взрыв |
+| `elite_check.gd` | Очередь 3×8, броня 20% |
+| `officer_check.gd` | Аура, таблицы, снятие после смерти |
+| `summoner_check.gd` | Дверь, отмена, fallback |
+| `saboteur_check.gd` | Полное разрушение, заряд живёт после смерти |
+| `cleanup_check.gd` | Нет stalker/drone, нет мёртвых констант |
 | `weapon_check.gd` | Слоты, числа стволов, три режима, старый id `sniper` |
 | `score_check.gd` | Счёт B1, бонус времени, пережитые волны осады |
 | `night_check.gd` | Фонарь, слух, освещённые помещения |

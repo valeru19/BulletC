@@ -113,21 +113,26 @@ func _heavy() -> int:
 	return 0
 
 
+## Было: только CapsuleShape3D. Стало: шар на высоте пули. Причина: рой — SphereShape3D.
 func _swarm_height() -> int:
 	var swarm := _body(Special, &"swarm", Config.SWARM_HP)
-	swarm.global_position.y = 0.28
+	swarm.global_position.y = 0.0
 	var top := -1.0
 	var bottom := 99.0
 	for child in swarm.get_children():
 		if not child is CollisionShape3D:
 			continue
 		var shape_node := child as CollisionShape3D
-		var capsule := shape_node.shape as CapsuleShape3D
-		if capsule == null:
-			continue
 		var center := swarm.global_position.y + shape_node.position.y
-		top = center + capsule.height * 0.5
-		bottom = center - capsule.height * 0.5
+		var capsule := shape_node.shape as CapsuleShape3D
+		if capsule != null:
+			top = center + capsule.height * 0.5
+			bottom = center - capsule.height * 0.5
+			continue
+		var ball := shape_node.shape as SphereShape3D
+		if ball != null:
+			top = center + ball.radius
+			bottom = center - ball.radius
 	if bottom > Config.BULLET_HEIGHT or top < Config.BULLET_HEIGHT:
 		push_error(
 			"рой не пересекает высоту пули %.2f, стойка %.2f..%.2f"

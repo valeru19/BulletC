@@ -250,9 +250,9 @@ func _charge() -> int:
 	charge.global_position = Vector3.ZERO
 	charge.set(&"life", 0.0)
 	charge.call(&"_physics_process", 0.0)
-	if not is_instance_valid(cover) or int(cover.get(&"hp")) != 90:
+	if is_instance_valid(cover) and int(cover.get(&"hp")) > 0:
 		fx.free()
-		return _bad("заряд диверсанта на бетоне оставил не 90")
+		return _bad("заряд диверсанта не снёс бетон")
 	if not charge.is_queued_for_deletion():
 		fx.free()
 		cover.free()
