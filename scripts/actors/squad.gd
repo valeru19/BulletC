@@ -39,6 +39,13 @@ static func living(body: Node) -> Array:
 	return node.call(&"living") as Array
 
 
+## Сдвигает слот давления на угол (после удара или укуса).
+static func shift_slot(body: Node, delta: float) -> void:
+	var node := _node(body)
+	if node != null:
+		node.call(&"shift_slot", body, delta)
+
+
 ## Точка, куда тактика просит это тело идти.
 static func goal(body: Node, fallback: Vector3) -> Vector3:
 	var node := _node(body)

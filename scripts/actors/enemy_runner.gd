@@ -30,6 +30,10 @@ var _stagger: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _base_color: Color = Color.WHITE
 var _material: StandardMaterial3D
+## Перехватчик бежит в предсказанную точку; прямой — в текущую.
+var intercept: bool = true
+## После удара уходит на новый слот, потом снова давит.
+var peel: float = 0.0
 
 
 ## Собирает бегуна и регистрирует его в тактике.
@@ -43,10 +47,13 @@ func _ready() -> void:
 		melee_range = Config.RUNNER_MELEE_RANGE
 		melee_cooldown = Config.RUNNER_MELEE_COOLDOWN
 	_max_hp = hp
+	if not has_meta(&"intercept_set"):
+		intercept = randf() < Config.RUNNER_INTERCEPT_SHARE
 	add_to_group(&"enemies")
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_MOVE
 	motion_mode = MOTION_MODE_FLOATING
+	max_slides = 4
 	_build_body(color)
 	_spawn_cue()
 	Affix.dress(self)
@@ -87,6 +94,8 @@ func _physics_process(delta: float) -> void:
 	player_offset.y = 0.0
 	var distance: float = player_offset.length()
 	var pace: float = Steer.pace(get_tree(), speed + danger * (hunt_speed - speed))
+	if peel > 0.0:
+		peel = maxf(0.0, peel - delta)
 	var dest := Squad.goal(self, player.global_position)
 	if _wind > 0.0:
 		_wind -= delta
@@ -102,6 +111,9 @@ func _physics_process(delta: float) -> void:
 			if int(player.get("hp")) != before:
 				_emit_hit(&"player", &"runner_melee", player.global_position, melee_damage)
 			_melee_wait = melee_cooldown
+			peel = Config.RUNNER_PEEL_TIME
+			var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
+			Squad.shift_slot(self, side * Config.RUNNER_SHIFT_ANGLE)
 	elif not Squad.may_melee(self) or (distance > melee_range and distance > Config.AIM_RAY_EPSILON):
 		var goal := Steer.move_target(self, dest)
 		var step := goal - global_position

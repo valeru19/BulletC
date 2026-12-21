@@ -237,12 +237,23 @@ const BODY_RADIUS: Dictionary = {
 	&"charger": 0.45,
 	&"medic": 0.32,
 }
-const SEPARATION_WEIGHT: float = 2.4
+const SEPARATION_WEIGHT: float = 3.6
 const RUNNER_INTERCEPT_SHARE: float = 0.6
 const RUNNER_DIRECT_RANGE: float = 3.0
+const RUNNER_SHIFT_ANGLE: float = 1.04719755
+const RUNNER_PEEL_TIME: float = 0.85
 const SWARM_BITE_CHANCE: float = 0.9
 const SWARM_SLOT_MIN: float = 1.5
 const SWARM_SLOT_MAX: float = 3.0
+const SWARM_BOUNCE_MIN: float = 1.5
+const SWARM_BOUNCE_MAX: float = 2.5
+const CHARGER_DASH_TIME: float = 0.38
+const CHARGER_MIN_RANGE: float = 5.0
+const CHARGER_FLANK_MIN: float = 0.785398
+const CHARGER_FLANK_MAX: float = 1.570796
+const CHARGER_REST_MIN: float = 1.0
+const CHARGER_REST_MAX: float = 1.5
+const APART_STRIDE: int = 3
 const FIRE_MIN_ANGLE: float = 0.6981317
 const CIRCLE_CHECK_TIME: float = 40.0
 const CIRCLE_RADIUS: float = 6.0

@@ -86,6 +86,15 @@ func living() -> Array:
 	return _bodies
 
 
+## Сдвигает назначенный угол слота. После удара боевик уходит с хвоста.
+func shift_slot(body: Node, delta: float) -> void:
+	if body == null:
+		return
+	var id := body.get_instance_id()
+	var yaw := float(_slot_ang.get(id, 0.0)) + delta
+	_slot_ang[id] = yaw
+
+
 ## Тела с этой меткой тактики.
 func marked(kind: StringName) -> Array:
 	var found: Array = []
@@ -410,33 +419,104 @@ func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node)
 		return origin
 	return origin
 
+func _is_true(body: Node, key: StringName) -> bool:
+	var raw: Variant = body.get(key)
+	return raw is bool and raw == true
+
+
+func _is_false(body: Node, key: StringName) -> bool:
+	var raw: Variant = body.get(key)
+	return raw is bool and raw == false
+
+
+func _num(body: Node, key: StringName) -> float:
+	var raw: Variant = body.get(key)
+	if raw is float or raw is int:
+		return float(raw)
+	return 0.0
+
+
 ## Слоты давления вокруг предсказанной точки, привязка к ходу игрока.
 func _assign_slots(player: Node) -> void:
-	_slot_ang.clear()
-	var pack: Array = []
+	var kept: Dictionary = {}
+	var interceptors: Array = []
+	var directs: Array = []
+	var dogs: Array = []
+	var chargers: Array = []
 	for body: Variant in _bodies:
 		if not _alive(body) or _role(body) != &"pressure":
 			continue
-		pack.append(body)
-	if pack.is_empty():
-		return
+		var kind := _kind(body)
+		if kind == &"swarm":
+			dogs.append(body)
+		elif kind == &"charger":
+			chargers.append(body)
+		elif kind == &"runner" and _is_true(body, &"intercept"):
+			interceptors.append(body)
+		else:
+			directs.append(body)
 	var face := Predict.heading()
 	var yaw := atan2(face.x, face.z)
+	_fill_slots(interceptors, player, yaw, _front_flank())
+	_fill_slots(directs, player, yaw, _rear_bearings(directs.size()))
+	_fill_slots(dogs, player, yaw, [])
+	_fill_slots(chargers, player, yaw, _flank_bearings())
+	for body: Variant in interceptors + directs + dogs + chargers:
+		kept[(body as Node).get_instance_id()] = true
+	var leftover: Array = _slot_ang.keys()
+	for id: Variant in leftover:
+		if not kept.has(int(id)):
+			_slot_ang.erase(id)
+
+
+## Перед и фланги для перехватчиков.
+func _front_flank() -> Array[float]:
+	var out: Array[float] = [0.0, 0.384, -0.384, 1.047, -1.047, 1.309, -1.309]
+	return out
+
+
+## Фланги 45–90° для тарана.
+func _flank_bearings() -> Array[float]:
+	var out: Array[float] = [0.9, -0.9, 1.2, -1.2, 1.45, -1.45]
+	return out
+
+
+## Задние слоты для прямых боевиков.
+func _rear_bearings(count: int) -> Array[float]:
+	var raw: Array[float] = [3.1416, 2.618, -2.618, 2.2, -2.2, 1.833, -1.833]
+	var out: Array[float] = []
+	for index: int in maxi(count, 0):
+		out.append(raw[index % raw.size()])
+	return out
+
+
+## Раздаёт уникальные углы пачке. Пустой шаблон — равномерно по кругу.
+func _fill_slots(pack: Array, player: Node, yaw: float, template: Array[float]) -> void:
+	if pack.is_empty():
+		return
 	var n := pack.size()
 	var bearings: Array[float] = []
-	if n <= Config.SLOT_COUNT:
-		for index: int in n:
-			bearings.append(float(Config.SLOT_BEARINGS[index]))
-	else:
+	if template.is_empty():
 		for index: int in n:
 			bearings.append(TAU * float(index) / float(n))
+	elif n <= template.size():
+		for index: int in n:
+			bearings.append(template[index])
+	else:
+		for index: int in n:
+			bearings.append(template[index % template.size()] + TAU * float(index / template.size()) * 0.12)
 	bearings.sort()
 	_spread_bearings(bearings)
 	pack.sort_custom(func(a: Node, b: Node) -> bool:
 		return _bearing_of(a, player) < _bearing_of(b, player)
 	)
 	for index: int in pack.size():
-		_slot_ang[pack[index].get_instance_id()] = yaw + bearings[index]
+		var body: Node = pack[index]
+		_slot_ang[body.get_instance_id()] = yaw + bearings[index]
+		if _kind(body) == &"swarm":
+			var span := Config.SWARM_SLOT_MAX - Config.SWARM_SLOT_MIN
+			var ring := Config.SWARM_SLOT_MIN + span * (0.2 + 0.6 * float(index % 5) / 4.0)
+			body.set_meta(&"slot_radius", ring)
 
 
 ## Раздвигает углы, чтобы соседи не ближе SLOT_MIN_ANGLE.
@@ -472,14 +552,26 @@ func _bearing_of(body: Node, player: Node) -> float:
 func _slot_post(body: Node, player: Node) -> Vector3:
 	var id: int = body.get_instance_id()
 	var kind := _kind(body)
+	var here: Vector3 = (body as Node3D).global_position
+	var now: Vector3 = (player as Node3D).global_position
+	var gap := here.distance_to(now)
+	var peeling := _num(body, &"peel") > 0.0
+	if kind == &"runner" and not peeling:
+		if _is_false(body, &"intercept") or (_is_true(body, &"intercept") and gap <= Config.RUNNER_DIRECT_RANGE):
+			return now
 	var wait := Config.lead_time(kind)
 	var origin := Predict.point(self, player as Node3D, wait, id)
 	var yaw := float(_slot_ang.get(id, atan2(Predict.heading().x, Predict.heading().z)))
-	yaw += _spin
+	if kind != &"swarm":
+		yaw += _spin
 	var radius := Config.slot_radius(kind)
-	if _melee.has(id):
+	if kind == &"swarm" and body.has_meta(&"slot_radius"):
+		radius = float(body.get_meta(&"slot_radius"))
+	if kind == &"runner" and _is_true(body, &"intercept"):
+		radius = 1.25
+	if _melee.has(id) and kind != &"swarm":
 		radius = Config.SLOT_CLOSE_RADIUS
-	elif _mode == &"still":
+	elif _mode == &"still" and kind != &"swarm":
 		radius *= float(Config.TACTIC_REACT[&"still"][&"ring"])
 	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 	var post := origin + dir * radius

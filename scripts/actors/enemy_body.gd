@@ -45,6 +45,11 @@ var _sniper_reload: float = 0.0
 var _channel: float = 0.0
 var _channel_tick: float = 0.0
 var _patient: Node3D
+var _rest: float = 0.0
+var _bounce: float = 0.0
+var _bounce_dir: Vector3 = Vector3.BACK
+var _bit_once: bool = false
+var _dash_line: MeshInstance3D
 
 ## Снимает здоровье особого врага. Пластина и броня решаются до тела.
 func take_damage(amount: int) -> void:
@@ -86,6 +91,9 @@ func _drop_fx() -> void:
 	if _portal != null:
 		_portal.queue_free()
 		_portal = null
+	if _dash_line != null:
+		_dash_line.queue_free()
+		_dash_line = null
 
 ## Смерть: эффект, дроп и снятие с волны.
 func _die() -> void:
@@ -146,6 +154,36 @@ func _show_laser(target: Vector3, show: bool) -> void:
 	_laser.global_position = (from + to) * 0.5
 	_laser.look_at(to, Vector3.UP)
 	_laser.scale = Vector3(1.0, 1.0, length)
+
+
+## Линия рывка тарана по полу в предсказанную точку.
+func _show_dash_line(target: Vector3, show: bool) -> void:
+	if _dash_line == null:
+		_dash_line = MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.18, 0.04, 1.0)
+		_dash_line.mesh = box
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Config.TELEGRAPH_LINE
+		material.emission_enabled = true
+		material.emission = Config.TELEGRAPH_LINE
+		material.emission_energy_multiplier = 2.4
+		_dash_line.material_override = material
+		var host := get_tree().current_scene
+		if host == null:
+			host = get_parent()
+		host.add_child(_dash_line)
+	_dash_line.visible = show
+	if not show:
+		return
+	var from := global_position
+	from.y = 0.05
+	var to := target
+	to.y = 0.05
+	var length := maxf(from.distance_to(to), 0.4)
+	_dash_line.global_position = (from + to) * 0.5
+	_dash_line.look_at(to, Vector3.UP)
+	_dash_line.scale = Vector3(1.0, 1.0, length)
 
 ## Ставит маркер призыва. Свита выйдет внутрь арены.
 func _open_portal(at: Vector3) -> void:
@@ -278,12 +316,16 @@ func _build_body() -> void:
 	elif behavior == &"charger":
 		height = 0.9
 	var shape_node := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = radius
-	shape.height = height
-	shape_node.shape = shape
 	if behavior == &"swarm":
-		shape_node.position.y = 0.46
+		var ball := SphereShape3D.new()
+		ball.radius = radius
+		shape_node.shape = ball
+		shape_node.position.y = Config.BULLET_HEIGHT
+	else:
+		var shape := CapsuleShape3D.new()
+		shape.radius = radius
+		shape.height = height
+		shape_node.shape = shape
 	add_child(shape_node)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color

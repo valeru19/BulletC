@@ -4,6 +4,8 @@
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends "res://scripts/actors/enemy_body.gd"
 
+const Predict := preload("res://scripts/actors/predict.gd")
+
 ## Собирает особого врага и выбирает роль по behavior.
 func _ready() -> void:
 	add_to_group(&"enemies")
@@ -13,8 +15,9 @@ func _ready() -> void:
 		_sniper_mag = Config.SNIPER_MAG
 	collision_layer = Config.LAYER_ENEMY
 	Squad.attach(self)
-	collision_mask = Config.MASK_MOVE
+	collision_mask = Config.MASK_MOVE if behavior == &"swarm" or behavior == &"charger" else Config.MASK_SOLID
 	motion_mode = MOTION_MODE_FLOATING
+	max_slides = 4
 	_build_body()
 	_spawn_cue()
 	Affix.dress(self)
@@ -132,7 +135,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 	_show_laser(player.global_position, true)
 	velocity = Vector3.ZERO
 
-## Таран по коридору после замаха. В стену оглушается.
+## Таран по коридору после замаха. В стену рядовой не оглушается.
 func _charger(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	if _dash > 0.0:
@@ -141,31 +144,87 @@ func _charger(delta: float, player: Node3D) -> void:
 		if not _hurt_player and global_position.distance_to(player.global_position) < 1.15:
 			_hurt_player = true
 			player.call(&"take_damage", maxi(melee_damage, Config.CHARGER_HIT), "рывок")
+		if _dash <= 0.0:
+			_rest = randf_range(Config.CHARGER_REST_MIN, Config.CHARGER_REST_MAX)
+			_show_dash_line(Vector3.ZERO, false)
 		return
 	if _wind > 0.0:
 		_wind -= delta
 		_paint(true)
 		velocity = Vector3.ZERO
+		_show_dash_line(global_position + _aim * 8.0, true)
 		if _wind <= 0.0:
-			_dash = 0.38
+			_dash = Config.CHARGER_DASH_TIME
 			_hurt_player = false
 			_paint(false)
+			_show_dash_line(Vector3.ZERO, false)
 		return
-	_face(offset)
-	if offset.length() < 7.0 and Squad.may_melee(self):
-		_aim = _dir(offset)
+	if _rest > 0.0:
+		_rest -= delta
+		_show_dash_line(Vector3.ZERO, false)
+		var rest_dest := Squad.goal(self, player.global_position)
+		var rest_step := Steer.move_target(self, rest_dest) - global_position
+		rest_step.y = 0.0
+		velocity = Vector3.ZERO if rest_step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * 0.55 * rest_step.normalized()
+		return
+	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
+	var to_pred := predicted - global_position
+	to_pred.y = 0.0
+	_face(to_pred)
+	if Squad.may_melee(self) and _charger_lane(player, offset):
+		_aim = _dir(to_pred)
 		_wind = Config.attack_warn(&"charger_dash")
 		velocity = Vector3.ZERO
+		_show_dash_line(predicted, true)
 		return
-	var dest := Squad.goal(self, player.global_position)
+	var dest := Squad.goal(self, predicted)
+	if not _charger_lane(player, offset):
+		dest = _charger_flank(player)
 	var step := Steer.move_target(self, dest) - global_position
 	step.y = 0.0
 	velocity = Vector3.ZERO if step.length_squared() < 0.01 else Steer.pace(get_tree(), speed) * step.normalized()
+
+
+## Рывок с ≥ 5 м поперёк хода игрока, 45–90°.
+func _charger_lane(player: Node3D, offset: Vector3) -> bool:
+	if offset.length() < Config.CHARGER_MIN_RANGE:
+		return false
+	var head := Predict.heading()
+	var from_player: Vector3 = global_position - player.global_position
+	from_player.y = 0.0
+	if from_player.length_squared() < 0.01 or head.length_squared() < 0.01:
+		return false
+	var ang := absf(head.normalized().angle_to(from_player.normalized()))
+	if ang > PI:
+		ang = TAU - ang
+	if ang > PI * 0.5:
+		ang = PI - ang
+	return ang >= Config.CHARGER_FLANK_MIN and ang <= Config.CHARGER_FLANK_MAX
+
+
+## Точка захода поперёк, если ещё не в коридоре рывка.
+func _charger_flank(player: Node3D) -> Vector3:
+	var head := Predict.heading()
+	if head.length_squared() < 0.01:
+		head = Vector3.FORWARD
+	head = head.normalized()
+	var side := Vector3(-head.z, 0.0, head.x)
+	if get_instance_id() % 2 == 1:
+		side = -side
+	var origin := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
+	return Steer.inside(origin + side * 6.2 + head * 1.2, Config.body_radius(&"charger") + 0.4)
 
 ## Кусает, только если игрок ближе дистанции внимания.
 func _swarm(delta: float, player: Node3D) -> void:
 	var offset := _flat(player)
 	var distance := offset.length()
+	if _bounce > 0.0:
+		_bounce -= delta
+		velocity = _bounce_dir * Steer.pace(get_tree(), speed)
+		if _bounce <= 0.0:
+			var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
+			Squad.shift_slot(self, side * 0.9)
+		return
 	var seen := Steer.sees(self, player.global_position)
 	if seen and distance <= Config.SWARM_NOTICE:
 		_face(offset)
@@ -174,10 +233,10 @@ func _swarm(delta: float, player: Node3D) -> void:
 			_wait -= delta
 			if _wait <= 0.0:
 				_wait = melee_cooldown
-				player.call(&"take_damage", melee_damage, "рой")
+				_try_bite(player, offset)
 			return
-		var dest := Squad.goal(self, player.global_position)
-		_walk(dest)
+		var dest := Squad.goal(self, Predict.point(self, player, Config.LEAD_SWARM, get_instance_id()))
+		_walk_arc(dest)
 		return
 	_search_left -= delta
 	if _search_left <= 0.0:
@@ -188,7 +247,37 @@ func _swarm(delta: float, player: Node3D) -> void:
 		_search_yaw = bearing + randf_range(-fan, fan) + self_bias * 0.22
 	var heading := Vector3(sin(_search_yaw), 0.0, cos(_search_yaw))
 	_face(heading)
-	_walk(global_position + heading * 3.5)
+	_walk_arc(global_position + heading * 3.5)
+
+
+## Первый укус проходит, дальше шанс. Уклонение уже режет take_damage. Отскок скоростью.
+func _try_bite(player: Node3D, offset: Vector3) -> void:
+	var land := not _bit_once or randf() < Config.SWARM_BITE_CHANCE
+	_bit_once = true
+	if land:
+		player.call(&"take_damage", melee_damage, "рой")
+	var away := -offset
+	away.y = 0.0
+	if away.length_squared() < 0.01:
+		away = Vector3.FORWARD
+	_bounce_dir = away.normalized()
+	var span := randf_range(Config.SWARM_BOUNCE_MIN, Config.SWARM_BOUNCE_MAX)
+	_bounce = span / maxf(speed, 0.4)
+
+
+## К слоту по дуге, не по прямой, знак дуги разный у соседних собак.
+func _walk_arc(dest: Vector3) -> void:
+	var to := dest - global_position
+	to.y = 0.0
+	var dist := to.length()
+	if dist < 0.55:
+		_walk(dest)
+		return
+	var sign := 1.0 if (get_instance_id() % 2) == 0 else -1.0
+	if (get_instance_id() % 5) >= 3:
+		sign = -sign
+	var side := Vector3(-to.z, 0.0, to.x).normalized() * sign * minf(2.2, dist * 0.42)
+	_walk(global_position + to * 0.55 + side)
 
 ## Лечит раненого союзника. Если лечить некого, стреляет из пистолета.
 func _medic(delta: float, player: Node3D) -> void:
