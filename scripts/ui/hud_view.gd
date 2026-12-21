@@ -551,8 +551,6 @@ func _status_meta() -> void:
 ## Имя гаджета на панели.
 func _gadget_name(id: StringName) -> String:
 	match id:
-		&"grenade":
-			return "Граната"
 		&"medkit":
 			return "Аптечка"
 	return "расходник"

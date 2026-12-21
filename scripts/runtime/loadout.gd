@@ -6,7 +6,6 @@ extends Node
 const Config = preload("res://scripts/data/config.gd")
 const Relics = preload("res://scripts/data/relics.gd")
 const Text = preload("res://scripts/data/text_ru.gd")
-const GrenadeScript = preload("res://scripts/world/grenade.gd")
 
 ## Снаряжение в этой операции. Каталог в данных, боевых эффектов нет.
 var owned: Array[StringName] = []
@@ -80,9 +79,9 @@ func add_relic(id: StringName) -> bool:
 	return true
 
 
-## Ставит гаджет в единственный слот.
+## Ставит аптечку в единственный слот расходника. Старая гаджет-граната игнорируется.
 func set_gadget(id: StringName) -> void:
-	if id != &"grenade" and id != &"medkit":
+	if id != &"medkit":
 		return
 	gadget = id
 
@@ -95,19 +94,12 @@ func try_dodge() -> bool:
 	return true
 
 
-## Q: граната или аптечка из единственного слота расходника.
-func use_gadget(from: Vector3, aim: Vector3) -> bool:
-	if gadget != &"grenade" and gadget != &"medkit":
+## Q: аптечка из единственного слота расходника.
+func use_gadget(_from: Vector3, _aim: Vector3) -> bool:
+	if gadget != &"medkit":
 		gadget = &""
 		return false
-	var spent := gadget
 	gadget = &""
-	if spent == &"grenade":
-		var shell := Node3D.new()
-		shell.set_script(GrenadeScript)
-		get_tree().current_scene.add_child(shell)
-		shell.call("launch", from + Vector3(0.0, 1.1, 0.0), aim)
-		return true
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player != null:
 		player.call("heal", Config.GADGET_HEAL)
@@ -146,7 +138,8 @@ func export_state() -> Dictionary:
 	var ids: PackedStringArray = PackedStringArray()
 	for id: StringName in owned:
 		ids.append(String(id))
-	return {"relics": ",".join(ids), "gadget": String(gadget), "kit": kit_chosen, "plates": plates}
+	var packed := String(gadget) if gadget == &"medkit" else ""
+	return {"relics": ",".join(ids), "gadget": packed, "kit": kit_chosen, "plates": plates}
 
 
 ## Читает набор из сейва.
@@ -155,6 +148,6 @@ func import_state(data: Dictionary) -> void:
 	for piece: String in String(data.get("relics", "")).split(",", false):
 		add_relic(StringName(piece))
 	var packed := StringName(String(data.get("gadget", "")))
-	gadget = packed if packed == &"grenade" or packed == &"medkit" else &""
+	gadget = packed if packed == &"medkit" else &""
 	kit_chosen = data.get("kit", true) != false
 	plates = int(data.get("plates", 0))

@@ -275,7 +275,10 @@ func _write_run() -> void:
 	if board != null:
 		var pack: Dictionary = board.call(&"export_state")
 		cfg.set_value("run", "relics", String(pack.get("relics", "")))
-		cfg.set_value("run", "gadget", String(pack.get("gadget", "")))
+		var gadget := String(pack.get("gadget", ""))
+		if gadget != "medkit":
+			gadget = ""
+		cfg.set_value("run", "gadget", gadget)
 		cfg.set_value("run", "plates", int(pack.get("plates", 0)))
 	cfg.set_value("run", "start_gun", String(Relics.save_id(StringName(String(start_gun)))))
 	cfg.set_value("run", "start_solo", start_solo)
