@@ -80,8 +80,6 @@ func _physics_process(delta: float) -> void:
 	var speed: float = Config.PLAYER_SPEED
 	var weapon := get_node_or_null("Weapon") as Node
 	var board := get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		speed *= float(board.call(&"player_speed_mult"))
 	if weapon != null:
 		speed *= float(weapon.call(&"walk_scale"))
 		if bool(weapon.call("is_reloading")):
@@ -186,7 +184,7 @@ func _throw() -> void:
 	var shell := Node3D.new()
 	shell.set_script(GrenadeScript)
 	get_tree().current_scene.add_child(shell)
-	shell.call(&"launch", global_position + Vector3(0.0, 1.1, 0.0), aim, Config.PLAYER_GRENADE_DAMAGE, Config.BLAST_RADIUS, Config.COVER_HP + 1)
+	shell.call(&"launch", global_position + Vector3(0.0, 1.1, 0.0), aim, Config.PLAYER_GRENADE_DAMAGE, Config.BLAST_RADIUS, Config.PLAYER_GRENADE_COVER)
 
 
 ## Входящий урон. Живая пластина съедает удар и здоровье не трогает.
@@ -194,7 +192,7 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 	if hp <= 0 or _iframe > 0.0:
 		return
 	var rules := get_tree().get_first_node_in_group(&"flow")
-	if source_name != "плита" and source_name != "лужа" and source_name != "обломок":
+	if source_name != "плита" and source_name != "лужа" and source_name != "обломок" and source_name != "свой взрыв":
 		if rules != null:
 			var mult := float(rules.call(&"damage_mult")) if ranked else float(rules.call(&"hard_damage_mult"))
 			amount = maxi(1, int(round(float(amount) * mult)))

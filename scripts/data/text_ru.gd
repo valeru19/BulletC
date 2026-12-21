@@ -658,6 +658,8 @@ static func source_label(raw: String) -> String:
 			return enemy_name(&"charger")
 		"арена":
 			return ""
+		"свой взрыв":
+			return "взрыв"
 	if raw == "":
 		return ""
 	return raw
