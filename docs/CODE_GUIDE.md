@@ -10,7 +10,7 @@
 |---|---|
 | `scenes/` | Одна сцена `main.tscn`. Мир и меню дописываются кодом. |
 | `scripts/main.gd` | Точка входа: собирает арену, камеру, игрока, сценарии. |
-| `scripts/boot/` | Клавиши InputMap (`binds.gd`). |
+| `scripts/boot/` | InputMap и дефолты клавиш (`binds.gd`), файл `[input]` в `settings.cfg`. |
 | `scripts/runtime/` | Ход операции: состояния, сейв, шесть генераторов случайности, шина событий. |
 | `scripts/actors/` | Игрок, бегун, стрелок, особые роли, командир объекта. |
 | `scripts/combat/` | Стволы, пули, пул снарядов, формула урона. |
@@ -58,7 +58,7 @@
 | Батарея фонаря 240 с | `config.gd`: `FLASHLIGHT_BATTERY`; логика — `scripts/world/night.gd` |
 | Счёт за убийство ×10 | `config.gd`: `SCORE_KILL`; сборка счёта — `flow_store.compute_score` |
 | Восемь стартовых стволов | `scripts/data/relics.gd`, массив `KITS`; экран — `ui/screens/new_run.gd` |
-| Клавиша (например зум +/−) | `scripts/boot/binds.gd` |
+| Клавиша (зум, фонарь, переназначение) | `scripts/boot/binds.gd`; UI — вкладка «Игра» в `ui/screens/settings.gd`; проверка — `checks/input_check.gd` |
 | Пауза, «Сохранить и выйти» | `scripts/ui/screens/pause.gd`; запись сейва — `flow_store._write_run` |
 | Полоска здоровья на HUD | `scripts/ui/widgets/hp_bar.gd`; сборка панелей — `hud_view.gd` |
 | Цвет и сжатие укрытия от прочности | `scripts/world/cover.gd` |
@@ -81,5 +81,5 @@
 | `ConfigFile` | Текстовый сейв `run.cfg` / `settings.cfg` / `records.cfg`. |
 | `queue_free` | «удали этот узел в конце кадра» (сломалось укрытие, подобрали предмет). |
 | `headless` | Godot без окна, для проверок. |
-| `InputMap` | Таблица клавиш. Боевые действия задаёт `binds.gd`. |
+| `InputMap` | Таблица клавиш. Дефолты и `[input]` — `binds.gd`. Колесо и Esc не переназначаются. |
 | `bool` / `int` / `float` | Да/нет, целое число, дробное число. |

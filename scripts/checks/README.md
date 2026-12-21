@@ -26,7 +26,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `feel_check.gd` | Отдача, разброс, смена ствола |
 | `fight_check.gd` | Обмен ударами на короткой арене |
 | `gore_check.gd` | Кровь и куски не копятся без лимита |
-| `hazard_check.gd` | Ловушки этажа |
+| `hazard_check.gd` | Ловушки объекта |
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
 | `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |
 | `mode_check.gd` | Три сценария, миграция сейва, карта из трёх объектов |
