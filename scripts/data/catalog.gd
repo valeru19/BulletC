@@ -234,7 +234,7 @@ static var _enemies: Dictionary = {
 }
 
 
-## Флаги без тел: дрон ждёт раздел F. Офицер — тело в таблице врагов.
+## Флаги без тел: дрон без модели. Офицер — тело в таблице врагов.
 const NIGHT_FLAGS: Dictionary = { &"drone": { "nvg": true, "ir_light": true } }
 
 
