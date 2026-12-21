@@ -21,6 +21,8 @@ func _process(_delta: float) -> bool:
 	bad += _turret()
 	bad += _head_hit()
 	bad += _self_blast()
+	bad += _ignite_block()
+	bad += _burn_kill()
 	for child in root.get_children():
 		child.free()
 	print("FIGHT bad=%d" % bad)
@@ -202,6 +204,87 @@ func _self_blast() -> int:
 	return 0
 
 
+func _ignite_block() -> int:
+	var face := _body(Profile, &"shield", Config.SHIELD_HP)
+	var facing := _aim(face)
+	var bullet := _fire_round(face, -facing)
+	if int(face.get(&"hp")) != Config.SHIELD_HP:
+		bullet.free()
+		return _fail("щит пропустил зажигательную в тело")
+	if float(face.get_meta(&"burn", 0.0)) <= 0.0:
+		bullet.free()
+		return _fail("щит не загорелся от зажигательной")
+	Harm.burn_tick(face, 1.0)
+	if int(face.get(&"hp")) >= Config.SHIELD_HP:
+		bullet.free()
+		return _fail("тик огня не снял HP сквозь щит")
+	bullet.free()
+	var heavy := _body(Profile, &"heavy", Config.HEAVY_HP)
+	_aim(heavy)
+	var shot := _fire_round(heavy, -_aim(heavy))
+	if int(heavy.get(&"hp")) != Config.HEAVY_HP:
+		shot.free()
+		return _fail("пластина тяжёлого пропустила зажигательную в HP")
+	if float(heavy.get_meta(&"burn", 0.0)) <= 0.0:
+		shot.free()
+		return _fail("тяжёлый с пластиной не загорелся")
+	shot.free()
+	var boss := _body(Profile, &"heavy", Config.BOSS_HP)
+	boss.set(&"kind", &"boss")
+	boss.set(&"plate_front", Config.BOSS_PLATE)
+	boss.set(&"plate_side", 0)
+	boss.set(&"armor", 0.0)
+	_aim(boss)
+	var boss_shot := _fire_round(boss, -_aim(boss))
+	if int(boss.get(&"hp")) != Config.BOSS_HP:
+		boss_shot.free()
+		return _fail("пластина командира пропустила зажигательную в HP")
+	if float(boss.get_meta(&"burn", 0.0)) <= 0.0:
+		boss_shot.free()
+		return _fail("командир с пластиной не загорелся")
+	boss_shot.free()
+	return 0
+
+
+func _fire_round(target: Node3D, travel: Vector3) -> Node:
+	var bullet := CharacterBody3D.new()
+	bullet.set_script(BulletScript)
+	root.add_child(bullet)
+	bullet.set(&"from_player", true)
+	bullet.set(&"_gun", &"rifle")
+	bullet.set(&"damage", Config.AP_DAMAGE)
+	bullet.set(&"direction", travel)
+	bullet.set_meta(&"round_kind", "f")
+	bullet.set_meta(&"born", target.global_position + Vector3(0.0, 0.0, 15.0))
+	bullet.global_position = target.global_position + Vector3(0.0, Config.ENEMY_HEIGHT * 0.35, 0.0)
+	bullet.call(&"_damage_once", target)
+	return bullet
+
+
+func _burn_kill() -> int:
+	var waves := Node.new()
+	waves.set_script(DummyWaves)
+	waves.add_to_group(&"waves")
+	root.add_child(waves)
+	var bus := Node.new()
+	bus.set_script(DummyBus)
+	bus.add_to_group(&"bus")
+	root.add_child(bus)
+	var body := _body(Profile, &"runner", 5)
+	Harm.ignite(body)
+	Harm.burn_tick(body, 1.0)
+	if int(body.get(&"hp")) > 0 or not body.is_queued_for_deletion():
+		return _fail("тик огня не убил")
+	if int(waves.get(&"died")) != 1:
+		return _fail("смерть от огня не сняла с волны")
+	if int(bus.get(&"kills")) != 1:
+		return _fail("смерть от огня не дала enemy_killed")
+	body.call(&"_die")
+	if int(waves.get(&"died")) != 1 or int(bus.get(&"kills")) != 1:
+		return _fail("повторная смерть от огня")
+	return 0
+
+
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1
@@ -213,6 +296,25 @@ class DummyFlow extends Node:
 
 	func hard_damage_mult() -> float:
 		return 3.0
+
+
+class DummyWaves extends Node:
+	var died: int = 0
+
+	func enemy_died() -> void:
+		died += 1
+
+
+class DummyBus extends Node:
+	var kills: int = 0
+	signal enemy_killed(kind: StringName, place: Vector3, by_ap: bool)
+
+	func _ready() -> void:
+		add_to_group(&"bus")
+		enemy_killed.connect(_on_kill)
+
+	func _on_kill(_kind: StringName, _place: Vector3, _by_ap: bool) -> void:
+		kills += 1
 
 
 func _body(script: Script, behavior: StringName, hp: int, marks: Array = []) -> CharacterBody3D:

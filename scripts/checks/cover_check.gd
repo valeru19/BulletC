@@ -8,6 +8,7 @@ const Catalog := preload("res://scripts/data/catalog.gd")
 const CoverScript := preload("res://scripts/world/cover.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+const ChargeScript := preload("res://scripts/world/charge.gd")
 
 var _ran := false
 
@@ -24,6 +25,8 @@ func _process(_delta: float) -> bool:
 	bad += _pellets()
 	bad += _burn()
 	bad += _once()
+	bad += _smash()
+	bad += _charge()
 	print("COVER bad=%d" % bad)
 	if bad != 0:
 		quit(1)
@@ -179,6 +182,63 @@ func _once() -> int:
 		fx.free()
 		second.free()
 		return _bad("цепь бочек не дошла")
+	fx.free()
+	return 0
+
+
+func _smash() -> int:
+	if Config.COVER_SMASH != 360:
+		return _bad("COVER_SMASH не 360")
+	var source := FileAccess.get_file_as_string("res://scripts/data/config.gd")
+	if source.contains("SIEGE_COVER_MID"):
+		return _bad("SIEGE_COVER_MID_HP осталась в коде")
+	for hp: int in [90, 180, 360]:
+		var cover := _make()
+		cover.call(&"restore", hp)
+		cover.call(&"take_damage", Config.COVER_SMASH)
+		var gone := cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
+		if not gone:
+			cover.free()
+			return _bad("smash 360 не сломал укрытие %d" % hp)
+		cover.free()
+	var metal := _make()
+	metal.call(&"restore", 180)
+	metal.call(&"take_damage", Config.BLAST_COVER_DAMAGE)
+	if int(metal.get(&"hp")) != 90:
+		metal.free()
+		return _bad("взрыв 90 на металле оставил не 90")
+	metal.free()
+	var stone := _make()
+	stone.call(&"restore", 360)
+	stone.call(&"take_damage", Config.BLAST_COVER_DAMAGE)
+	if int(stone.get(&"hp")) != 270:
+		stone.free()
+		return _bad("взрыв 90 на бетоне оставил не 270")
+	stone.free()
+	return 0
+
+
+func _charge() -> int:
+	var fx := Node.new()
+	fx.set_script(EffectsScript)
+	root.add_child(fx)
+	var cover := _make()
+	cover.call(&"restore", 360)
+	cover.global_position = Vector3.ZERO
+	var charge := Node3D.new()
+	charge.set_script(ChargeScript)
+	root.add_child(charge)
+	charge.set_physics_process(false)
+	charge.global_position = Vector3.ZERO
+	charge.set(&"life", 0.0)
+	charge._physics_process(0.0)
+	if not cover.is_queued_for_deletion() and int(cover.get(&"hp")) > 0:
+		fx.free()
+		return _bad("заряд диверсанта не сломал бетон")
+	if not charge.is_queued_for_deletion():
+		fx.free()
+		cover.free()
+		return _bad("заряд не снялся после взрыва")
 	fx.free()
 	return 0
 

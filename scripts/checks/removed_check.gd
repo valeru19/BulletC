@@ -41,6 +41,7 @@ func _process(_delta: float) -> bool:
 	bad += _shop()
 	bad += _codex()
 	bad += _upgrades()
+	bad += _gadget_grenade()
 	print("REMOVED bad=%d" % bad)
 	if bad > 0:
 		push_error("следы удалённых функций остались")
@@ -253,6 +254,45 @@ func _upgrades() -> int:
 		failed = 1
 	weapon.free()
 	return failed
+
+
+func _gadget_grenade() -> int:
+	var board := Node.new()
+	board.set_script(LoadoutScript)
+	root.add_child(board)
+	board.call(&"set_gadget", &"grenade")
+	if StringName(board.get(&"gadget")) != &"":
+		board.free()
+		push_error("слот расходника принял гранату")
+		return 1
+	board.call(&"import_state", {"relics": "", "gadget": "grenade", "kit": true, "plates": 0})
+	if StringName(board.get(&"gadget")) != &"":
+		board.free()
+		push_error("старый сейв с gadget=grenade не очистился")
+		return 1
+	var packed: Dictionary = board.call(&"export_state")
+	if String(packed.get("gadget", "x")) != "":
+		board.free()
+		push_error("сейв пишет удалённую гаджет-гранату")
+		return 1
+	board.call(&"set_gadget", &"medkit")
+	if StringName(board.get(&"gadget")) != &"medkit":
+		board.free()
+		push_error("аптечка не ставится в слот Q")
+		return 1
+	board.free()
+	var loadout_src := FileAccess.get_file_as_string("res://scripts/runtime/loadout.gd")
+	if loadout_src.contains("GrenadeScript") or loadout_src.contains("explode"):
+		push_error("loadout снова бросает гранату")
+		return 1
+	var fill_src := FileAccess.get_file_as_string("res://scripts/world/room_fill.gd")
+	if fill_src.contains("&\"grenade\"") or fill_src.contains("\"grenade\""):
+		push_error("выдача расходника всё ещё даёт гранату")
+		return 1
+	if Config.START_GRENADES != 2 or Config.PLAYER_GRENADE_DAMAGE != 90 or Config.BLAST_PLAYER_DAMAGE != 18:
+		push_error("ручная граната или чужой взрыв сменили цифры")
+		return 1
+	return 0
 
 
 class _FlowStub extends Node:
