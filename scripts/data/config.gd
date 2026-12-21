@@ -24,6 +24,9 @@ const REJECT_FLASH_TIME: float = 0.15
 ## Этап 33: id "rifle" — штурмовая винтовка. Одиночный режим — поле single у профиля.
 const RIFLE_FAST_TIME: float = 1.0
 const RIFLE_SINGLE_INTERVAL: float = 0.30
+const RIFLE_BURST_COUNT: int = 4
+const RIFLE_BURST_INTERVAL: float = 0.08
+const RIFLE_BURST_TAIL: float = 0.35
 const SMG_YAW: float = 0.05
 
 # Оружие
@@ -355,7 +358,9 @@ const WOOD_HP: int = 2
 const BARREL_HP: int = 1
 const BLAST_RADIUS: float = 3.2
 const BLAST_DAMAGE: int = 40
+## Вражеский взрыв по игроку. Бочка и свой взрыв — BARREL_PLAYER_DAMAGE / self_damage.
 const BLAST_PLAYER_DAMAGE: int = 18
+const BARREL_PLAYER_DAMAGE: int = 40
 const BARREL_CHAIN_RADIUS: float = 3.4
 
 const HEAVY_HP: int = 96
@@ -482,18 +487,19 @@ const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_LEAD_TIME: float = 0.35
 const SHOOTER_RETREAT_TIME: float = 0.45
 
-# Дробовик: трубка 6, запас 36. Урон за дробину — раздел 5 библии / BALANCE.
-const SHOTGUN_TUBE: int = 6
+# Дробовик: трубка 8, запас 36. Урон за дробину — docs/WEAPONS.md.
+const SHOTGUN_TUBE: int = 8
 const SHOTGUN_RESERVE: int = 36
-const SHOTGUN_SHELL_TIME: float = 0.6
-const SHOTGUN_FAST_SHELL_SCALE: float = 0.583333
+const SHOTGUN_SHELL_TIME: float = 0.45
+const SHOTGUN_FAST_SHELL_TIME: float = 0.35
+const SHOTGUN_FAST_SHELL_SCALE: float = 0.35 / 0.45
 const SHOTGUN_FIRE_INTERVAL: float = 0.75
-const SHOTGUN_START_TUBE: int = 2
+const SHOTGUN_START_TUBE: int = 8
 const SHOTGUN_PELLETS: int = 8
 const SHOTGUN_AP_PELLETS: int = 6
 const SHOTGUN_SPREAD: float = 0.13
 const SHOTGUN_AP_DAMAGE: int = 8
-const SHOTGUN_RAW_DAMAGE: int = 7
+const SHOTGUN_RAW_DAMAGE: int = 9
 const SHOTGUN_FIRE_DAMAGE: int = 5
 const SHOOTER_MAG: int = 20
 const SHOOTER_RELOAD: float = 2.2
@@ -613,11 +619,11 @@ const BOSS_MELEE: int = 25
 const BOSS_CHARGE: int = 25
 const BOSS_CHARGE_TIME: float = 0.7
 const BOSS_STUN: float = 1.2
-const PLAYER_MELEE: int = 45
+const PLAYER_MELEE: int = 30
 const PLAYER_MELEE_REACH: float = 2.0
 const PLAYER_MELEE_WAIT: float = 0.5
 const BOSS_GRENADES: int = 4
-const PLAYER_GRENADE_DAMAGE: int = 70
+const PLAYER_GRENADE_DAMAGE: int = 90
 const BOSS_SHOT: int = 8
 const BOSS_SLAM: int = 24
 const BOSS_SLAM_RADIUS: float = 3.6
