@@ -54,8 +54,8 @@ func _fields() -> int:
 					bad += _fail("%s нет поля %s" % [String(id), key])
 			if int(row.get("biome", -1)) != biome:
 				bad += _fail("%s чужой объект" % String(id))
-			if not bool(row.get("draft", false)):
-				bad += _fail("%s не draft" % String(id))
+			if not Archetypes.plan(id).has("cells"):
+				bad += _fail("%s нет плана укрытий" % String(id))
 			if (row.get("covers", []) as Array).is_empty():
 				bad += _fail("%s нет укрытий" % String(id))
 		if hard < 3:
@@ -101,6 +101,7 @@ func _seeds() -> int:
 	var fail := 0
 	var foreign := 0
 	var mismatch := 0
+	var first_printed := false
 	for code: int in 1000:
 		var again := _build_code(code)
 		var copy := _build_code(code)
@@ -109,6 +110,9 @@ func _seeds() -> int:
 		total += int(again["rooms"])
 		fail += int(again["fail"])
 		foreign += int(again["foreign"])
+		if not first_printed and int(again["fail"]) > 0:
+			print("ARCHETYPES first_fail %s" % str(again.get("first", "")))
+			first_printed = true
 	var share := 0.0 if total == 0 else float(foreign) / float(total)
 	print(
 		"ARCHETYPES rooms=%d fail=%d foreign=%d share=%.3f mismatch=%d"
@@ -139,6 +143,7 @@ func _build_code(code: int) -> Dictionary:
 	var fail := 0
 	var foreign := 0
 	var sig := ""
+	var first := ""
 	for biome: int in 3:
 		var built: Dictionary = Layout.make_arena(
 			streams.arena,
@@ -149,12 +154,19 @@ func _build_code(code: int) -> Dictionary:
 			streams.map,
 		)
 		rooms += 1
-		if not bool(built.get("ok", false)) or _door_blocked(built):
+		var blocked := _door_blocked(built)
+		if not bool(built.get("ok", false)) or blocked:
 			fail += 1
+			if first == "":
+				first = "why=%s door=%s arch=%s" % [
+					str(built.get("why", "")),
+					str(blocked),
+					String(built.get("archetype", "")),
+				]
 		if bool(built.get("foreign", false)):
 			foreign += 1
 		sig += "%s:%s;" % [String(built.get("archetype", "")), _cover_sig(built)]
-	return { "rooms": rooms, "fail": fail, "foreign": foreign, "sig": sig }
+	return { "rooms": rooms, "fail": fail, "foreign": foreign, "sig": sig, "first": first }
 
 
 func _cover_sig(built: Dictionary) -> String:

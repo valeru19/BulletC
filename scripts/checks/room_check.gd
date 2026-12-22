@@ -46,7 +46,7 @@ func _check_fight() -> void:
 	var waves := get_first_node_in_group(&"waves")
 	var left := 0 if waves == null else int(waves.call(&"remaining"))
 	print("ROOM state=%d covers=%d left=%d" % [state, covers, left])
-	if covers < 8:
+	if covers < 4:
 		push_error("в комнате мало укрытий")
 		quit(1)
 		return

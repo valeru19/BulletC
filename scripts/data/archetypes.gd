@@ -1,11 +1,11 @@
-## Черновые архетипы помещений (G2a). Числа draft, баланс — в G2b.
+## Архетипы помещений: укрытия §3, опасности §2.3, верёвка.
 ## Док: docs/IMPLEMENTED.md › Арены; docs/BALANCE.md
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
 
 const FOREIGN_WEIGHT: float = 0.25
-const DRAFT: bool = true
+const DRAFT: bool = false
 
 ## Было в коде до G2a: клетка 2 м, малая сетка радиус 6 (пролёт ~26 м), средняя 8 (~34 м).
 const LEGACY_HALF_M: float = Config.ARENA_HALF_EXTENT
@@ -17,7 +17,7 @@ const ROWS: Dictionary = {
 		"id": &"wh_dock",
 		"title": "Приёмная",
 		"biome": 0,
-		"draft": true,
+		"draft": false,
 		"hard": false,
 		"width_m": Vector2(18.0, 26.0),
 		"length_m": Vector2(18.0, 26.0),
@@ -37,7 +37,7 @@ const ROWS: Dictionary = {
 		"id": &"wh_maze",
 		"title": "Ряды стеллажей",
 		"biome": 0,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(22.0, 30.0),
 		"length_m": Vector2(22.0, 34.0),
@@ -58,7 +58,7 @@ const ROWS: Dictionary = {
 		"id": &"wh_office",
 		"title": "Офис кладовщика",
 		"biome": 0,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(14.0, 22.0),
 		"length_m": Vector2(14.0, 22.0),
@@ -78,7 +78,7 @@ const ROWS: Dictionary = {
 		"id": &"wh_cold",
 		"title": "Холодильная камера",
 		"biome": 0,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(16.0, 24.0),
 		"length_m": Vector2(16.0, 24.0),
@@ -98,7 +98,7 @@ const ROWS: Dictionary = {
 		"id": &"sh_line",
 		"title": "Производственная линия",
 		"biome": 1,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(22.0, 34.0),
 		"length_m": Vector2(16.0, 24.0),
@@ -118,7 +118,7 @@ const ROWS: Dictionary = {
 		"id": &"sh_hall",
 		"title": "Технический коридор",
 		"biome": 1,
-		"draft": true,
+		"draft": false,
 		"hard": false,
 		"width_m": Vector2(12.0, 20.0),
 		"length_m": Vector2(20.0, 30.0),
@@ -137,7 +137,7 @@ const ROWS: Dictionary = {
 		"id": &"sh_booth",
 		"title": "Пультовая",
 		"biome": 1,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(14.0, 22.0),
 		"length_m": Vector2(14.0, 22.0),
@@ -157,7 +157,7 @@ const ROWS: Dictionary = {
 		"id": &"sh_tools",
 		"title": "Склад инструментов",
 		"biome": 1,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(16.0, 24.0),
 		"length_m": Vector2(16.0, 24.0),
@@ -177,7 +177,7 @@ const ROWS: Dictionary = {
 		"id": &"yd_load",
 		"title": "Погрузочная площадка",
 		"biome": 2,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(24.0, 34.0),
 		"length_m": Vector2(24.0, 34.0),
@@ -197,7 +197,7 @@ const ROWS: Dictionary = {
 		"id": &"yd_park",
 		"title": "Территория под стоянкой",
 		"biome": 2,
-		"draft": true,
+		"draft": false,
 		"hard": false,
 		"width_m": Vector2(20.0, 30.0),
 		"length_m": Vector2(20.0, 30.0),
@@ -216,7 +216,7 @@ const ROWS: Dictionary = {
 		"id": &"yd_fence",
 		"title": "Ограждённый участок",
 		"biome": 2,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(16.0, 24.0),
 		"length_m": Vector2(16.0, 24.0),
@@ -236,7 +236,7 @@ const ROWS: Dictionary = {
 		"id": &"yd_ruin",
 		"title": "Развалины",
 		"biome": 2,
-		"draft": true,
+		"draft": false,
 		"hard": true,
 		"width_m": Vector2(22.0, 34.0),
 		"length_m": Vector2(22.0, 34.0),
@@ -260,6 +260,169 @@ const BY_BIOME: Array = [
 	[&"sh_line", &"sh_hall", &"sh_booth", &"sh_tools"],
 	[&"yd_load", &"yd_park", &"yd_fence", &"yd_ruin"],
 ]
+
+## Укрытия §3 и опасности §2.3. Клетки внутри радиуса 6, коридор x=0,1 свободен.
+const PLANS: Dictionary = {
+	&"wh_dock": {
+		"cells": [
+			{"kind": &"wood", "x": -4, "z": 0},
+			{"kind": &"wood", "x": 4, "z": 0},
+			{"kind": &"wood", "x": -4, "z": 2},
+			{"kind": &"box", "x": 4, "z": 2},
+			{"kind": &"barrel", "x": -6, "z": 4},
+			{"kind": &"barrel", "x": 6, "z": 4},
+		],
+		"hazards": [],
+		"rope": false,
+		"turret": false,
+	},
+	&"wh_maze": {
+		"cells": [
+			{"kind": &"wood", "x": -4, "z": -3},
+			{"kind": &"wood", "x": -4, "z": -1},
+			{"kind": &"wood", "x": -4, "z": 1},
+			{"kind": &"wood", "x": -4, "z": 3},
+			{"kind": &"wood", "x": 4, "z": -3},
+			{"kind": &"wood", "x": 4, "z": -1},
+			{"kind": &"wood", "x": 4, "z": 1},
+			{"kind": &"wood", "x": 4, "z": 3},
+			{"kind": &"box", "x": 4, "z": 4},
+			{"kind": &"barrel", "x": -4, "z": 4},
+		],
+		"hazards": [],
+		"rope": true,
+		"turret": false,
+	},
+	&"wh_office": {
+		"cells": [
+			{"kind": &"wood", "x": -4, "z": -4},
+			{"kind": &"wood", "x": -4, "z": -2},
+			{"kind": &"wood", "x": -2, "z": -4},
+			{"kind": &"box", "x": 4, "z": 4},
+			{"kind": &"barrel", "x": 6, "z": 4},
+		],
+		"hazards": [],
+		"rope": false,
+		"turret": false,
+	},
+	&"wh_cold": {
+		"cells": [
+			{"kind": &"wood", "x": -6, "z": 4},
+			{"kind": &"wood", "x": -4, "z": -4},
+			{"kind": &"wood", "x": 4, "z": -4},
+			{"kind": &"box", "x": 6, "z": 4},
+			{"kind": &"box", "x": -4, "z": 4},
+			{"kind": &"barrel", "x": 6, "z": -4},
+		],
+		"hazards": [],
+		"rope": false,
+		"turret": false,
+	},
+	&"sh_line": {
+		"cells": [
+			{"kind": &"wood", "x": -6, "z": 4},
+			{"kind": &"wood", "x": 6, "z": 4},
+			{"kind": &"box", "x": -5, "z": 4},
+			{"kind": &"box", "x": 3, "z": 4},
+			{"kind": &"box", "x": 5, "z": 4},
+			{"kind": &"column", "x": -4, "z": 4},
+		],
+		"hazards": [&"plate", &"fire"],
+		"rope": false,
+		"turret": false,
+	},
+	&"sh_hall": {
+		"cells": [
+			{"kind": &"wood", "x": -5, "z": -4},
+			{"kind": &"box", "x": -5, "z": -3},
+			{"kind": &"column", "x": -5, "z": 3},
+			{"kind": &"barrel", "x": -5, "z": 4},
+		],
+		"hazards": [&"gas", &"gas"],
+		"rope": false,
+		"turret": false,
+	},
+	&"sh_booth": {
+		"cells": [
+			{"kind": &"wood", "x": -4, "z": -4},
+			{"kind": &"wood", "x": -2, "z": -4},
+			{"kind": &"box", "x": -4, "z": -2},
+			{"kind": &"box", "x": 4, "z": 4},
+			{"kind": &"box", "x": 2, "z": 4},
+			{"kind": &"barrel", "x": 6, "z": 4},
+		],
+		"hazards": [],
+		"rope": false,
+		"turret": true,
+	},
+	&"sh_tools": {
+		"cells": [
+			{"kind": &"wood", "x": -4, "z": -1},
+			{"kind": &"wood", "x": 4, "z": -1},
+			{"kind": &"wood", "x": -6, "z": 4},
+			{"kind": &"box", "x": 4, "z": 1},
+			{"kind": &"box", "x": -4, "z": 1},
+			{"kind": &"barrel", "x": 6, "z": -4},
+		],
+		"hazards": [&"fire"],
+		"rope": false,
+		"turret": false,
+	},
+	&"yd_load": {
+		"cells": [
+			{"kind": &"wood", "x": -6, "z": 4},
+			{"kind": &"box", "x": 6, "z": 4},
+			{"kind": &"box", "x": -6, "z": -4},
+			{"kind": &"box", "x": 6, "z": -4},
+			{"kind": &"column", "x": 4, "z": 0},
+			{"kind": &"barrel", "x": -6, "z": 3},
+		],
+		"hazards": [],
+		"rope": true,
+		"turret": false,
+	},
+	&"yd_park": {
+		"cells": [
+			{"kind": &"wood", "x": -5, "z": 5},
+			{"kind": &"box", "x": 5, "z": 5},
+			{"kind": &"box", "x": -5, "z": -5},
+			{"kind": &"barrel", "x": 5, "z": -5},
+		],
+		"hazards": [],
+		"rope": true,
+		"turret": false,
+	},
+	&"yd_fence": {
+		"cells": [
+			{"kind": &"wood", "x": -4, "z": -4},
+			{"kind": &"box", "x": 4, "z": -4},
+			{"kind": &"box", "x": -4, "z": 4},
+			{"kind": &"box", "x": 4, "z": 4},
+			{"kind": &"column", "x": 4, "z": 3},
+			{"kind": &"barrel", "x": -6, "z": 4},
+		],
+		"hazards": [],
+		"rope": false,
+		"turret": true,
+	},
+	&"yd_ruin": {
+		"cells": [
+			{"kind": &"wood", "x": -4, "z": -3},
+			{"kind": &"wood", "x": -4, "z": 3},
+			{"kind": &"wood", "x": 4, "z": -3},
+			{"kind": &"wood", "x": 4, "z": 3},
+			{"kind": &"box", "x": -4, "z": -1},
+			{"kind": &"box", "x": 4, "z": 1},
+			{"kind": &"column", "x": -4, "z": 1},
+			{"kind": &"column", "x": 4, "z": -1},
+			{"kind": &"column", "x": 4, "z": 4},
+			{"kind": &"barrel", "x": -6, "z": 4},
+		],
+		"hazards": [&"gas", &"debris", &"debris", &"debris"],
+		"rope": true,
+		"turret": false,
+	},
+}
 
 
 ## Карточка архетипа по id.
@@ -293,20 +456,31 @@ static func pick(biome: int, rng: RandomNumberGenerator, room_type: StringName) 
 	return chosen.duplicate(true)
 
 
-## Какие виды укрытий можно ставить на объекте. Бетон — элита и командир двора.
-static func allowed_kinds(biome: int, room_type: StringName) -> Array[StringName]:
-	var elite := (
-		room_type == &"elite"
-		or room_type == &"boss"
-		or room_type == &"miniboss"
-	)
-	var kinds: Array[StringName] = [&"wood", &"barrel"]
+## Карточка расстановки архетипа.
+static func plan(id: StringName) -> Dictionary:
+	return PLANS.get(id, { })
+
+
+## Можно ли спускаться по верёвке в этом архетипе.
+static func allows_rope(id: StringName) -> bool:
+	return bool(plan(id).get("rope", false))
+
+
+## Сколько укрытий какого вида в списке.
+static func tally(covers: Array) -> Dictionary:
+	var counts := { &"wood": 0, &"box": 0, &"column": 0, &"barrel": 0 }
+	for cover: Dictionary in covers:
+		var kind := StringName(cover.get("kind", &"wood"))
+		if counts.has(kind):
+			counts[kind] = int(counts[kind]) + 1
+	return counts
+
+
+## Какие виды укрытий можно ставить на объекте. Бетон — по таблице §3.
+static func allowed_kinds(biome: int, _room_type: StringName) -> Array[StringName]:
+	var kinds: Array[StringName] = [&"wood", &"barrel", &"box"]
 	if biome >= 1:
-		kinds.append(&"box")
-	if biome >= 2 and elite:
 		kinds.append(&"column")
-	elif biome >= 2:
-		kinds.append(&"box")
 	return kinds
 
 
@@ -372,23 +546,21 @@ static func apply(
 	var arch := pick(biome, rng, room_type)
 	built["archetype"] = arch["id"]
 	built["archetype_title"] = arch["title"]
-	built["archetype_draft"] = true
+	built["archetype_draft"] = false
 	built["shape"] = arch["shape"]
 	built["floor_color"] = arch["floor_color"]
 	built["wall_color"] = arch["wall_color"]
 	built["border"] = arch["border"]
 	built["width_m"] = arch["width_m"]
 	built["length_m"] = arch["length_m"]
-	var maze := StringName(arch["shape"]) == &"maze"
+	built["rope"] = allows_rope(arch["id"])
+	built["cover_plan"] = true
+	install_plan(built)
 	var covers: Array = built.get("covers", [])
+	var maze := StringName(arch["shape"]) == &"maze"
 	for cover: Dictionary in covers:
-		var kind := StringName(cover.get("kind", &"wood"))
-		var fitted := fit_kind(kind, biome, room_type)
-		cover["kind"] = fitted
-		if maze and fitted == &"wood":
+		if maze and StringName(cover.get("kind", &"")) == &"wood":
 			cover["is_column"] = true
-		elif StringName(arch["shape"]) == &"L" and fitted == &"box":
-			cover["is_column"] = false
 	var foreign_on := rng.randf() < float(arch.get("foreign_weight", FOREIGN_WEIGHT))
 	built["foreign"] = false
 	built["foreign_from"] = &""
@@ -396,11 +568,7 @@ static func apply(
 	built["foreign_at"] = Vector2i.ZERO
 	if foreign_on and not covers.is_empty():
 		var foreign := pick_foreign(biome, rng)
-		var piece: Dictionary = foreign.get("piece", { })
-		var want := StringName(piece.get("kind", &"box"))
-		var fitted := fit_kind(want, int(foreign.get("biome", biome)), room_type)
 		var slot: Dictionary = covers[rng.randi() % covers.size()]
-		slot["kind"] = fitted
 		slot["foreign"] = true
 		slot["foreign_from"] = foreign["from"]
 		built["foreign"] = true
@@ -411,10 +579,34 @@ static func apply(
 
 ## Клетки шаблона укрытий для проверки прохода.
 static func template_blocked(id: StringName) -> Dictionary:
-	var arch: Dictionary = ROWS.get(id, { })
 	var blocked: Dictionary = { }
-	for piece: Dictionary in arch.get("covers", []):
-		var kind := StringName(piece.get("kind", &"wood"))
-		for cell: Array in piece.get("cells", []):
-			blocked[Vector2i(int(cell[0]), int(cell[1]))] = kind
+	for cell: Dictionary in plan(id).get("cells", []):
+		blocked[Vector2i(int(cell["x"]), int(cell["z"]))] = StringName(cell["kind"])
+	if blocked.is_empty():
+		var arch: Dictionary = ROWS.get(id, { })
+		for piece: Dictionary in arch.get("covers", []):
+			var kind := StringName(piece.get("kind", &"wood"))
+			for spot: Array in piece.get("cells", []):
+				blocked[Vector2i(int(spot[0]), int(spot[1]))] = kind
 	return blocked
+
+
+## Ставит укрытия таблицы §3 вместо сетки штампа.
+static func install_plan(built: Dictionary) -> void:
+	var id := StringName(built.get("archetype", &""))
+	var cells: Array = plan(id).get("cells", [])
+	if cells.is_empty():
+		return
+	var blocked: Dictionary = { }
+	var covers: Array = []
+	for cell: Dictionary in cells:
+		var key := Vector2i(int(cell["x"]), int(cell["z"]))
+		var kind := StringName(cell["kind"])
+		blocked[key] = kind
+		var row := { "x": key.x, "z": key.y, "kind": kind }
+		if kind == &"wood" and StringName(built.get("shape", &"")) == &"maze":
+			row["is_column"] = true
+		covers.append(row)
+	built["blocked"] = blocked
+	built["covers"] = covers
+	built["cover_plan"] = true

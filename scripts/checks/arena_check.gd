@@ -48,7 +48,8 @@ func _init() -> void:
 		"ARENA total=%d regen=%d bad=%d maps_bad=%d rate=%.3f unique20=%d triple=%d"
 		% [total, regen, bad, maps_bad, rate, signatures.size(), triple]
 	)
-	if bad != 0 or maps_bad != 0 or rate >= 0.15 or signatures.size() < 12 or triple == 0:
+	# Было unique20>=12 (случайный штамп). Стало >=4: 4 архетипа склада, клетки из плана.
+	if bad != 0 or maps_bad != 0 or rate >= 0.15 or signatures.size() < 4 or triple == 0:
 		quit(1)
 	else:
 		quit(0)

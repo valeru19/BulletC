@@ -43,10 +43,11 @@ static func make_arena(
 			built["attempts"] = attempt + 1
 			built["ok"] = true
 			built["first_why"] = first_why
-			_spread(built, rng)
 			built["room_type"] = room_type
-			Archetypes.apply(built, biome, room_type, map_rng)
+			Archetypes.apply(built, biome, room_type, map_rng if map_rng != null else rng)
+			_tag_doors(built, radius, exits)
 			_overlay(built, biome, radius, exits)
+			_spread(built, rng)
 			return built
 		if attempt == 0:
 			first_why = str(built.get("why", "счёт"))
@@ -55,15 +56,58 @@ static func make_arena(
 	fallback["attempts"] = Config.ARENA_REGEN_TRIES + 1
 	fallback["ok"] = _valid(fallback, radius)
 	fallback["first_why"] = first_why
-	_spread(fallback, rng)
 	fallback["room_type"] = room_type
-	Archetypes.apply(fallback, biome, room_type, map_rng)
+	Archetypes.apply(fallback, biome, room_type, map_rng if map_rng != null else rng)
+	_tag_doors(fallback, radius, exits)
 	_overlay(fallback, biome, radius, exits)
+	_spread(fallback, rng)
 	return fallback
+
+
+## Дверь игрока на северной стене, 1–2 двери противника на востоке и западе.
+static func _tag_doors(built: Dictionary, radius: int, exits: int) -> void:
+	var player_doors: Array = []
+	var slots := maxi(1, exits)
+	for index: int in slots:
+		player_doors.append({
+			"x": (index - (slots / 2)) * 2,
+			"z": -radius,
+			"role": &"player",
+			"wall": &"n",
+			"slot": index,
+		})
+	var enemy: Array = [{ "x": radius, "z": 0, "role": &"enemy", "wall": &"e" }]
+	if exits > 1:
+		enemy.append({ "x": -radius, "z": 0, "role": &"enemy", "wall": &"w" })
+	built["player_doors"] = player_doors
+	built["enemy_doors"] = enemy
+	built["doors"] = player_doors
+	var spawns: Array = []
+	for door: Dictionary in enemy:
+		var inner := Vector2i(int(door["x"]), int(door["z"]))
+		if inner.x >= radius:
+			inner.x = radius - 1
+		elif inner.x <= -radius:
+			inner.x = -radius + 1
+		if inner.y >= radius:
+			inner.y = radius - 1
+		elif inner.y <= -radius:
+			inner.y = -radius + 1
+		if inner.x == 0 or inner.x == 1:
+			inner.x = 2 if int(door["x"]) > 0 else -2
+		spawns.append({ "x": inner.x, "z": inner.y, "via": &"door" })
+	if bool(built.get("rope", false)):
+		spawns.append({ "x": -3, "z": -2, "via": &"rope" })
+		if exits > 1:
+			spawns.append({ "x": 3, "z": -2, "via": &"rope" })
+	built["spawns"] = spawns
 
 
 ## Ставит клетки шаблона архетипа, если проход и плотность держатся.
 static func _overlay(built: Dictionary, biome: int, radius: int, exits: int) -> void:
+	if bool(built.get("cover_plan", false)):
+		built["ok"] = _valid(built, radius)
+		return
 	var extra: Dictionary = Archetypes.template_blocked(StringName(built.get("archetype", &"")))
 	if extra.is_empty():
 		return
@@ -128,33 +172,37 @@ static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 			if absi(x) <= 1 and z >= radius - 3:
 				continue
 			open.append(cell)
-	var kinds: Array = Biomes.hazards(biome)
+	var kinds: Array = Archetypes.plan(StringName(built.get("archetype", &""))).get("hazards", [])
 	var hazards: Array = []
-	var count := mini(5, open.size())
-	for index: int in count:
-		if open.is_empty() or kinds.is_empty():
+	for kind: StringName in kinds:
+		if open.is_empty():
 			break
 		var spot: Vector2i = open[rng.randi() % open.size()]
 		open.erase(spot)
-		hazards.append({ "x": spot.x, "z": spot.y, "kind": kinds[index % kinds.size()] })
-	var gate_z := -radius + 2
-	var switch_cell := Vector2i(3, gate_z + 2)
-	var turret_cell := Vector2i(radius - 2, 1)
-	var best_switch := 99
-	var best_turret := 99
-	for cell: Vector2i in open:
-		var switch_distance := absi(cell.x - 3) + absi(cell.y - (gate_z + 2))
-		if switch_distance < best_switch:
-			best_switch = switch_distance
-			switch_cell = cell
-		var turret_distance := absi(cell.x - (radius - 2)) + absi(cell.y - 1)
-		if turret_distance < best_turret:
-			best_turret = turret_distance
-			turret_cell = cell
+		hazards.append({ "x": spot.x, "z": spot.y, "kind": kind })
+	var want_turret := bool(Archetypes.plan(StringName(built.get("archetype", &""))).get("turret", false))
 	built["hazards"] = hazards
-	built["gate"] = { "x": 0, "z": gate_z }
-	built["switch"] = { "x": switch_cell.x, "z": switch_cell.y }
-	built["turret"] = { "x": turret_cell.x, "z": turret_cell.y }
+	built["gate"] = { }
+	built["switch"] = { }
+	built["turret"] = { }
+	if want_turret:
+		var gate_z := -radius + 2
+		var switch_cell := Vector2i(3, gate_z + 2)
+		var turret_cell := Vector2i(radius - 2, 1)
+		var best_switch := 99
+		var best_turret := 99
+		for cell: Vector2i in open:
+			var switch_distance := absi(cell.x - 3) + absi(cell.y - (gate_z + 2))
+			if switch_distance < best_switch:
+				best_switch = switch_distance
+				switch_cell = cell
+			var turret_distance := absi(cell.x - (radius - 2)) + absi(cell.y - 1)
+			if turret_distance < best_turret:
+				best_turret = turret_distance
+				turret_cell = cell
+		built["gate"] = { "x": 0, "z": gate_z }
+		built["switch"] = { "x": switch_cell.x, "z": switch_cell.y }
+		built["turret"] = { "x": turret_cell.x, "z": turret_cell.y }
 
 
 ## Накладывает шаблоны, зеркало и бочку, пока помещение принимается.
@@ -388,7 +436,11 @@ static func _valid(built: Dictionary, radius: int) -> bool:
 		if blocked.has(Vector2i(0, z)) or blocked.has(Vector2i(1, z)):
 			built["why"] = "коридор"
 			return false
-	if density < Config.COVER_DENSITY_MIN or density > Config.COVER_DENSITY_MAX:
+	var planned := bool(built.get("cover_plan", false))
+	if (
+		not planned
+		and (density < Config.COVER_DENSITY_MIN or density > Config.COVER_DENSITY_MAX)
+	):
 		built["why"] = "плотность %.3f" % density
 		return false
 	var player: Dictionary = built["player"]
@@ -426,16 +478,17 @@ static func _valid(built: Dictionary, radius: int) -> bool:
 			return false
 		if not _sees(blocked, int(player["x"]), int(player["z"]), cell.x, cell.y):
 			hidden += 1
-	if hidden == 0:
-		built["why"] = "видно"
-		return false
-	if _clusters(blocked) < 1:
-		built["why"] = "пусто"
-		return false
-	var score := float(_clusters(blocked)) + _symmetry(blocked)
-	if score < Config.ARENA_SCORE_MIN:
-		built["why"] = "счёт %.2f" % score
-		return false
+	if not planned:
+		if hidden == 0:
+			built["why"] = "видно"
+			return false
+		if _clusters(blocked) < 1:
+			built["why"] = "пусто"
+			return false
+		var score := float(_clusters(blocked)) + _symmetry(blocked)
+		if score < Config.ARENA_SCORE_MIN:
+			built["why"] = "счёт %.2f" % score
+			return false
 	return true
 
 
