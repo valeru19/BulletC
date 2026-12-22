@@ -24,6 +24,9 @@ var _muzzle_time: float = 0.0
 ## Счётчик, не bool: цепная детонация бочек вызывает explode() изнутри explode()
 ## (через cover.gd), вложенный вызов не должен сбросить флаг раньше внешнего.
 var _blast_depth: int = 0
+## Последний взрыв отбросил цели сверх BLAST_RAY_CAP.
+var blast_ray_capped: bool = false
+var _blast_sphere: SphereShape3D
 
 
 ## Готовит пулы вспышек, искр и крови и слушает шину.
@@ -42,6 +45,7 @@ func _ready() -> void:
 	_blood_pool.call("prewarm", 6)
 	_gore_pool.call("prewarm", 4)
 	set_quality(Config.FX_QUALITY_DEFAULT)
+	_blast_sphere = SphereShape3D.new()
 	_muzzle = OmniLight3D.new()
 	_muzzle.light_energy = 0.0
 	_muzzle.omni_range = 2.4
@@ -375,6 +379,7 @@ func _play(
 
 
 ## Один расчёт взрыва: цели, радиус, спад, укрытия, бочки.
+## Линии защиты считаются до урона укрытиям: сломанный этим взрывом ящик всё равно режет.
 func _detonate(
 	place: Vector3,
 	source: Node,
@@ -391,26 +396,41 @@ func _detonate(
 	if scene != null and scene.has_method(&"add_shake"):
 		scene.call("add_shake", Config.SHAKE_BLAST)
 	_blast_depth += 1
-	var damage := enemy_damage
-	var player := get_tree().get_first_node_in_group(&"player") as Node3D
-	if player != null and player != source and _near(player, place, radius):
-		var src := "взрыв" if scale_player else "свой взрыв"
-		player.call("take_damage", player_damage, src)
-	for node in get_tree().get_nodes_in_group(&"enemies"):
-		var enemy := node as Node3D
-		if enemy == null or enemy == source or not enemy.has_method(&"take_damage"):
+	blast_ray_capped = false
+	var world := get_viewport().get_world_3d()
+	if world == null:
+		_blast_depth -= 1
+		return
+	var space := world.direct_space_state
+	var skip: Array[RID] = []
+	if source is CollisionObject3D:
+		skip.append((source as CollisionObject3D).get_rid())
+	var actors := _blast_query(space, place, radius, Config.LAYER_PLAYER | Config.LAYER_ENEMY, skip)
+	if actors.size() > Config.BLAST_RAY_CAP:
+		blast_ray_capped = true
+		actors = actors.slice(0, Config.BLAST_RAY_CAP)
+	for actor: CollisionObject3D in actors:
+		if actor == source or not is_instance_valid(actor):
 			continue
-		if not _near(enemy, place, radius):
+		var factor := _blast_factor(space, place, actor.global_position, skip)
+		if actor.is_in_group(&"player"):
+			if player_damage <= 0:
+				continue
+			var hit := int(round(float(player_damage) * factor))
+			if hit <= 0:
+				continue
+			var src := "взрыв" if scale_player else "свой взрыв"
+			actor.call("take_damage", hit, src)
 			continue
-		_note_blast(enemy)
-		_hurt_enemy(enemy, place, radius, damage)
-		_ignite_blast(enemy, source)
+		if not actor.has_method(&"take_damage") and not actor.has_method(&"hurt"):
+			continue
+		_note_blast(actor)
+		_hurt_enemy(actor, place, radius, enemy_damage, factor)
+		_ignite_blast(actor, source)
 	var cover_reach := chain_radius if chain_radius > 0.0 else radius
-	for node in get_tree().get_nodes_in_group(&"covers"):
-		if not is_instance_valid(node):
-			continue
-		var cover := node as Node3D
-		if cover == null or cover == source or not _near(cover, place, cover_reach):
+	var covers := _blast_query(space, place, cover_reach, Config.LAYER_COVER, skip)
+	for cover: CollisionObject3D in covers:
+		if not is_instance_valid(cover) or cover == source:
 			continue
 		if int(cover.get(&"hp")) <= 0:
 			continue
@@ -427,7 +447,7 @@ func _detonate(
 		var body := hazard as Node3D
 		if body == null or not _near(body, place, radius):
 			continue
-		hazard.call(&"take_damage", damage)
+		hazard.call(&"take_damage", enemy_damage)
 	_blast_depth -= 1
 	_speak(&"explode")
 	if scene != null and scene.has_method(&"bump_glow"):
@@ -440,12 +460,94 @@ func _detonate(
 	_hear_blast(place)
 
 
-## Снимает здоровье врагу от взрыва.
-func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int) -> void:
+## Тела слоя в сфере. Ближние первые. Без групп.
+func _blast_query(
+	space: PhysicsDirectSpaceState3D,
+	place: Vector3,
+	radius: float,
+	mask: int,
+	skip: Array[RID],
+) -> Array[CollisionObject3D]:
+	var found: Array[CollisionObject3D] = []
+	if space == null or radius <= 0.0:
+		return found
+	if _blast_sphere == null:
+		_blast_sphere = SphereShape3D.new()
+	_blast_sphere.radius = radius
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = _blast_sphere
+	params.transform = Transform3D(Basis(), place)
+	params.collision_mask = mask
+	params.exclude = skip
+	params.collide_with_areas = false
+	params.collide_with_bodies = true
+	var hits: Array[Dictionary] = space.intersect_shape(params, Config.BLAST_RAY_CAP + 8)
+	var seen: Dictionary = { }
+	for hit: Dictionary in hits:
+		var body := hit.get("collider") as CollisionObject3D
+		if body == null or seen.has(body.get_rid()):
+			continue
+		seen[body.get_rid()] = true
+		found.append(body)
+	found.sort_custom(func(a: CollisionObject3D, b: CollisionObject3D) -> bool:
+		return a.global_position.distance_squared_to(place) < b.global_position.distance_squared_to(place)
+	)
+	return found
+
+
+## Стена мира гасит взрыв. Каждый слой укрытия на линии — ×0,5.
+func _blast_factor(
+	space: PhysicsDirectSpaceState3D,
+	from: Vector3,
+	to: Vector3,
+	skip: Array[RID],
+) -> float:
+	if space == null:
+		return 1.0
+	var eye_from := from
+	var eye_to := to
+	eye_from.y = Config.ENEMY_EYE_HEIGHT
+	eye_to.y = Config.ENEMY_EYE_HEIGHT
+	if eye_from.distance_squared_to(eye_to) < Config.AIM_RAY_EPSILON:
+		return 1.0
+	var wall := PhysicsRayQueryParameters3D.create(eye_from, eye_to)
+	wall.collision_mask = Config.LAYER_WORLD
+	wall.exclude = skip
+	wall.hit_from_inside = true
+	wall.collide_with_bodies = true
+	var wall_hit := space.intersect_ray(wall)
+	if not wall_hit.is_empty():
+		return 0.0
+	var factor := 1.0
+	var exclude: Array[RID] = skip.duplicate()
+	for _layer: int in Config.BLAST_COVER_LAYERS:
+		var ray := PhysicsRayQueryParameters3D.create(eye_from, eye_to)
+		ray.collision_mask = Config.LAYER_COVER
+		ray.exclude = exclude
+		ray.hit_from_inside = true
+		ray.collide_with_bodies = true
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty():
+			break
+		var blocker := hit.get("collider") as CollisionObject3D
+		if blocker == null:
+			break
+		exclude.append(blocker.get_rid())
+		factor *= 0.5
+	return factor
+
+
+## Снимает здоровье врагу от взрыва. Спад к краю, затем укрытия на линии.
+func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int, factor: float = 1.0) -> void:
+	if factor <= 0.0:
+		return
 	var span := 0.0
 	if radius > 0.0:
 		span = clampf(enemy.global_position.distance_to(place) / radius, 0.0, 1.0)
-	var dealt := maxi(1, int(round(float(damage) * lerpf(1.0, 0.3, span))))
+	var raw := maxi(1, int(round(float(damage) * lerpf(1.0, 0.3, span))))
+	var dealt := int(round(float(raw) * factor))
+	if dealt <= 0:
+		return
 	var travel := enemy.global_position - place
 	if enemy.has_method(&"hurt"):
 		enemy.call(&"hurt", dealt, &"blast", travel)

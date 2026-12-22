@@ -513,6 +513,10 @@ const BLAST_PLAYER_DAMAGE: int = 18
 const BARREL_PLAYER_DAMAGE: int = 40
 const BLAST_COVER_DAMAGE: int = 90
 const PLAYER_GRENADE_COVER: int = 90
+## Сколько целей считают луч защиты за один взрыв. Лишние в радиусе не режутся.
+const BLAST_RAY_CAP: int = 24
+## Слоёв укрытия на линии: каждый режет урон цели вдвое.
+const BLAST_COVER_LAYERS: int = 3
 const COVER_SMASH: int = 180
 const BARREL_CHAIN_RADIUS: float = 3.4
 
