@@ -13,6 +13,8 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `ammo_check.gd` | Колесо патрона и буквы магазина |
 | `anti_circle_check.gd` | Круг 40 с: углы, наложения, урон; кадр — peak_check |
 | `arena_check.gd` | Тысячи сидов: карта доходит до босса, комната собирается |
+| `archetypes_check.gd` | Четыре архетипа на объект, 1000 кодов, чужой элемент 25% |
+| `blast_cover_check.gd` | Взрыв за ящиком, за двумя, за стеной, самоурон 20 |
 | `armor_check.gd` | Броня, пластина, порядок головы, AP на `boss_0` и `mini_0` |
 | `text_check.gd` | Кириллические литералы без запрещённых стеблей |
 | `removed_check.gd` | Иглы удалённых функций, 1000 карт без event |
