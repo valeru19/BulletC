@@ -132,10 +132,12 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	var id := body.get_instance_id()
 	var qx := int(floor(target.x * 2.0))
 	var qz := int(floor(target.z * 2.0))
-	var key := "%d:%d:%d" % [id, qx, qz]
+	var fx := int(floor(from.x * 2.0))
+	var fz := int(floor(from.z * 2.0))
+	var key := "%d:%d:%d:%d:%d" % [id, qx, qz, fx, fz]
 	var now := Time.get_ticks_msec()
 	if int(_see_until.get(key, 0)) > now:
-		return bool(_see_hit.get(key, false))
+		return false
 	var eye := from
 	eye.y = Config.ENEMY_EYE_HEIGHT
 	var to := target
@@ -146,21 +148,27 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 		var blocker := first.get("collider") as CollisionObject3D
 		if blocker != null and (blocker.collision_layer & Config.LAYER_COVER) != 0:
 			ok = _ray(body, eye, to, [blocker]).is_empty()
-	if _see_until.size() > 512:
-		_see_until.clear()
-		_see_hit.clear()
-	_see_until[key] = now + int(Config.SEE_CACHE * 1000.0)
-	_see_hit[key] = ok
+	# Кэш только «закрыто»: открытый створ не держим, иначе новая стена остаётся прозрачной.
+	if not ok:
+		if _see_until.size() > 512:
+			_see_until.clear()
+			_see_hit.clear()
+		_see_until[key] = now + int(Config.SEE_CACHE * 1000.0)
+		_see_hit[key] = false
 	return ok
 
 
 ## Этот кадр — тик навигации. urgent (замах, очередь, стан) всегда да.
-## Паузы атаки тикают каждый physics-кадр через coast_combat.
+## Счётчик на теле: ручные _physics_process в проверках тоже шагают, не physics_frames.
 static func think_now(body: Object, urgent: bool = false) -> bool:
 	if urgent:
 		return true
 	var stride := maxi(1, Config.AI_STRIDE)
-	return int(Engine.get_physics_frames() + body.get_instance_id()) % stride == 0
+	var n := int(body.get_meta(&"ai_clock", 0))
+	body.set_meta(&"ai_clock", n + 1)
+	if n == 0:
+		return true
+	return (n + body.get_instance_id()) % stride == 0
 
 
 ## Сжимает паузы атаки в кадры без навигации, чтобы AI_STRIDE не растягивал интервалы.
@@ -176,6 +184,10 @@ static func coast_combat(body: Object, delta: float) -> void:
 		body.set("_grenade_wait", maxf(0.0, float(body.get("_grenade_wait")) - step))
 	if "_aim_wait" in body:
 		body.set("_aim_wait", maxf(0.0, float(body.get("_aim_wait")) - step))
+	if "_gun_reload" in body:
+		body.set("_gun_reload", maxf(0.0, float(body.get("_gun_reload")) - step))
+	if "_hang" in body:
+		body.set("_hang", maxf(0.0, float(body.get("_hang")) - step))
 
 
 ## Дальше LOD_FAR: упрощённый ход.

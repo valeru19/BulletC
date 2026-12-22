@@ -166,7 +166,14 @@ func _physics_process(delta: float) -> void:
 	offset.y = 0.0
 	var distance := offset.length()
 	var far := Steer.is_far(self, player)
-	var urgent := _telegraph > 0.0 or _gun_left > 0 or _stagger > 0.0
+	var urgent := (
+		_telegraph > 0.0
+		or _gun_left > 0
+		or _stagger > 0.0
+		or _hang > 0.0
+		or _gun_reload > 0.0
+		or distance <= melee_range
+	)
 	if far:
 		if offset.length() > Config.AIM_RAY_EPSILON:
 			velocity = offset.normalized() * _pace()
