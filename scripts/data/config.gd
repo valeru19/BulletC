@@ -629,7 +629,10 @@ static func ui_test_sizes() -> Array[Vector2i]:
 
 
 ## Сколько тел сразу в помещении объекта. 0 — без потолка. Осаду не трогает.
-static func room_live_cap(floor_index: int, _difficulty: StringName = &"normal") -> int:
+## На повышенной массив ROOM_LIVE_CAP не применяется.
+static func room_live_cap(floor_index: int, difficulty: StringName = &"normal") -> int:
+	if difficulty == &"hard":
+		return 0
 	var index := clampi(floor_index, 0, ROOM_LIVE_CAP.size() - 1)
 	return int(ROOM_LIVE_CAP[index])
 

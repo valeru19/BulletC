@@ -340,7 +340,10 @@ func _report() -> int:
 	)
 	var yard_cap := int(Config.ROOM_LIVE_CAP[2])
 	print(
-		"PEAK live_cap yard=%d shop=%d store=%d siege_cap=%d room_total=%d scene_bodies=%d"
+		(
+			"PEAK difficulty=normal live_cap yard=%d shop=%d store=%d "
+			+ "(hard: room_live_cap unused=0/0/0) siege_cap=%d room_total=%d scene_bodies=%d"
+		)
 		% [
 			yard_cap,
 			int(Config.ROOM_LIVE_CAP[1]),

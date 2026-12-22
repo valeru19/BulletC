@@ -44,13 +44,26 @@ func _process(_delta: float) -> bool:
 	if Config.room_live_cap(1, &"normal") != 40:
 		push_error("цех room_live_cap не 40")
 		bad += 1
+	if Config.room_live_cap(2, &"normal") < Config.ROOM_LIVE_CAP_YARD_MIN:
+		push_error("двор room_live_cap не 50")
+		bad += 1
+	if Config.room_live_cap(0, &"hard") != 0:
+		push_error("повышенная склад не сняла потолок")
+		bad += 1
+	if Config.room_live_cap(1, &"hard") != 0:
+		push_error("повышенная цех не сняла потолок")
+		bad += 1
+	if Config.room_live_cap(2, &"hard") != 0:
+		push_error("повышенная двор не сняла потолок")
+		bad += 1
 	if Config.SIEGE_ALIVE_CAP != 90:
 		push_error("осада сменила свой потолок 90")
 		bad += 1
 	if int(Config.MELEE_TOKENS[2]) != 8 or int(Config.SHOT_TOKENS[2]) != 7:
 		push_error("жетоны этажа 3 не 8 и 7")
 		bad += 1
-	bad += _sim_yard(plan)
+	bad += _sim_yard(plan, &"normal")
+	bad += _sim_yard(plan, &"hard")
 	print("HORDE bodies=%d thick=%d bad=%d" % [bodies, thick, bad])
 	if bad > 0:
 		push_error("масштаб комнаты разошёлся")
@@ -61,17 +74,18 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## Двор: живых не больше потолка, все тела плана выходят, комната пустеет.
-func _sim_yard(plan: Array) -> int:
+## Двор: обычная — не выше потолка; повышенная — 60+ живых без ожидания пачки.
+func _sim_yard(plan: Array, difficulty: StringName) -> int:
 	var flow := FlowStub.new()
 	flow.floor_index = 2
+	flow.difficulty = difficulty
 	root.add_child(flow)
 	var waves := Node.new()
 	waves.set_script(WavesScript)
 	root.add_child(waves)
 	waves.set_physics_process(false)
 	waves.call(&"fight_waves", plan.duplicate(true), [Vector3.ZERO])
-	var cap := Config.room_live_cap(2)
+	var cap := Config.room_live_cap(2, difficulty)
 	var peak := 0
 	var spawned := 0
 	var steps := 0
@@ -86,19 +100,25 @@ func _sim_yard(plan: Array) -> int:
 				live += 1
 		peak = maxi(peak, live)
 		if cap > 0 and live > cap:
-			push_error("двор живых %d выше потолка %d" % [live, cap])
+			push_error("двор %s живых %d выше потолка %d" % [String(difficulty), live, cap])
 			_free_sim(waves, flow)
 			return 1
 		var draining := (
 			int(waves.get(&"_pending_waves").size()) == 0
 			and int(waves.get(&"_queue").size()) == 0
 		)
-		if live > 0 and ((cap > 0 and live >= cap) or draining):
-			var victim: Node = bodies[0]
-			spawned += 1
-			victim.set(&"hp", 0)
-			victim.free()
-			waves.call(&"enemy_died")
+		var hold_hard := difficulty == &"hard" and peak < 60 and not draining
+		if live > 0 and not hold_hard and ((cap > 0 and live >= cap) or draining):
+			var victim: Node = null
+			for node: Node in bodies:
+				if node != null and is_instance_valid(node) and int(node.get(&"hp")) > 0:
+					victim = node
+					break
+			if victim != null:
+				spawned += 1
+				victim.set(&"hp", 0)
+				victim.free()
+				waves.call(&"enemy_died")
 		if draining and live <= 1 and int(waves.get(&"_queue").size()) == 0:
 			if live == 0:
 				cleared = true
@@ -107,18 +127,27 @@ func _sim_yard(plan: Array) -> int:
 	var pending := int(waves.get(&"_pending_waves").size())
 	var queued := int(waves.get(&"_queue").size())
 	print(
-		"HORDE_LIVE peak=%d cap=%d spawned=%d pending=%d queued=%d left=%d cleared=%s"
-		% [peak, cap, spawned, pending, queued, left, str(cleared)]
+		(
+			"HORDE_LIVE difficulty=%s peak=%d cap=%d spawned=%d pending=%d queued=%d "
+			+ "left=%d cleared=%s"
+		)
+		% [String(difficulty), peak, cap, spawned, pending, queued, left, str(cleared)]
 	)
 	var want := 0
 	for wave: Variant in plan:
 		want += (wave as Array).size()
 	_free_sim(waves, flow)
 	if spawned < want:
-		push_error("двор выпустил %d из %d" % [spawned, want])
+		push_error("двор %s выпустил %d из %d" % [String(difficulty), spawned, want])
+		return 1
+	if difficulty == &"normal" and peak > cap and cap > 0:
+		push_error("обычный двор peak %d выше %d" % [peak, cap])
+		return 1
+	if difficulty == &"hard" and peak < 60:
+		push_error("повышенный двор peak %d ниже 60" % peak)
 		return 1
 	if not cleared:
-		push_error("двор не завершился штатно")
+		push_error("двор %s не завершился штатно" % String(difficulty))
 		return 1
 	return 0
 
