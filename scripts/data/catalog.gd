@@ -287,6 +287,7 @@ static var _covers: Dictionary = {
 		"material_id": &"wood",
 		"ap_pierces": true,
 		"explosive": false,
+		"height": Config.LOW_COVER_HEIGHT,
 		"positions": [Vector3(4, 0, -4), Vector3(-4, 0, 4)],
 	},
 	&"barrel": {
@@ -296,6 +297,7 @@ static var _covers: Dictionary = {
 		"material_id": &"barrel",
 		"ap_pierces": false,
 		"explosive": true,
+		"height": Config.BARREL_HEIGHT,
 		"positions": [Vector3(0, 0, 9), Vector3(9, 0, -2)],
 	},
 }

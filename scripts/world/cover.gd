@@ -19,6 +19,8 @@ var plate_kind: StringName = &""
 var plate_size: Vector3 = Vector3.ZERO
 ## Прочность. Ноль ломает укрытие.
 var hp: int = 0
+## Высота ящика, если не колонка и не плита. Ноль — COVER_BOX_SIZE.y.
+var box_height: float = 0.0
 
 var _max_hp: int = 0
 var _material: StandardMaterial3D
@@ -38,10 +40,11 @@ func _ready() -> void:
 		_build_plate()
 	elif is_column:
 		_build_column()
-		position.y = Config.COVER_COLUMN_HEIGHT * 0.5
+		position.y = _column_height() * 0.5
 	else:
 		_build_box()
-		position.y = Config.COVER_BOX_SIZE.y * 0.5
+		position.y = _box_size().y * 0.5
+	force_update_transform()
 	_refresh()
 	var tactics := get_tree().get_first_node_in_group(&"tactics")
 	if tactics != null:
@@ -185,30 +188,65 @@ func _build_plate() -> void:
 	_add_mesh(mesh)
 
 
+## Низкое укрытие: лафет, деревянный ящик, низкая плита, бочка. Перегородка и крыша — нет.
+func is_low_cover() -> bool:
+	if has_meta(&"partition"):
+		return false
+	if plate_kind == &"roof":
+		return false
+	return cover_height() <= Config.LOW_COVER_HEIGHT + 0.05
+
+
+## Высота тела укрытия, метры.
+func cover_height() -> float:
+	if plate_kind == &"roof":
+		return Config.PLATE_ROOF_Y
+	if plate_kind != &"":
+		return plate_size.y if plate_size.y > 0.01 else Config.PLATE_HEIGHT
+	if is_column:
+		return _column_height()
+	return _box_size().y
+
+
+func _column_height() -> float:
+	if explosive:
+		return Config.BARREL_HEIGHT
+	return Config.COVER_COLUMN_HEIGHT
+
+
+func _box_size() -> Vector3:
+	var size := Config.COVER_BOX_SIZE
+	if box_height > 0.01:
+		size.y = box_height
+	return size
+
+
 ## Собирает колонну.
 func _build_column() -> void:
+	var h := _column_height()
 	var shape_node := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = Config.COVER_COLUMN_RADIUS
-	shape.height = Config.COVER_COLUMN_HEIGHT
+	shape.height = h
 	shape_node.shape = shape
 	add_child(shape_node)
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = Config.COVER_COLUMN_RADIUS
 	mesh.bottom_radius = Config.COVER_COLUMN_RADIUS
-	mesh.height = Config.COVER_COLUMN_HEIGHT
+	mesh.height = h
 	_add_mesh(mesh)
 
 
 ## Собирает ящик.
 func _build_box() -> void:
+	var size := _box_size()
 	var shape_node := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Config.COVER_BOX_SIZE
+	shape.size = size
 	shape_node.shape = shape
 	add_child(shape_node)
 	var mesh := BoxMesh.new()
-	mesh.size = Config.COVER_BOX_SIZE
+	mesh.size = size
 	_add_mesh(mesh)
 
 

@@ -44,6 +44,8 @@ static func place(host: Node3D, spot: Vector3, row: Dictionary, template: String
 static func pieces(template: StringName) -> Array:
 	var w := Config.PLATE_WIDTH
 	var h := Config.PLATE_HEIGHT
+	if template != &"wall" and template != &"roof":
+		h = Config.CARRIAGE_HEIGHT
 	var t := Config.PLATE_THICK
 	var wall := Vector3(w, h, t)
 	var side := Vector3(t, h, w)

@@ -1361,6 +1361,8 @@ func _add_cover(spot: Vector3, row: Dictionary) -> void:
 	cover.set("material_id", row["material_id"])
 	cover.set("ap_pierces", bool(row["ap_pierces"]))
 	cover.set("explosive", bool(row["explosive"]))
+	if row.has("height"):
+		cover.set("box_height", float(row["height"]))
 	cover.position = spot
 	add_child(cover)
 	if bool(row.get("foreign", false)):

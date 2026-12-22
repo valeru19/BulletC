@@ -6,6 +6,9 @@ extends "res://scripts/world/tactics_grid.gd"
 
 const Predict := preload("res://scripts/actors/predict.gd")
 
+var _low_covers: Array = []
+var _low_posts: Array = []
+
 
 ## Готовит учёт тел и слушает разрушение укрытий.
 func _ready() -> void:
@@ -31,6 +34,8 @@ func bind(layout: Dictionary) -> void:
 	_wish.clear()
 	_stamps.clear()
 	_covers.clear()
+	_low_covers.clear()
+	_low_posts.clear()
 	var radius := int(layout.get("radius", 12))
 	var span := int(layout.get("span", 0))
 	if span <= 0:
@@ -159,6 +164,7 @@ func register_cover(cover: Node3D) -> void:
 	if cover == null or _covers.has(cover):
 		return
 	_covers.append(cover)
+	_note_low_cover(cover)
 	if _grid == null:
 		return
 	var cell := _cell(cover.global_position)
@@ -172,6 +178,8 @@ func unregister_cover(cover: Node) -> void:
 	if cover == null:
 		return
 	_covers.erase(cover)
+	_low_covers.erase(cover)
+	rebuild_low_posts()
 	if cover is Node3D:
 		cover_gone((cover as Node3D).global_position)
 
@@ -721,6 +729,64 @@ func _slot_post(body: Node, player: Node) -> Vector3:
 	return Steer.inside(post, Config.body_radius(kind) + 0.4)
 
 
+## Кэш точек за низким укрытием. Без лучей: только координаты при генерации и при сломе.
+func rebuild_low_posts() -> void:
+	_low_posts.clear()
+	for cover: Variant in _low_covers:
+		if not is_instance_valid(cover) or not (cover is Node3D):
+			continue
+		var at := (cover as Node3D).global_position
+		at.y = 0.0
+		for i: int in 8:
+			var yaw := float(i) * PI * 0.25
+			var post := at + Vector3(sin(yaw), 0.0, cos(yaw)) * Config.LOW_COVER_REACH
+			post.y = 0.0
+			_low_posts.append(post)
+
+
+func low_posts() -> Array:
+	return _low_posts.duplicate()
+
+
+func _note_low_cover(cover: Node3D) -> void:
+	if not cover.has_method(&"is_low_cover"):
+		return
+	if not bool(cover.call(&"is_low_cover")):
+		return
+	if cover.get(&"explosive") == true:
+		return
+	if _low_covers.has(cover):
+		return
+	_low_covers.append(cover)
+	rebuild_low_posts()
+
+
+func _snap_low_post(origin: Vector3, rmin: float, rmax: float) -> Vector3:
+	var best := Vector3.ZERO
+	var best_score := 1.0e9
+	var found := false
+	for cover: Variant in _low_covers:
+		if not is_instance_valid(cover) or not (cover is Node3D):
+			continue
+		var at := (cover as Node3D).global_position
+		at.y = 0.0
+		var away := at - origin
+		away.y = 0.0
+		if away.length_squared() < Config.AIM_RAY_EPSILON:
+			continue
+		var post := at + away.normalized() * Config.LOW_COVER_REACH
+		post.y = 0.0
+		var dist := origin.distance_to(post)
+		if dist < rmin or dist > rmax:
+			continue
+		var score := absf(dist - (rmin + rmax) * 0.5)
+		if score < best_score:
+			best_score = score
+			best = post
+			found = true
+	return best if found else Vector3.ZERO
+
+
 ## Точка стрелка: дистанция и укрытие.
 func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 	var id: int = body.get_instance_id()
@@ -765,9 +831,12 @@ func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 		_post_dirty.erase(id)
 	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 	var old := (body as Node3D).global_position
+	var snapped := _snap_low_post(origin, rmin, rmax)
 	for attempt: int in 4:
 		var spin := dir.rotated(Vector3.UP, float(attempt) * Config.FIRE_MIN_ANGLE)
 		var post := origin + spin * r
+		if attempt == 0 and snapped != Vector3.ZERO:
+			post = snapped
 		post.y = 0.0
 		post = Steer.inside(post, 1.0)
 		var too_close := far and kind == &"sniper" and old.distance_to(post) < Config.SNIPER_REPOST

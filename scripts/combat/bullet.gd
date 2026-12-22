@@ -405,6 +405,8 @@ func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: i
 
 
 ## Укрытие получает урон. Дерево бронебойный проходит, бетон и металл отбивают.
+## Низкое: стрелок ≤ REACH — поверх; цель ≤ PROTECT — блок; цель > PROTECT — поверх.
+## Бочка всегда принимает удар. Пустая плита — как раньше.
 func _hit_cover(body: Object) -> bool:
 	if not body is Node:
 		_spend()
@@ -415,6 +417,9 @@ func _hit_cover(body: Object) -> bool:
 			cover.call(&"take_damage", 1)
 		_spend()
 		return false
+	if _overfly_low(cover):
+		_except(body)
+		return true
 	var pierces: bool = cover.get(&"ap_pierces") == true
 	var pierced: bool = is_ap and not is_pellet and pierces
 	var chipped := _chip_cover(cover)
@@ -442,6 +447,70 @@ func _hit_cover(body: Object) -> bool:
 		_surface(cover, false)
 	_spend()
 	return false
+
+
+## Низкое укрытие: поверх у стрелка, защита у цели, иначе удар.
+func _overfly_low(cover: Node) -> bool:
+	if not cover is Node3D:
+		return false
+	if cover.get(&"explosive") == true:
+		return false
+	if not cover.has_method(&"is_low_cover") or not bool(cover.call(&"is_low_cover")):
+		return false
+	var born: Vector3 = get_meta(&"born", global_position)
+	var at := (cover as Node3D).global_position
+	if _xz(born, at) <= Config.LOW_COVER_REACH + 0.02:
+		return true
+	var close := false
+	var far := false
+	for target: Node3D in _protect_bodies():
+		if not _behind_cover(cover as Node3D, target):
+			continue
+		if _xz(target.global_position, at) <= Config.LOW_COVER_PROTECT + 0.02:
+			close = true
+		else:
+			far = true
+	if close:
+		return false
+	return far
+
+
+func _protect_bodies() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var group := &"enemies" if from_player else &"player"
+	for node in get_tree().get_nodes_in_group(group):
+		if not (node is Node3D):
+			continue
+		var body := node as Node3D
+		var hp: Variant = body.get(&"hp")
+		if hp is int and int(hp) <= 0:
+			continue
+		out.append(body)
+	return out
+
+
+func _behind_cover(cover: Node3D, target: Node3D) -> bool:
+	var born: Vector3 = get_meta(&"born", global_position)
+	var c := cover.global_position
+	var t := target.global_position
+	born.y = 0.0
+	c.y = 0.0
+	t.y = 0.0
+	var to_cover := c - born
+	var past := t - c
+	if to_cover.length_squared() < Config.AIM_RAY_EPSILON or past.length_squared() < Config.AIM_RAY_EPSILON:
+		return false
+	if to_cover.dot(past) <= 0.0:
+		return false
+	var along := direction
+	along.y = 0.0
+	if along.length_squared() < Config.AIM_RAY_EPSILON:
+		return true
+	return along.normalized().dot(past.normalized()) > 0.15
+
+
+func _xz(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 ## Снимает прочность укрытия и не играет удар дважды.

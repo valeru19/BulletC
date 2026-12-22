@@ -37,6 +37,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `room_zone_check.gd` | Зоны 3–6, перегородки, окна, граната о стену |
 | `cover_layout_check.gd` | Таблица укрытий §3 |
 | `cover_assembled_check.gd` | Сборные плиты 20–30%, крыша, обломки |
+| `low_cover_check.gd` | Пуля поверх низкого укрытия, защита ≤1,5 м, fade, кэш постов |
 | `fade_check.gd` | Прозрачность камеры 70%/85%, alpha 0,1 |
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
 | `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |

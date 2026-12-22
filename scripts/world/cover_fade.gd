@@ -119,11 +119,27 @@ func _fadable(body: CollisionObject3D) -> bool:
 		return false
 	if body.is_in_group(&"pickups"):
 		return false
-	if body.is_in_group(&"covers") or body.is_in_group(&"fixtures"):
+	if body.is_in_group(&"covers"):
+		return not _is_low_cover_body(body)
+	if body.is_in_group(&"fixtures"):
 		return true
 	if body.is_in_group(&"arena_shell") or body.is_in_group(&"siege_shell"):
 		return true
 	return (body.collision_layer & Config.LAYER_WORLD) != 0 and body.scale.y > 0.4
+
+
+func _is_low_cover_body(body: CollisionObject3D) -> bool:
+	if body.has_method(&"is_low_cover"):
+		return bool(body.call(&"is_low_cover"))
+	for child in body.get_children():
+		if not (child is CollisionShape3D):
+			continue
+		var shape := (child as CollisionShape3D).shape
+		if shape is BoxShape3D:
+			return (shape as BoxShape3D).size.y <= Config.LOW_COVER_HEIGHT + 0.05
+		if shape is CylinderShape3D:
+			return (shape as CylinderShape3D).height <= Config.LOW_COVER_HEIGHT + 0.05
+	return false
 
 
 func _lerp(delta: float) -> void:
