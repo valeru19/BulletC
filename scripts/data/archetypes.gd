@@ -1,0 +1,420 @@
+## Черновые архетипы помещений (G2a). Числа draft, баланс — в G2b.
+## Док: docs/IMPLEMENTED.md › Арены; docs/BALANCE.md
+extends Object
+
+const Config := preload("res://scripts/data/config.gd")
+
+const FOREIGN_WEIGHT: float = 0.25
+const DRAFT: bool = true
+
+## Было в коде до G2a: клетка 2 м, малая сетка радиус 6 (пролёт ~26 м), средняя 8 (~34 м).
+const LEGACY_HALF_M: float = Config.ARENA_HALF_EXTENT
+const LEGACY_SMALL_SPAN_M: float = float(Config.ARENA_SIZE_SMALL * 2 + 1) * Config.GRID_STEP
+const LEGACY_MEDIUM_SPAN_M: float = float(Config.ARENA_SIZE_MEDIUM * 2 + 1) * Config.GRID_STEP
+
+const ROWS: Dictionary = {
+	&"wh_dock": {
+		"id": &"wh_dock",
+		"title": "Приёмная",
+		"biome": 0,
+		"draft": true,
+		"hard": false,
+		"width_m": Vector2(18.0, 26.0),
+		"length_m": Vector2(18.0, 26.0),
+		"shape": &"rect",
+		"covers": [
+			{"kind": &"wood", "size": &"box", "zone": &"center", "cells": [[-4, 0], [4, 0], [-4, 2], [4, 2]]},
+			{"kind": &"barrel", "size": &"barrel", "zone": &"perimeter", "cells": [[-6, 4], [6, 4]]},
+		],
+		"fixtures": [&"gate"],
+		"enemies": {&"runner": 3, &"shooter": 2, &"swarm": 2},
+		"floor_color": Color(0.14, 0.13, 0.11),
+		"wall_color": Color(0.22, 0.24, 0.28),
+		"border": &"dock",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"wh_maze": {
+		"id": &"wh_maze",
+		"title": "Ряды стеллажей",
+		"biome": 0,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(22.0, 30.0),
+		"length_m": Vector2(22.0, 34.0),
+		"shape": &"maze",
+		"covers": [
+			{"kind": &"wood", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-5, -1], [-5, 1], [-5, 3]]},
+			{"kind": &"wood", "size": &"column", "zone": &"center", "cells": [[5, -3], [5, -1], [5, 1], [5, 3]]},
+			{"kind": &"barrel", "size": &"barrel", "zone": &"corner", "cells": [[-6, -4], [6, -4]]},
+		],
+		"fixtures": [&"aisle"],
+		"enemies": {&"runner": 2, &"swarm": 3, &"charger": 1},
+		"floor_color": Color(0.10, 0.11, 0.13),
+		"wall_color": Color(0.16, 0.20, 0.26),
+		"border": &"racks",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"wh_office": {
+		"id": &"wh_office",
+		"title": "Офис кладовщика",
+		"biome": 0,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(14.0, 22.0),
+		"length_m": Vector2(14.0, 22.0),
+		"shape": &"L",
+		"covers": [
+			{"kind": &"wood", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
+			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[4, 2], [4, 4]]},
+		],
+		"fixtures": [&"desk"],
+		"enemies": {&"shooter": 3, &"runner": 1},
+		"floor_color": Color(0.16, 0.14, 0.12),
+		"wall_color": Color(0.28, 0.22, 0.18),
+		"border": &"office",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"wh_cold": {
+		"id": &"wh_cold",
+		"title": "Холодильная камера",
+		"biome": 0,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(16.0, 24.0),
+		"length_m": Vector2(16.0, 24.0),
+		"shape": &"rect",
+		"covers": [
+			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -2], [-6, 2], [6, -2], [6, 2]]},
+			{"kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 3], [3, 3]]},
+		],
+		"fixtures": [&"rack"],
+		"enemies": {&"swarm": 2, &"charger": 2, &"shooter": 1},
+		"floor_color": Color(0.12, 0.16, 0.18),
+		"wall_color": Color(0.20, 0.28, 0.32),
+		"border": &"cold",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"sh_line": {
+		"id": &"sh_line",
+		"title": "Производственная линия",
+		"biome": 1,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(22.0, 34.0),
+		"length_m": Vector2(16.0, 24.0),
+		"shape": &"passage",
+		"covers": [
+			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-6, 0], [-4, 0], [4, 0], [6, 0]]},
+			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, 2], [6, 2]]},
+		],
+		"fixtures": [&"line"],
+		"enemies": {&"shooter": 2, &"heavy": 1, &"shield": 1, &"runner": 2},
+		"floor_color": Color(0.16, 0.12, 0.09),
+		"wall_color": Color(0.32, 0.20, 0.12),
+		"border": &"line",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"sh_hall": {
+		"id": &"sh_hall",
+		"title": "Технический коридор",
+		"biome": 1,
+		"draft": true,
+		"hard": false,
+		"width_m": Vector2(12.0, 20.0),
+		"length_m": Vector2(20.0, 30.0),
+		"shape": &"passage",
+		"covers": [
+			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -3], [-5, 3], [5, -3], [5, 3]]},
+		],
+		"fixtures": [&"pipe"],
+		"enemies": {&"runner": 2, &"medic": 1, &"saboteur": 1},
+		"floor_color": Color(0.12, 0.10, 0.09),
+		"wall_color": Color(0.24, 0.16, 0.12),
+		"border": &"hall",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"sh_booth": {
+		"id": &"sh_booth",
+		"title": "Пультовая",
+		"biome": 1,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(14.0, 22.0),
+		"length_m": Vector2(14.0, 22.0),
+		"shape": &"L",
+		"covers": [
+			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
+			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[4, 4], [4, 2], [2, 4]]},
+		],
+		"fixtures": [&"niche"],
+		"enemies": {&"shooter": 2, &"grenadier": 1, &"shield": 1},
+		"floor_color": Color(0.18, 0.11, 0.10),
+		"wall_color": Color(0.36, 0.18, 0.14),
+		"border": &"booth",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"sh_tools": {
+		"id": &"sh_tools",
+		"title": "Склад инструментов",
+		"biome": 1,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(16.0, 24.0),
+		"length_m": Vector2(16.0, 24.0),
+		"shape": &"rect",
+		"covers": [
+			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-4, -1], [-4, 1], [4, -1], [4, 1]]},
+			{"kind": &"barrel", "size": &"barrel", "zone": &"perimeter", "cells": [[-6, -4], [6, -4]]},
+		],
+		"fixtures": [&"rack"],
+		"enemies": {&"runner": 2, &"saboteur": 1, &"heavy": 1},
+		"floor_color": Color(0.13, 0.13, 0.10),
+		"wall_color": Color(0.26, 0.22, 0.14),
+		"border": &"tools",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"yd_load": {
+		"id": &"yd_load",
+		"title": "Погрузочная площадка",
+		"biome": 2,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(24.0, 34.0),
+		"length_m": Vector2(24.0, 34.0),
+		"shape": &"rect",
+		"covers": [
+			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -4], [6, -4], [-6, 4], [6, 4]]},
+			{"kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 0], [3, 0]]},
+		],
+		"fixtures": [&"gate"],
+		"enemies": {&"shooter": 2, &"sniper": 1, &"runner": 2},
+		"floor_color": Color(0.10, 0.11, 0.12),
+		"wall_color": Color(0.14, 0.16, 0.18),
+		"border": &"open",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"yd_park": {
+		"id": &"yd_park",
+		"title": "Территория под стоянкой",
+		"biome": 2,
+		"draft": true,
+		"hard": false,
+		"width_m": Vector2(20.0, 30.0),
+		"length_m": Vector2(20.0, 30.0),
+		"shape": &"rect",
+		"covers": [
+			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -5], [5, -5], [-5, 5], [5, 5]]},
+		],
+		"fixtures": [&"pillar"],
+		"enemies": {&"runner": 2, &"swarm": 1, &"shooter": 2},
+		"floor_color": Color(0.08, 0.09, 0.11),
+		"wall_color": Color(0.12, 0.14, 0.20),
+		"border": &"park",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"yd_fence": {
+		"id": &"yd_fence",
+		"title": "Ограждённый участок",
+		"biome": 2,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(16.0, 24.0),
+		"length_m": Vector2(16.0, 24.0),
+		"shape": &"rect",
+		"covers": [
+			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [4, -4], [-4, 4], [4, 4]]},
+			{"kind": &"column", "size": &"column", "zone": &"perimeter", "cells": [[-6, 0], [6, 0]]},
+		],
+		"fixtures": [&"fence"],
+		"enemies": {&"shield": 1, &"sapper": 1, &"shooter": 2},
+		"floor_color": Color(0.09, 0.12, 0.10),
+		"wall_color": Color(0.18, 0.22, 0.16),
+		"border": &"fence",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+	&"yd_ruin": {
+		"id": &"yd_ruin",
+		"title": "Развалины",
+		"biome": 2,
+		"draft": true,
+		"hard": true,
+		"width_m": Vector2(22.0, 34.0),
+		"length_m": Vector2(22.0, 34.0),
+		"shape": &"maze",
+		"covers": [
+			{"kind": &"column", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-3, -5], [5, 3], [3, 5]]},
+			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-4, 2], [4, -2], [-2, 4], [2, -4]]},
+			{"kind": &"barrel", "size": &"barrel", "zone": &"corner", "cells": [[-6, -4], [6, 4]]},
+		],
+		"fixtures": [&"rubble"],
+		"enemies": {&"summoner": 1, &"grenadier": 1, &"runner": 2, &"sapper": 1},
+		"floor_color": Color(0.11, 0.09, 0.08),
+		"wall_color": Color(0.20, 0.16, 0.12),
+		"border": &"ruin",
+		"foreign_weight": FOREIGN_WEIGHT,
+	},
+}
+
+const BY_BIOME: Array = [
+	[&"wh_dock", &"wh_maze", &"wh_office", &"wh_cold"],
+	[&"sh_line", &"sh_hall", &"sh_booth", &"sh_tools"],
+	[&"yd_load", &"yd_park", &"yd_fence", &"yd_ruin"],
+]
+
+
+## Карточка архетипа по id.
+static func row(id: StringName) -> Dictionary:
+	return ROWS.get(id, { })
+
+
+## Четыре id объекта.
+static func ids_for(biome: int) -> Array:
+	return BY_BIOME[clampi(biome, 0, BY_BIOME.size() - 1)]
+
+
+## Выбор по потоку карты. Элита и командир — из трёх сложных объекта.
+static func pick(biome: int, rng: RandomNumberGenerator, room_type: StringName) -> Dictionary:
+	var ids: Array = ids_for(biome)
+	var elite := (
+		room_type == &"elite"
+		or room_type == &"boss"
+		or room_type == &"miniboss"
+	)
+	var pool: Array = []
+	for id: StringName in ids:
+		var item: Dictionary = ROWS[id]
+		if elite and not bool(item.get("hard", false)):
+			continue
+		pool.append(item)
+	if pool.is_empty():
+		for id: StringName in ids:
+			pool.append(ROWS[id])
+	var chosen: Dictionary = pool[rng.randi() % pool.size()]
+	return chosen.duplicate(true)
+
+
+## Какие виды укрытий можно ставить на объекте. Бетон — элита и командир двора.
+static func allowed_kinds(biome: int, room_type: StringName) -> Array[StringName]:
+	var elite := (
+		room_type == &"elite"
+		or room_type == &"boss"
+		or room_type == &"miniboss"
+	)
+	var kinds: Array[StringName] = [&"wood", &"barrel"]
+	if biome >= 1:
+		kinds.append(&"box")
+	if biome >= 2 and elite:
+		kinds.append(&"column")
+	elif biome >= 2:
+		kinds.append(&"box")
+	return kinds
+
+
+## Вид укрытия, который можно оставить на объекте.
+static func fit_kind(kind: StringName, biome: int, room_type: StringName) -> StringName:
+	var allowed := allowed_kinds(biome, room_type)
+	if kind in allowed:
+		return kind
+	if kind == &"column":
+		if biome == 0:
+			return &"wood"
+		return &"box"
+	if kind == &"box":
+		return &"wood"
+	return allowed[0]
+
+
+## Чужой элемент: другой объект не ниже по сложности. Двор берёт сложный кусок цеха или склада.
+static func pick_foreign(biome: int, rng: RandomNumberGenerator) -> Dictionary:
+	var sources: Array[int] = []
+	for other: int in Config.MAP_FLOOR_COUNT:
+		if other == biome:
+			continue
+		if other >= biome:
+			sources.append(other)
+	if sources.is_empty():
+		for other: int in Config.MAP_FLOOR_COUNT:
+			if other != biome:
+				sources.append(other)
+	var src_biome: int = sources[rng.randi() % sources.size()]
+	var ids: Array = ids_for(src_biome)
+	var hard: Array = []
+	for id: StringName in ids:
+		if bool(ROWS[id].get("hard", false)):
+			hard.append(ROWS[id])
+	var src: Dictionary = ROWS[ids[0]]
+	if not hard.is_empty():
+		src = hard[rng.randi() % hard.size()]
+	var templates: Array = src.get("covers", [])
+	var piece: Dictionary = { }
+	if not templates.is_empty():
+		piece = templates[rng.randi() % templates.size()]
+	return {
+		"from": src["id"],
+		"from_title": src["title"],
+		"biome": src_biome,
+		"piece": piece,
+		"floor_color": src.get("floor_color", Color.MAGENTA),
+	}
+
+
+## Вешает архетип, материалы и чужой элемент на готовую сетку. Клетки не двигает.
+static func apply(
+	built: Dictionary,
+	biome: int,
+	room_type: StringName,
+	map_rng: RandomNumberGenerator,
+) -> void:
+	var rng := map_rng
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.seed = int(built.get("biome", 0)) * 10007 + int(built.get("radius", 6))
+	var arch := pick(biome, rng, room_type)
+	built["archetype"] = arch["id"]
+	built["archetype_title"] = arch["title"]
+	built["archetype_draft"] = true
+	built["shape"] = arch["shape"]
+	built["floor_color"] = arch["floor_color"]
+	built["wall_color"] = arch["wall_color"]
+	built["border"] = arch["border"]
+	built["width_m"] = arch["width_m"]
+	built["length_m"] = arch["length_m"]
+	var maze := StringName(arch["shape"]) == &"maze"
+	var covers: Array = built.get("covers", [])
+	for cover: Dictionary in covers:
+		var kind := StringName(cover.get("kind", &"wood"))
+		var fitted := fit_kind(kind, biome, room_type)
+		cover["kind"] = fitted
+		if maze and fitted == &"wood":
+			cover["is_column"] = true
+		elif StringName(arch["shape"]) == &"L" and fitted == &"box":
+			cover["is_column"] = false
+	var foreign_on := rng.randf() < float(arch.get("foreign_weight", FOREIGN_WEIGHT))
+	built["foreign"] = false
+	built["foreign_from"] = &""
+	built["foreign_title"] = ""
+	built["foreign_at"] = Vector2i.ZERO
+	if foreign_on and not covers.is_empty():
+		var foreign := pick_foreign(biome, rng)
+		var piece: Dictionary = foreign.get("piece", { })
+		var want := StringName(piece.get("kind", &"box"))
+		var fitted := fit_kind(want, int(foreign.get("biome", biome)), room_type)
+		var slot: Dictionary = covers[rng.randi() % covers.size()]
+		slot["kind"] = fitted
+		slot["foreign"] = true
+		slot["foreign_from"] = foreign["from"]
+		built["foreign"] = true
+		built["foreign_from"] = foreign["from"]
+		built["foreign_title"] = foreign["from_title"]
+		built["foreign_at"] = Vector2i(int(slot.get("x", 0)), int(slot.get("z", 0)))
+
+
+## Клетки шаблона укрытий для проверки прохода.
+static func template_blocked(id: StringName) -> Dictionary:
+	var arch: Dictionary = ROWS.get(id, { })
+	var blocked: Dictionary = { }
+	for piece: Dictionary in arch.get("covers", []):
+		var kind := StringName(piece.get("kind", &"wood"))
+		for cell: Array in piece.get("cells", []):
+			blocked[Vector2i(int(cell[0]), int(cell[1]))] = kind
+	return blocked
