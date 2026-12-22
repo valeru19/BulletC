@@ -154,12 +154,28 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	return ok
 
 
-## Этот кадр — тик ИИ тела. urgent (замах, очередь, стан) всегда да.
+## Этот кадр — тик навигации. urgent (замах, очередь, стан) всегда да.
+## Паузы атаки тикают каждый physics-кадр через coast_combat.
 static func think_now(body: Object, urgent: bool = false) -> bool:
 	if urgent:
 		return true
 	var stride := maxi(1, Config.AI_STRIDE)
 	return int(Engine.get_physics_frames() + body.get_instance_id()) % stride == 0
+
+
+## Сжимает паузы атаки в кадры без навигации, чтобы AI_STRIDE не растягивал интервалы.
+static func coast_combat(body: Object, delta: float) -> void:
+	var step := cool_delta(body as Node, delta)
+	if "_fire_wait" in body:
+		body.set("_fire_wait", maxf(0.0, float(body.get("_fire_wait")) - step))
+	if "_melee_wait" in body:
+		body.set("_melee_wait", maxf(0.0, float(body.get("_melee_wait")) - step))
+	if "_wait" in body:
+		body.set("_wait", maxf(0.0, float(body.get("_wait")) - step))
+	if "_grenade_wait" in body:
+		body.set("_grenade_wait", maxf(0.0, float(body.get("_grenade_wait")) - step))
+	if "_aim_wait" in body:
+		body.set("_aim_wait", maxf(0.0, float(body.get("_aim_wait")) - step))
 
 
 ## Дальше LOD_FAR: упрощённый ход.
@@ -184,7 +200,8 @@ static func finish_move(body: CharacterBody3D, moving: bool, far: bool, dist: fl
 		slide(body, moving)
 		return
 	if not token and dist > Config.TOKEN_REST and not moving:
-		slide(body, false)
+		# Без соседей, но без post_rest: иначе тело замирает до конца боя.
+		body.velocity = Vector3.ZERO
 		return
 	apart(body)
 	slide(body, moving)

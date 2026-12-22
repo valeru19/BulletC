@@ -337,7 +337,7 @@ const PERF_LIVE: int = 40
 const PERF_BODIES: int = 50
 const PERF_FRAME_MS: float = 16.67
 const PERF_CPU_MS: float = 13.0
-## ИИ 20 Гц (каждый 3-й physics-кадр при 60). Физика 60 Гц.
+## Навигация 20 Гц (каждый 3-й physics-кадр при 60). Паузы атаки — каждый кадр. Физика 60 Гц.
 const AI_STRIDE: int = 3
 ## Дальше этой дистанции: без враг–враг, без лучей взгляда, без расталкивания.
 const LOD_FAR: float = 25.0

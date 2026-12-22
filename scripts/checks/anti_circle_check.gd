@@ -13,6 +13,7 @@ const BulletScript := preload("res://scripts/combat/bullet.gd")
 const CoverScript := preload("res://scripts/world/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+const Steer := preload("res://scripts/actors/steer.gd")
 
 const MIX: Array[StringName] = [
 	&"runner",
@@ -91,6 +92,7 @@ var _sum_rear := 0.0
 var _sum_near := 0.0
 var _sum_overlap := 0
 var _sum_dmg := 0
+var _homes: Array[Vector3] = []
 
 
 func _process(delta: float) -> bool:
@@ -160,9 +162,11 @@ func _build() -> void:
 	_pool = pool
 	for index: int in MIX.size():
 		var yaw := TAU * float(index) / float(MIX.size())
-		var body := _spawn(MIX[index], Vector3(cos(yaw) * 14.0, 0.7, sin(yaw) * 14.0))
+		var home := Vector3(cos(yaw) * 14.0, 0.7, sin(yaw) * 14.0)
+		var body := _spawn(MIX[index], home)
 		if body != null:
 			_bodies.append(body)
+			_homes.append(home)
 	print(
 		"ANTI_CIRCLE start label=%s live=%d mask_move=%d"
 		% [_label, _bodies.size(), Config.MASK_MOVE]
@@ -294,6 +298,25 @@ func _reset_circle() -> void:
 	_rear_near_sum = 0.0
 	_overlap_last = 0
 	_player.hp = _start_hp
+	for index: int in _bodies.size():
+		var body := _bodies[index]
+		if body == null or not is_instance_valid(body):
+			continue
+		if index < _homes.size():
+			(body as Node3D).global_position = _homes[index]
+		if body is CharacterBody3D:
+			(body as CharacterBody3D).velocity = Vector3.ZERO
+		Steer.wake(body as CharacterBody3D)
+		if "_wait" in body:
+			body.set("_wait", 0.6)
+		if "_wind" in body:
+			body.set("_wind", 0.0)
+		if "_melee_wait" in body:
+			body.set("_melee_wait", 0.0)
+		if "_fire_wait" in body:
+			body.set("_fire_wait", 0.0)
+		if "_grenade_wait" in body:
+			body.set("_grenade_wait", 0.0)
 
 
 func _print_circle() -> void:

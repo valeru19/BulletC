@@ -139,6 +139,7 @@ func _physics_process(delta: float) -> void:
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		return
 	if not Steer.think_now(self, _fire_wait <= 0.05):
+		Steer.coast_combat(self, delta)
 		Steer.finish_move(
 			self,
 			velocity.length_squared() > 0.0004,

@@ -71,6 +71,7 @@ func _physics_process(delta: float) -> void:
 		_lock_y()
 		return
 	if not Steer.think_now(self, urgent):
+		Steer.coast_combat(self, delta)
 		Steer.finish_move(
 			self,
 			velocity.length_squared() > 0.0004,
