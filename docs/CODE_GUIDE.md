@@ -54,7 +54,7 @@
 | Текст кнопки или подсказки | `scripts/data/text_ru.gd` |
 | Добавить вид противника | карточка в `scripts/data/catalog.gd` (`ENEMIES`) и скрипт в `scripts/actors/` |
 | Состав группы в помещении | `scripts/world/director.gd`, числа тел — `ROOM_BODIES` в `config.gd` |
-| Архетип, двери, опасности | `scripts/data/archetypes.gd`; таблица — `docs/ARCHETYPES.md`; вход — `spawn_entry.gd` |
+| Архетип, двери, опасности | `scripts/data/archetypes.gd`; форма — `room_shape.gd`; двери — `door.gd`; таблица — `docs/ARCHETYPES.md`; вход — `spawn_entry.gd` |
 | Сборные плиты и прозрачность камеры | `cover_kit.gd`, `cover_fade.gd` |
 | Интервал волн осады 40–60 с | `config.gd`: `SIEGE_FIRST_DELAY`, `SIEGE_WAVE_MIN`, `SIEGE_WAVE_MAX` |
 | Батарея фонаря 240 с | `config.gd`: `FLASHLIGHT_BATTERY`; логика — `scripts/world/night.gd` |

@@ -916,13 +916,22 @@ func arm_patrol(body: Node3D, rng: RandomNumberGenerator = null) -> void:
 		roll.seed = 1
 	var count := roll.randi_range(Config.PATROL_POINTS_MIN, Config.PATROL_POINTS_MAX)
 	var pad := Config.ENEMY_RADIUS + 1.4
-	var limit := Config.ARENA_HALF_EXTENT - pad
 	var height := body.global_position.y
 	var points: Array = []
+	var scene := get_tree().current_scene
+	var mask: Dictionary = {}
+	if scene != null and scene.get("_layout") is Dictionary:
+		mask = (scene.get("_layout") as Dictionary).get("mask", { })
 	for _i: int in count:
-		points.append(
-			Vector3(roll.randf_range(-limit, limit), height, roll.randf_range(-limit, limit))
-		)
+		if not mask.is_empty():
+			var keys: Array = mask.keys()
+			var cell: Vector2i = keys[roll.randi() % keys.size()]
+			points.append(Vector3(float(cell.x) * Config.GRID_STEP, height, float(cell.y) * Config.GRID_STEP))
+		else:
+			var limit := Config.ARENA_HALF_EXTENT - pad
+			points.append(
+				Vector3(roll.randf_range(-limit, limit), height, roll.randf_range(-limit, limit))
+			)
 	_set_flag(body, &"patrol", true)
 	body.set(&"patrol_points", points)
 	body.set_meta(&"patrol_points", points)

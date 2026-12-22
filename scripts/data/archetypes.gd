@@ -3,6 +3,7 @@
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
+const RoomShape := preload("res://scripts/world/room_shape.gd")
 
 const FOREIGN_WEIGHT: float = 0.25
 const DRAFT: bool = false
@@ -553,6 +554,18 @@ static func apply(
 	built["border"] = arch["border"]
 	built["width_m"] = arch["width_m"]
 	built["length_m"] = arch["length_m"]
+	var forms: Array = RoomShape.variants(arch["id"], room_type, biome)
+	var form: StringName = forms[rng.randi() % forms.size()]
+	var pack: Dictionary = RoomShape.make(form, arch["width_m"], arch["length_m"], rng)
+	built["shape_kind"] = form
+	built["mask"] = pack["mask"]
+	built["cores"] = pack["cores"]
+	built["lane_cells"] = pack["lane"]
+	built["shape_turns"] = pack["turns"]
+	built["shape_bounds"] = pack["bounds"]
+	var b: Rect2i = pack["bounds"]
+	built["span"] = maxi(maxi(absi(b.position.x), absi(b.end.x - 1)), maxi(absi(b.position.y), absi(b.end.y - 1)))
+	built["radius"] = int(built["span"])
 	built["rope"] = allows_rope(arch["id"])
 	built["cover_plan"] = true
 	install_plan(built)

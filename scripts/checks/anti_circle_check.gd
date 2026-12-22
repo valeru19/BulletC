@@ -474,9 +474,35 @@ func _make_bullet(pool: Node) -> Node:
 
 func _finish() -> void:
 	print("ANTI_CIRCLE кадр живых — peak_check.gd live=%d" % _alive_count())
+	_fail += _shape_overlap(&"L")
+	_fail += _shape_overlap(&"ring")
 	if _fail > 0:
 		print("ANTI_CIRCLE_EXIT 1")
 		quit(1)
 		return
 	print("ANTI_CIRCLE_EXIT 0")
 	quit(0)
+
+
+func _shape_overlap(kind: StringName) -> int:
+	var RoomShape := load("res://scripts/world/room_shape.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var pack: Dictionary = RoomShape.make(kind, Vector2(24, 28), Vector2(20, 26), rng)
+	var mask: Dictionary = pack["mask"]
+	if mask.is_empty():
+		push_error("ANTI_CIRCLE %s пустая маска" % String(kind))
+		return 1
+	var outside := 0
+	for body: Node in _bodies:
+		if body == null or not is_instance_valid(body):
+			continue
+		var at := (body as Node3D).global_position
+		var cell: Vector2i = RoomShape.cell_of(at)
+		if not mask.has(cell):
+			outside += 1
+	print("ANTI_CIRCLE form=%s overlap=%d outside=%d" % [String(kind), _overlap_pairs(), outside])
+	if _overlap_pairs() > Config.CIRCLE_OVERLAP_PAIRS:
+		push_error("наложения в форме %s" % String(kind))
+		return 1
+	return 0

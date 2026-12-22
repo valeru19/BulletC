@@ -445,9 +445,21 @@ func _spread_spawn(spot: Vector3, radius: float) -> Vector3:
 
 ## Точка у края помещения для фланга.
 func _edge_position() -> Vector3:
-	var limit: float = Config.ARENA_HALF_EXTENT - Config.SPAWN_EDGE_INSET
 	var height: float = Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	var scene := get_tree().current_scene
+	var doors: Array = []
+	if scene != null and scene.get("_layout") is Dictionary:
+		doors = (scene.get("_layout") as Dictionary).get("enemy_doors", [])
+	if not doors.is_empty():
+		var row: Dictionary = doors[randi() % doors.size()]
+		var at := Vector3(
+			float(row.get("x", 0)) * Config.GRID_STEP,
+			height,
+			float(row.get("z", 0)) * Config.GRID_STEP,
+		)
+		return Steer.inside(at, Config.ENEMY_RADIUS + 1.1)
+	var limit: float = Config.ARENA_HALF_EXTENT - Config.SPAWN_EDGE_INSET
 	var fallback := Vector3(limit, height, 0.0)
 	for _attempt: int in Config.SPAWN_ATTEMPTS:
 		var along: float = randf_range(-limit, limit)

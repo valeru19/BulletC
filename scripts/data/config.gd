@@ -154,7 +154,10 @@ const MASK_PLAYER_BULLET: int = LAYER_WORLD | LAYER_ENEMY | LAYER_COVER
 const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 
 # Геометрия арены.
+## Запас для осады, меню и систем без маски. Помещение считает границы по маске клеток.
 const ARENA_HALF_EXTENT: float = 20.0
+const LANE_CELLS: int = 3
+const LANE_CELLS_CORRIDOR: int = 2
 const WALL_HEIGHT: float = 3.0
 const WALL_THICKNESS: float = 1.0
 const FLOOR_THICKNESS: float = 1.0
@@ -1012,6 +1015,8 @@ const ROPE_SPAWN_SHARE: float = 0.25
 const ROPE_TIME_MIN: float = 1.5
 const ROPE_TIME_MAX: float = 2.0
 const DOOR_GAP: float = 2.4
+const DOOR_REACH: float = 3.2
+const DOOR_AUTO: float = 2.0
 const DOOR_PLAYER_COLOR: Color = Color(0.82, 0.68, 0.32)
 const DOOR_ENEMY_COLOR: Color = Color(0.55, 0.18, 0.16)
 const NIGHT_LIGHT_DIM: float = 0.42

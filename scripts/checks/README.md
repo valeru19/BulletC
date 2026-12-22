@@ -32,6 +32,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `hazard_check.gd` | Опасности по архетипу |
 | `hazard_spawn_check.gd` | Урон плиты, баллон, рубильник |
 | `door_spawn_check.gd` | Двери в стенах, верёвка, экранирование |
+| `room_shape_check.gd` | Маска формы, контур, двери, укрытия на полу |
 | `cover_layout_check.gd` | Таблица укрытий §3 |
 | `cover_assembled_check.gd` | Сборные плиты 20–30%, крыша, обломки |
 | `fade_check.gd` | Прозрачность камеры 70%/85%, alpha 0,1 |

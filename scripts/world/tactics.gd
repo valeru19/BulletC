@@ -49,6 +49,14 @@ func bind(layout: Dictionary) -> void:
 		if key is Vector2i:
 			var raw: Vector2i = key
 			_solid(_stored(raw))
+	var mask: Dictionary = layout.get("mask", { })
+	var cores: Dictionary = layout.get("cores", { })
+	if not mask.is_empty():
+		for z: int in range(-span, span + 1):
+			for x: int in range(-span, span + 1):
+				var raw := Vector2i(x, z)
+				if not mask.has(raw) or cores.has(raw):
+					_solid(_stored(raw))
 	_grid.update()
 
 

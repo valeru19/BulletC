@@ -34,6 +34,7 @@ const NightScript := preload("res://scripts/world/night.gd")
 const SiegeScript := preload("res://scripts/world/siege.gd")
 const FadeScript := preload("res://scripts/world/cover_fade.gd")
 const CoverKit := preload("res://scripts/world/cover_kit.gd")
+const RoomShape := preload("res://scripts/world/room_shape.gd")
 
 var _fill: RefCounted
 var _camera: Camera3D
@@ -200,7 +201,9 @@ func _process(delta: float) -> void:
 		kick = Vector3(randf_range(-_shake, _shake), 0.0, randf_range(-_shake, _shake))
 		_shake = move_toward(_shake, 0.0, Config.SHAKE_DECAY * delta)
 	_push = _push.move_toward(Vector3.ZERO, Config.SHAKE_DECAY * 3.0 * delta)
-	_camera.global_position = _camera.global_position.lerp(target + kick + _push, blend)
+	var cam_at := _camera.global_position.lerp(target + kick + _push, blend)
+	cam_at = _clamp_camera(cam_at, _player.global_position)
+	_camera.global_position = cam_at
 	_camera.look_at(_player.global_position, Vector3.UP)
 
 
@@ -730,6 +733,7 @@ func enter_room() -> void:
 			waves.call(&"fight_waves", plan, _spawn_points())
 	else:
 		flow.call(&"on_room_cleared")
+		_ensure_player_doors()
 	if _debug != null and _debug.visible:
 		_debug.text = _debug_text()
 
@@ -766,6 +770,16 @@ func _grant_boss_grenades() -> void:
 	if player == null:
 		return
 	player.set(&"grenades", int(player.get(&"grenades")) + Config.BOSS_GRENADES)
+
+
+## В помещении без боя поджигает выход, если зачистка не открыла двери.
+func _ensure_player_doors() -> void:
+	for item in get_tree().get_nodes_in_group(&"doors"):
+		if StringName(item.get(&"role")) != &"player":
+			continue
+		if bool(item.get(&"lit")):
+			return
+	open_doors()
 
 
 ## После зачистки открывает выходы.
@@ -893,6 +907,7 @@ func _apply_layout(layout: Dictionary) -> void:
 	_place_fixtures(layout)
 	var siege := get_tree().get_first_node_in_group(&"siege")
 	if siege == null or not bool(siege.call(&"active")):
+		_rebuild_floor(layout)
 		_rebuild_shell(layout)
 		_place_portals(layout)
 	var waves := get_tree().get_first_node_in_group(&"waves")
@@ -903,10 +918,17 @@ func _apply_layout(layout: Dictionary) -> void:
 ## Красит пол и стены под объект и архетип.
 func _apply_look(biome: int, layout: Dictionary = { }) -> void:
 	var data := Biomes.row(biome)
-	if _floor_material != null and biome >= 0 and biome < Config.BIOME_COLORS.size():
-		_floor_material.albedo_color = Config.BIOME_COLORS[biome]
-	if layout.has("floor_color") and _floor_material != null:
-		_floor_material.albedo_color = layout["floor_color"]
+	var floor_color := Config.FLOOR_COLOR
+	if biome >= 0 and biome < Config.BIOME_COLORS.size():
+		floor_color = Config.BIOME_COLORS[biome]
+	if layout.has("floor_color"):
+		floor_color = layout["floor_color"]
+	for node in get_tree().get_nodes_in_group(&"arena_floor"):
+		for child in node.get_children():
+			if child is MeshInstance3D and (child as MeshInstance3D).material_override is StandardMaterial3D:
+				((child as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = floor_color
+	if _floor_material != null:
+		_floor_material.albedo_color = floor_color
 	var wall: Color = data["wall"]
 	if layout.has("wall_color"):
 		wall = layout["wall_color"]
@@ -989,19 +1011,19 @@ func _spawn_points() -> Array:
 
 
 func _portal_world(row: Dictionary) -> Vector3:
-	var inset := Config.ARENA_HALF_EXTENT
 	var wall := StringName(row.get("wall", &"n"))
 	var x := float(row.get("x", 0)) * Config.GRID_STEP
 	var z := float(row.get("z", 0)) * Config.GRID_STEP
+	var half := Config.GRID_STEP * 0.5
 	match wall:
 		&"s":
-			return Vector3(x, 0.0, inset)
+			return Vector3(x, 0.0, z + half)
 		&"e":
-			return Vector3(inset, 0.0, z)
+			return Vector3(x + half, 0.0, z)
 		&"w":
-			return Vector3(-inset, 0.0, z)
+			return Vector3(x - half, 0.0, z)
 		_:
-			return Vector3(x, 0.0, -inset)
+			return Vector3(x, 0.0, z - half)
 
 
 func _portal_inside(row: Dictionary) -> Vector3:
@@ -1041,31 +1063,47 @@ func _rebuild_shell(layout: Dictionary) -> void:
 	for node in get_tree().get_nodes_in_group(&"arena_shell"):
 		node.queue_free()
 	_wall_materials.clear()
-	var inset: float = Config.ARENA_HALF_EXTENT + Config.WALL_THICKNESS * 0.5
+	var mask: Dictionary = layout.get("mask", { })
+	var cores: Dictionary = layout.get("cores", { })
 	var lift: float = Config.WALL_HEIGHT * 0.5
-	var north: Array[float] = []
-	var south: Array[float] = []
-	var east: Array[float] = []
-	var west: Array[float] = []
-	var rows: Array = []
-	rows.append_array(layout.get("player_doors", []))
-	rows.append_array(layout.get("enemy_doors", []))
-	for row: Dictionary in rows:
-		var wall := StringName(row.get("wall", &"n"))
-		var at := _portal_world(row)
-		match wall:
-			&"s":
-				south.append(at.x)
-			&"e":
-				east.append(at.z)
-			&"w":
-				west.append(at.z)
-			_:
-				north.append(at.x)
-	_gapped_wall(true, Vector3(0.0, lift, -inset), north)
-	_gapped_wall(true, Vector3(0.0, lift, inset), south)
-	_gapped_wall(false, Vector3(-inset, lift, 0.0), west)
-	_gapped_wall(false, Vector3(inset, lift, 0.0), east)
+	var thick := Config.WALL_THICKNESS
+	var height := Config.WALL_HEIGHT
+	var step := Config.GRID_STEP
+	var doors: Dictionary = {}
+	for row: Dictionary in layout.get("player_doors", []) + layout.get("enemy_doors", []):
+		var mark := "%s:%d:%d" % [
+			String(row.get("wall", &"n")),
+			int(row.get("x", 0)),
+			int(row.get("z", 0)),
+		]
+		doors[mark] = true
+	if mask.is_empty():
+		var inset: float = Config.ARENA_HALF_EXTENT + thick * 0.5
+		_gapped_wall(true, Vector3(0.0, lift, -inset), [])
+		_gapped_wall(true, Vector3(0.0, lift, inset), [])
+		_gapped_wall(false, Vector3(-inset, lift, 0.0), [])
+		_gapped_wall(false, Vector3(inset, lift, 0.0), [])
+		_apply_look(int(layout.get("biome", 0)), layout)
+		return
+	for key: Vector2i in mask.keys():
+		for pair: Array in [
+			[&"n", Vector2i(0, -1), Vector3(step, height, thick), Vector3(0.0, lift, -step * 0.5)],
+			[&"s", Vector2i(0, 1), Vector3(step, height, thick), Vector3(0.0, lift, step * 0.5)],
+			[&"e", Vector2i(1, 0), Vector3(thick, height, step), Vector3(step * 0.5, lift, 0.0)],
+			[&"w", Vector2i(-1, 0), Vector3(thick, height, step), Vector3(-step * 0.5, lift, 0.0)],
+		]:
+			var wall := StringName(pair[0])
+			var step_c: Vector2i = pair[1]
+			if mask.has(key + step_c):
+				continue
+			var mark := "%s:%d:%d" % [String(wall), key.x, key.y]
+			if doors.has(mark):
+				continue
+			var mid: Vector3 = _grid_at({ "x": key.x, "z": key.y }) + (pair[3] as Vector3)
+			_place_wall(pair[2] as Vector3, mid)
+	for key: Vector2i in cores.keys():
+		var size := Vector3(step, height, step)
+		_place_wall(size, _grid_at({ "x": key.x, "z": key.y }, lift))
 	_apply_look(int(layout.get("biome", 0)), layout)
 
 
@@ -1304,17 +1342,87 @@ func _build_hud() -> void:
 
 ## Пол арены.
 func _build_floor() -> void:
-	var size := Vector3(
-		Config.ARENA_HALF_EXTENT * 2.0,
-		Config.FLOOR_THICKNESS,
-		Config.ARENA_HALF_EXTENT * 2.0,
-	)
+	_rebuild_floor({ })
+
+
+func _rebuild_floor(layout: Dictionary) -> void:
+	for node in get_tree().get_nodes_in_group(&"arena_floor"):
+		node.queue_free()
+	_floor_material = null
+	var mask: Dictionary = layout.get("mask", { })
+	var y := -Config.FLOOR_THICKNESS * 0.5
+	if mask.is_empty():
+		var size := Vector3(
+			Config.ARENA_HALF_EXTENT * 2.0,
+			Config.FLOOR_THICKNESS,
+			Config.ARENA_HALF_EXTENT * 2.0,
+		)
+		var body := _make_static_box(size, Config.FLOOR_COLOR)
+		body.position = Vector3(0.0, y, 0.0)
+		body.add_to_group(&"arena_floor")
+		add_child(body)
+		_remember_floor(body)
+		return
+	var rows: Dictionary = {}
+	for key: Vector2i in mask.keys():
+		var list: Array = rows.get(key.y, [])
+		list.append(key.x)
+		rows[key.y] = list
+	for z: int in rows.keys():
+		var xs: Array = rows[z]
+		xs.sort()
+		var start: int = xs[0]
+		var prev: int = xs[0]
+		for i: int in range(1, xs.size()):
+			var x: int = xs[i]
+			if x == prev + 1:
+				prev = x
+				continue
+			_floor_strip(start, prev, z, y)
+			start = x
+			prev = x
+		_floor_strip(start, prev, z, y)
+
+
+func _floor_strip(x0: int, x1: int, z: int, y: float) -> void:
+	var step := Config.GRID_STEP
+	var n := x1 - x0 + 1
+	var size := Vector3(float(n) * step, Config.FLOOR_THICKNESS, step)
+	var mid_x := (float(x0 + x1) * 0.5) * step
 	var body := _make_static_box(size, Config.FLOOR_COLOR)
-	body.position = Vector3(0.0, -Config.FLOOR_THICKNESS * 0.5, 0.0)
+	body.position = Vector3(mid_x, y, float(z) * step)
+	body.add_to_group(&"arena_floor")
+	add_child(body)
+	_remember_floor(body)
+
+
+func _remember_floor(body: Node) -> void:
+	if _floor_material != null:
+		return
 	for child in body.get_children():
 		if child is MeshInstance3D:
 			_floor_material = (child as MeshInstance3D).material_override as StandardMaterial3D
-	add_child(body)
+			return
+
+
+func clamp_inside(at: Vector3, pad: float) -> Vector3:
+	var mask: Dictionary = _layout.get("mask", { })
+	if mask.is_empty():
+		var h := Config.ARENA_HALF_EXTENT - pad
+		return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
+	return RoomShape.nearest_floor(mask, at, pad)
+
+
+func _clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
+	var mask: Dictionary = _layout.get("mask", { })
+	if mask.is_empty():
+		return cam
+	var box := RoomShape.aabb_m(mask)
+	var pad := 8.0
+	cam.x = clampf(cam.x, box.position.x - pad, box.end.x + pad)
+	cam.z = clampf(cam.z, box.position.y - pad, box.end.y + pad)
+	var _look := look
+	return cam
 
 
 ## Четыре стены. За них тела не выходят.

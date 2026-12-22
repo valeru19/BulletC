@@ -42,27 +42,57 @@ func _process(_delta: float) -> bool:
 
 func _data() -> int:
 	var bad := 0
+	var marks: Dictionary = {}
 	for biome: int in 3:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7 + biome
 		var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
 		var radius := int(built.get("radius", 6))
+		var mask: Dictionary = built.get("mask", { })
 		for door: Dictionary in built.get("player_doors", []):
-			if not _on_edge(door, radius):
+			if not _on_edge(door, radius, mask):
 				bad += _fail("дверь игрока не в стене")
+			if not door.has("wall"):
+				bad += _fail("у двери игрока нет стены")
 		for door: Dictionary in built.get("enemy_doors", []):
-			if not _on_edge(door, radius):
+			if not _on_edge(door, radius, mask):
 				bad += _fail("дверь противника не в стене")
 		if (built.get("player_doors", []) as Array).is_empty():
 			bad += _fail("нет двери игрока")
 		if (built.get("enemy_doors", []) as Array).is_empty():
 			bad += _fail("нет двери противника")
+	for seed: int in [1, 2, 3, 7, 11, 42, 99, 128, 256, 512]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed
+		var built: Dictionary = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 1)
+		var doors: Array = built.get("player_doors", [])
+		if doors.is_empty():
+			bad += _fail("нет двери игрока на сиде")
+			continue
+		var row: Dictionary = doors[0]
+		var mark := "%s:%d:%d" % [String(row.get("wall", &"")), int(row.get("x", 0)), int(row.get("z", 0))]
+		marks[mark] = true
+	if marks.size() < 3:
+		bad += _fail("двери не меняют место")
 	return bad
 
 
-func _on_edge(door: Dictionary, radius: int) -> bool:
+func _on_edge(door: Dictionary, radius: int, mask: Dictionary = {}) -> bool:
 	var x := int(door.get("x", 0))
 	var z := int(door.get("z", 0))
+	if not mask.is_empty():
+		var cell := Vector2i(x, z)
+		if not mask.has(cell):
+			return false
+		match StringName(door.get("wall", &"n")):
+			&"s":
+				return not mask.has(cell + Vector2i(0, 1))
+			&"e":
+				return not mask.has(cell + Vector2i(1, 0))
+			&"w":
+				return not mask.has(cell + Vector2i(-1, 0))
+			_:
+				return not mask.has(cell + Vector2i(0, -1))
 	return absi(x) >= radius or absi(z) >= radius
 
 

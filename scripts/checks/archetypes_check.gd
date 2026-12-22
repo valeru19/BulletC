@@ -178,8 +178,10 @@ func _cover_sig(built: Dictionary) -> String:
 
 func _door_blocked(built: Dictionary) -> bool:
 	var blocked: Dictionary = built.get("blocked", { })
-	var radius := int(built.get("radius", 6))
-	return _blocks_door(blocked, radius)
+	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
+		if blocked.has(Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))):
+			return true
+	return false
 
 
 func _blocks_door(blocked: Dictionary, radius: int) -> bool:

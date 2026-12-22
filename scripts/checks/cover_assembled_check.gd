@@ -147,15 +147,9 @@ func _share_ok(got: int, total: int) -> bool:
 
 func _door_blocked(built: Dictionary) -> bool:
 	var blocked: Dictionary = built.get("blocked", { })
-	var radius := int(built.get("radius", 6))
-	for z: int in [-radius, radius]:
-		for x: int in range(-2, 3):
-			if blocked.has(Vector2i(x, z)):
-				return true
-	for x: int in [-radius, radius]:
-		for z: int in range(-2, 3):
-			if blocked.has(Vector2i(x, z)):
-				return true
+	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
+		if blocked.has(Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))):
+			return true
 	return false
 
 

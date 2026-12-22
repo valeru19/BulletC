@@ -150,6 +150,7 @@ func _physics_process(delta: float) -> void:
 			if sound != null:
 				sound.call(&"step")
 	Steer.keep_height(self, Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+	global_position = Steer.inside(global_position, Config.PLAYER_RADIUS)
 	_paint_commitment(weapon != null and bool(weapon.call("is_reloading")))
 
 

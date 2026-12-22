@@ -6,6 +6,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+const RoomShape := preload("res://scripts/world/room_shape.gd")
 
 const _TEMPLATES: Array = [
 	[[-6, 0], [-4, 0], [4, 0], [6, 0], [-6, 2], [6, 2]],
@@ -24,8 +25,11 @@ const _TEMPLATES: Array = [
 
 const _KINDS: Array[StringName] = [&"column", &"box", &"wood"]
 
+## План дверей текущего сбора. Клетки проёмов и спавна, пока штамп кладёт укрытия.
+static var _plan: Dictionary = {}
 
-## Собирает одну помещение: укрытия, двери, спавн. Если шаблон плох, берёт запасной.
+
+## Собирает одну помещение: маска формы, укрытия, двери на контуре.
 static func make_arena(
 	rng: RandomNumberGenerator,
 	biome: int,
@@ -34,73 +38,254 @@ static func make_arena(
 	room_type: StringName = &"combat",
 	map_rng: RandomNumberGenerator = null,
 ) -> Dictionary:
-	var names: PackedStringArray = []
-	var first_why := ""
-	for attempt: int in Config.ARENA_REGEN_TRIES:
-		var built := _compose(rng, biome, radius, exits)
-		names = built["names"]
-		if _valid(built, radius):
-			built["attempts"] = attempt + 1
-			built["ok"] = true
-			built["first_why"] = first_why
-			built["room_type"] = room_type
-			Archetypes.apply(built, biome, room_type, map_rng if map_rng != null else rng)
-			_tag_doors(built, radius, exits)
-			_overlay(built, biome, radius, exits)
-			_spread(built, rng)
-			return built
-		if attempt == 0:
-			first_why = str(built.get("why", "счёт"))
-	var fallback := _fallback(biome, radius, exits)
-	fallback["names"] = PackedStringArray(["запасной"])
-	fallback["attempts"] = Config.ARENA_REGEN_TRIES + 1
-	fallback["ok"] = _valid(fallback, radius)
-	fallback["first_why"] = first_why
-	fallback["room_type"] = room_type
-	Archetypes.apply(fallback, biome, room_type, map_rng if map_rng != null else rng)
-	_tag_doors(fallback, radius, exits)
-	_overlay(fallback, biome, radius, exits)
-	_spread(fallback, rng)
-	return fallback
+	var map_stream: RandomNumberGenerator = map_rng if map_rng != null else rng
+	var built := {
+		"biome": biome,
+		"radius": radius,
+		"covers": [],
+		"blocked": {},
+		"player": { "x": 0, "z": 0 },
+		"doors": [],
+		"spawns": [],
+		"reward": { "x": 0, "z": 0 },
+		"names": PackedStringArray(["форма"]),
+		"ok": false,
+		"attempts": 1,
+		"first_why": "",
+		"room_type": room_type,
+		"mask": {},
+		"cores": {},
+	}
+	Archetypes.apply(built, biome, room_type, map_stream)
+	RoomShape.place_doors(built, rng, exits)
+	RoomShape.snap_covers(built)
+	_plan = {
+		"player_doors": built.get("player_doors", []),
+		"enemy_doors": built.get("enemy_doors", []),
+		"all": (built.get("player_doors", []) as Array) + (built.get("enemy_doors", []) as Array),
+		"player": built.get("player", { "x": 0, "z": 0 }),
+	}
+	_tag_doors(built, int(built.get("radius", radius)), exits)
+	_spread(built, rng)
+	_place_on_mask(built)
+	built["ok"] = _shape_ok(built)
+	if not bool(built["ok"]):
+		built["attempts"] = 2
+	return built
 
 
-## Дверь игрока на северной стене, 1–2 двери противника на востоке и западе.
+## Берёт план дверей потока арены: стены и сдвиг вдоль стены каждый раз свои.
 static func _tag_doors(built: Dictionary, radius: int, exits: int) -> void:
-	var player_doors: Array = []
-	var slots := maxi(1, exits)
-	for index: int in slots:
-		player_doors.append({
-			"x": (index - (slots / 2)) * 2,
-			"z": -radius,
-			"role": &"player",
-			"wall": &"n",
-			"slot": index,
-		})
-	var enemy: Array = [{ "x": radius, "z": 0, "role": &"enemy", "wall": &"e" }]
-	if exits > 1:
-		enemy.append({ "x": -radius, "z": 0, "role": &"enemy", "wall": &"w" })
+	if _plan.is_empty():
+		_plan = _plan_doors(RandomNumberGenerator.new(), radius, exits)
+	var player_doors: Array = _plan.get("player_doors", [])
+	var enemy: Array = _plan.get("enemy_doors", [])
 	built["player_doors"] = player_doors
 	built["enemy_doors"] = enemy
 	built["doors"] = player_doors
 	var spawns: Array = []
 	for door: Dictionary in enemy:
-		var inner := Vector2i(int(door["x"]), int(door["z"]))
-		if inner.x >= radius:
-			inner.x = radius - 1
-		elif inner.x <= -radius:
-			inner.x = -radius + 1
-		if inner.y >= radius:
-			inner.y = radius - 1
-		elif inner.y <= -radius:
-			inner.y = -radius + 1
-		if inner.x == 0 or inner.x == 1:
-			inner.x = 2 if int(door["x"]) > 0 else -2
-		spawns.append({ "x": inner.x, "z": inner.y, "via": &"door" })
+		var inner := _inward_cell(door, radius)
+		spawns.append({ "x": inner.x, "z": inner.z, "via": &"door" })
 	if bool(built.get("rope", false)):
-		spawns.append({ "x": -3, "z": -2, "via": &"rope" })
-		if exits > 1:
-			spawns.append({ "x": 3, "z": -2, "via": &"rope" })
+		var mask: Dictionary = built.get("mask", { })
+		for extra: Vector2i in [Vector2i(-3, -2), Vector2i(3, -2)]:
+			if mask.is_empty() or mask.has(extra):
+				spawns.append({ "x": extra.x, "z": extra.y, "via": &"rope" })
+			if exits <= 1:
+				break
 	built["spawns"] = spawns
+	if (built.get("mask", { }) as Dictionary).is_empty():
+		_strip_pads(built, radius)
+
+
+static func _place_player(built: Dictionary, radius: int) -> void:
+	_place_on_mask(built)
+	var _r := radius
+
+
+static func _place_on_mask(built: Dictionary) -> void:
+	var mask: Dictionary = built.get("mask", { })
+	if mask.is_empty():
+		return
+	var player_doors: Array = built.get("player_doors", [])
+	if not player_doors.is_empty():
+		var door: Dictionary = player_doors[0]
+		var at := _inward_cell(door, 99)
+		for _i: int in 6:
+			var cell := Vector2i(int(at.get("x", 0)), int(at.get("z", 0)))
+			if mask.has(cell):
+				built["player"] = { "x": cell.x, "z": cell.y }
+				break
+			at = _inward_cell({ "x": cell.x, "z": cell.y, "wall": door.get("wall", &"n") }, 99)
+	var reward := Vector2i.ZERO
+	if mask.has(reward):
+		built["reward"] = { "x": 0, "z": 0 }
+	else:
+		var key: Vector2i = mask.keys()[0]
+		built["reward"] = { "x": key.x, "z": key.y }
+
+
+static func _shape_ok(built: Dictionary) -> bool:
+	var mask: Dictionary = built.get("mask", { })
+	if mask.is_empty() or not RoomShape.connected(mask):
+		built["why"] = "маска"
+		return false
+	var lane := int(built.get("lane_cells", Config.LANE_CELLS))
+	if not RoomShape.lane_ok(mask, lane):
+		built["why"] = "проход"
+		return false
+	for cover: Dictionary in built.get("covers", []):
+		var cell := Vector2i(int(cover.get("x", 0)), int(cover.get("z", 0)))
+		if not mask.has(cell):
+			built["why"] = "укрытие"
+			return false
+	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
+		var cell := Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
+		if not mask.has(cell):
+			built["why"] = "дверь"
+			return false
+	return true
+
+
+## Стены и сдвиги проёмов из генератора арены. Игрок напротив первой двери выхода.
+static func _plan_doors(rng: RandomNumberGenerator, radius: int, exits: int) -> Dictionary:
+	var player_walls: Array[StringName] = [&"n", &"e", &"s", &"w"]
+	for index: int in range(player_walls.size() - 1, 0, -1):
+		var swap := rng.randi_range(0, index)
+		var hold := player_walls[index]
+		player_walls[index] = player_walls[swap]
+		player_walls[swap] = hold
+	var enemy_walls: Array[StringName] = [&"n", &"e", &"w"]
+	for index: int in range(enemy_walls.size() - 1, 0, -1):
+		var swap := rng.randi_range(0, index)
+		var hold := enemy_walls[index]
+		enemy_walls[index] = enemy_walls[swap]
+		enemy_walls[swap] = hold
+	var player_n := maxi(1, exits)
+	var enemy_n := 2 if exits > 1 else 1
+	var taken: Dictionary = {}
+	var player_doors: Array = []
+	var enemy: Array = []
+	for slot: int in player_n:
+		var wall: StringName = player_walls[slot % player_walls.size()]
+		var offset := _free_offset(rng, wall, taken, radius)
+		var row := _edge_cell(wall, offset, radius)
+		row["role"] = &"player"
+		row["slot"] = slot
+		player_doors.append(row)
+	for index: int in enemy_n:
+		var wall: StringName = enemy_walls[index % enemy_walls.size()]
+		var offset := _free_offset(rng, wall, taken, radius)
+		var row := _edge_cell(wall, offset, radius)
+		row["role"] = &"enemy"
+		enemy.append(row)
+	var first: Dictionary = player_doors[0]
+	return {
+		"player_doors": player_doors,
+		"enemy_doors": enemy,
+		"all": player_doors + enemy,
+		"player": _spawn_across(first, radius),
+	}
+
+
+static func _offsets(radius: int) -> Array[int]:
+	var out: Array[int] = []
+	var span := mini(2, maxi(0, radius - 2))
+	for value: int in range(-span, span + 1):
+		if value % 2 == 0:
+			out.append(value)
+	if out.is_empty():
+		out.append(0)
+	return out
+
+
+static func _free_offset(
+	rng: RandomNumberGenerator,
+	wall: StringName,
+	taken: Dictionary,
+	radius: int,
+) -> int:
+	var used: Array = taken.get(wall, [])
+	var free: Array[int] = []
+	for offset: int in _offsets(radius):
+		var ok := true
+		for other: int in used:
+			if absi(offset - other) < 4:
+				ok = false
+				break
+		if ok:
+			free.append(offset)
+	var pick := 0
+	if free.is_empty():
+		var all_off: Array[int] = _offsets(radius)
+		pick = all_off[rng.randi() % all_off.size()]
+	else:
+		pick = free[rng.randi() % free.size()]
+	var row: Array = taken.get(wall, [])
+	row.append(pick)
+	taken[wall] = row
+	return pick
+
+
+static func _edge_cell(wall: StringName, offset: int, radius: int) -> Dictionary:
+	match wall:
+		&"s":
+			return { "x": offset, "z": radius, "wall": wall }
+		&"e":
+			return { "x": radius, "z": offset, "wall": wall }
+		&"w":
+			return { "x": -radius, "z": offset, "wall": wall }
+		_:
+			return { "x": offset, "z": -radius, "wall": wall }
+
+
+static func _inward_cell(door: Dictionary, radius: int) -> Dictionary:
+	var x := int(door.get("x", 0))
+	var z := int(door.get("z", 0))
+	match StringName(door.get("wall", &"n")):
+		&"s":
+			z = mini(z - 1, radius - 1)
+		&"e":
+			x = mini(x - 1, radius - 1)
+		&"w":
+			x = maxi(x + 1, -radius + 1)
+		_:
+			z = maxi(z + 1, -radius + 1)
+	return { "x": x, "z": z }
+
+
+static func _spawn_across(door: Dictionary, radius: int) -> Dictionary:
+	match StringName(door.get("wall", &"n")):
+		&"s":
+			return { "x": 0, "z": -radius + 1 }
+		&"e":
+			return { "x": -radius + 1, "z": 0 }
+		&"w":
+			return { "x": radius - 1, "z": 0 }
+		_:
+			return { "x": 0, "z": radius - 1 }
+
+
+## Укрытие на пороге двери снимается после архетипа.
+static func _strip_pads(built: Dictionary, radius: int) -> void:
+	var blocked: Dictionary = built.get("blocked", { }).duplicate()
+	var kept: Array = []
+	var doors: Array = _plan.get("all", [])
+	for cover: Dictionary in built.get("covers", []):
+		var x := int(cover.get("x", 0))
+		var z := int(cover.get("z", 0))
+		var on_door := false
+		for door: Dictionary in doors:
+			if _pad_cell(x, z, int(door.get("x", 0)), int(door.get("z", 0)), radius):
+				on_door = true
+				break
+		if on_door or _near_player(x, z, radius):
+			blocked.erase(Vector2i(x, z))
+			continue
+		kept.append(cover)
+	built["blocked"] = blocked
+	built["covers"] = kept
 
 
 ## Ставит клетки шаблона архетипа, если проход и плотность держатся.
@@ -164,14 +349,22 @@ static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var radius := int(built.get("radius", 6))
 	var blocked: Dictionary = built.get("blocked", { })
 	var open: Array[Vector2i] = []
-	for z: int in range(-radius + 2, radius - 1):
-		for x: int in range(-radius + 2, radius - 1):
-			var cell := Vector2i(x, z)
-			if blocked.has(cell) or _reserved(x, z, radius):
-				continue
-			if absi(x) <= 1 and z >= radius - 3:
-				continue
-			open.append(cell)
+	var mask: Dictionary = built.get("mask", { })
+	var cells: Array = mask.keys() if not mask.is_empty() else []
+	if cells.is_empty():
+		for z: int in range(-radius + 2, radius - 1):
+			for x: int in range(-radius + 2, radius - 1):
+				cells.append(Vector2i(x, z))
+	for cell: Vector2i in cells:
+		var x := cell.x
+		var z := cell.y
+		if blocked.has(cell) or _reserved(x, z, radius):
+			continue
+		if _near_player(x, z, radius):
+			continue
+		if not mask.is_empty() and not mask.has(cell):
+			continue
+		open.append(cell)
 	var kinds: Array = Archetypes.plan(StringName(built.get("archetype", &""))).get("hazards", [])
 	var hazards: Array = []
 	for kind: StringName in kinds:
@@ -354,7 +547,7 @@ static func _barrel(blocked: Dictionary, radius: int, rng: RandomNumberGenerator
 				or _spawn_cell(spot.x, spot.y, radius)
 			):
 				continue
-			if absi(spot.y - (radius - 1)) + absi(spot.x) < 4:
+			if _near_player(spot.x, spot.y, radius):
 				continue
 			blocked[spot] = &"barrel"
 			return true
@@ -399,8 +592,15 @@ static func _pack(
 	}
 
 
-## Клетка занята коридором игрока или дверью, укрытие туда не встаёт.
+## Клетка занята порогом двери или точкой игрока. Квадратные поля — ещё коридор.
 static func _reserved(x: int, z: int, radius: int) -> bool:
+	if _near_player(x, z, radius):
+		return true
+	for door: Dictionary in _plan.get("all", []):
+		if x == int(door.get("x", 0)) and z == int(door.get("z", 0)):
+			return true
+	if not _plan.get("player_doors", []).is_empty():
+		return false
 	if x == 0 or x == 1:
 		return true
 	if z >= radius - 2 and absi(x) <= 2:
@@ -412,6 +612,17 @@ static func _reserved(x: int, z: int, radius: int) -> bool:
 	if x <= -radius + 1 and absi(z) <= 2:
 		return true
 	return false
+
+
+static func _near_player(x: int, z: int, radius: int) -> bool:
+	var spawn: Dictionary = _plan.get("player", { "x": 0, "z": radius - 1 })
+	return absi(x - int(spawn.get("x", 0))) <= 2 and absi(z - int(spawn.get("z", radius - 1))) <= 1
+
+
+static func _pad_cell(x: int, z: int, dx: int, dz: int, radius: int) -> bool:
+	if absi(x) > radius or absi(z) > radius:
+		return false
+	return absi(x - dx) <= 1 and absi(z - dz) <= 1
 
 
 ## Поворачивает клетку шаблона на четверти круга.

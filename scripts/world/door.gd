@@ -1,4 +1,5 @@
 ## Дверь в стене: выход игрока или вход противника.
+## Рамка и полотно, проём в оболочке. После зачистки полотно игрока открывается.
 ## Док: docs/IMPLEMENTED.md › Арены
 extends Node3D
 
@@ -11,73 +12,206 @@ var role: StringName = &"player"
 var lit: bool = false
 var wall: StringName = &"n"
 
-var _mesh: MeshInstance3D
-var _material: StandardMaterial3D
+var _frame_mat: StandardMaterial3D
+var _panel_mat: StandardMaterial3D
+var _panel: MeshInstance3D
+var _handle: MeshInstance3D
+var _barrier: StaticBody3D
 var _pulse: float = 0.0
+var _busy: bool = false
 
 
-## Собирает проём в стене.
+## Собирает проём в стене: рамка, полотно, ручка, зона перехода.
 func _ready() -> void:
 	add_to_group(&"doors")
 	if role == &"enemy":
 		add_to_group(&"enemy_doors")
-	_mesh = MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(Config.DOOR_GAP, 2.4, 0.18)
-	_mesh.mesh = box
-	_mesh.position = Vector3(0.0, 1.2, 0.0)
-	_material = StandardMaterial3D.new()
+	_face_inward()
+	_build_visual()
+	_build_barrier()
+	_build_trigger()
 	_paint()
-	_mesh.material_override = _material
-	add_child(_mesh)
-	if wall == &"e" or wall == &"w":
-		rotation.y = PI * 0.5
 
 
-## После зачистки подсвечивает выход игрока.
+## После зачистки открывает выход игрока.
 func light_up() -> void:
 	if role != &"player":
 		return
 	lit = true
 	_paint()
+	if _barrier != null:
+		_barrier.collision_layer = 0
+		for child in _barrier.get_children():
+			if child is CollisionShape3D:
+				(child as CollisionShape3D).disabled = true
 
 
 func _process(delta: float) -> void:
-	if not lit or _material == null:
+	if not lit or _frame_mat == null:
 		return
 	_pulse += delta * 3.0
-	_material.emission_energy_multiplier = 1.2 + 0.8 * absf(sin(_pulse))
+	var glow := 1.2 + 0.8 * absf(sin(_pulse))
+	_frame_mat.emission_energy_multiplier = glow
+	if _panel_mat != null:
+		_panel_mat.emission_energy_multiplier = glow * 0.35
 
 
 func _paint() -> void:
-	if _material == null:
+	if _frame_mat == null:
 		return
-	var color := Config.DOOR_PLAYER_COLOR if role == &"player" else Config.DOOR_ENEMY_COLOR
-	_material.albedo_color = color
-	_material.emission_enabled = true
-	_material.emission = color
-	_material.emission_energy_multiplier = 1.6 if lit or role == &"enemy" else 0.35
+	var sand := role == &"player"
+	var color := Config.DOOR_PLAYER_COLOR if sand else Config.DOOR_ENEMY_COLOR
+	var frame := color.darkened(0.35)
+	_frame_mat.albedo_color = frame
+	_frame_mat.emission_enabled = true
+	_frame_mat.emission = color
+	_frame_mat.emission_energy_multiplier = 1.6 if lit or not sand else 0.28
+	_frame_mat.roughness = 0.55 if sand else 0.42
+	_frame_mat.metallic = 0.08 if sand else 0.55
+	if _panel_mat != null:
+		_panel_mat.albedo_color = color if sand else color.darkened(0.15)
+		_panel_mat.emission_enabled = true
+		_panel_mat.emission = color
+		_panel_mat.emission_energy_multiplier = 0.9 if lit else (0.22 if sand else 0.7)
+		_panel_mat.roughness = 0.72 if sand else 0.38
+		_panel_mat.metallic = 0.04 if sand else 0.62
+	if _panel != null:
+		_panel.visible = not lit
+	if _handle != null:
+		_handle.visible = not lit
 
 
-## Рядом с игроком и по E переходит в следующую помещение, если дверь игрока открыта.
+## Рядом с игроком или в зоне проёма переходит дальше, если дверь игрока открыта.
 func _physics_process(_delta: float) -> void:
-	if role != &"player" or not lit:
+	if role != &"player" or not lit or _busy:
 		return
 	if not RunState.is_running(get_tree()):
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
 		return
-	var distance := global_position.distance_to(player.global_position)
-	if distance > 2.4:
+	var planar := _planar(player.global_position)
+	if planar > Config.DOOR_REACH:
 		return
 	var pressed := Input.is_action_just_pressed(&"interact")
-	if distance > 1.25 and not pressed:
+	if planar > Config.DOOR_AUTO and not pressed:
 		return
+	_go()
+
+
+func _on_body(body: Node) -> void:
+	if role != &"player" or not lit or _busy:
+		return
+	if body == null or not body.is_in_group(&"player"):
+		return
+	_go()
+
+
+func _go() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		return
+	_busy = true
+	var ok := false
 	if target_id < 0:
-		flow.call(&"finish_floor")
+		ok = bool(flow.call(&"finish_floor"))
+		if not ok and flow.has_method(&"leave_to_map"):
+			ok = bool(flow.call(&"leave_to_map"))
 	else:
-		flow.call(&"travel", target_id)
+		ok = bool(flow.call(&"travel", target_id))
+	if not ok:
+		_busy = false
+
+
+func _face_inward() -> void:
+	match wall:
+		&"s":
+			rotation.y = PI
+		&"e":
+			rotation.y = PI * 0.5
+		&"w":
+			rotation.y = -PI * 0.5
+		_:
+			rotation.y = 0.0
+
+
+func _build_visual() -> void:
+	_frame_mat = StandardMaterial3D.new()
+	_panel_mat = StandardMaterial3D.new()
+	var gap := Config.DOOR_GAP
+	var tall := 2.55
+	var thick := 0.16
+	var jam := 0.16
+	_part(Vector3(jam, tall, thick), Vector3(-(gap * 0.5 - jam * 0.5), tall * 0.5, 0.0), _frame_mat)
+	_part(Vector3(jam, tall, thick), Vector3(gap * 0.5 - jam * 0.5, tall * 0.5, 0.0), _frame_mat)
+	_part(Vector3(gap, jam, thick), Vector3(0.0, tall - jam * 0.5, 0.0), _frame_mat)
+	_part(Vector3(gap, 0.08, 0.22), Vector3(0.0, 0.04, 0.02), _frame_mat)
+	_panel = _part(
+		Vector3(gap - jam * 2.2, tall - jam * 2.0, 0.07),
+		Vector3(0.0, (tall - jam) * 0.5, 0.02),
+		_panel_mat,
+	)
+	var knob := StandardMaterial3D.new()
+	knob.albedo_color = Color(0.72, 0.62, 0.28) if role == &"player" else Color(0.45, 0.22, 0.18)
+	knob.metallic = 0.85
+	knob.roughness = 0.28
+	knob.emission_enabled = true
+	knob.emission = knob.albedo_color
+	knob.emission_energy_multiplier = 0.4
+	_handle = MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.045
+	cyl.bottom_radius = 0.045
+	cyl.height = 0.16
+	_handle.mesh = cyl
+	_handle.material_override = knob
+	_handle.position = Vector3(gap * 0.28, 1.05, 0.08)
+	_handle.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	add_child(_handle)
+
+
+func _part(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	node.mesh = box
+	node.position = at
+	node.material_override = material
+	add_child(node)
+	return node
+
+
+func _build_barrier() -> void:
+	if role != &"player":
+		return
+	_barrier = StaticBody3D.new()
+	_barrier.collision_layer = Config.LAYER_WORLD
+	_barrier.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(Config.DOOR_GAP - 0.12, 2.4, 0.2)
+	shape.shape = box
+	shape.position = Vector3(0.0, 1.2, 0.0)
+	_barrier.add_child(shape)
+	add_child(_barrier)
+
+
+func _build_trigger() -> void:
+	var area := Area3D.new()
+	area.collision_layer = 0
+	area.collision_mask = Config.LAYER_PLAYER
+	area.monitoring = true
+	area.monitorable = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(Config.DOOR_GAP + 0.4, 2.6, 2.4)
+	shape.shape = box
+	shape.position = Vector3(0.0, 1.2, 1.1)
+	area.add_child(shape)
+	area.body_entered.connect(_on_body)
+	add_child(area)
+
+
+func _planar(at: Vector3) -> float:
+	var here := global_position
+	return Vector2(at.x - here.x, at.z - here.z).length()
