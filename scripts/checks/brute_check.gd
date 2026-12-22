@@ -57,7 +57,7 @@ func _charge() -> int:
 	_clear()
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
-	player.position = Vector3(0.0, 0.0, 8.0)
+	player.position = Vector3(0.0, 0.0, 13.0)
 	root.add_child(player)
 	player.set_physics_process(false)
 	var boss := CharacterBody3D.new()
