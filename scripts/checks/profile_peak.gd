@@ -14,6 +14,8 @@ const BulletScript := preload("res://scripts/combat/bullet.gd")
 const CoverScript := preload("res://scripts/world/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const DoorScript := preload("res://scripts/world/door.gd")
+const PeakRoom := preload("res://scripts/world/room_bench.gd")
+const FadeScript := preload("res://scripts/world/cover_fade.gd")
 
 const MIX: Array[StringName] = [
 	&"runner",
@@ -35,10 +37,12 @@ const MIX: Array[StringName] = [
 ]
 
 const SIZES: Array[int] = [20, 30, 40, 50]
+const FORMS: Array[StringName] = [&"ring", &"maze", &"cross"]
 const RUN_MS: int = 6000
 const WARM_MS: int = 800
 
 var _si := 0
+var _cases: Array = []
 var _built := false
 var _started := 0
 var _angle := 0.0
@@ -62,11 +66,16 @@ func _process(delta: float) -> bool:
 		_gap = false
 		return false
 	if not _built:
-		if _si >= SIZES.size():
+		if _cases.is_empty():
+			for form: StringName in FORMS:
+				for n: int in SIZES:
+					_cases.append({ "form": form, "n": n, "hard": false })
+			_cases.append({ "form": &"ring", "n": int(Config.ROOM_BODIES[2]), "hard": true })
+		if _si >= _cases.size():
 			print("PROFILE_PEAK_EXIT 0")
 			quit(0)
 			return true
-		_build(SIZES[_si])
+		_build(_cases[_si])
 		_built = true
 		_started = Time.get_ticks_msec()
 		return false
@@ -84,14 +93,16 @@ func _process(delta: float) -> bool:
 		_add_parts(_tactics.get(&"last_parts"))
 	if now - _started < RUN_MS:
 		return false
-	_report(SIZES[_si])
+	_report(_cases[_si])
 	_teardown()
 	_si += 1
 	_built = false
 	return false
 
 
-func _build(goal: int) -> void:
+func _build(case: Dictionary) -> void:
+	var goal := int(case.get("n", 20))
+	var form := StringName(case.get("form", &"ring"))
 	_physics.clear()
 	_cpu.clear()
 	_proc_ms.clear()
@@ -103,21 +114,15 @@ func _build(goal: int) -> void:
 	_world.name = "ProfilePeak"
 	root.add_child(_world)
 	current_scene = _world
-	var floor_body := StaticBody3D.new()
-	floor_body.collision_layer = Config.LAYER_WORLD
-	var floor_shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(80.0, 1.0, 80.0)
-	floor_shape.shape = box
-	floor_shape.position = Vector3(0.0, -0.5, 0.0)
-	floor_body.add_child(floor_shape)
-	_world.add_child(floor_body)
+	var layout: Dictionary = PeakRoom.make(form)
+	var room: Dictionary = PeakRoom.stamp(_world, layout, true)
 	_tactics = Node.new()
 	_tactics.set_script(TacticsScript)
 	_world.add_child(_tactics)
-	_tactics.call(&"bind", { "radius": 16 })
+	_tactics.call(&"bind", layout)
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
+	_player.add_to_group(&"player")
 	_world.add_child(_player)
 	_player.set_physics_process(false)
 	_player.set_process(false)
@@ -127,16 +132,11 @@ func _build(goal: int) -> void:
 		weapon.set_process(false)
 	_player.hp = 4000
 	_tactics.call(&"set_player", _player)
-	var door := Node3D.new()
-	door.set_script(DoorScript)
-	door.position = Vector3(14.0, 0.0, 0.0)
-	_world.add_child(door)
-	for index: int in 6:
-		var cover := StaticBody3D.new()
-		cover.set_script(CoverScript)
-		var yaw := TAU * float(index) / 6.0
-		cover.position = Vector3(cos(yaw) * 6.0, 0.0, sin(yaw) * 6.0)
-		_world.add_child(cover)
+	var cam := Camera3D.new()
+	cam.add_to_group(&"camera")
+	_world.add_child(cam)
+	cam.position = Vector3(0.0, 18.0, 12.0)
+	cam.look_at(Vector3.ZERO)
 	var effects := Node.new()
 	effects.set_script(EffectsScript)
 	_world.add_child(effects)
@@ -147,11 +147,24 @@ func _build(goal: int) -> void:
 	_pool.set_script(PoolScript)
 	_world.add_child(_pool)
 	_pool.call(&"setup", Config.BULLET_POOL_LIMIT, _make_bullet.bind(_pool))
+	var pads: Array[Vector3] = PeakRoom.pads(layout, goal)
 	for index: int in goal:
 		var kind: StringName = MIX[index % MIX.size()]
-		var angle := TAU * float(index) / float(goal)
-		_spawn(kind, Vector3(cos(angle) * 12.0, 0.7, sin(angle) * 12.0))
-	print("PROFILE start n=%d live=%d" % [goal, _bodies.size()])
+		_spawn(kind, pads[index % pads.size()])
+		if _tactics != null and _bodies.size() > 0:
+			_tactics.call(&"register_body", _bodies[_bodies.size() - 1])
+	print(
+		"PROFILE start form=%s n=%d live=%d walls=%d kits=%d hazards=%d hard=%s"
+		% [
+			String(form),
+			goal,
+			_bodies.size(),
+			int(room.get("walls", 0)),
+			int(room.get("kits", 0)),
+			int(room.get("hazards", 0)),
+			str(bool(case.get("hard", false))),
+		]
+	)
 
 
 func _drive(delta: float) -> void:
@@ -172,22 +185,25 @@ func _add_parts(raw: Variant) -> void:
 		_parts_acc[key] = float(_parts_acc.get(key, 0.0)) + float(row[key])
 
 
-func _report(n: int) -> void:
-	var cpu_sum := 0.0
-	for v: float in _cpu:
-		cpu_sum += v
+func _report(case: Dictionary) -> void:
+	var n := int(case.get("n", 0))
+	var form := String(case.get("form", &""))
+	var cpu := _avg(_cpu)
 	print(
 		(
-			"PROFILE n=%d frames=%d phys_mean=%.2f phys_p95=%.2f phys_max=%.2f "
+			"PROFILE form=%s n=%d hard=%s frames=%d live=%d phys_mean=%.2f phys_p95=%.2f phys_max=%.2f "
 			+ "cpu_mean=%.2f cpu_p95=%.2f process_mean=%.2f tactics_mean=%.3f"
 		)
 		% [
+			form,
 			n,
+			str(bool(case.get("hard", false))),
 			_physics.size(),
+			_bodies.size(),
 			_avg(_physics),
 			_pct(_physics, 0.95),
 			_maxv(_physics),
-			_avg(_cpu),
+			cpu,
 			_pct(_cpu, 0.95),
 			_avg(_proc_ms),
 			_avg(_tick),
@@ -195,18 +211,34 @@ func _report(n: int) -> void:
 	)
 	var t0 := Time.get_ticks_usec()
 	for body: Node in _bodies:
-		if body == null or not is_instance_valid(body):
+		if not is_instance_valid(body):
 			continue
 		if body is CharacterBody3D:
 			Steer.apart(body as CharacterBody3D)
 	var apart_ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	t0 = Time.get_ticks_usec()
 	for body: Node in _bodies:
-		if body == null or not is_instance_valid(body):
+		if not is_instance_valid(body) or _player == null:
 			continue
 		Predict.point(body, _player, Config.LEAD_RUNNER, body.get_instance_id())
 	var pred_ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	print("PROFILE extra apart_ms=%.3f predict_ms=%.3f" % [apart_ms, pred_ms])
+	t0 = Time.get_ticks_usec()
+	for body: Node in _bodies:
+		if not is_instance_valid(body):
+			continue
+		if body is Node3D:
+			Steer.sees(body as Node3D, _player.global_position)
+	var sees_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	t0 = Time.get_ticks_usec()
+	var fade := _world.get_tree().get_first_node_in_group(&"cover_fade")
+	if fade != null and fade.has_method(&"scan_now"):
+		fade.call(&"scan_now")
+	var fade_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	var pairs := int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS))
+	print(
+		"PROFILE article apart_ms=%.3f predict_ms=%.3f sees_ms=%.3f fade_ms=%.3f pairs=%d"
+		% [apart_ms, pred_ms, sees_ms, fade_ms, pairs]
+	)
 	if _parts_n > 0:
 		print(
 			"PROFILE tactics prune=%.3f slots=%.3f fire=%.3f tokens=%.3f paths=%.3f"
@@ -218,8 +250,6 @@ func _report(n: int) -> void:
 				float(_parts_acc.get("paths", 0.0)) / float(_parts_n),
 			]
 		)
-	var cpu := _avg(_cpu)
-	var share := 0.0 if cpu <= 0.0 else 100.0
 	print(
 		"PROFILE share phys=%.0f%% process=%.0f%% tactics=%.0f%%"
 		% [
@@ -228,7 +258,6 @@ func _report(n: int) -> void:
 			100.0 * _avg(_tick) / maxf(cpu, 0.001),
 		]
 	)
-	share = share
 
 
 func _teardown() -> void:

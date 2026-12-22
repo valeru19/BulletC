@@ -132,19 +132,21 @@ static func sees(body: Node3D, target: Vector3) -> bool:
 
 ## Тот же взгляд, но из заданной точки, не из глаз тела.
 static var _see_until: Dictionary = {}
-static var _see_hit: Dictionary = {}
 
 
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	var id := body.get_instance_id()
-	var qx := int(floor(target.x * 2.0))
-	var qz := int(floor(target.z * 2.0))
-	var fx := int(floor(from.x * 2.0))
-	var fz := int(floor(from.z * 2.0))
-	var key := "%d:%d:%d:%d:%d" % [id, qx, qz, fx, fz]
+	var qx := int(floor(target.x * 2.0)) + 128
+	var qz := int(floor(target.z * 2.0)) + 128
+	var fx := int(floor(from.x * 2.0)) + 128
+	var fz := int(floor(from.z * 2.0)) + 128
+	var pack := (qx & 255) | ((qz & 255) << 8) | ((fx & 255) << 16) | ((fz & 255) << 24)
 	var now := Time.get_ticks_msec()
-	if int(_see_until.get(key, 0)) > now:
-		return false
+	var bucket: Variant = _see_until.get(id, null)
+	if bucket is Dictionary:
+		var until := int((bucket as Dictionary).get(pack, 0))
+		if until > now:
+			return false
 	var eye := from
 	eye.y = Config.ENEMY_EYE_HEIGHT
 	var to := target
@@ -157,11 +159,13 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 			ok = _ray(body, eye, to, [blocker]).is_empty()
 	# Кэш только «закрыто»: открытый створ не держим, иначе новая стена остаётся прозрачной.
 	if not ok:
-		if _see_until.size() > 512:
+		if _see_until.size() > 96:
 			_see_until.clear()
-			_see_hit.clear()
-		_see_until[key] = now + int(Config.SEE_CACHE * 1000.0)
-		_see_hit[key] = false
+		var row: Dictionary = _see_until.get(id, { })
+		if row.size() > 24:
+			row.clear()
+		row[pack] = now + int(Config.SEE_CACHE * 1000.0)
+		_see_until[id] = row
 	return ok
 
 

@@ -765,7 +765,7 @@ func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 		_post_dirty.erase(id)
 	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 	var old := (body as Node3D).global_position
-	for attempt: int in 8:
+	for attempt: int in 4:
 		var spin := dir.rotated(Vector3.UP, float(attempt) * Config.FIRE_MIN_ANGLE)
 		var post := origin + spin * r
 		post.y = 0.0

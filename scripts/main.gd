@@ -1112,22 +1112,33 @@ func _rebuild_shell(layout: Dictionary) -> void:
 		_gapped_wall(false, Vector3(inset, lift, 0.0), [])
 		_apply_look(int(layout.get("biome", 0)), layout)
 		return
-	for key: Vector2i in mask.keys():
-		for pair: Array in [
-			[&"n", Vector2i(0, -1), Vector3(step, height, thick), Vector3(0.0, lift, -step * 0.5)],
-			[&"s", Vector2i(0, 1), Vector3(step, height, thick), Vector3(0.0, lift, step * 0.5)],
-			[&"e", Vector2i(1, 0), Vector3(thick, height, step), Vector3(step * 0.5, lift, 0.0)],
-			[&"w", Vector2i(-1, 0), Vector3(thick, height, step), Vector3(-step * 0.5, lift, 0.0)],
-		]:
-			var wall := StringName(pair[0])
-			var step_c: Vector2i = pair[1]
-			if mask.has(key + step_c):
-				continue
-			var mark := "%s:%d:%d" % [String(wall), key.x, key.y]
-			if doors.has(mark):
-				continue
-			var mid: Vector3 = _grid_at({ "x": key.x, "z": key.y }) + (pair[3] as Vector3)
-			_place_wall(pair[2] as Vector3, mid)
+	for run: Dictionary in RoomShape.merged_walls(mask, doors):
+		var cells: Array = run.get("cells", [])
+		if cells.is_empty():
+			continue
+		var wall := StringName(run.get("wall", &"n"))
+		var a: Vector2i = cells[0]
+		var b: Vector2i = cells[cells.size() - 1]
+		var ax := float(a.x) * step
+		var az := float(a.y) * step
+		var bx := float(b.x) * step
+		var bz := float(b.y) * step
+		var mid := Vector3((ax + bx) * 0.5, lift, (az + bz) * 0.5)
+		var size := Vector3.ZERO
+		match wall:
+			&"s":
+				size = Vector3(absi(b.x - a.x) * step + step, height, thick)
+				mid.z += step * 0.5
+			&"e":
+				size = Vector3(thick, height, absi(b.y - a.y) * step + step)
+				mid.x += step * 0.5
+			&"w":
+				size = Vector3(thick, height, absi(b.y - a.y) * step + step)
+				mid.x -= step * 0.5
+			_:
+				size = Vector3(absi(b.x - a.x) * step + step, height, thick)
+				mid.z -= step * 0.5
+		_place_wall(size, mid)
 	for key: Vector2i in cores.keys():
 		var size := Vector3(step, height, step)
 		_place_wall(size, _grid_at({ "x": key.x, "z": key.y }, lift))

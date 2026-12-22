@@ -1,5 +1,5 @@
 ## Восемь секунд: живые тела потолка двора с физикой, тактика, искры, звук. Гонять отдельно.
-## Приёмка кадра: TIME_PHYSICS_PROCESS, худший ≤ 16,67 мс. Рядом с другими процессами врёт.
+## Приёмка: TIME_PHYSICS_PROCESS худший ≤ 16,67 мс, среднее CPU ≤ 13 мс. Рядом с другими процессами врёт.
 ## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 7. Масштаб.
 extends SceneTree
 
@@ -14,6 +14,7 @@ const PoolScript := preload("res://scripts/combat/pool.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 const CoverScript := preload("res://scripts/world/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
+const PeakRoom := preload("res://scripts/world/room_bench.gd")
 
 const MIX: Array[StringName] = [
 	&"runner",
@@ -93,7 +94,8 @@ func _process(delta: float) -> bool:
 	_process_ms.append(process_ms)
 	_physics_ms.append(physics_ms)
 	_cpu_ms.append(process_ms + physics_ms)
-	_tick_ms.append(float(_tactics.get(&"last_tick_ms")))
+	if _tactics != null:
+		_tick_ms.append(float(_tactics.get(&"last_tick_ms")))
 	_paths.append(int(_tactics.get(&"last_paths")))
 	if not _sampled and Time.get_ticks_msec() - _started >= 1000:
 		_sample_parts()
@@ -112,21 +114,25 @@ func _build() -> void:
 	world.name = "Peak"
 	root.add_child(world)
 	current_scene = world
-	var floor_body := StaticBody3D.new()
-	floor_body.collision_layer = Config.LAYER_WORLD
-	var floor_shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(80.0, 1.0, 80.0)
-	floor_shape.shape = box
-	floor_shape.position = Vector3(0.0, -0.5, 0.0)
-	floor_body.add_child(floor_shape)
-	world.add_child(floor_body)
+	var layout: Dictionary = PeakRoom.make(&"ring")
+	var room: Dictionary = PeakRoom.stamp(world, layout, false)
+	print(
+		"PEAK room form=%s walls=%d covers=%d kits=%d hazards=%d"
+		% [
+			String(room.get("form", "")),
+			int(room.get("walls", 0)),
+			int(room.get("covers", 0)),
+			int(room.get("kits", 0)),
+			int(room.get("hazards", 0)),
+		]
+	)
 	_tactics = Node.new()
 	_tactics.set_script(TacticsScript)
 	world.add_child(_tactics)
-	_tactics.call(&"bind", { "radius": 16 })
+	_tactics.call(&"bind", layout)
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
+	_player.add_to_group(&"player")
 	world.add_child(_player)
 	_player.set_physics_process(false)
 	_player.set_process(false)
@@ -136,16 +142,11 @@ func _build() -> void:
 		weapon.set_process(false)
 	_player.hp = 400
 	_tactics.call(&"set_player", _player)
-	var door := Node3D.new()
-	door.set_script(preload("res://scripts/world/door.gd"))
-	door.position = Vector3(14.0, 0.0, 0.0)
-	world.add_child(door)
-	for index: int in 6:
-		var cover := StaticBody3D.new()
-		cover.set_script(CoverScript)
-		var angle := TAU * float(index) / 6.0
-		cover.position = Vector3(cos(angle) * 6.0, 0.0, sin(angle) * 6.0)
-		world.add_child(cover)
+	var cam := Camera3D.new()
+	cam.add_to_group(&"camera")
+	world.add_child(cam)
+	cam.position = Vector3(0.0, 18.0, 12.0)
+	cam.look_at(Vector3.ZERO)
 	_effects = Node.new()
 	_effects.set_script(EffectsScript)
 	world.add_child(_effects)
@@ -159,10 +160,12 @@ func _build() -> void:
 	world.add_child(pool)
 	pool.call(&"setup", Config.BULLET_POOL_LIMIT, _make_bullet.bind(pool))
 	_pool = pool
-	_fill_live()
+	_fill_live_on(layout)
 
 
 func _drive(delta: float) -> void:
+	if _player == null:
+		return
 	_angle += delta * 0.9
 	var speed := 4.2
 	_player.velocity = Vector3(-sin(_angle) * speed, 0.0, cos(_angle) * speed)
@@ -187,16 +190,18 @@ func _prune() -> void:
 	_bodies = keep
 
 
-func _fill_live() -> void:
+func _fill_live_on(layout: Dictionary) -> void:
 	var goal := int(Config.PERF_BODIES)
+	var pads: Array[Vector3] = PeakRoom.pads(layout, goal)
 	while _bodies.size() < goal:
 		var kind: StringName = MIX[_spawned % MIX.size()]
-		var angle := TAU * float(_spawned) / float(goal)
-		var ring := 12.0 + float(_spawned / MIX.size()) * 0.8
-		var body := _spawn(kind, Vector3(cos(angle) * ring, 0.7, sin(angle) * ring), _pool)
+		var at: Vector3 = pads[_spawned % pads.size()]
+		var body := _spawn(kind, at, _pool)
 		if body == null:
 			break
 		_bodies.append(body)
+		if _tactics != null:
+			_tactics.call(&"register_body", body)
 		_spawned += 1
 
 
@@ -286,11 +291,13 @@ func _report() -> int:
 		paths_worst = maxi(paths_worst, value)
 	var physics_worst := _worst_from(_physics_ms, warm)
 	var process_worst := _worst_from(_process_ms, warm)
+	var cpu_p95 := _pct_from(_cpu_ms, 0.95, warm)
+	var phys_p95 := _pct_from(_physics_ms, 0.95, warm)
 	print(
 		(
 			"PEAK build_wall_ms=%.2f frames=%d wall_avg_ms=%.2f wall_worst_ms=%.2f "
-			+ "wall_worst_at=%d cpu_avg_ms=%.2f cpu_worst_ms=%.2f "
-			+ "physics_worst_ms=%.2f process_worst_ms=%.2f"
+			+ "wall_worst_at=%d cpu_avg_ms=%.2f cpu_p95_ms=%.2f cpu_worst_ms=%.2f "
+			+ "physics_worst_ms=%.2f physics_p95_ms=%.2f process_worst_ms=%.2f"
 		)
 		% [
 			build_wall,
@@ -299,8 +306,10 @@ func _report() -> int:
 			wall_worst,
 			_index_of_from(_wall_ms, wall_worst, warm),
 			cpu_avg,
+			cpu_p95,
 			cpu_worst,
 			physics_worst,
+			phys_p95,
 			process_worst,
 		]
 	)
@@ -357,14 +366,18 @@ func _report() -> int:
 		push_error("пик не добрал %d тел: %d" % [int(Config.PERF_BODIES), _spawned])
 		print("PEAK_EXIT 1")
 		return 1
-	print("PEAK cpu_target_ms=%.2f cpu_avg_ms=%.2f (headless TIME_PROCESS+PHYSICS)" % [Config.PERF_CPU_MS, cpu_avg])
+	print(
+		"PEAK cpu_target_ms=%.2f cpu_avg_ms=%.2f physics_target_ms=%.2f physics_worst_ms=%.2f"
+		% [Config.PERF_CPU_MS, cpu_avg, Config.PERF_FRAME_MS, physics_worst]
+	)
 	if physics_worst > Config.PERF_FRAME_MS:
-		print(
-			"PEAK physics_worst=%.2f above 16.67 (indicator, not fail)"
-			% physics_worst
-		)
-	if physics_worst > 10.0:
-		print("PEAK physics_over_10ms=%.2f (отрисовка ещё в бюджете кадра)" % physics_worst)
+		push_error("худший кадр физики %.2f > %.2f" % [physics_worst, Config.PERF_FRAME_MS])
+		print("PEAK_EXIT 1")
+		return 1
+	if cpu_avg > Config.PERF_CPU_MS:
+		push_error("среднее CPU %.2f > %.2f" % [cpu_avg, Config.PERF_CPU_MS])
+		print("PEAK_EXIT 1")
+		return 1
 	print("PEAK_EXIT 0")
 	return 0
 
@@ -406,6 +419,17 @@ func _index_of_from(values: Array[float], target: float, start: int) -> int:
 		if is_equal_approx(values[index], target):
 			return index
 	return -1
+
+
+func _pct_from(values: Array[float], p: float, start: int) -> float:
+	if values.size() <= start:
+		return 0.0
+	var copy: Array[float] = []
+	for index: int in range(start, values.size()):
+		copy.append(values[index])
+	copy.sort()
+	var i := clampi(int(round(float(copy.size() - 1) * p)), 0, copy.size() - 1)
+	return copy[i]
 
 
 func _mean_int(values: Array[int]) -> float:

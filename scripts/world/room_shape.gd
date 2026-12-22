@@ -499,6 +499,49 @@ static func contour_runs(mask: Dictionary) -> Array:
 	return runs
 
 
+## Непрерывные куски стены, включая короткие. Двери режут кусок.
+static func merged_walls(mask: Dictionary, doors: Dictionary) -> Array:
+	var runs: Array = []
+	for wall: StringName in [&"n", &"s", &"e", &"w"]:
+		var along := Vector2i(1, 0) if wall == &"n" or wall == &"s" else Vector2i(0, 1)
+		var outward := Vector2i(0, -1)
+		match wall:
+			&"s":
+				outward = Vector2i(0, 1)
+			&"e":
+				outward = Vector2i(1, 0)
+			&"w":
+				outward = Vector2i(-1, 0)
+		var seen: Dictionary = {}
+		for key: Vector2i in mask.keys():
+			var mark := "%s:%d:%d" % [String(wall), key.x, key.y]
+			if seen.has(mark) or not _edge_of(mask, key, outward) or doors.has(mark):
+				continue
+			var start := key
+			while true:
+				var prev: Vector2i = start - along
+				var pmark := "%s:%d:%d" % [String(wall), prev.x, prev.y]
+				if not _edge_of(mask, prev, outward) or doors.has(pmark) or seen.has(pmark):
+					break
+				start = prev
+			var row: Array = []
+			var cursor := start
+			while _edge_of(mask, cursor, outward):
+				var cmark := "%s:%d:%d" % [String(wall), cursor.x, cursor.y]
+				if doors.has(cmark) or seen.has(cmark):
+					break
+				seen[cmark] = true
+				row.append(cursor)
+				cursor += along
+			if not row.is_empty():
+				runs.append({ "wall": wall, "cells": row })
+	return runs
+
+
+static func _edge_of(mask: Dictionary, cell: Vector2i, outward: Vector2i) -> bool:
+	return mask.has(cell) and not mask.has(cell + outward)
+
+
 static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: int) -> void:
 	var mask: Dictionary = built.get("mask", { })
 	var runs: Array = contour_runs(mask)
