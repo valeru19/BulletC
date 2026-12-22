@@ -690,18 +690,21 @@ func enter_room() -> void:
 		_move_player()
 		siege.call(&"begin")
 		return
+	var room_type := StringName(node["type"])
+	var map_rng: RandomNumberGenerator = flow.get("streams").get("map")
 	_layout = Layout.make_arena(
 		arena_rng,
 		int(flow.call(&"current_biome")),
 		radius,
 		maxi(1, nxt.size()),
+		room_type,
+		map_rng,
 	)
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"enter_room")
 	_apply_layout(_layout)
 	_move_player()
-	var room_type := StringName(node["type"])
 	var fight: Dictionary = { }
 	if flow.has_method(&"take_fight"):
 		fight = flow.call(&"take_fight")
@@ -826,7 +829,7 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	elif night != null:
 		night.set(&"room_lit", true)
 	_lights_on = lit
-	_apply_look(biome)
+	_apply_look(biome, _layout)
 	free_group(&"gates")
 	_calm_turrets()
 	for node in get_tree().get_nodes_in_group(&"hazards"):
@@ -871,7 +874,7 @@ func _apply_layout(layout: Dictionary) -> void:
 		tactics.call(&"bind", layout)
 	var biome := int(layout.get("biome", 0))
 	_lights_on = false
-	_apply_look(biome)
+	_apply_look(biome, layout)
 	for cover: Dictionary in layout.get("covers", []):
 		var kind := StringName(cover["kind"])
 		var row: Dictionary = Catalog.covers().get(kind, { }).duplicate(true)
@@ -879,6 +882,12 @@ func _apply_layout(layout: Dictionary) -> void:
 			continue
 		if cover.has("hp"):
 			row["hp"] = int(cover["hp"])
+		if cover.has("is_column"):
+			row["is_column"] = bool(cover["is_column"])
+		if cover.has("material_id"):
+			row["material_id"] = cover["material_id"]
+		if bool(cover.get("foreign", false)):
+			row["foreign"] = true
 		var spot := _grid_at(cover)
 		_add_cover(spot, row)
 	_place_fixtures(layout)
@@ -887,12 +896,16 @@ func _apply_layout(layout: Dictionary) -> void:
 		waves.call(&"reinforce")
 
 
-## Красит пол и стены под объект.
-func _apply_look(biome: int) -> void:
+## Красит пол и стены под объект и архетип.
+func _apply_look(biome: int, layout: Dictionary = { }) -> void:
 	var data := Biomes.row(biome)
 	if _floor_material != null and biome >= 0 and biome < Config.BIOME_COLORS.size():
 		_floor_material.albedo_color = Config.BIOME_COLORS[biome]
+	if layout.has("floor_color") and _floor_material != null:
+		_floor_material.albedo_color = layout["floor_color"]
 	var wall: Color = data["wall"]
+	if layout.has("wall_color"):
+		wall = layout["wall_color"]
 	for material: StandardMaterial3D in _wall_materials:
 		material.albedo_color = wall
 	if _environment != null:
@@ -1026,6 +1039,7 @@ func _preview_arena() -> void:
 		int(_layout.get("biome", 0)),
 		int(_layout.get("radius", Config.ARENA_SIZE_SMALL)),
 		maxi(1, exits),
+		StringName(_layout.get("room_type", Layout.ROOM_COMBAT)),
 	)
 	_apply_layout(_layout)
 	if state == int(flow.State.CLEARED):
@@ -1143,6 +1157,13 @@ func _add_cover(spot: Vector3, row: Dictionary) -> void:
 	cover.set("explosive", bool(row["explosive"]))
 	cover.position = spot
 	add_child(cover)
+	if bool(row.get("foreign", false)):
+		var mat: StandardMaterial3D = cover.get("_material")
+		if mat != null:
+			mat.albedo_color = Color(0.72, 0.22, 0.48)
+			mat.emission_enabled = true
+			mat.emission = Color(0.55, 0.08, 0.32)
+			mat.emission_energy_multiplier = 0.8
 
 
 ## Менеджер пачек.
