@@ -29,7 +29,10 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `feel_check.gd` | Отдача, разброс, смена ствола |
 | `fight_check.gd` | Щит, огонь, командир `boss_0`/`mini_0` штатным `hurt` |
 | `gore_check.gd` | Кровь и куски не копятся без лимита |
-| `hazard_check.gd` | Ловушки объекта |
+| `hazard_check.gd` | Опасности по архетипу |
+| `hazard_spawn_check.gd` | Урон плиты, баллон, рубильник |
+| `door_spawn_check.gd` | Двери в стенах, верёвка, экранирование |
+| `cover_layout_check.gd` | Таблица укрытий §3 |
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
 | `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |
 | `mode_check.gd` | Три сценария, миграция сейва, карта из трёх объектов |

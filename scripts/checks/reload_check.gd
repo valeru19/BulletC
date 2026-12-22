@@ -166,6 +166,7 @@ func _danger(weapon: Node, player: Node3D) -> int:
 	root.add_child(runner)
 	runner.global_position = Vector3(0.0, 0.4, 8.0)
 	weapon.set("reload_danger", 1.0)
+	runner.set_meta(&"ai_clock", 0)
 	runner.call(&"_physics_process", 0.05)
 	var hunt := runner.velocity.length()
 	if not _near(hunt, Config.RELOAD_HUNT_SPEED, 0.15):
@@ -173,6 +174,7 @@ func _danger(weapon: Node, player: Node3D) -> int:
 			runner.free()
 		return _bad("долгая опасность не разогнала бегуна до 5.5, сейчас %.2f" % hunt)
 	weapon.set("reload_danger", 0.3)
+	runner.set_meta(&"ai_clock", 0)
 	runner.call(&"_physics_process", 0.05)
 	var expect := Config.RUNNER_SPEED + 0.3 * (Config.RELOAD_HUNT_SPEED - Config.RUNNER_SPEED)
 	var paced := runner.velocity.length()
