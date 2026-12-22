@@ -53,7 +53,9 @@ func _ready() -> void:
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_MOVE
 	motion_mode = MOTION_MODE_FLOATING
-	max_slides = 4
+	max_slides = Config.ENEMY_MAX_SLIDES
+	safe_margin = 0.05
+	set_meta(&"home_mask", collision_mask)
 	_build_body(color)
 	_spawn_cue()
 	Affix.dress(self)
@@ -99,6 +101,29 @@ func _physics_process(delta: float) -> void:
 	var player_offset: Vector3 = player.global_position - global_position
 	player_offset.y = 0.0
 	var distance: float = player_offset.length()
+	var far := Steer.is_far(self, player)
+	var urgent := _wind > 0.0 or peel > 0.0
+	if far:
+		var chase := player_offset
+		if chase.length() > Config.AIM_RAY_EPSILON:
+			var dir := chase / chase.length()
+			velocity = Vector3(dir.x, 0.0, dir.z) * Steer.pace(get_tree(), speed, self)
+			_face(dir)
+		Steer.finish_move(self, true, true, distance, false)
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		return
+	if not Steer.think_now(self, urgent):
+		Steer.finish_move(
+			self,
+			velocity.length_squared() > 0.0004,
+			false,
+			distance,
+			Squad.may_melee(self),
+		)
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		return
 	var pace: float = Steer.pace(get_tree(), speed + danger * (hunt_speed - speed), self)
 	if peel > 0.0:
 		peel = maxf(0.0, peel - delta)
@@ -138,8 +163,13 @@ func _physics_process(delta: float) -> void:
 		if _melee_wait <= 0.0:
 			_wind = Config.attack_warn(&"runner_dash")
 			_cue(float(Config.TELEGRAPHS[&"runner_dash"]["hz"]))
-	Steer.apart(self)
-	move_and_slide()
+	Steer.finish_move(
+		self,
+		velocity.length_squared() > 0.0004 or _wind > 0.0,
+		false,
+		distance,
+		Squad.may_melee(self),
+	)
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 	_paint(hunting or _wind > 0.0, false)
@@ -202,10 +232,9 @@ func _face(direction: Vector3) -> void:
 ## Собирает капсулу бегуна.
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = Config.body_radius(kind)
-	shape.height = Config.ENEMY_HEIGHT
-	shape_node.shape = shape
+	var ball := SphereShape3D.new()
+	ball.radius = Config.body_radius(kind)
+	shape_node.shape = ball
 	add_child(shape_node)
 
 	_base_color = color

@@ -148,6 +148,9 @@ func _fire(direction: Vector3) -> void:
 		Config.SNIPER_BULLET_SPEED,
 	)
 	Squad.told_shot(self)
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		night.call(&"mark_flash", self)
 
 
 ## Лазер снайпера или смотрителя. Гаснет, когда выстрел уже решён.
@@ -414,6 +417,10 @@ func _build_body() -> void:
 		ball.radius = radius
 		shape_node.shape = ball
 		shape_node.position.y = Config.BULLET_HEIGHT - Config.SWARM_STAND
+	elif behavior == &"medic" or behavior == &"saboteur":
+		var ball := SphereShape3D.new()
+		ball.radius = radius
+		shape_node.shape = ball
 	else:
 		var shape := CapsuleShape3D.new()
 		shape.radius = radius

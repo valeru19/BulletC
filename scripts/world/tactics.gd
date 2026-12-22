@@ -168,6 +168,7 @@ func unregister_cover(cover: Node) -> void:
 
 var last_tick_ms: float = 0.0
 var last_paths: int = 0
+var last_parts: Dictionary = {}
 
 
 ## Пересчитывает, кто давит, кто стреляет и куда кому идти.
@@ -177,14 +178,21 @@ func step() -> void:
 	_spin += Config.TACTICS_TICK * 0.8
 	_observe()
 	_prune()
+	var mark := Time.get_ticks_usec()
+	var prune_ms := float(mark - started) / 1000.0
 	var player := _player_node()
 	if player == null:
 		last_paths = 0
-		last_tick_ms = float(Time.get_ticks_usec() - started) / 1000.0
+		last_tick_ms = prune_ms
+		last_parts = { "prune": prune_ms }
 		return
 	var origin := player.global_position
 	_assign_slots(player)
+	var slots_ms := float(Time.get_ticks_usec() - mark) / 1000.0
+	mark = Time.get_ticks_usec()
 	_assign_fire(player)
+	var fire_ms := float(Time.get_ticks_usec() - mark) / 1000.0
+	mark = Time.get_ticks_usec()
 	var cap := _token_cap(true)
 	if _danger() >= Config.RELOAD_LONG_DANGER:
 		cap += int(Config.TACTIC_REACT[&"reload"][&"melee_extra"])
@@ -231,10 +239,20 @@ func step() -> void:
 		_wish[id] = _wish_for(body, origin, slot, total, player)
 		_rated[id] = true
 		slot += 1
+	var token_ms := float(Time.get_ticks_usec() - mark) / 1000.0
+	mark = Time.get_ticks_usec()
 	_apply_pairs(origin)
 	_refresh_paths()
+	var path_ms := float(Time.get_ticks_usec() - mark) / 1000.0
 	last_paths = paths_built - paths_before
 	last_tick_ms = float(Time.get_ticks_usec() - started) / 1000.0
+	last_parts = {
+		"prune": prune_ms,
+		"slots": slots_ms,
+		"fire": fire_ms,
+		"tokens": token_ms,
+		"paths": path_ms,
+	}
 
 
 ## Точка, куда это тело должно идти.
@@ -244,7 +262,7 @@ func goal(body: Node) -> Variant:
 		return null
 	var wish: Vector3 = _wish[id]
 	var spot := (body as Node3D).global_position
-	if _grid == null or (_line_open(spot, wish) and Steer.sees(body as Node3D, wish)):
+	if _grid == null or _line_open(spot, wish):
 		return wish
 	var found: PackedVector2Array = _paths.get(id, PackedVector2Array())
 	if found.size() < 2:

@@ -333,9 +333,20 @@ const CIRCLE_DAMAGE_MIN: int = 15
 const CIRCLE_CALIBRATE: bool = true
 const CIRCLE_OVERLAP_AFTER: float = 10.0
 const PERF_LIVE: int = 40
-## Замер кадра на потолке двора. Приёмка: худший шаг физики ≤ PERF_FRAME_MS.
+## Замер кадра на потолке двора. Приёмка: худший шаг физики ≤ PERF_FRAME_MS, среднее CPU ≤ PERF_CPU_MS.
 const PERF_BODIES: int = 50
 const PERF_FRAME_MS: float = 16.67
+const PERF_CPU_MS: float = 13.0
+## ИИ 20 Гц (каждый 3-й physics-кадр при 60). Физика 60 Гц.
+const AI_STRIDE: int = 3
+## Дальше этой дистанции: без враг–враг, без лучей взгляда, без расталкивания.
+const LOD_FAR: float = 25.0
+## Кэш Steer.sees, секунды.
+const SEE_CACHE: float = 0.15
+## Без жетона дальше этого — покой как на посту.
+const TOKEN_REST: float = 8.0
+const ENEMY_MAX_SLIDES: int = 2
+const STRESS_PACK: Array[int] = [20, 30, 40, 50]
 const PATHS_PER_TICK: int = 4
 const TACTICS_STUCK: float = 1.5
 const TACTIC_WINDOW: float = 6.0
@@ -975,14 +986,24 @@ const TURRET_DAMAGE: int = 2
 const TURRET_PLAYER_DAMAGE: int = 8
 const TURRET_HP: int = 4
 const NIGHT_LIGHT_DIM: float = 0.42
-const NIGHT_DARK_ENERGY: float = 0.08
+const NIGHT_DARK_ENERGY: float = 0.0
 const FLASHLIGHT_BATTERY: float = 240.0
 const FLASHLIGHT_CHARGE: float = 8.0
 const FLASHLIGHT_CLOSE: float = 1.6
-const FLASHLIGHT_RANGE: float = 14.0
-const FLASHLIGHT_RANGE_LOW: float = 7.0
-const FLASHLIGHT_HALF: float = 0.38
+const FLASHLIGHT_RANGE: float = 20.0
+const FLASHLIGHT_RANGE_LOW: float = 10.0
+const FLASHLIGHT_HALF: float = 0.40
 const FLASHLIGHT_LOW: float = 0.2
+const FLASHLIGHT_ENERGY: float = 73.0
+const FLASHLIGHT_ATTEN: float = 2.0
+const FLASHLIGHT_HOT_HALF: float = 0.20
+const FLASHLIGHT_HOT_RANGE: float = 5.5
+const FLASHLIGHT_HOT_ENERGY: float = 154.0
+const FLASHLIGHT_LENS_OMNI: float = 1.6
+## В темноте тела без вспышки не светятся. ПНВ — две зелёные точки.
+const NIGHT_SILHOUETTE_EMIT: float = 0.0
+const NVG_DOT_RADIUS: float = 0.032
+const NVG_DOT_COLOR: Color = Color(0.18, 1.0, 0.32)
 const MUZZLE_FLASH: float = 0.25
 ## Засвет и обнаружение от вспышки дула, не радиус слуха.
 const MUZZLE_FLASH_RANGE: float = 5.0

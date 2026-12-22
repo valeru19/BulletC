@@ -71,7 +71,9 @@ func _ready() -> void:
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_SOLID
 	motion_mode = MOTION_MODE_FLOATING
-	max_slides = 4
+	max_slides = Config.ENEMY_MAX_SLIDES
+	safe_margin = 0.05
+	set_meta(&"home_mask", collision_mask)
 	_build_body(color)
 	_spawn_cue()
 	Affix.dress(self)
@@ -105,8 +107,7 @@ func _physics_process(delta: float) -> void:
 	if _own_reload > 0.0:
 		_own_reload -= delta
 		velocity = Vector3.ZERO
-		Steer.apart(self)
-		Steer.slide(self, false)
+		Steer.finish_move(self, false, false, 99.0, false)
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		if _own_reload <= 0.0:
@@ -118,8 +119,7 @@ func _physics_process(delta: float) -> void:
 		_stagger -= delta
 		velocity = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
-		Steer.apart(self)
-		Steer.slide(self, true)
+		Steer.finish_move(self, true, false, 0.0, false)
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		_paint(false, true)
@@ -127,10 +127,37 @@ func _physics_process(delta: float) -> void:
 	var danger: float = _reload_danger()
 	var hunting: bool = danger > 0.0
 	var shot_gap: float = fire_interval + danger * (hunt_interval - fire_interval)
+	var dist_sq := global_position.distance_squared_to(player.global_position)
+	var far := dist_sq > Config.LOD_FAR * Config.LOD_FAR
+	if far:
+		var pull: Vector3 = player.global_position - global_position
+		pull.y = 0.0
+		if pull.length() > Config.AIM_RAY_EPSILON:
+			velocity = pull.normalized() * Steer.pace(get_tree(), speed, self)
+		Steer.finish_move(self, true, true, sqrt(dist_sq), false)
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		return
+	if not Steer.think_now(self, _fire_wait <= 0.05):
+		Steer.finish_move(
+			self,
+			velocity.length_squared() > 0.0004,
+			false,
+			sqrt(dist_sq),
+			Squad.may_shoot(self),
+		)
+		Steer.unstick(self)
+		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		return
 	if Squad.bound(self):
 		_posted(delta, player, shot_gap)
-		Steer.apart(self)
-		Steer.slide(self, velocity.length_squared() > 0.0004)
+		Steer.finish_move(
+			self,
+			velocity.length_squared() > 0.0004,
+			false,
+			sqrt(dist_sq),
+			Squad.may_shoot(self),
+		)
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		_paint(hunting, false)
@@ -189,8 +216,13 @@ func _physics_process(delta: float) -> void:
 		if _fire_wait <= 0.0:
 			_fire_wait = interval
 			_shoot(aim_direction)
-	Steer.apart(self)
-	Steer.slide(self, velocity.length_squared() > 0.0004)
+	Steer.finish_move(
+		self,
+		velocity.length_squared() > 0.0004,
+		false,
+		distance,
+		Squad.may_shoot(self),
+	)
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 	_paint(hunting, false)
@@ -402,6 +434,8 @@ func _shoot(direction: Vector3) -> void:
 	if bullet == null:
 		return
 	bullet.call("launch", forward, origin, false, shot_damage, false, Config.ENEMY_BULLET_SPEED)
+	if night != null:
+		night.call(&"mark_flash", self)
 	Squad.told_shot(self)
 	_mag -= 1
 	if _mag <= 0:
@@ -461,10 +495,9 @@ func _face(direction: Vector3) -> void:
 ## Собирает тело стрелка и линию прицела.
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = Config.body_radius(kind)
-	shape.height = Config.ENEMY_HEIGHT
-	shape_node.shape = shape
+	var ball := SphereShape3D.new()
+	ball.radius = Config.body_radius(kind)
+	shape_node.shape = ball
 	add_child(shape_node)
 
 	_base_color = color

@@ -67,7 +67,9 @@ func _ready() -> void:
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_SOLID
 	motion_mode = MOTION_MODE_FLOATING
-	max_slides = 4
+	max_slides = Config.ENEMY_MAX_SLIDES
+	safe_margin = 0.05
+	set_meta(&"home_mask", collision_mask)
 	_build_body()
 	_spawn_cue()
 	Affix.dress(self)
@@ -163,6 +165,24 @@ func _physics_process(delta: float) -> void:
 	var offset := player.global_position - global_position
 	offset.y = 0.0
 	var distance := offset.length()
+	var far := Steer.is_far(self, player)
+	var urgent := _telegraph > 0.0 or _gun_left > 0 or _stagger > 0.0
+	if far:
+		if offset.length() > Config.AIM_RAY_EPSILON:
+			velocity = offset.normalized() * _pace()
+		Steer.finish_move(self, true, true, distance, false)
+		_lock_y()
+		return
+	if not Steer.think_now(self, urgent):
+		Steer.finish_move(
+			self,
+			velocity.length_squared() > 0.0004,
+			false,
+			distance,
+			Squad.may_shoot(self) or Squad.may_melee(self),
+		)
+		_lock_y()
+		return
 	var direction := Vector3.FORWARD
 	if distance > Config.AIM_RAY_EPSILON:
 		direction = offset / distance
@@ -180,14 +200,13 @@ func _physics_process(delta: float) -> void:
 		_act_officer(delta, player, direction, distance)
 	else:
 		_act_melee(delta, player, direction, distance)
-	Steer.apart(self)
-	if behavior == &"grenadier":
-		Steer.slide(
-			self,
-			velocity.length_squared() > 0.0004 or _telegraph > 0.0 or _grenade_wait <= 0.0
-		)
-	else:
-		move_and_slide()
+	Steer.finish_move(
+		self,
+		velocity.length_squared() > 0.0004 or _telegraph > 0.0,
+		false,
+		distance,
+		Squad.may_shoot(self) or Squad.may_melee(self),
+	)
 	_lock_y()
 	_paint(distance < melee_range * 2.0)
 
@@ -594,6 +613,9 @@ func _gun_shot(harm: int, spread: float) -> void:
 	var origin := global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT
 	bullet.call(&"launch", forward, origin, false, harm, false, Config.ENEMY_BULLET_SPEED)
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		night.call(&"mark_flash", self)
 	if behavior != &"officer":
 		Squad.told_shot(self)
 

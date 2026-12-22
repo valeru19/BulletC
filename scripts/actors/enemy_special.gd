@@ -21,7 +21,9 @@ func _ready() -> void:
 	else:
 		collision_mask = Config.MASK_SOLID
 	motion_mode = MOTION_MODE_FLOATING
-	max_slides = 4
+	max_slides = Config.ENEMY_MAX_SLIDES
+	safe_margin = 0.05
+	set_meta(&"home_mask", collision_mask)
 	_build_body()
 	_spawn_cue()
 	Affix.dress(self)
@@ -58,6 +60,26 @@ func _physics_process(delta: float) -> void:
 		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
+	var far := Steer.is_far(self, player)
+	var urgent := _wind > 0.0 or _wait < 0.05
+	if far:
+		var pull: Vector3 = player.global_position - global_position
+		pull.y = 0.0
+		if pull.length() > Config.AIM_RAY_EPSILON:
+			velocity = pull.normalized() * Steer.pace(get_tree(), speed, self)
+		Steer.finish_move(self, true, true, pull.length(), false)
+		_lock_y()
+		return
+	if not Steer.think_now(self, urgent):
+		Steer.finish_move(
+			self,
+			velocity.length_squared() > 0.0004,
+			false,
+			global_position.distance_to(player.global_position),
+			Squad.may_melee(self) or Squad.may_shoot(self),
+		)
+		_lock_y()
+		return
 	match behavior:
 		&"sniper":
 			_sniper(delta, player)
@@ -71,11 +93,13 @@ func _physics_process(delta: float) -> void:
 			_saboteur(delta, player)
 		_:
 			_swarm(delta, player)
-	Steer.apart(self)
-	if behavior == &"sniper":
-		Steer.slide(self, velocity.length_squared() > 0.0004 or _wind > 0.0)
-	else:
-		move_and_slide()
+	Steer.finish_move(
+		self,
+		velocity.length_squared() > 0.0004 or _wind > 0.0,
+		false,
+		global_position.distance_to(player.global_position),
+		Squad.may_melee(self) or Squad.may_shoot(self),
+	)
 	_lock_y()
 
 

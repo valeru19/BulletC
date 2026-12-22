@@ -136,6 +136,10 @@ func _build() -> void:
 		weapon.set_process(false)
 	_player.hp = 400
 	_tactics.call(&"set_player", _player)
+	var door := Node3D.new()
+	door.set_script(preload("res://scripts/world/door.gd"))
+	door.position = Vector3(14.0, 0.0, 0.0)
+	world.add_child(door)
 	for index: int in 6:
 		var cover := StaticBody3D.new()
 		cover.set_script(CoverScript)
@@ -311,6 +315,9 @@ func _report() -> int:
 	for body: Node in _bodies:
 		if body != null and is_instance_valid(body) and bool(body.get_meta(&"post_rest", false)):
 			rest += 1
+	var tp: Dictionary = {}
+	if _tactics != null:
+		tp = _tactics.get(&"last_parts") as Dictionary
 	print(
 		"PEAK parts apart_ms=%.3f predict_ms=%.3f tactics_ms=%.3f pairs=%d post_rest=%d"
 		% [
@@ -319,6 +326,16 @@ func _report() -> int:
 			float(_parts.get("tactics", 0.0)),
 			int(_parts.get("pairs", 0)),
 			rest,
+		]
+	)
+	print(
+		"PEAK tactics_parts prune=%.3f slots=%.3f fire=%.3f tokens=%.3f paths=%.3f"
+		% [
+			float(tp.get("prune", 0.0)),
+			float(tp.get("slots", 0.0)),
+			float(tp.get("fire", 0.0)),
+			float(tp.get("tokens", 0.0)),
+			float(tp.get("paths", 0.0)),
 		]
 	)
 	var yard_cap := int(Config.ROOM_LIVE_CAP[2])
@@ -341,6 +358,7 @@ func _report() -> int:
 		push_error("физика %d тел %.2f мс выше 16.67" % [int(Config.PERF_BODIES), physics_worst])
 		print("PEAK_EXIT 1")
 		return 1
+	print("PEAK cpu_target_ms=%.2f cpu_avg_ms=%.2f (headless TIME_PROCESS+PHYSICS)" % [Config.PERF_CPU_MS, cpu_avg])
 	if physics_worst > 10.0:
 		print("PEAK physics_over_10ms=%.2f (отрисовка ещё в бюджете кадра)" % physics_worst)
 	print("PEAK_EXIT 0")

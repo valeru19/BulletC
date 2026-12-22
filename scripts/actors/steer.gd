@@ -124,18 +124,70 @@ static func sees(body: Node3D, target: Vector3) -> bool:
 
 
 ## Тот же взгляд, но из заданной точки, не из глаз тела.
+static var _see_until: Dictionary = {}
+static var _see_hit: Dictionary = {}
+
+
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
+	var id := body.get_instance_id()
+	var qx := int(floor(target.x * 2.0))
+	var qz := int(floor(target.z * 2.0))
+	var key := "%d:%d:%d" % [id, qx, qz]
+	var now := Time.get_ticks_msec()
+	if int(_see_until.get(key, 0)) > now:
+		return bool(_see_hit.get(key, false))
 	var eye := from
 	eye.y = Config.ENEMY_EYE_HEIGHT
 	var to := target
 	to.y = Config.ENEMY_EYE_HEIGHT
 	var first := _ray(body, eye, to, [])
-	if first.is_empty():
+	var ok := first.is_empty()
+	if not ok:
+		var blocker := first.get("collider") as CollisionObject3D
+		if blocker != null and (blocker.collision_layer & Config.LAYER_COVER) != 0:
+			ok = _ray(body, eye, to, [blocker]).is_empty()
+	if _see_until.size() > 512:
+		_see_until.clear()
+		_see_hit.clear()
+	_see_until[key] = now + int(Config.SEE_CACHE * 1000.0)
+	_see_hit[key] = ok
+	return ok
+
+
+## Этот кадр — тик ИИ тела. urgent (замах, очередь, стан) всегда да.
+static func think_now(body: Object, urgent: bool = false) -> bool:
+	if urgent:
 		return true
-	var blocker := first.get("collider") as CollisionObject3D
-	if blocker == null or (blocker.collision_layer & Config.LAYER_COVER) == 0:
+	var stride := maxi(1, Config.AI_STRIDE)
+	return int(Engine.get_physics_frames() + body.get_instance_id()) % stride == 0
+
+
+## Дальше LOD_FAR: упрощённый ход.
+static func is_far(body: Node3D, player: Node3D) -> bool:
+	if player == null:
 		return false
-	return _ray(body, eye, to, [blocker]).is_empty()
+	return body.global_position.distance_squared_to(player.global_position) > Config.LOD_FAR * Config.LOD_FAR
+
+
+## Маска и слайды: дальние без враг–враг.
+static func apply_lod(body: CharacterBody3D, far: bool) -> void:
+	if not body.has_meta(&"home_mask"):
+		body.set_meta(&"home_mask", body.collision_mask)
+	body.max_slides = 1 if far else Config.ENEMY_MAX_SLIDES
+	body.collision_mask = Config.MASK_SOLID if far else int(body.get_meta(&"home_mask"))
+
+
+## Расталкивание и слайд. Дальние и покой без жетона вне TOKEN_REST не считают соседей.
+static func finish_move(body: CharacterBody3D, moving: bool, far: bool, dist: float, token: bool) -> void:
+	apply_lod(body, far)
+	if far:
+		slide(body, moving)
+		return
+	if not token and dist > Config.TOKEN_REST and not moving:
+		slide(body, false)
+		return
+	apart(body)
+	slide(body, moving)
 
 
 ## Луч взгляда и что он встретил первым.
