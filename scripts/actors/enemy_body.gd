@@ -9,6 +9,7 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 const ChargeScript := preload("res://scripts/world/charge.gd")
+const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 
 ## Вид особого врага.
 var kind: StringName = &"swarm"
@@ -56,7 +57,7 @@ var _lock_at: Vector3 = Vector3.ZERO
 
 ## Снимает здоровье особого врага. Пластина и броня решаются до тела.
 func take_damage(amount: int) -> void:
-	if hp <= 0:
+	if hp <= 0 or SpawnEntry.locked(self):
 		return
 	amount = Affix.filter(self, amount)
 	if amount <= 0:

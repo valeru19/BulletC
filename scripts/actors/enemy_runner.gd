@@ -8,6 +8,7 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
+const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 
 ## Вид. Бегун — runner.
 var kind: StringName = &"runner"
@@ -64,7 +65,7 @@ func _ready() -> void:
 
 ## Бежит к игроку. На перезарядке игрока быстрее, в упор бьёт после замаха.
 func _physics_process(delta: float) -> void:
-	if hp <= 0 or not _match_running():
+	if hp <= 0 or not _match_running() or SpawnEntry.locked(self):
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
@@ -195,7 +196,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 
 ## Входящий урон после меток.
 func take_damage(amount: int) -> void:
-	if hp <= 0:
+	if hp <= 0 or SpawnEntry.locked(self):
 		return
 	amount = Affix.filter(self, amount)
 	if amount <= 0:

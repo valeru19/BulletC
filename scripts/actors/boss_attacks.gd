@@ -10,6 +10,7 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const Predict := preload("res://scripts/actors/predict.gd")
+const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 
 ## Какой это босс объекта.
 var kind: StringName = &"boss_0"

@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 
 
@@ -167,6 +168,8 @@ static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 ## Этот кадр — тик навигации. urgent (замах, очередь, стан) всегда да.
 ## Счётчик на теле: ручные _physics_process в проверках тоже шагают, не physics_frames.
 static func think_now(body: Object, urgent: bool = false) -> bool:
+	if SpawnEntry.locked(body):
+		return false
 	if urgent:
 		return true
 	var stride := maxi(1, Config.AI_STRIDE)

@@ -9,6 +9,7 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 const Predict := preload("res://scripts/actors/predict.gd")
+const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 
 ## Вид. Стрелок — shooter.
 var kind: StringName = &"shooter"
@@ -82,6 +83,8 @@ func _ready() -> void:
 
 ## Держит дистанцию, отступает и стреляет. Таймер выстрела идёт и во время отхода.
 func _physics_process(delta: float) -> void:
+	if SpawnEntry.locked(self):
+		return
 	if hp <= 0 or not _match_running():
 		return
 	Affix.tick(self, delta)
@@ -244,7 +247,7 @@ func apply_raw_hit(from_position: Vector3) -> void:
 
 ## Входящий урон после меток.
 func take_damage(amount: int) -> void:
-	if hp <= 0:
+	if hp <= 0 or SpawnEntry.locked(self):
 		return
 	if _own_reload > 0.0:
 		amount = int(round(float(amount) * Config.SHOOTER_RELOAD_VULN))

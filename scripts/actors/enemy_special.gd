@@ -31,7 +31,7 @@ func _ready() -> void:
 
 ## Отдаёт кадр роли: снайпер, таран, рой, медик, призыватель или диверсант.
 func _physics_process(delta: float) -> void:
-	if hp <= 0 or not RunState.is_running(get_tree()):
+	if hp <= 0 or not RunState.is_running(get_tree()) or SpawnEntry.locked(self):
 		return
 	Affix.tick(self, delta)
 	if Affix.holds(self, delta):

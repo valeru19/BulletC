@@ -765,45 +765,33 @@ func _grant_boss_grenades() -> void:
 func open_doors() -> void:
 	free_group(&"gates")
 	_calm_turrets()
-	free_group(&"doors")
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		return
 	var node: Dictionary = flow.call(&"current_node")
 	if node.is_empty():
 		return
+	if get_tree().get_nodes_in_group(&"doors").is_empty():
+		_place_portals(_layout)
 	var nxt: Array = node["next"]
-	var doors: Array = _layout.get("doors", [])
-	for index: int in nxt.size():
-		if index >= doors.size():
-			break
-		var cell: Dictionary = doors[index]
-		var target := int(nxt[index])
-		var target_row: Dictionary = flow.call(&"node_at", target)
-		var door := Node3D.new()
-		door.set_script(DoorScript)
-		door.set(&"target_id", target)
-		var hidden := bool(target_row.get("hidden", false)) and not bool(flow.call(&"seen", target))
-		var kind := StringName(target_row.get("type", &"combat"))
-		door.set(&"title", Layout.room_title(kind, hidden))
-		door.position = Vector3(
-			float(cell["x"]) * Config.GRID_STEP,
-			0.0,
-			float(cell["z"]) * Config.GRID_STEP,
-		)
-		add_child(door)
-	if nxt.is_empty() and not doors.is_empty():
-		var exit_cell: Dictionary = doors[0]
-		var exit_door := Node3D.new()
-		exit_door.set_script(DoorScript)
-		exit_door.set(&"target_id", -1)
-		exit_door.set(&"title", "Дальше")
-		exit_door.position = Vector3(
-			float(exit_cell["x"]) * Config.GRID_STEP,
-			0.0,
-			float(exit_cell["z"]) * Config.GRID_STEP,
-		)
-		add_child(exit_door)
+	var player_doors: Array = []
+	for item in get_tree().get_nodes_in_group(&"doors"):
+		if StringName(item.get(&"role")) == &"player":
+			player_doors.append(item)
+	for index: int in player_doors.size():
+		var door: Node = player_doors[index]
+		if nxt.is_empty():
+			door.set(&"target_id", -1)
+			door.set(&"title", "Дальше")
+		elif index < nxt.size():
+			var target := int(nxt[index])
+			var target_row: Dictionary = flow.call(&"node_at", target)
+			var hidden := bool(target_row.get("hidden", false)) and not bool(flow.call(&"seen", target))
+			var kind := StringName(target_row.get("type", &"combat"))
+			door.set(&"target_id", target)
+			door.set(&"title", Layout.room_title(kind, hidden))
+		if door.has_method(&"light_up"):
+			door.call(&"light_up")
 	_fill.furnish(flow, node)
 
 
@@ -891,6 +879,10 @@ func _apply_layout(layout: Dictionary) -> void:
 		var spot := _grid_at(cover)
 		_add_cover(spot, row)
 	_place_fixtures(layout)
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	if siege == null or not bool(siege.call(&"active")):
+		_rebuild_shell(layout)
+		_place_portals(layout)
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		waves.call(&"reinforce")
@@ -973,12 +965,130 @@ func _move_player() -> void:
 		(_player as CharacterBody3D).velocity = Vector3.ZERO
 
 
-## Точки выхода врагов в мировых координатах.
+## Точки выхода врагов: двери в стене, чуть внутри.
 func _spawn_points() -> Array:
 	var points: Array = []
-	for spawn: Dictionary in _layout.get("spawns", []):
-		points.append(_grid_at(spawn, 0.9))
+	for door: Dictionary in _layout.get("enemy_doors", []):
+		points.append(_portal_inside(door))
+	if points.is_empty():
+		for spawn: Dictionary in _layout.get("spawns", []):
+			points.append(_grid_at(spawn, 0.9))
 	return points
+
+
+func _portal_world(row: Dictionary) -> Vector3:
+	var inset := Config.ARENA_HALF_EXTENT
+	var wall := StringName(row.get("wall", &"n"))
+	var x := float(row.get("x", 0)) * Config.GRID_STEP
+	var z := float(row.get("z", 0)) * Config.GRID_STEP
+	match wall:
+		&"s":
+			return Vector3(x, 0.0, inset)
+		&"e":
+			return Vector3(inset, 0.0, z)
+		&"w":
+			return Vector3(-inset, 0.0, z)
+		_:
+			return Vector3(x, 0.0, -inset)
+
+
+func _portal_inside(row: Dictionary) -> Vector3:
+	var at := _portal_world(row)
+	var wall := StringName(row.get("wall", &"n"))
+	match wall:
+		&"s":
+			at.z -= 1.2
+		&"e":
+			at.x -= 1.2
+		&"w":
+			at.x += 1.2
+		_:
+			at.z += 1.2
+	at.y = 0.9
+	return at
+
+
+func _place_portals(layout: Dictionary) -> void:
+	free_group(&"doors")
+	for row: Dictionary in layout.get("player_doors", layout.get("doors", [])):
+		_add_portal(row, &"player")
+	for row: Dictionary in layout.get("enemy_doors", []):
+		_add_portal(row, &"enemy")
+
+
+func _add_portal(row: Dictionary, role: StringName) -> void:
+	var door := Node3D.new()
+	door.set_script(DoorScript)
+	door.set(&"role", role)
+	door.set(&"wall", StringName(row.get("wall", &"n")))
+	door.position = _portal_world(row)
+	add_child(door)
+
+
+func _rebuild_shell(layout: Dictionary) -> void:
+	for node in get_tree().get_nodes_in_group(&"arena_shell"):
+		node.queue_free()
+	_wall_materials.clear()
+	var inset: float = Config.ARENA_HALF_EXTENT + Config.WALL_THICKNESS * 0.5
+	var lift: float = Config.WALL_HEIGHT * 0.5
+	var north: Array[float] = []
+	var south: Array[float] = []
+	var east: Array[float] = []
+	var west: Array[float] = []
+	var rows: Array = []
+	rows.append_array(layout.get("player_doors", []))
+	rows.append_array(layout.get("enemy_doors", []))
+	for row: Dictionary in rows:
+		var wall := StringName(row.get("wall", &"n"))
+		var at := _portal_world(row)
+		match wall:
+			&"s":
+				south.append(at.x)
+			&"e":
+				east.append(at.z)
+			&"w":
+				west.append(at.z)
+			_:
+				north.append(at.x)
+	_gapped_wall(true, Vector3(0.0, lift, -inset), north)
+	_gapped_wall(true, Vector3(0.0, lift, inset), south)
+	_gapped_wall(false, Vector3(-inset, lift, 0.0), west)
+	_gapped_wall(false, Vector3(inset, lift, 0.0), east)
+	_apply_look(int(layout.get("biome", 0)), layout)
+
+
+func _gapped_wall(along_x: bool, center: Vector3, gaps: Array[float]) -> void:
+	var half := Config.ARENA_HALF_EXTENT
+	var thick := Config.WALL_THICKNESS
+	var height := Config.WALL_HEIGHT
+	var span := half * 2.0 + thick
+	var sorted: Array[float] = gaps.duplicate()
+	sorted.sort()
+	if sorted.is_empty():
+		if along_x:
+			_place_wall(Vector3(span, height, thick), center)
+		else:
+			_place_wall(Vector3(thick, height, span), center)
+		return
+	var cursor := -half
+	for gap: float in sorted:
+		var a := cursor
+		var b := gap - Config.DOOR_GAP * 0.5
+		if b - a >= 0.4:
+			var mid := (a + b) * 0.5
+			var length := b - a
+			if along_x:
+				_place_wall(Vector3(length, height, thick), Vector3(mid, center.y, center.z))
+			else:
+				_place_wall(Vector3(thick, height, length), Vector3(center.x, center.y, mid))
+		cursor = gap + Config.DOOR_GAP * 0.5
+	if half - cursor >= 0.4:
+		var mid2 := (cursor + half) * 0.5
+		var length2 := half - cursor
+		if along_x:
+			_place_wall(Vector3(length2, height, thick), Vector3(mid2, center.y, center.z))
+		else:
+			_place_wall(Vector3(thick, height, length2), Vector3(center.x, center.y, mid2))
 
 
 ## Боковая панель рядов тумбы и снабженца.

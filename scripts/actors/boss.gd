@@ -29,6 +29,8 @@ var last_hit_kind: StringName = &""
 
 ## Принимает удар без типа (рукопашный, ловушка). Пуля игрока идёт в hurt.
 func take_damage(amount: int, kind: Variant = &"fmj") -> void:
+	if SpawnEntry.locked(self):
+		return
 	var hit: StringName = &"fmj"
 	if kind is StringName:
 		hit = kind
@@ -49,7 +51,7 @@ func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) ->
 
 ## Держит фазу: замах, удар, шаг в сторону и вызов свиты.
 func _physics_process(delta: float) -> void:
-	if hp <= 0 or not RunState.is_running(get_tree()):
+	if hp <= 0 or not RunState.is_running(get_tree()) or SpawnEntry.locked(self):
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:

@@ -7,6 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
+const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 
 ## Номер пачки.
 var wave: int = 1
@@ -25,6 +26,7 @@ var _wave_gap: float = 0.0
 var _couriers: int = 0
 var _leash: float = 0.0
 var _siege: bool = false
+var _allow_rope: bool = false
 
 
 ## Готовит генератор волн.
@@ -51,6 +53,7 @@ func fight_waves(plan: Array, points: Array) -> void:
 	_leash = 0.0
 	_alive = 0
 	_wave_gap = 0.0
+	_allow_rope = _layout_allows_rope()
 	_begin_room_wave()
 
 
@@ -74,6 +77,7 @@ func fight_siege() -> void:
 	_armed = true
 	_room_mode = false
 	_siege = true
+	_allow_rope = false
 	_queue.clear()
 	_pending_waves.clear()
 	_alive = get_tree().get_nodes_in_group(&"enemies").size()
@@ -81,11 +85,21 @@ func fight_siege() -> void:
 	_leash = 0.0
 
 
+## Помещение с потолком: часть тел спускается по верёвке.
+func _layout_allows_rope() -> bool:
+	var scene := get_tree().current_scene
+	if scene == null or not scene.has_method(&"room_layout"):
+		return _allow_rope
+	var layout: Dictionary = scene.call(&"room_layout")
+	return bool(layout.get("rope", false))
+
+
 ## Гасит спавн. Живые остаются, новая пачка не выходит.
 func stop_fight() -> void:
 	_armed = false
 	_room_mode = false
 	_siege = false
+	_allow_rope = false
 	_queue.clear()
 	_pending_waves.clear()
 	_wave_gap = 0.0
@@ -145,6 +159,7 @@ func restore_fight(data: Dictionary, points: Array) -> void:
 	_armed = true
 	_room_mode = true
 	_siege = false
+	_allow_rope = _layout_allows_rope()
 	_points.clear()
 	for point: Vector3 in points:
 		_points.append(point)
@@ -188,6 +203,10 @@ func restore_fight(data: Dictionary, points: Array) -> void:
 
 ## По таймеру выпускает следующую пачку, даже если прошлая жива, и возвращает тех, кто за стеной.
 func _physics_process(delta: float) -> void:
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Node3D
+		if enemy != null:
+			SpawnEntry.tick(enemy, delta)
 	if not _armed or not _match_running():
 		return
 	_leash += delta
@@ -372,6 +391,8 @@ func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
 		return null
 	parent.add_child(body)
 	body.global_position = Steer.inside(spot, pad)
+	if not pin:
+		_begin_entry(body, base, body.global_position)
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null and night.has_method(&"arm_patrol") and not pin:
 		night.call(&"arm_patrol", body)
@@ -446,6 +467,51 @@ func _edge_position() -> Vector3:
 		if far:
 			return pos
 	return fallback
+
+
+## Дверь, верёвка или выход из-за укрытия.
+func _begin_entry(body: Node3D, base: String, spot: Vector3) -> void:
+	var via := &"door"
+	if (
+		not _siege
+		and _allow_rope
+		and SpawnEntry.can_rope(base)
+		and _rng.randf() < Config.ROPE_SPAWN_SHARE
+	):
+		via = &"rope"
+		var span := _rng.randf_range(Config.ROPE_TIME_MIN, Config.ROPE_TIME_MAX)
+		body.set_meta(&"spawn_lock", span)
+		body.set_meta(&"spawn_via", via)
+		body.set_meta(&"spawn_to", spot)
+		body.set_meta(&"spawn_span", span)
+		var start := spot
+		start.y = 4.2
+		body.global_position = start
+		return
+	var hid := _hide_behind(spot)
+	body.set_meta(&"spawn_via", &"cover" if hid.distance_to(spot) > 0.4 else via)
+	body.set_meta(&"spawn_lock", 0.35)
+	body.global_position = hid
+
+
+## Ставит тело сбоку ближайшего ящика, не на открытом месте.
+func _hide_behind(spot: Vector3) -> Vector3:
+	var best := spot
+	var score := 4.0
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null:
+			continue
+		var d := cover.global_position.distance_to(spot)
+		if d < score:
+			score = d
+			var away := cover.global_position - Vector3.ZERO
+			away.y = 0.0
+			if away.length_squared() < 0.01:
+				away = Vector3.RIGHT
+			best = cover.global_position + away.normalized() * 1.1
+			best.y = spot.y
+	return Steer.inside(best, 1.2)
 
 
 ## Бой идёт, спавн имеет смысл.
