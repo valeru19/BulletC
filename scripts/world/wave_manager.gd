@@ -252,7 +252,7 @@ func _corral() -> void:
 	var pad := Config.ENEMY_RADIUS + 1.1
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		var body := node as Node3D
-		if body == null:
+		if body == null or not is_instance_valid(body):
 			continue
 		var held := Steer.inside(body.global_position, pad)
 		if held.distance_squared_to(body.global_position) <= 0.01:

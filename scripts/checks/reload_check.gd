@@ -167,18 +167,21 @@ func _danger(weapon: Node, player: Node3D) -> int:
 	runner.global_position = Vector3(0.0, 0.4, 8.0)
 	weapon.set("reload_danger", 1.0)
 	runner.call(&"_physics_process", 0.05)
-	if not _near(runner.velocity.length(), Config.RELOAD_HUNT_SPEED, 0.15):
-		runner.free()
-		return _bad(
-			"долгая опасность не разогнала бегуна до 5.5, сейчас %.2f" % runner.velocity.length()
-		)
+	var hunt := runner.velocity.length()
+	if not _near(hunt, Config.RELOAD_HUNT_SPEED, 0.15):
+		if is_instance_valid(runner):
+			runner.free()
+		return _bad("долгая опасность не разогнала бегуна до 5.5, сейчас %.2f" % hunt)
 	weapon.set("reload_danger", 0.3)
 	runner.call(&"_physics_process", 0.05)
 	var expect := Config.RUNNER_SPEED + 0.3 * (Config.RELOAD_HUNT_SPEED - Config.RUNNER_SPEED)
-	if not _near(runner.velocity.length(), expect, 0.15):
+	var paced := runner.velocity.length()
+	if not _near(paced, expect, 0.15):
+		if is_instance_valid(runner):
+			runner.free()
+		return _bad("опасность 0.3 не сдвинула бегуна, сейчас %.2f" % paced)
+	if is_instance_valid(runner):
 		runner.free()
-		return _bad("опасность 0.3 не сдвинула бегуна, сейчас %.2f" % runner.velocity.length())
-	runner.free()
 	var shooter := CharacterBody3D.new()
 	shooter.set_script(ShooterScript)
 	root.add_child(shooter)

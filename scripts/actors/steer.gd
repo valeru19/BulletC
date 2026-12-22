@@ -43,6 +43,8 @@ static func wake(body: CharacterBody3D) -> void:
 
 ## move_and_slide, либо покой если тело стоит на посту и не сдвигается.
 static func slide(body: CharacterBody3D, moving: bool) -> void:
+	if body == null or not is_instance_valid(body):
+		return
 	var stagger := 0.0
 	if "_stagger" in body:
 		stagger = float(body.get(&"_stagger"))
@@ -62,6 +64,8 @@ static func slide(body: CharacterBody3D, moving: bool) -> void:
 
 ## Слабое расталкивание по соседям в ячейке, не по всей комнате.
 static func apart(body: CharacterBody3D) -> void:
+	if body == null or not is_instance_valid(body):
+		return
 	var weight := Config.SEPARATION_WEIGHT
 	if weight <= 0.0:
 		return
@@ -93,6 +97,8 @@ static func apart(body: CharacterBody3D) -> void:
 					continue
 				push += gap.normalized() * (need - dist) / need
 	if push.length_squared() < 0.0001:
+		return
+	if not is_instance_valid(body):
 		return
 	body.velocity += push * weight
 
@@ -207,6 +213,8 @@ static func apply_lod(body: CharacterBody3D, far: bool) -> void:
 
 ## Расталкивание и слайд. Дальние и покой без жетона вне TOKEN_REST не считают соседей.
 static func finish_move(body: CharacterBody3D, moving: bool, far: bool, dist: float, token: bool) -> void:
+	if body == null or not is_instance_valid(body):
+		return
 	apply_lod(body, far)
 	if far:
 		slide(body, moving)

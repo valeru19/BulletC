@@ -95,6 +95,8 @@ func boss_body() -> Node:
 func living() -> Array:
 	var out: Array = []
 	for body: Variant in _bodies:
+		if body == null or not is_instance_valid(body):
+			continue
 		if not _alive(body):
 			continue
 		if body is CharacterBody3D and not (body as CharacterBody3D).is_physics_processing():
@@ -393,7 +395,7 @@ func _on_cover_destroyed(place: Vector3) -> void:
 ## Смотрит, как двигается игрок: стоит, кружит или прячется.
 func _observe() -> void:
 	var player := _player_node()
-	if player == null:
+	if player == null or not is_instance_valid(player):
 		return
 	var speed := 0.0
 	if player is CharacterBody3D:
