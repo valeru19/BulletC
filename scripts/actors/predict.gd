@@ -7,19 +7,27 @@ const Steer := preload("res://scripts/actors/steer.gd")
 
 static var _stamp: Array = []
 static var _head: Vector3 = Vector3.FORWARD
+## ≥ 0: часы проверки, чтобы пакет 500 прогонов не жил в одном кадре.
+static var _now_msec: int = -1
 
 
 ## Сбрасывает окно. Нужно проверкам между сценами и фазами.
 static func clear() -> void:
 	_stamp.clear()
 	_head = Vector3.FORWARD
+	_now_msec = -1
+
+
+## Задаёт часы для стенда. −1 возвращает к Time.get_ticks_msec.
+static func set_now(msec: int) -> void:
+	_now_msec = msec
 
 
 ## Запоминает положение игрока. Окно PREDICT_WINDOW, не мгновенная скорость.
 static func note(player: Node3D) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	var now := Time.get_ticks_msec()
+	var now := _now_msec if _now_msec >= 0 else Time.get_ticks_msec()
 	_stamp.append({ "t": now, "p": player.global_position })
 	var cut := now - int(Config.PREDICT_WINDOW * 1000.0)
 	while _stamp.size() > 1 and int(_stamp[0]["t"]) < cut:
@@ -61,6 +69,7 @@ static func point(_space: Node, player: Node3D, t: float, seed_id: int = 0) -> V
 
 
 ## Перехват снаряда: t, где путь пули равен пути цели, не больше max_t.
+## delay — сколько ещё ждать до выстрела (замах линии), цель сдвигается на vel*delay.
 static func intercept(
 	_space: Node,
 	muzzle: Vector3,
@@ -68,16 +77,18 @@ static func intercept(
 	max_t: float,
 	player: Node3D,
 	seed_id: int = 0,
+	delay: float = 0.0,
 ) -> Vector3:
 	var cap := maxf(max_t, 0.05)
 	if player == null:
 		return Vector3.ZERO
-	if speed <= 0.2:
-		return point(player, player, cap, seed_id)
-	var origin: Vector3 = player.global_position
-	origin.y = muzzle.y
 	var vel := velocity()
 	vel.y = 0.0
+	var wait := maxf(delay, 0.0)
+	if speed <= 0.2:
+		return point(_space, player, cap + wait, seed_id)
+	var origin: Vector3 = player.global_position + vel * wait
+	origin.y = muzzle.y
 	var w := origin - muzzle
 	w.y = 0.0
 	var a := vel.dot(vel) - speed * speed
@@ -98,7 +109,11 @@ static func intercept(
 				t = t1
 			if t2 > 0.02 and t2 < t:
 				t = t2
-	return point(player, player, t, seed_id)
+	var raw: Vector3 = origin + vel * t
+	raw.y = player.global_position.y
+	raw += _error(seed_id)
+	var space := _space if _space is Node3D else player
+	return clamp_ray(space as Node3D, player.global_position, raw)
 
 
 ## Луч от игрока к точке: при препятствии последняя свободная.

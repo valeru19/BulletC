@@ -128,8 +128,11 @@ func _fly(delta: float) -> bool:
 	for _step: int in Config.BULLET_HIT_STEPS:
 		if motion.length_squared() < Config.AIM_RAY_EPSILON:
 			break
+		var from := global_position
 		var hit := move_and_collide(motion)
 		if hit == null:
+			if _ray_hit(from, motion):
+				return _spent
 			break
 		if not _resolve_hit(hit):
 			return _spent
@@ -141,6 +144,37 @@ func _fly(delta: float) -> bool:
 	if not from_player:
 		_suppress_near_player()
 	return _spent
+
+
+## Луч вдоль шага, если Jolt не поймал капсулу move_and_collide.
+func _ray_hit(from: Vector3, motion: Vector3) -> bool:
+	var world := get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var finish := from + motion
+	var params := PhysicsRayQueryParameters3D.create(from, finish)
+	params.collision_mask = collision_mask
+	params.exclude = [get_rid()]
+	var col: Dictionary = world.direct_space_state.intersect_ray(params)
+	if col.is_empty():
+		return false
+	var body: Variant = col.get("collider")
+	if body == null:
+		return false
+	if from_player and _is_layer(body, Config.LAYER_ENEMY):
+		_damage_once(body)
+		_except(body)
+		if is_pellet or not is_ap:
+			_spend()
+		return _spent
+	if not from_player and _is_layer(body, Config.LAYER_PLAYER):
+		_damage_once(body)
+		_spend()
+		return true
+	if _is_layer(body, Config.LAYER_COVER):
+		return not _hit_cover(body)
+	_spend()
+	return true
 
 
 ## Решает попадание: враг, игрок, укрытие или стена.

@@ -316,9 +316,10 @@ func _pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
 			self,
 			muzzle,
 			Config.ENEMY_BULLET_SPEED,
-			Config.LEAD_SHOOTER + extra_t,
+			Config.LEAD_SHOOTER,
 			player,
 			get_instance_id(),
+			extra_t,
 		)
 	return player.global_position
 

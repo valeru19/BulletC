@@ -134,6 +134,7 @@ func _boot() -> void:
 	_world.add_child(pool)
 	pool.call(&"setup", Config.BULLET_POOL_LIMIT, _make_bullet.bind(pool))
 	_pool = pool
+	_batch_lead()
 
 
 func _drive_player(delta: float) -> void:
@@ -525,6 +526,89 @@ func _drop(body: Node) -> void:
 	if body == null or not is_instance_valid(body):
 		return
 	body.queue_free()
+
+
+## 500 стендов Predict.intercept с замахом 0,45 с. Попадания — сцена lead/direct.
+func _batch_lead() -> void:
+	_stand_intercept()
+	var lead_ok := 0
+	var direct_ok := 0
+	var delay := Config.attack_warn(&"shooter_burst")
+	var muzzle := Vector3(0.0, Config.BULLET_HEIGHT, 10.0)
+	for index: int in 500:
+		Predict.clear()
+		Predict.set_now(0)
+		_player.global_position = Vector3(-8.0, 0.9, 0.0)
+		for _warm: int in 18:
+			Predict.set_now(int(Predict._now_msec + 16))
+			_player.global_position += Vector3(2.8, 0.0, 0.0) * 0.016
+			Predict.note(_player)
+		var vel := Predict.velocity()
+		var lead_at: Vector3 = Predict.intercept(
+			_world,
+			muzzle,
+			Config.ENEMY_BULLET_SPEED,
+			Config.LEAD_SHOOTER,
+			_player,
+			index + 1,
+			delay,
+		)
+		var expect: Vector3 = _player.global_position + vel * delay
+		var dist := muzzle.distance_to(Vector3(expect.x, muzzle.y, expect.z))
+		expect += vel * (dist / Config.ENEMY_BULLET_SPEED)
+		var lead_err := Vector2(lead_at.x - expect.x, lead_at.z - expect.z).length()
+		if lead_err <= 0.9:
+			lead_ok += 1
+		var now := _player.global_position
+		var direct_err := Vector2(now.x - expect.x, now.z - expect.z).length()
+		if direct_err <= 0.9:
+			direct_ok += 1
+	var lead_share := float(lead_ok) / 500.0
+	var direct_share := float(direct_ok) / 500.0
+	print(
+		"RANGED_BATCH n=500 intercept_share=%.3f direct_share=%.3f"
+		% [lead_share, direct_share]
+	)
+	if lead_share < 0.7:
+		push_error("пакет intercept ниже 70%")
+		_bad += 1
+	if direct_share > lead_share - 0.05:
+		push_error("пакет: текущая точка не хуже intercept")
+		_bad += 1
+
+
+func _stand_intercept() -> void:
+	Predict.clear()
+	Predict.set_now(0)
+	_player.global_position = Vector3(0.0, 0.9, 0.0)
+	for _i: int in 16:
+		Predict.set_now(int(Predict._now_msec + 16))
+		_player.global_position += Vector3(2.8, 0.0, 0.0) * 0.016
+		Predict.note(_player)
+	var muzzle := Vector3(0.0, Config.BULLET_HEIGHT, 10.0)
+	var delay := Config.attack_warn(&"shooter_burst")
+	var at: Vector3 = Predict.intercept(
+		_world,
+		muzzle,
+		Config.ENEMY_BULLET_SPEED,
+		Config.LEAD_SHOOTER,
+		_player,
+		1,
+		delay,
+	)
+	var vel := Predict.velocity()
+	var expect: Vector3 = _player.global_position + vel * delay
+	var dist := muzzle.distance_to(Vector3(expect.x, muzzle.y, expect.z))
+	var fly := dist / Config.ENEMY_BULLET_SPEED
+	expect += vel * fly
+	var err := Vector2(at.x - expect.x, at.z - expect.z).length()
+	print(
+		"RANGED_STAND intercept_err=%.3f vel=%s delay=%.2f"
+		% [err, str(vel), delay]
+	)
+	if err > 1.1:
+		push_error("Predict.intercept мимо стенда")
+		_bad += 1
 
 
 func _finish() -> bool:
