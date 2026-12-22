@@ -33,6 +33,8 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `hazard_spawn_check.gd` | Урон плиты, баллон, рубильник |
 | `door_spawn_check.gd` | Двери в стенах, верёвка, экранирование |
 | `cover_layout_check.gd` | Таблица укрытий §3 |
+| `cover_assembled_check.gd` | Сборные плиты 20–30%, крыша, обломки |
+| `fade_check.gd` | Прозрачность камеры 70%/85%, alpha 0,1 |
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
 | `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |
 | `mode_check.gd` | Три сценария, миграция сейва, карта из трёх объектов |
