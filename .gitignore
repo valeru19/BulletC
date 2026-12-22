@@ -1,2 +1,5 @@
 .godot/
 *.translation
+scripts/checks/_suite*.txt
+scripts/checks/*.log
+*_suite*.txt
