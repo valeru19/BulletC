@@ -43,6 +43,10 @@ func _refresh_paths() -> void:
 		if not _wish.has(id):
 			continue
 		var wish: Vector3 = _wish[id]
+		if _player != null:
+			var far := (body as Node3D).global_position.distance_to(_player.global_position) > Config.NAV_FAR
+			if not far:
+				continue
 		if _line_open((body as Node3D).global_position, wish):
 			continue
 		pending.append(body)

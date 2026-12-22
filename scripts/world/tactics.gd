@@ -8,6 +8,7 @@ const Predict := preload("res://scripts/actors/predict.gd")
 
 var _low_covers: Array = []
 var _low_posts: Array = []
+var _flank: Dictionary = {}
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -205,6 +206,7 @@ func step() -> void:
 		last_parts = { "prune": prune_ms }
 		return
 	var origin := player.global_position
+	_mark_flank(origin)
 	_assign_slots(player)
 	var slots_ms := float(Time.get_ticks_usec() - mark) / 1000.0
 	mark = Time.get_ticks_usec()
@@ -280,6 +282,9 @@ func goal(body: Node) -> Variant:
 		return null
 	var wish: Vector3 = _wish[id]
 	var spot := (body as Node3D).global_position
+	var player := _player_node()
+	if player != null and spot.distance_to(player.global_position) <= Config.NAV_FAR:
+		return wish
 	if _grid == null or _line_open(spot, wish):
 		return wish
 	var found: PackedVector2Array = _paths.get(id, PackedVector2Array())
@@ -469,6 +474,21 @@ func _mark_pairs() -> void:
 			_favored[mate.get_instance_id()] = true
 
 
+## Не больше трети пачки идёт в обход.
+func _mark_flank(origin: Vector3) -> void:
+	_flank.clear()
+	var blocked: Array = []
+	for body: Variant in _bodies:
+		if not _alive(body) or not (body is Node3D):
+			continue
+		if _line_open((body as Node3D).global_position, origin):
+			continue
+		blocked.append(body)
+	var cap := int(floor(float(maxi(_bodies.size(), 1)) * Config.FLANK_SHARE))
+	for i: int in mini(cap, blocked.size()):
+		_flank[(blocked[i] as Node).get_instance_id()] = true
+
+
 ## Куда это тело хочет встать относительно игрока и своей роли.
 func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node) -> Vector3:
 	var role := _role(body)
@@ -481,7 +501,7 @@ func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node)
 			radius = 1.15
 		if _mode == &"still":
 			radius *= float(Config.TACTIC_REACT[&"still"][&"ring"])
-		if _favored.has(id) or (_flag(&"flank") and not _melee.has(id)):
+		if _favored.has(id) or (_flank.has(id) and not _melee.has(id)):
 			var side := 1.0 if slot % 2 == 0 else -1.0
 			var flank := _spin + side * PI * 0.5 + float(slot) * 0.2
 			var reach := 1.2 if _melee.has(id) else 5.2
