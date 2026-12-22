@@ -575,6 +575,57 @@ static func apply(
 		built["foreign_from"] = foreign["from"]
 		built["foreign_title"] = foreign["from_title"]
 		built["foreign_at"] = Vector2i(int(slot.get("x", 0)), int(slot.get("z", 0)))
+	assemble(built, rng)
+
+
+## Закрытые помещения: крышу сборки не ставить.
+static func allows_roof(id: StringName) -> bool:
+	return id != &"wh_office" and id != &"sh_booth"
+
+
+## Сколько позиций плана заменить сборными, чтобы доля была 20–30%.
+static func assembled_count(total: int, rng: RandomNumberGenerator) -> int:
+	if total <= 0:
+		return 0
+	var share := rng.randf_range(Config.ASSEMBLED_SHARE_MIN, Config.ASSEMBLED_SHARE_MAX)
+	var want := int(round(float(total) * share))
+	var best := want
+	var best_err := 99.0
+	for n: int in range(0, total + 1):
+		var ratio := float(n) / float(total)
+		var in_band := ratio >= Config.ASSEMBLED_SHARE_MIN and ratio <= Config.ASSEMBLED_SHARE_MAX
+		var err := absf(ratio - 0.25)
+		if in_band:
+			err -= 1.0
+		if err < best_err:
+			best_err = err
+			best = n
+	return best
+
+
+## Помечает 20–30% позиций как сборные. Клетку и материал не меняет.
+static func assemble(built: Dictionary, rng: RandomNumberGenerator) -> void:
+	var covers: Array = built.get("covers", [])
+	var id := StringName(built.get("archetype", &""))
+	var pool: Array[int] = []
+	for index: int in covers.size():
+		var kind := StringName(covers[index].get("kind", &""))
+		if kind == &"barrel":
+			continue
+		pool.append(index)
+	var n := assembled_count(covers.size(), rng)
+	n = mini(n, pool.size())
+	for i: int in range(pool.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var tmp := pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var types: Array[StringName] = [&"carriage", &"wall"]
+	if allows_roof(id):
+		types.append(&"roof")
+	for k: int in n:
+		var slot: Dictionary = covers[pool[k]]
+		slot["assembled"] = types[rng.randi() % types.size()]
 
 
 ## Клетки шаблона укрытий для проверки прохода.

@@ -32,6 +32,8 @@ const FixtureScript := preload("res://scripts/world/fixture.gd")
 const TacticsScript := preload("res://scripts/world/tactics.gd")
 const NightScript := preload("res://scripts/world/night.gd")
 const SiegeScript := preload("res://scripts/world/siege.gd")
+const FadeScript := preload("res://scripts/world/cover_fade.gd")
+const CoverKit := preload("res://scripts/world/cover_kit.gd")
 
 var _fill: RefCounted
 var _camera: Camera3D
@@ -94,6 +96,10 @@ func _ready() -> void:
 	tactics.name = "Tactics"
 	tactics.set_script(TacticsScript)
 	add_child(tactics)
+	var fade := Node.new()
+	fade.name = "CoverFade"
+	fade.set_script(FadeScript)
+	add_child(fade)
 	var loadout := Node.new()
 	loadout.name = "Loadout"
 	loadout.set_script(LoadoutScript)
@@ -288,6 +294,7 @@ func _build_camera() -> void:
 	_camera_offset = Config.camera_offset_at(Config.zoom_distance(_zoom_index))
 	camera.position = Config.PLAYER_SPAWN + _camera_offset
 	add_child(camera)
+	camera.add_to_group(&"camera")
 	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 	_camera = camera
 
@@ -877,6 +884,11 @@ func _apply_layout(layout: Dictionary) -> void:
 		if bool(cover.get("foreign", false)):
 			row["foreign"] = true
 		var spot := _grid_at(cover)
+		var assembled := StringName(cover.get("assembled", &""))
+		if assembled != &"":
+			row["assembled"] = assembled
+			CoverKit.place(self, spot, row, assembled)
+			continue
 		_add_cover(spot, row)
 	_place_fixtures(layout)
 	var siege := get_tree().get_first_node_in_group(&"siege")
