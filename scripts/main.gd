@@ -59,6 +59,18 @@ var _arena_seed: int = 0
 var _preview_salt: int = 0
 var _debug: Label
 var _window_slot: int = 0
+var _stress_slot: int = 0
+var _stress_left: int = 0
+var _stress_kinds: Array[StringName] = [
+	&"runner",
+	&"shooter",
+	&"swarm",
+	&"charger",
+	&"heavy",
+	&"shield",
+	&"grenadier",
+	&"sniper",
+]
 
 
 ## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
@@ -154,6 +166,7 @@ func end_game(victory: bool, why: String = "") -> void:
 
 ## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут здесь.
 func _process(delta: float) -> void:
+	_drain_stress()
 	if _camera == null or _player == null:
 		return
 	if not _running:
@@ -220,6 +233,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_preview_arena()
 	elif key.keycode == KEY_F6:
 		_cycle_window()
+	elif key.keycode == KEY_F7:
+		_start_stress()
 
 
 ## Собирает свет, камеру, пол и стены.
@@ -687,7 +702,15 @@ func enter_room() -> void:
 	_apply_layout(_layout)
 	_move_player()
 	var room_type := StringName(node["type"])
-	if Layout.fights(room_type) and not bool(flow.call(&"room_done")):
+	var fight: Dictionary = { }
+	if flow.has_method(&"take_fight"):
+		fight = flow.call(&"take_fight")
+	if not fight.is_empty():
+		if Layout.fights(room_type):
+			var sync_rng: RandomNumberGenerator = flow.get("streams").get("enemy")
+			Director.plan(room_type, int(flow.get("floor_index")), sync_rng)
+		_resume_fight(fight, waves)
+	elif Layout.fights(room_type) and not bool(flow.call(&"room_done")):
 		if waves != null:
 			var enemy_rng: RandomNumberGenerator = flow.get("streams").get("enemy")
 			var plan: Array = Director.plan(room_type, int(flow.get("floor_index")), enemy_rng)
@@ -699,6 +722,32 @@ func enter_room() -> void:
 		flow.call(&"on_room_cleared")
 	if _debug != null and _debug.visible:
 		_debug.text = _debug_text()
+
+
+## Ставит тела, очередь и игрока из сейва.
+func _resume_fight(fight: Dictionary, waves: Node) -> void:
+	_box_count = 0
+	if _player != null and fight.has("px"):
+		_player.global_position = Vector3(
+			float(fight.get("px", 0.0)),
+			float(fight.get("py", _player.global_position.y)),
+			float(fight.get("pz", 0.0)),
+		)
+		_player.rotation.y = float(fight.get("pr", 0.0))
+		if _player is CharacterBody3D:
+			(_player as CharacterBody3D).velocity = Vector3.ZERO
+	var saved: Array = fight.get("cv", [])
+	var covers: Array = get_tree().get_nodes_in_group(&"covers")
+	for index: int in mini(saved.size(), covers.size()):
+		var cover: Node = covers[index]
+		var left := int(saved[index])
+		cover.set(&"hp", left)
+		if cover.has_method(&"_refresh"):
+			cover.call(&"_refresh")
+		if left <= 0:
+			cover.queue_free()
+	if waves != null and waves.has_method(&"restore_fight"):
+		waves.call(&"restore_fight", fight, _spawn_points())
 
 
 ## В помещении босса выдаёт гранаты.
@@ -864,9 +913,14 @@ func _apply_look(biome: int) -> void:
 			energy *= 1.2
 		_light.light_energy = energy
 		if _environment != null and night_on and not room_lit and not _lights_on:
-			_environment.ambient_light_energy = 0.04
+			_environment.ambient_light_energy = Config.NIGHT_DARK_ENERGY
+			_environment.ambient_light_color = Color.BLACK
+			_environment.background_color = Color.BLACK
+			_environment.glow_enabled = false
 		elif _environment != null:
 			_environment.ambient_light_energy = 1.0
+			_environment.glow_enabled = _glow_base > 0.0
+		_light.shadow_enabled = not (night_on and not room_lit and not _lights_on)
 
 
 ## Ставит рубильник и турель.
@@ -978,6 +1032,36 @@ func _preview_arena() -> void:
 		open_doors()
 	_debug.visible = true
 	_debug.text = _debug_text()
+
+
+## F7: стресс-пачка 20/30/40/50 в текущем помещении. Только debug-сборка.
+func _start_stress() -> void:
+	if not OS.is_debug_build() or not _running or _player == null:
+		return
+	var sizes: Array[int] = Config.STRESS_PACK
+	_stress_slot = (_stress_slot + 1) % sizes.size()
+	_stress_left = int(sizes[_stress_slot])
+	_debug.visible = true
+	_debug.text = "F7 стресс %d (очередь %d)" % [_stress_left, _stress_left]
+
+
+func _drain_stress() -> void:
+	if _stress_left <= 0 or _player == null:
+		return
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	if waves == null or not waves.has_method(&"debug_force_spawn"):
+		_stress_left = 0
+		return
+	var burst := mini(4, _stress_left)
+	for index: int in burst:
+		var kind: StringName = _stress_kinds[(_stress_left + index) % _stress_kinds.size()]
+		var yaw := TAU * float(_stress_left) / 12.0
+		var at := _player.global_position + Vector3(cos(yaw) * 10.0, 0.0, sin(yaw) * 10.0)
+		waves.call(&"debug_force_spawn", String(kind), at)
+		_stress_left -= 1
+	if _debug != null:
+		_debug.visible = true
+		_debug.text = "F7 живых ~%d, очередь %d" % [get_tree().get_nodes_in_group(&"enemies").size(), _stress_left]
 
 
 ## Текст слоя F3.

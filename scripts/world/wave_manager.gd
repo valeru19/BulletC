@@ -101,6 +101,91 @@ func apply_run(_snap: Dictionary) -> void:
 	_restore_covers()
 
 
+## Снимок живого боя: очередь, оставшиеся пачки, тела.
+func export_fight() -> Dictionary:
+	if not _armed or not _room_mode:
+		return { }
+	var bodies: Array = []
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var body := node as Node3D
+		if body == null or int(body.get(&"hp")) <= 0:
+			continue
+		var kind := String(body.get(&"kind"))
+		var marks: Array = body.get(&"affixes") if body.get(&"affixes") is Array else []
+		if not marks.is_empty():
+			var bits: PackedStringArray = PackedStringArray()
+			for mark: Variant in marks:
+				bits.append(String(mark))
+			kind = "%s@%s" % [kind, "+".join(bits)]
+		bodies.append(
+			{
+				"k": kind,
+				"x": body.global_position.x,
+				"z": body.global_position.z,
+				"y": body.global_position.y,
+				"r": body.rotation.y,
+				"hp": int(body.get(&"hp")),
+				"c": 1 if body.has_meta(&"courier") and body.get_meta(&"courier") == true else 0,
+			}
+		)
+	return {
+		"w": wave,
+		"q": _queue.duplicate(),
+		"p": _pending_waves.duplicate(true),
+		"sw": _spawn_wait,
+		"wg": _wave_gap,
+		"pc": _point_cursor,
+		"cr": _couriers,
+		"e": bodies,
+	}
+
+
+## Поднимает бой из снимка вместо нового плана.
+func restore_fight(data: Dictionary, points: Array) -> void:
+	_armed = true
+	_room_mode = true
+	_siege = false
+	_points.clear()
+	for point: Vector3 in points:
+		_points.append(point)
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	if rules != null:
+		var streams: Object = rules.get(&"streams")
+		if streams != null:
+			_rng = streams.get(&"event")
+	wave = int(data.get("w", 1))
+	_queue.clear()
+	for kind: Variant in data.get("q", []):
+		_queue.append(String(kind))
+	_pending_waves = (data.get("p", []) as Array).duplicate(true)
+	_spawn_wait = float(data.get("sw", 0.35))
+	_wave_gap = float(data.get("wg", 0.0))
+	_point_cursor = int(data.get("pc", 0))
+	_couriers = int(data.get("cr", 0))
+	_alive = 0
+	_leash = 0.0
+	for row: Variant in data.get("e", []):
+		if not (row is Dictionary):
+			continue
+		var pack: Dictionary = row
+		var body := _spawn(String(pack.get("k", "")), Vector3(
+			float(pack.get("x", 0.0)),
+			float(pack.get("y", 0.9)),
+			float(pack.get("z", 0.0)),
+		), true)
+		if body == null:
+			continue
+		body.global_position = Vector3(
+			float(pack.get("x", 0.0)),
+			float(pack.get("y", 0.9)),
+			float(pack.get("z", 0.0)),
+		)
+		body.set(&"hp", int(pack.get("hp", body.get(&"hp"))))
+		body.rotation.y = float(pack.get("r", 0.0))
+		if int(pack.get("c", 0)) == 1:
+			body.set_meta(&"courier", true)
+
+
 ## По таймеру выпускает следующую пачку, даже если прошлая жива, и возвращает тех, кто за стеной.
 func _physics_process(delta: float) -> void:
 	if not _armed or not _match_running():
@@ -193,6 +278,11 @@ func spawn_extra(kind: String, at: Vector3) -> Node:
 	return _spawn(kind, at)
 
 
+## Отладка F7: пачка сверх потолка, по одному телу.
+func debug_force_spawn(kind: String, at: Vector3) -> Node:
+	return _spawn(kind, at)
+
+
 func _room_live_cap() -> int:
 	if _siege:
 		return 0
@@ -220,7 +310,7 @@ func _count_live() -> int:
 
 
 ## Создаёт врага и сразу ставит его внутрь арены.
-func _spawn(kind: String, at: Variant = null) -> Node:
+func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
 	var base := kind
 	var marks: Array = []
 	if kind.contains("@"):
@@ -275,16 +365,18 @@ func _spawn(kind: String, at: Variant = null) -> Node:
 	elif _room_mode and not _points.is_empty():
 		spot = _points[_point_cursor % _points.size()]
 		_point_cursor += 1
-	spot = _spread_spawn(spot, Config.body_radius(StringName(base)))
+	if not pin:
+		spot = _spread_spawn(spot, Config.body_radius(StringName(base)))
 	var parent := get_parent()
 	if parent == null:
 		return null
 	parent.add_child(body)
 	body.global_position = Steer.inside(spot, pad)
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null and night.has_method(&"arm_patrol"):
+	if night != null and night.has_method(&"arm_patrol") and not pin:
 		night.call(&"arm_patrol", body)
-	_mark_courier(body, base)
+	if not pin:
+		_mark_courier(body, base)
 	if _pool != null:
 		# Считаются раньше пуль, чтобы убийство в этом кадре ещё не открыло обойма.
 		parent.move_child(body, _pool.get_index())
