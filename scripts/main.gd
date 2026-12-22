@@ -1046,6 +1046,9 @@ func _start_stress() -> void:
 
 
 func _drain_stress() -> void:
+	if not OS.is_debug_build() or not _running:
+		_stress_left = 0
+		return
 	if _stress_left <= 0 or _player == null:
 		return
 	var waves := get_tree().get_first_node_in_group(&"waves")
