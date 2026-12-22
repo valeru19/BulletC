@@ -432,7 +432,8 @@ func _detonate(
 	for cover: CollisionObject3D in covers:
 		if not is_instance_valid(cover) or cover == source:
 			continue
-		if int(cover.get(&"hp")) <= 0:
+		var hp_v: Variant = cover.get(&"hp")
+		if hp_v != null and int(hp_v) <= 0:
 			continue
 		if cover.get(&"explosive") == true:
 			cover.call(&"take_damage", Config.BARREL_HP + Config.BARREL_PLATE_HP)

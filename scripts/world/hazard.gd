@@ -34,7 +34,7 @@ func disarm() -> void:
 ## Ловушка принимает урон и может погаснуть.
 func take_damage(_amount: int) -> void:
 	if kind == &"gas":
-		_arm_fuse()
+		_burst()
 
 
 ## Крутит плиту, газ, лужу или обломок.
@@ -49,59 +49,58 @@ func _physics_process(delta: float) -> void:
 			if _clock >= Config.HAZARD_FIRE_TICK:
 				_clock = 0.0
 				_hurt(Config.HAZARD_FIRE_DAMAGE, "лужа")
+				_ignite_near()
 		&"gas":
 			_gas(delta)
 		&"debris":
 			_debris()
 
 
-## Плита бьёт того, кто на ней стоит.
+## Плита бьёт того, кто на ней стоит. Всегда активна.
 func _plate() -> void:
-	var cycle := Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN + Config.HAZARD_PLATE_ON
-	var at := fmod(_clock, cycle)
-	var warning := (
-		at >= Config.HAZARD_PLATE_OFF and at < Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN
-	)
-	var hot := at >= Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN
-	_paint(
-		Color(0.2, 0.85, 1.0) if warning or hot else Color(0.15, 0.25, 0.35),
-		2.4 if hot else 0.4,
-	)
-	if (
-		hot
-		and at - get_physics_process_delta_time()
-		< Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN
-	):
+	_paint(Color(0.2, 0.85, 1.0), 2.0)
+	if _clock >= 1.0:
+		_clock = 0.0
 		_hurt(Config.HAZARD_PLATE_DAMAGE, "плита")
 
 
-## Газ снимает здоровье тем, кто внутри.
-func _gas(delta: float) -> void:
-	_scan += delta
-	if not _fusing and _scan >= 0.12:
-		_scan = 0.0
-		if _near_anybody(Config.HAZARD_GAS_RANGE):
-			_arm_fuse()
-	if not _fusing:
+## Баллон ждёт попадания.
+func _gas(_delta: float) -> void:
+	_paint(Color(0.55, 0.75, 0.45), 0.5)
+
+
+func _burst() -> void:
+	if not armed:
 		return
-	_fuse -= delta
-	_paint(Color(1.0, 0.25, 0.15), 2.0 if fmod(_fuse, 0.16) > 0.08 else 0.3)
-	if _fuse > 0.0:
-		return
+	armed = false
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
-		effects.call(&"explode", global_position, self, 0.85)
+		effects.call(
+			&"explode_tuned",
+			global_position,
+			self,
+			Config.HAZARD_GAS_RADIUS,
+			Config.HAZARD_GAS_DAMAGE,
+			Config.HAZARD_GAS_DAMAGE,
+		)
 	queue_free()
 
 
-## Обломок падает по таймеру.
+## Обломок падает по таймеру. Урон в момент приземления.
 func _debris() -> void:
 	var cycle := Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN
 	var at := fmod(_clock, cycle)
 	var falling := at >= Config.HAZARD_DEBRIS_GAP
 	if _shadow != null:
 		_shadow.visible = falling
-	if falling and at - get_physics_process_delta_time() < Config.HAZARD_DEBRIS_GAP:
+		if falling and _mesh != null:
+			var t := clampf((at - Config.HAZARD_DEBRIS_GAP) / Config.HAZARD_DEBRIS_WARN, 0.0, 1.0)
+			_mesh.position.y = lerpf(3.2, 0.1, t)
+	if (
+		falling
+		and at - get_physics_process_delta_time() < Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN
+		and at >= Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN - 0.05
+	):
 		_hurt(Config.HAZARD_DEBRIS_DAMAGE, "обломок")
 
 
@@ -113,13 +112,25 @@ func _arm_fuse() -> void:
 	_fuse = Config.HAZARD_GAS_FUSE
 
 
-## Снимает здоровье тому, кто попал в ловушку.
+## Снимает здоровье тому, кто попал в ловушку, и бьёт укрытия.
 func _hurt(amount: int, source: String) -> void:
 	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
 		if body.is_in_group(&"player"):
 			body.call(&"take_damage", amount, source)
 		elif body.has_method(&"take_damage"):
 			body.call(&"take_damage", amount)
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		var cover := node as Node3D
+		if cover == null or not _close(cover, Config.HAZARD_RADIUS):
+			continue
+		if cover.has_method(&"take_damage"):
+			cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE)
+
+
+func _ignite_near() -> void:
+	var Harm := preload("res://scripts/combat/harm.gd")
+	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
+		Harm.ignite(body)
 
 
 ## Кто-то есть в радиусе.

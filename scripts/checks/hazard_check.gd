@@ -1,39 +1,38 @@
-## Опасности не вылезают из пула своего биома, рубильник и створ есть в каждой арене.
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, этажи, сложность. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Опасности по архетипу, не по пулу биома. Турель только в пультовой и на участке.
+## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность. Проверка, в игру не входит
 extends SceneTree
 
 const Layout := preload("res://scripts/world/layout.gd")
-const Biomes := preload("res://scripts/data/biomes.gd")
+const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Config := preload("res://scripts/data/config.gd")
 
 
 func _init() -> void:
 	var bad := 0
 	var total := 0
-	var moods: Dictionary = { }
 	for biome: int in Config.MAP_FLOOR_COUNT:
-		moods[Biomes.mood(biome)] = true
-		var allowed: Array = Biomes.hazards(biome)
 		for seed_index: int in 24:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = seed_index + 50 + biome * 19
 			var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
 			total += 1
-			if (
-				built.get("switch", { }).is_empty() or built.get("gate", { }).is_empty()
-				or built.get("turret", { }).is_empty()
-			):
-				bad += 1
+			var id := StringName(built.get("archetype", &""))
+			var plan: Dictionary = Archetypes.plan(id)
+			var want: Array = plan.get("hazards", [])
 			var hazards: Array = built.get("hazards", [])
-			if hazards.is_empty():
+			if hazards.size() != want.size():
 				bad += 1
-			for hazard: Dictionary in hazards:
-				if not allowed.has(hazard.get("kind")):
+				continue
+			for index: int in want.size():
+				if StringName(hazards[index].get("kind")) != StringName(want[index]):
 					bad += 1
-	print("HAZARD total=%d bad=%d moods=%d" % [total, bad, moods.size()])
-	if bad != 0 or moods.size() < 3:
-		push_error("биомы или опасности разъехались")
+			var turret_cell: Dictionary = built.get("turret", { })
+			var turret := not turret_cell.is_empty()
+			if turret != bool(plan.get("turret", false)):
+				bad += 1
+	print("HAZARD total=%d bad=%d" % [total, bad])
+	if bad != 0:
+		push_error("опасности архетипа разъехались")
 		quit(1)
 		return
 	print("HAZARD_EXIT 0")

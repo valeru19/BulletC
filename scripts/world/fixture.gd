@@ -102,8 +102,7 @@ func _turret(delta: float) -> void:
 		return
 	if _clock < Config.TURRET_GAP:
 		return
-	var hostile := _hunts_player()
-	var target := _player_body() if hostile else _nearest_enemy()
+	var target := _best_target()
 	if target == null:
 		return
 	var aim := target.global_position - global_position
@@ -111,7 +110,7 @@ func _turret(delta: float) -> void:
 	if aim.length_squared() < 0.01:
 		return
 	_aim = aim.normalized()
-	_aim_player = hostile
+	_aim_player = target.is_in_group(&"player")
 	_aiming = true
 	_clock = 0.0
 
@@ -146,12 +145,14 @@ func _splash() -> void:
 		target.call(&"take_damage", Config.TURRET_DAMAGE)
 
 
-## Эта турель стреляет в игрока, а не в врагов.
-func _hunts_player() -> bool:
+## Игрок важнее, иначе ближайший видимый враг.
+func _best_target() -> Node3D:
 	if _calm:
-		return false
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	return flow != null and bool(flow.call(&"fighting"))
+		return null
+	var player := _player_body()
+	if player != null:
+		return player
+	return _nearest_enemy()
 
 
 ## Тело игрока, если оно на сцене.
