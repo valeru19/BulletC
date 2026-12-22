@@ -1,4 +1,4 @@
-## Зоны, перегородки, окна, граната о стену. 1000 кодов × 3 объекта.
+## Зоны, капитальные перегородки, граната о стену. 1000 кодов × 3 объекта.
 ## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
 extends SceneTree
 
@@ -6,8 +6,6 @@ const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 const RoomZones := preload("res://scripts/world/room_zones.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
-const Catalog := preload("res://scripts/data/catalog.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const Director := preload("res://scripts/world/director.gd")
@@ -149,28 +147,16 @@ func _data() -> int:
 
 func _row(built: Dictionary, biome: int, code: int) -> int:
 	var zones: Array = built.get("zones", [])
-	if zones.size() < 3 or zones.size() > 6:
-		return _fail("%d/%d зон %d" % [biome, code, zones.size()])
+	var want := int(Archetypes.row(StringName(built.get("archetype", &""))).get("zones", 4))
+	if zones.size() != want:
+		return _fail("%d/%d зон %d ждали %d" % [biome, code, zones.size(), want])
 	var parts: Array = built.get("partitions", [])
-	if parts.is_empty() and zones.size() < 3:
+	if parts.is_empty() and zones.size() >= 3:
 		return _fail("%d/%d нет перегородок" % [biome, code])
-	var thin := 0
-	var win := 0
 	for row: Dictionary in parts:
 		var kind := StringName(row.get("kind", &""))
-		if kind == &"thin":
-			thin += 1
-		elif kind == &"window":
-			win += 1
-	if parts.size() >= 4:
-		var tn := float(thin) / float(parts.size())
-		var wn := float(win) / float(parts.size())
-		if tn < 0.29 or tn > 0.51:
-			return _fail("%d/%d тонких %.2f" % [biome, code, tn])
-		if wn < 0.19 or wn > 0.41:
-			return _fail("%d/%d окон %.2f" % [biome, code, wn])
-	elif parts.is_empty():
-		return _fail("%d/%d нет сегментов перегородок" % [biome, code])
+		if kind == &"thin" or kind == &"window":
+			return _fail("%d/%d остался тип %s" % [biome, code, String(kind)])
 	if int(built.get("entry_zone", -1)) == int(built.get("exit_zone", -2)):
 		if int(built.get("entry_zone", -1)) >= 0:
 			return _fail("%d/%d вход и выход в одной зоне" % [biome, code])
@@ -245,7 +231,6 @@ func _sig(built: Dictionary) -> String:
 
 func _tick_live(_delta: float) -> bool:
 	if _live_step == 0:
-		_bad += _thin_break()
 		_live_step = 1
 		_throw_grenade(true)
 		_wait = 0.0
@@ -265,38 +250,8 @@ func _tick_live(_delta: float) -> bool:
 			return false
 		if _grenade_to.z < 3.5:
 			_bad += _fail("граната не прошла проём z=%.2f" % _grenade_to.z)
-		_live_step = 3
-		_wait = 0.0
-		_wall_at(Vector3(30, 0.7, 2.0), Vector3(2.0, 1.2, 0.25), Config.LAYER_WINDOW)
-		_wall_at(Vector3(40, 0.7, 2.0), Vector3(4.0, 1.2, 0.25), Config.LAYER_WINDOW)
-		return false
-	if _live_step == 3:
-		if _wait < 0.05:
-			return false
-		_bad += _window_shot()
-		_bad += _window_blast()
 		return true
 	return true
-
-
-func _thin_break() -> int:
-	var cover := StaticBody3D.new()
-	cover.set_script(CoverScript)
-	cover.set("material_id", &"wood")
-	cover.set("ap_pierces", true)
-	cover.set("hp", Catalog.cover_hp(&"wood"))
-	cover.set("_max_hp", Catalog.cover_hp(&"wood"))
-	cover.set("plate_kind", &"vertical")
-	cover.set("plate_size", Vector3(2.0, Config.PARTITION_HEIGHT, 0.28))
-	cover.set_meta(&"partition", true)
-	cover.position = Vector3(8, Config.PARTITION_HEIGHT * 0.5, 8)
-	_world.add_child(cover)
-	cover.call(&"take_damage", Catalog.cover_hp(&"wood"), "пуля")
-	var gone := not is_instance_valid(cover) or cover.is_queued_for_deletion()
-	print("ROOM_ZONE thin_break=%s" % str(gone))
-	if not gone:
-		return _fail("тонкий сегмент не сломался")
-	return 0
 
 
 func _throw_grenade(blocked: bool) -> void:
@@ -317,63 +272,6 @@ func _throw_grenade(blocked: bool) -> void:
 		if g != null:
 			_grenade_to = g.global_position
 	)
-
-
-class Probe extends CharacterBody3D:
-	var taken: int = 0
-	var hp: int = 100
-
-	func take_damage(amount: int, _src: String = "") -> void:
-		taken += amount
-		hp -= amount
-
-	func hurt(amount: int, _kind: StringName, _dir: Vector3) -> void:
-		taken += amount
-		hp -= amount
-
-
-func _window_shot() -> int:
-	var space := _world.get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(Vector3(30, 0.7, 0.0), Vector3(30, 0.7, 6.0))
-	ray.collision_mask = Config.MASK_PLAYER_BULLET
-	var hit := space.intersect_ray(ray)
-	var body_ray := PhysicsRayQueryParameters3D.create(Vector3(30, 0.7, 0.0), Vector3(30, 0.7, 6.0))
-	body_ray.collision_mask = Config.MASK_BODY
-	var body_hit := space.intersect_ray(body_ray)
-	print("ROOM_ZONE window_bullet_empty=%s body_hit=%s" % [str(hit.is_empty()), str(not body_hit.is_empty())])
-	if not hit.is_empty():
-		return _fail("пуля не проходит окно")
-	if body_hit.is_empty():
-		return _fail("тело проходит окно")
-	return 0
-
-
-func _window_blast() -> int:
-	var probe := Probe.new()
-	probe.collision_layer = Config.LAYER_ENEMY
-	probe.collision_mask = 0
-	probe.add_to_group(&"enemies")
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(0.6, 1.2, 0.6)
-	shape.shape = box
-	probe.add_child(shape)
-	probe.position = Vector3(40, 0.7, 4.0)
-	_world.add_child(probe)
-	_fx.call(
-		&"explode_tuned",
-		Vector3(40, 0.7, 0.0),
-		_fx,
-		5.0,
-		Config.PLAYER_GRENADE_DAMAGE,
-		Config.PLAYER_GRENADE_COVER,
-	)
-	var hit: int = probe.taken
-	print("ROOM_ZONE window_blast=%d" % hit)
-	probe.queue_free()
-	if hit <= 0:
-		return _fail("взрыв через окно погас")
-	return 0
 
 
 func _wall_at(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:

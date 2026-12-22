@@ -82,13 +82,6 @@ func _no_ram() -> int:
 	print("BRUTE ram_wall z=%.2f" % dest.z)
 	if dest.z > 0.55:
 		return _bad("шаг в капитальную стену")
-	_clear()
-	walker = _watcher(Vector3(0.0, 0.0, 0.0))
-	_box(Vector3(0.0, 1.0, 2.2), Config.LAYER_WINDOW)
-	dest = Steer.move_target(walker, Vector3(0.0, 0.0, 8.0))
-	print("BRUTE ram_window z=%.2f" % dest.z)
-	if dest.z > 0.55:
-		return _bad("шаг в окно")
 	return 0
 
 

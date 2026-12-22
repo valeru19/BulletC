@@ -61,6 +61,7 @@ func _process(_delta: float) -> bool:
 		_bad += _edge()
 		_bad += _roof()
 		_bad += _wall()
+		_bad += _capital()
 		_bad += _cap()
 		_bad += _combat()
 		_bad += _night()
@@ -144,6 +145,29 @@ func _wall() -> int:
 	if slim_on:
 		return _fail("узкая стена стала прозрачной")
 	slim.free()
+	return 0
+
+
+func _capital() -> int:
+	_aim_cam()
+	var wall := _box(
+		_mid(),
+		Vector3(8.0, Config.PARTITION_HEIGHT, 0.28),
+		Config.LAYER_WORLD,
+		&"arena_shell",
+	)
+	wall.set_meta(&"partition", true)
+	_fade.call(&"scan_now")
+	var on := bool(wall.get_meta(&"fade_on", false))
+	var a := float(wall.get_meta(&"fade_alpha", 1.0))
+	print("FADE capital on=%s a=%.2f" % [str(on), a])
+	if not on:
+		wall.free()
+		return _fail("капитальная перегородка не прозрачна")
+	if absf(a - Config.FADE_ALPHA) > 0.02:
+		wall.free()
+		return _fail("капитальная перегородка alpha не 0,1: %.2f" % a)
+	wall.free()
 	return 0
 
 
