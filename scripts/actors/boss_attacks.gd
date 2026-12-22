@@ -150,6 +150,9 @@ func _shoot(harm: int = -1) -> void:
 	origin.y = Config.BULLET_HEIGHT
 	var damage := Config.BOSS_SHOT if harm < 0 else harm
 	bullet.call(&"launch", _aim, origin, false, damage, false, 28.0)
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		night.call(&"mark_flash", self)
 
 
 ## Бросает обломок в укрытие, у которого стоит игрок.

@@ -41,6 +41,17 @@ func _blood_persists(effects: Node) -> int:
 	live = pool.get(&"_live")
 	if not live.has(puddle):
 		return _bad("лужа крови пропала по таймеру, хотя должна жить до конца комнаты")
+	var body := puddle as Node3D
+	if absf(body.global_position.y - Config.GORE_FLOOR_Y) > 0.02:
+		return _bad("лужа крови не на полу")
+	var mesh := puddle.get("_mesh") as MeshInstance3D
+	if mesh == null:
+		return _bad("у лужи нет меша")
+	if mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		return _bad("лужа крови отбрасывает тень")
+	var mat := mesh.material_override as StandardMaterial3D
+	if mat != null and mat.emission_enabled:
+		return _bad("лужа крови светится в темноте")
 	return 0
 
 

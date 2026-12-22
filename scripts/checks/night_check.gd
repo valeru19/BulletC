@@ -42,6 +42,7 @@ func _process(_delta: float) -> bool:
 	bad += _text()
 	bad += _flags()
 	bad += _cone(night, player, shooter)
+	bad += _lamp(night, player)
 	bad += _nvg(night, player, sniper, shooter)
 	bad += _battery(night)
 	bad += _charge(night)
@@ -127,9 +128,60 @@ func _cone(night: Node, player: Node3D, shooter: Node3D) -> int:
 	return 0
 
 
+func _lamp(night: Node, player: Node3D) -> int:
+	night.set(&"lamp_on", true)
+	night.set(&"room_lit", false)
+	night.set(&"battery", Config.FLASHLIGHT_BATTERY)
+	night.set(&"_player", player)
+	night.call(&"_apply_player_light")
+	var spot := night.get(&"_spot") as SpotLight3D
+	if spot == null or not bool(spot.shadow_enabled):
+		return _bad("фонарь без тени")
+	if absf(spot.spot_attenuation - Config.FLASHLIGHT_ATTEN) > 0.01:
+		return _bad("нет затухания луча")
+	if absf(Config.NIGHT_DARK_ENERGY) > 0.001:
+		return _bad("в темноте остался зальный свет")
+	if absf(float(spot.spot_range) - Config.FLASHLIGHT_RANGE) > 0.01:
+		return _bad("дальность луча не из конфига")
+	if absf(float(spot.light_energy) - Config.FLASHLIGHT_ENERGY) > 0.01:
+		return _bad("мощность луча не из конфига")
+	var hot := night.get(&"_hot") as SpotLight3D
+	if hot == null or float(hot.spot_angle) >= float(spot.spot_angle):
+		return _bad("у корпуса нет узкого яркого ядра")
+	if float(hot.spot_range) >= float(spot.spot_range):
+		return _bad("ядро не короче дальнего конуса")
+	if absf(float(hot.light_energy) - Config.FLASHLIGHT_HOT_ENERGY) > 0.01:
+		return _bad("ядро луча без повышенной яркости")
+	var lamp := night.get(&"_lamp_mesh") as Node3D
+	if lamp == null or not lamp.visible:
+		return _bad("на игроке нет корпуса фонаря")
+	var dummy := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.emission_enabled = true
+	mat.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
+	dummy.material_override = mat
+	player.add_child(dummy)
+	night.call(&"_shade_mesh", dummy, true, false)
+	if dummy.visible:
+		return _bad("тело врага видно в темноте без вспышки")
+	if mat.emission_enabled or mat.emission_energy_multiplier > 0.001:
+		return _bad("враг в темноте светит как лампа")
+	if dummy.gi_mode != GeometryInstance3D.GI_MODE_DISABLED:
+		return _bad("эмиссия врага зажигает окружение")
+	dummy.free()
+	return 0
+
+
 func _nvg(night: Node, player: Node3D, sniper: Node3D, shooter: Node3D) -> int:
 	night.set(&"lamp_on", false)
 	sniper.global_position = Vector3(0.0, 0.0, -10.0)
+	night.call(&"_paint_enemies")
+	var dots := sniper.get_node_or_null("NvgDots") as Node3D
+	if dots == null or not dots.visible or dots.get_child_count() != 2:
+		return _bad("ПНВ не двумя зелёными точками")
+	var extra := shooter.get_node_or_null("NvgDots") as Node3D
+	if extra != null and extra.visible:
+		return _bad("зелёные точки на теле без ПНВ")
 	if not bool(night.call(&"sees_player", sniper, player)):
 		return _bad("ПНВ не видит в темноте")
 	if not bool(night.call(&"detected", sniper, player)):

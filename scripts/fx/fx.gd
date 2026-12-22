@@ -35,20 +35,49 @@ func launch(kind: StringName, place: Vector3, color: Color, impulse: Vector3, li
 	_velocity = impulse
 	_settled = false
 	visible = true
-	global_position = place
 	var material := _mesh.material_override as StandardMaterial3D
 	material.albedo_color = color
-	material.emission = color
 	if kind == &"blood":
-		_mesh.scale = Vector3(2.2, 0.05, 2.2)
-	elif kind == &"gore":
-		_mesh.scale = Vector3(0.4, 0.4, 0.4)
+		global_position = Vector3(place.x, Config.GORE_FLOOR_Y, place.z)
+		_ensure_disc()
+		_mesh.scale = Vector3.ONE
+		_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		material.emission_enabled = false
+		material.emission_energy_multiplier = 0.0
 	else:
-		if kind == &"casing" or kind == &"chunk":
+		global_position = place
+		_ensure_ball()
+		_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 2.0
+		if kind == &"gore":
+			_mesh.scale = Vector3(0.4, 0.4, 0.4)
+		elif kind == &"casing" or kind == &"chunk":
 			_mesh.scale = Vector3(0.35, 0.35, 0.7)
 		else:
 			_mesh.scale = Vector3.ONE
 	_mesh.position = Vector3.ZERO
+
+
+func _ensure_disc() -> void:
+	if _mesh.mesh is CylinderMesh:
+		return
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.42
+	disc.bottom_radius = 0.42
+	disc.height = 0.02
+	_mesh.mesh = disc
+
+
+func _ensure_ball() -> void:
+	if _mesh.mesh is SphereMesh:
+		return
+	var ball := SphereMesh.new()
+	ball.radius = 0.06
+	ball.height = 0.12
+	_mesh.mesh = ball
 
 
 ## Доигрывает вспышку и прячет её.

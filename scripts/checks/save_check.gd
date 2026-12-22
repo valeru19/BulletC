@@ -4,6 +4,7 @@ extends SceneTree
 
 const Flow := preload("res://scripts/runtime/flow.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+const WaveScript := preload("res://scripts/world/wave_manager.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -47,6 +48,11 @@ func _process(_delta: float) -> bool:
 	if String(snap.get("place", "")) != "map" or int(snap.get("node", -2)) != 0:
 		push_error("take_run потерял место")
 		bad += 1
+	var fight_raw: Variant = snap.get("fight", null)
+	if fight_raw is Dictionary:
+		push_error("сейв с карты читает fight как словарь")
+		bad += 1
+	bad += _fight_roundtrip()
 	print("SAVE bad=%d" % bad)
 	if bad > 0:
 		push_error("сейв помещения разошёлся")
@@ -55,6 +61,56 @@ func _process(_delta: float) -> bool:
 	print("SAVE_EXIT 0")
 	quit(0)
 	return true
+
+
+func _fight_roundtrip() -> int:
+	var waves := Node.new()
+	waves.set_script(WaveScript)
+	root.add_child(waves)
+	waves.set_physics_process(false)
+	var src := {
+		"w": 2,
+		"q": ["runner", "shooter"],
+		"p": [["elite"]],
+		"sw": 0.4,
+		"wg": 1.5,
+		"pc": 1,
+		"cr": 0,
+		"e": [
+			{"k": "runner", "x": 2.0, "z": -3.0, "y": 0.9, "r": 0.5, "hp": 7, "c": 0},
+		],
+		"px": 1.5,
+		"pz": -2.0,
+		"py": 0.9,
+		"pr": 0.25,
+	}
+	waves.call(&"restore_fight", src, [])
+	var out: Dictionary = waves.call(&"export_fight")
+	waves.queue_free()
+	if int(out.get("w", 0)) != 2:
+		return _bad("номер пачки не поднялся")
+	var queue: Array = out.get("q", [])
+	if queue.size() != 2 or String(queue[0]) != "runner":
+		return _bad("очередь спавна потеряна")
+	var pending: Array = out.get("p", [])
+	if pending.size() != 1:
+		return _bad("оставшаяся пачка потеряна")
+	var bodies: Array = out.get("e", [])
+	if bodies.size() != 1:
+		return _bad("тело боя не поднялось")
+	var row: Dictionary = bodies[0]
+	if String(row.get("k", "")) != "runner" or int(row.get("hp", 0)) != 7:
+		return _bad("вид или здоровье тела не те")
+	var text := JSON.stringify(src)
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary) or int((parsed as Dictionary).get("w", 0)) != 2:
+		return _bad("fight JSON не читается")
+	return 0
+
+
+func _bad(why: String) -> int:
+	push_error(why)
+	return 1
 
 
 func _first_next(flow: Node) -> int:

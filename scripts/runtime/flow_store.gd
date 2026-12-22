@@ -278,6 +278,29 @@ func save_place() -> String:
 	return "map"
 
 
+## Живой бой: тела, очередь пачек, место игрока, прочность ящиков.
+func pack_fight() -> Dictionary:
+	if save_place() != "room":
+		return { }
+	var waves := get_tree().get_first_node_in_group(&"waves")
+	var pack: Dictionary = { }
+	if waves != null and waves.has_method(&"export_fight"):
+		pack = waves.call(&"export_fight")
+	if pack.is_empty():
+		return { }
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if player != null:
+		pack["px"] = player.global_position.x
+		pack["pz"] = player.global_position.z
+		pack["py"] = player.global_position.y
+		pack["pr"] = player.rotation.y
+	var covers: Array = []
+	for node in get_tree().get_nodes_in_group(&"covers"):
+		covers.append(int(node.get(&"hp")))
+	pack["cv"] = covers
+	return pack
+
+
 ## Пишет текущую операцию в run.cfg.
 func _write_run() -> void:
 	var cfg := ConfigFile.new()
@@ -337,6 +360,17 @@ func _write_run() -> void:
 	cfg.set_value("run", "start_solo", start_solo)
 	cfg.set_value("run", "node", node_id)
 	cfg.set_value("run", "place", save_place())
+	cfg.set_value("run", "kills", kills)
+	cfg.set_value("run", "shots", shots)
+	cfg.set_value("run", "hits", hits)
+	cfg.set_value("run", "elapsed", _elapsed_sec())
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		cfg.set_value("run", "battery", float(night.get(&"battery")))
+		cfg.set_value("run", "lamp", bool(night.get(&"lamp_on")))
+	var fight := pack_fight()
+	if not fight.is_empty():
+		cfg.set_value("run", "fight", JSON.stringify(fight))
 	cfg.set_value("run", "visited", _blob(_visited))
 	cfg.set_value("run", "done", _blob(_done))
 	cfg.set_value("run", "rewarded", _blob(_rewarded))

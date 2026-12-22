@@ -198,7 +198,7 @@ func _on_kill(kind: StringName, place: Vector3, _by_ap: bool) -> void:
 	_play(
 		_blood_pool,
 		&"blood",
-		place + Vector3(0.0, 0.015, 0.0),
+		place,
 		Config.BLOOD_COLOR,
 		Vector3.ZERO,
 		0.0,

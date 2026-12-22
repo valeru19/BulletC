@@ -9,6 +9,7 @@ const Text := preload("res://scripts/data/text_ru.gd")
 static var pending_seed: int = -1
 static var pending_snapshot: Dictionary = { }
 static var pending_rules: Dictionary = { }
+var _fight_restore: Dictionary = { }
 
 
 ## Встаёт в группу flow и описывает, из какого состояния куда можно перейти.
@@ -70,6 +71,9 @@ func boot() -> void:
 		_apply_snapshot(snap)
 		floor_index = maxi(0, int(snap.get("floor", 0)))
 		_settle_map()
+		var fight_raw: Variant = snap.get("fight", null)
+		if fight_raw is Dictionary:
+			_fight_restore = (fight_raw as Dictionary).duplicate(true)
 		state = State.MAIN_MENU
 		change(State.MAP)
 		_restore_place(String(snap.get("place", "")))
@@ -311,6 +315,13 @@ func _room_in(book: Dictionary, room: int) -> bool:
 	return book.get(floor_index, { }).has(room)
 
 
+## Снимок боя на первый вход в помещение после продолжения.
+func take_fight() -> Dictionary:
+	var pack := _fight_restore.duplicate(true)
+	_fight_restore = { }
+	return pack
+
+
 ## Читает сейв и перезагружает сцену уже в операции.
 func continue_run() -> bool:
 	var snap := take_run()
@@ -368,6 +379,18 @@ func _apply_snapshot(snap: Dictionary) -> void:
 		board.call(&"import_state", snap)
 	if player != null and snap.has("grenades"):
 		player.set("grenades", int(snap.get("grenades", Config.START_GRENADES)))
+	kills = int(snap.get("kills", 0))
+	shots = int(snap.get("shots", 0))
+	hits = int(snap.get("hits", 0))
+	var elapsed := int(snap.get("elapsed", 0))
+	if elapsed > 0:
+		started_msec = Time.get_ticks_msec() - elapsed * 1000
+	var night := get_tree().get_first_node_in_group(&"night")
+	if night != null:
+		if snap.has("battery"):
+			night.set(&"battery", float(snap.get("battery", Config.FLASHLIGHT_BATTERY)))
+		if snap.has("lamp"):
+			night.set(&"lamp_on", bool(snap.get("lamp", true)))
 	mode = Modes.migrate(StringName(String(snap.get("mode", "operation"))))
 	difficulty = StringName(String(snap.get("difficulty", "normal")))
 	start_gun = StringName(String(snap.get("start_gun", "")))
@@ -413,6 +436,10 @@ static func take_run() -> Dictionary:
 		"visited": String(cfg.get_value("run", "visited", "")),
 		"done": String(cfg.get_value("run", "done", "")),
 		"rewarded": String(cfg.get_value("run", "rewarded", "")),
+		"kills": int(cfg.get_value("run", "kills", 0)),
+		"shots": int(cfg.get_value("run", "shots", 0)),
+		"hits": int(cfg.get_value("run", "hits", 0)),
+		"elapsed": int(cfg.get_value("run", "elapsed", 0)),
 	}
 	var packed: Variant = cfg.get_value("run", "upgrades", { })
 	if packed is Dictionary:
@@ -434,6 +461,14 @@ static func take_run() -> Dictionary:
 		snap["start_solo"] = bool(cfg.get_value("run", "start_solo", false))
 	if cfg.has_section_key("run", "grenades"):
 		snap["grenades"] = int(cfg.get_value("run", "grenades", Config.START_GRENADES))
+	if cfg.has_section_key("run", "battery"):
+		snap["battery"] = float(cfg.get_value("run", "battery", Config.FLASHLIGHT_BATTERY))
+	if cfg.has_section_key("run", "lamp"):
+		snap["lamp"] = bool(cfg.get_value("run", "lamp", true))
+	if cfg.has_section_key("run", "fight"):
+		var raw: Variant = JSON.parse_string(String(cfg.get_value("run", "fight", "")))
+		if raw is Dictionary:
+			snap["fight"] = (raw as Dictionary).duplicate(true)
 	UserFiles.erase("run.cfg")
 	return snap
 

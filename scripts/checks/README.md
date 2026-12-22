@@ -1,6 +1,6 @@
 # checks
 
-В игру не входят. Каждый файл запускается отдельно:
+В игру не входят. Редактор их не сканирует (`.gdignore`), иначе F5 компилирует проверки и сыплет `Could not find script`. Каждый файл запускается отдельно:
 
 ```
 godot --headless --path . --script res://scripts/checks/ammo_check.gd
@@ -31,7 +31,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
 | `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |
 | `mode_check.gd` | Три сценария, миграция сейва, карта из трёх объектов |
-| `save_check.gd` | `place` в run.cfg, текущее незачищенное, сосед закрыт до зачистки |
+| `save_check.gd` | `place` в run.cfg, текущее незачищенное, снимок боя `fight` |
 | `peak_check.gd` | Физика потолка двора, худший кадр ≤ 16,67 мс. Только отдельно |
 | `pressure_check.gd` | Плотность волн |
 | `relic_check.gd` | Каталог 21 предмета сохранён, выдача и эффекты выключены |

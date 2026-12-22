@@ -30,14 +30,20 @@ var _lit_by_floor: Dictionary = { }
 var _search: Dictionary = { }
 var _blind: Dictionary = { }
 var _spot: SpotLight3D
+var _hot: SpotLight3D
 var _glow: OmniLight3D
 var _flash: OmniLight3D
+var _lamp_mesh: Node3D
+var _lens: MeshInstance3D
 var _player: Node3D
+var _night_shade: bool = false
 
 
 ## Встаёт в группу night и слушает выстрелы.
 func _ready() -> void:
 	add_to_group(&"night")
+	process_priority = -80
+	process_physics_priority = -80
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.connect(&"shot_fired", _on_shot)
@@ -310,6 +316,9 @@ static func in_cone(from: Vector3, facing: Vector3, to: Vector3, reach: float, h
 ## Зарядка и батарея, свет, скрытие, маркеры.
 func _process(delta: float) -> void:
 	if not active():
+		if _night_shade:
+			_restore_shade()
+			_night_shade = false
 		_hide_gear(false)
 		return
 	if InputMap.has_action(&"flashlight") and Input.is_action_just_pressed(&"flashlight"):
@@ -322,6 +331,14 @@ func _process(delta: float) -> void:
 	_age_search(delta)
 	_age_blind(delta)
 	_apply_player_light()
+	_paint_world()
+	_paint_enemies()
+
+
+## После _paint врагов: иначе эмиссия снова 1.6 и тела светят как лампы.
+func _physics_process(_delta: float) -> void:
+	if not active():
+		return
 	_paint_world()
 	_paint_enemies()
 
@@ -503,26 +520,55 @@ func _apply_player_light() -> void:
 	if _player == null:
 		return
 	_ensure_lamp(_player)
-	_spot.position = Vector3(0.0, 0.55, -0.15)
+	var mount := Vector3(-0.22, 0.16, -0.58)
+	_spot.position = mount
 	_spot.rotation = Vector3.ZERO
-	_glow.position = Vector3(0.0, 0.45, -1.6)
-	_flash.position = Vector3(0.0, 0.5, -0.4)
+	_hot.position = mount
+	_hot.rotation = Vector3.ZERO
+	_glow.position = mount
+	_flash.position = Vector3(0.28, 0.2, -0.95)
+	if is_instance_valid(_lamp_mesh):
+		_lamp_mesh.position = mount
 	var ratio := battery_ratio()
 	var low := ratio < Config.FLASHLIGHT_LOW
 	var blink_on := not low or int(_blink * 6.0) % 2 == 0
 	var cone := lamp_on and battery > 0.0 and not room_lit and blink_on
+	var reach := Config.FLASHLIGHT_RANGE_LOW if low else Config.FLASHLIGHT_RANGE
+	var hot_reach := Config.FLASHLIGHT_HOT_RANGE
+	if low:
+		hot_reach = minf(hot_reach, reach)
 	_spot.visible = cone
-	_spot.spot_range = Config.FLASHLIGHT_RANGE_LOW if low else Config.FLASHLIGHT_RANGE
-	_spot.light_energy = 5.5 if cone else 0.0
+	_spot.spot_range = reach
 	_spot.spot_angle = rad_to_deg(Config.FLASHLIGHT_HALF)
-	var dim_spot := lamp_on and battery <= 0.0 and not room_lit
-	_glow.visible = cone or dim_spot
-	_glow.omni_range = 7.0 if cone else 2.2
-	_glow.light_energy = 2.2 if cone else (0.4 if dim_spot else 0.0)
+	_spot.spot_attenuation = Config.FLASHLIGHT_ATTEN
+	_spot.light_energy = Config.FLASHLIGHT_ENERGY if cone else 0.0
+	_spot.light_color = Color(1.0, 0.96, 0.88)
+	_spot.shadow_enabled = cone
+	_hot.visible = cone
+	_hot.spot_range = hot_reach
+	_hot.spot_angle = rad_to_deg(Config.FLASHLIGHT_HOT_HALF)
+	_hot.spot_attenuation = 1.1
+	_hot.light_energy = Config.FLASHLIGHT_HOT_ENERGY if cone else 0.0
+	_hot.light_color = Color(1.0, 0.97, 0.9)
+	_hot.shadow_enabled = false
+	_glow.visible = cone
+	_glow.omni_range = 0.55
+	_glow.omni_attenuation = 3.0
+	_glow.light_energy = Config.FLASHLIGHT_LENS_OMNI if cone else 0.0
+	_glow.shadow_enabled = false
+	if is_instance_valid(_lamp_mesh):
+		_lamp_mesh.visible = active() and not room_lit
+	if is_instance_valid(_lens):
+		var mat := _lens.material_override as StandardMaterial3D
+		if mat != null:
+			mat.emission_energy_multiplier = 8.0 if cone else 0.15
+			mat.albedo_color = Color(1.0, 0.95, 0.82) if cone else Color(0.35, 0.32, 0.28)
 	var flash_on := _muzzle > 0.0 and not room_lit
 	_flash.visible = flash_on
 	_flash.omni_range = Config.MUZZLE_FLASH_RANGE
+	_flash.omni_attenuation = Config.FLASHLIGHT_ATTEN
 	_flash.light_energy = Config.MUZZLE_LIGHT_ENERGY if flash_on else 0.0
+	_flash.shadow_enabled = flash_on
 
 
 func _ensure_lamp(player: Node3D) -> void:
@@ -531,14 +577,26 @@ func _ensure_lamp(player: Node3D) -> void:
 			_spot.queue_free()
 		_spot = SpotLight3D.new()
 		_spot.spot_angle = rad_to_deg(Config.FLASHLIGHT_HALF)
-		_spot.shadow_enabled = false
+		_spot.spot_attenuation = Config.FLASHLIGHT_ATTEN
+		_spot.shadow_enabled = true
+		_spot.shadow_bias = 0.04
+		_spot.shadow_normal_bias = 1.0
 		_spot.light_volumetric_fog_energy = 0.0
 		player.add_child(_spot)
+	if not is_instance_valid(_hot) or _hot.get_parent() != player:
+		if is_instance_valid(_hot):
+			_hot.queue_free()
+		_hot = SpotLight3D.new()
+		_hot.spot_angle = rad_to_deg(Config.FLASHLIGHT_HOT_HALF)
+		_hot.spot_attenuation = 1.1
+		_hot.shadow_enabled = false
+		_hot.light_volumetric_fog_energy = 0.0
+		player.add_child(_hot)
 	if not is_instance_valid(_glow) or _glow.get_parent() != player:
 		if is_instance_valid(_glow):
 			_glow.queue_free()
 		_glow = OmniLight3D.new()
-		_glow.omni_range = 7.0
+		_glow.omni_range = 0.55
 		_glow.shadow_enabled = false
 		player.add_child(_glow)
 	if not is_instance_valid(_flash) or _flash.get_parent() != player:
@@ -546,37 +604,84 @@ func _ensure_lamp(player: Node3D) -> void:
 			_flash.queue_free()
 		_flash = OmniLight3D.new()
 		_flash.omni_range = Config.MUZZLE_FLASH_RANGE
-		_flash.shadow_enabled = false
+		_flash.shadow_enabled = true
 		player.add_child(_flash)
+	if not is_instance_valid(_lamp_mesh) or _lamp_mesh.get_parent() != player:
+		if is_instance_valid(_lamp_mesh):
+			_lamp_mesh.queue_free()
+		_lamp_mesh = _make_lamp_mesh()
+		player.add_child(_lamp_mesh)
+
+
+func _make_lamp_mesh() -> Node3D:
+	var hold := Node3D.new()
+	hold.name = "FlashLamp"
+	var body := MeshInstance3D.new()
+	body.set_meta(&"night_keep", true)
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.032
+	tube.bottom_radius = 0.038
+	tube.height = 0.16
+	body.mesh = tube
+	body.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	body.position = Vector3(0.0, 0.0, 0.04)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shell := StandardMaterial3D.new()
+	shell.albedo_color = Color(0.12, 0.12, 0.13)
+	shell.metallic = 0.55
+	shell.roughness = 0.35
+	body.material_override = shell
+	hold.add_child(body)
+	_lens = MeshInstance3D.new()
+	_lens.set_meta(&"night_keep", true)
+	var glass := SphereMesh.new()
+	glass.radius = 0.03
+	glass.height = 0.06
+	_lens.mesh = glass
+	_lens.position = Vector3(0.0, 0.0, -0.06)
+	_lens.scale = Vector3(1.0, 1.0, 0.45)
+	_lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lens.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var lens_mat := StandardMaterial3D.new()
+	lens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens_mat.albedo_color = Color(1.0, 0.95, 0.82)
+	lens_mat.emission_enabled = true
+	lens_mat.emission = Color(1.0, 0.95, 0.82)
+	lens_mat.emission_energy_multiplier = 8.0
+	_lens.material_override = lens_mat
+	hold.add_child(_lens)
+	return hold
 
 
 func _paint_world() -> void:
-	if _player == null:
-		return
-	for group: StringName in [&"pickups", &"doors", &"covers", &"goods"]:
+	var dark := not room_lit
+	_night_shade = dark
+	for group: StringName in [&"pickups", &"doors", &"covers", &"goods", &"fixtures", &"hazards"]:
 		for node in get_tree().get_nodes_in_group(group):
 			var body := node as Node3D
 			if body == null:
 				continue
-			var show := camera_lit(body.global_position, _player)
-			_set_meshes(body, show)
+			_shade_node(body, dark)
+	if _player != null:
+		_shade_node(_player, dark)
+		_player_shadow(dark)
 
 
 func _paint_enemies() -> void:
-	if _player == null:
-		return
+	var dark := not room_lit
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		var body := node as Node3D
 		if body == null:
 			continue
-		var show := camera_lit(body.global_position, _player) or Catalog.nvg(_kind(body))
-		_set_meshes(body, show)
-		_mark(body, detected(body, _player))
-		_ir(body)
+		var shown := not dark or _body_lit(body)
+		_shade_node(body, dark, shown)
+		_mark(body, false)
+		_nvg_dots(body)
 		_patrol_light(body)
-		_apply_blind(body, _player)
-		if sees_player(body, _player):
-			_search.erase(body.get_instance_id())
+		if _player != null:
+			_apply_blind(body, _player)
+			if sees_player(body, _player):
+				_search.erase(body.get_instance_id())
 
 
 func _facing_us(body: Node3D, player: Node3D) -> bool:
@@ -590,6 +695,7 @@ func _facing_us(body: Node3D, player: Node3D) -> bool:
 
 
 func _set_meshes(body: Node, show: bool) -> void:
+	_shade_node(body, false)
 	for child in body.get_children():
 		if child is MeshInstance3D:
 			var mesh := child as MeshInstance3D
@@ -599,6 +705,72 @@ func _set_meshes(body: Node, show: bool) -> void:
 				mesh.visible = show
 		elif child is SpotLight3D or child is OmniLight3D:
 			pass
+
+
+func _shade_node(body: Node, dark: bool, revealed: bool = true) -> void:
+	for child in body.get_children():
+		if child is MeshInstance3D:
+			_shade_mesh(child as MeshInstance3D, dark, revealed)
+		elif child is Node:
+			_shade_node(child, dark, revealed)
+
+
+func _shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void:
+	if mesh.has_meta(&"night_keep"):
+		mesh.visible = true
+		return
+	var mat := mesh.material_override as StandardMaterial3D
+	if mat == null:
+		mesh.visible = revealed or not dark
+		return
+	if not mesh.has_meta(&"night_emit"):
+		var energy := mat.emission_energy_multiplier
+		mesh.set_meta(&"night_emit", energy)
+		if energy > 2.8:
+			mesh.set_meta(&"night_signal", true)
+	if mesh.has_meta(&"night_signal"):
+		mesh.visible = true
+		return
+	if mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		mesh.visible = revealed or not dark
+		return
+	if dark and not revealed:
+		mesh.visible = false
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mat.emission_enabled = false
+		mat.emission_energy_multiplier = 0.0
+		return
+	mesh.visible = true
+	mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED if dark else GeometryInstance3D.GI_MODE_STATIC
+	mat.emission_enabled = not dark
+	if dark:
+		mat.emission_energy_multiplier = 0.0
+	else:
+		mat.emission_energy_multiplier = float(mesh.get_meta(&"night_emit"))
+
+
+func _player_shadow(dark: bool) -> void:
+	if _player == null:
+		return
+	var mode := (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if dark
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
+	for child in _player.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).cast_shadow = mode
+
+
+func _restore_shade() -> void:
+	for group: StringName in [
+		&"pickups", &"doors", &"covers", &"goods", &"fixtures", &"hazards", &"enemies"
+	]:
+		for node in get_tree().get_nodes_in_group(group):
+			_shade_node(node, false)
+	if _player != null:
+		_shade_node(_player, false)
+		_player_shadow(false)
 
 
 func _mark(body: Node3D, on: bool) -> void:
@@ -619,20 +791,94 @@ func _mark(body: Node3D, on: bool) -> void:
 	mark.visible = on
 
 
-func _ir(body: Node3D) -> void:
-	if not Catalog.ir_light(_kind(body)):
+func _body_lit(body: Node3D) -> bool:
+	if _self_flash(body):
+		return true
+	if _player != null:
+		if _player_beam_on(_player, body.global_position):
+			return true
+		if _muzzle_lit(_player.global_position, body.global_position):
+			return true
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var other := node as Node3D
+		if other == null or other == body or not _is_patrol(other):
+			continue
+		var facing := -other.global_transform.basis.z
+		if in_cone(
+			other.global_position,
+			facing,
+			body.global_position,
+			Config.PATROL_RANGE,
+			Config.PATROL_HALF
+		):
+			return true
+	return false
+
+
+func _self_flash(body: Node) -> bool:
+	if body.has_meta(&"night_flash") and Time.get_ticks_msec() < int(body.get_meta(&"night_flash")):
+		return true
+	for key: StringName in [&"_wind", &"_telegraph", &"_line"]:
+		var value: Variant = body.get(key)
+		if value != null and float(value) > 0.0:
+			return true
+	for key: StringName in [&"_burst_left", &"_gun_left"]:
+		var shots: Variant = body.get(key)
+		if shots != null and int(shots) > 0:
+			return true
+	var aim: Variant = body.get(&"_aim_line")
+	if aim is MeshInstance3D and (aim as MeshInstance3D).visible:
+		return true
+	var laser: Variant = body.get(&"_laser")
+	if laser is MeshInstance3D and (laser as MeshInstance3D).visible:
+		return true
+	return false
+
+
+func mark_flash(body: Node) -> void:
+	if body == null:
 		return
-	var lamp := body.get_node_or_null("IrLight") as OmniLight3D
-	if lamp == null:
-		lamp = OmniLight3D.new()
-		lamp.name = "IrLight"
-		lamp.light_color = Color(0.2, 0.95, 0.35)
-		lamp.omni_range = 1.6
-		lamp.light_energy = 0.8
-		lamp.shadow_enabled = false
-		lamp.position = Vector3(0.0, 0.35, -0.35)
-		body.add_child(lamp)
-	lamp.visible = active() and not room_lit
+	body.set_meta(&"night_flash", Time.get_ticks_msec() + int(Config.MUZZLE_FLASH * 1000.0))
+
+
+func _nvg_dots(body: Node3D) -> void:
+	var lamp := body.get_node_or_null("IrLight") as Light3D
+	if lamp != null:
+		lamp.visible = false
+	var on := active() and not room_lit and Catalog.nvg(_kind(body))
+	var hold := body.get_node_or_null("NvgDots") as Node3D
+	if not on:
+		if hold != null:
+			hold.visible = false
+		return
+	if hold == null:
+		hold = Node3D.new()
+		hold.name = "NvgDots"
+		body.add_child(hold)
+		var swarm := _kind(body) == &"swarm"
+		var y := 0.14 if swarm else 0.52
+		var z := -0.16 if swarm else -0.22
+		var x := 0.05 if swarm else 0.07
+		for index: int in 2:
+			var dot := MeshInstance3D.new()
+			dot.set_meta(&"night_keep", true)
+			var ball := SphereMesh.new()
+			ball.radius = Config.NVG_DOT_RADIUS
+			ball.height = Config.NVG_DOT_RADIUS * 2.0
+			dot.mesh = ball
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Config.NVG_DOT_COLOR
+			mat.emission_enabled = true
+			mat.emission = Config.NVG_DOT_COLOR
+			mat.emission_energy_multiplier = 1.1
+			dot.material_override = mat
+			dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dot.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			var side := -1.0 if index == 0 else 1.0
+			dot.position = Vector3(side * x, y, z)
+			hold.add_child(dot)
+	hold.visible = true
 
 
 func _apply_blind(body: Node3D, player: Node3D) -> void:
@@ -754,7 +1000,9 @@ func _patrol_light(body: Node3D) -> void:
 		lamp.spot_range = Config.PATROL_RANGE
 		lamp.spot_angle = rad_to_deg(Config.PATROL_HALF)
 		lamp.light_energy = 1.6
-		lamp.shadow_enabled = false
+		lamp.shadow_enabled = true
+		lamp.shadow_bias = 0.04
+		lamp.spot_attenuation = Config.FLASHLIGHT_ATTEN
 		lamp.position = Vector3(0.0, 0.35, -0.2)
 		body.add_child(lamp)
 	lamp.visible = active() and not room_lit and _is_patrol(body)
@@ -763,7 +1011,11 @@ func _patrol_light(body: Node3D) -> void:
 func _hide_gear(force: bool) -> void:
 	if is_instance_valid(_spot):
 		_spot.visible = force
+	if is_instance_valid(_hot):
+		_hot.visible = force
 	if is_instance_valid(_glow):
 		_glow.visible = force
 	if is_instance_valid(_flash):
 		_flash.visible = force
+	if is_instance_valid(_lamp_mesh):
+		_lamp_mesh.visible = force
