@@ -13,6 +13,10 @@ var material_id: StringName = &"concrete"
 var ap_pierces: bool = false
 ## Бочка: при нуле здоровья взрывается.
 var explosive: bool = false
+## Плита сборки: вертикаль или крыша. Пусто — обычное укрытие.
+var plate_kind: StringName = &""
+## Размер плиты, если plate_kind задан.
+var plate_size: Vector3 = Vector3.ZERO
 ## Прочность. Ноль ломает укрытие.
 var hp: int = 0
 
@@ -30,7 +34,9 @@ func _ready() -> void:
 	if _max_hp <= 0:
 		_max_hp = Config.COVER_HP
 		hp = _max_hp
-	if is_column:
+	if plate_kind != &"":
+		_build_plate()
+	elif is_column:
 		_build_column()
 		position.y = Config.COVER_COLUMN_HEIGHT * 0.5
 	else:
@@ -87,8 +93,10 @@ func _physics_process(_delta: float) -> void:
 
 
 ## Снимает прочность. Ноль ломает укрытие, бочка при этом взрывается.
-func take_damage(amount: int) -> void:
+func take_damage(amount: int, source: String = "") -> void:
 	if hp <= 0:
+		return
+	if plate_kind != &"" and (source == "огонь" or source == "лужа"):
 		return
 	hp -= amount
 	var tone: StringName = &"barrel" if explosive else material_id
@@ -145,6 +153,36 @@ func _refresh() -> void:
 	if _mesh != null:
 		var size: float = lerpf(Config.COVER_MIN_SCALE, 1.0, ratio)
 		_mesh.scale = Vector3(size, size, size)
+
+
+## Крыша цела и накрывает точку на полу.
+func shelters(at: Vector3) -> bool:
+	if plate_kind != &"roof" or hp <= 0:
+		return false
+	var half := Config.PLATE_ROOF_SIZE * 0.5
+	if absf(at.x - global_position.x) > half.x + 0.08:
+		return false
+	if absf(at.z - global_position.z) > half.z + 0.08:
+		return false
+	return at.y < global_position.y - 0.05
+
+
+## Собирает плиту: отдельный коллайдер, не общий с соседями.
+func _build_plate() -> void:
+	var size := plate_size
+	if size.length_squared() < 0.01:
+		if plate_kind == &"roof":
+			size = Config.PLATE_ROOF_SIZE
+		else:
+			size = Vector3(Config.PLATE_WIDTH, Config.PLATE_HEIGHT, Config.PLATE_THICK)
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	shape_node.shape = shape
+	add_child(shape_node)
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	_add_mesh(mesh)
 
 
 ## Собирает колонну.

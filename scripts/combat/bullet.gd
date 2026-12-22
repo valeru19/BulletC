@@ -454,6 +454,9 @@ func _chip_cover(cover: Node) -> bool:
 	var hit := damage
 	if from_player:
 		hit = _fallen(damage)
+	var letter := String(get_meta(&"round_kind", "r"))
+	if letter == "f" and StringName(cover.get(&"plate_kind")) != &"":
+		return false
 	cover.call(&"take_damage", hit)
 	if is_instance_valid(cover):
 		var left: Variant = cover.get(&"hp")
