@@ -142,10 +142,15 @@ func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 		if x == b.x and z == b.y:
 			break
 		var doubled := err * 2
-		if doubled > -dz:
+		var step_x := doubled > -dz
+		var step_z := doubled < dx
+		if step_x and step_z:
+			cells.append(Vector2i(x + sx, z))
+			cells.append(Vector2i(x, z + sz))
+		if step_x:
 			err -= dz
 			x += sx
-		if doubled < dx:
+		if step_z:
 			err += dx
 			z += sz
 	return cells

@@ -215,7 +215,7 @@ static func apply_lod(body: CharacterBody3D, far: bool) -> void:
 	if not body.has_meta(&"home_mask"):
 		body.set_meta(&"home_mask", body.collision_mask)
 	body.max_slides = 1 if far else Config.ENEMY_MAX_SLIDES
-	body.collision_mask = Config.MASK_SOLID if far else int(body.get_meta(&"home_mask"))
+	body.collision_mask = Config.MASK_BODY if far else int(body.get_meta(&"home_mask"))
 
 
 ## Расталкивание и слайд. Дальние и покой без жетона вне TOKEN_REST не считают соседей.
@@ -235,12 +235,14 @@ static func finish_move(body: CharacterBody3D, moving: bool, far: bool, dist: fl
 
 
 ## Луч взгляда и что он встретил первым.
-static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array) -> Dictionary:
+static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array, mask: int = 0) -> Dictionary:
 	var world := body.get_world_3d()
 	if world == null:
 		return { }
 	var params := PhysicsRayQueryParameters3D.create(from, to)
-	params.collision_mask = Config.MASK_SOLID
+	params.collision_mask = Config.MASK_SOLID if mask == 0 else mask
+	if mask == Config.MASK_BODY:
+		params.hit_from_inside = true
 	var exclude: Array[RID] = []
 	if body is CollisionObject3D:
 		exclude.append((body as CollisionObject3D).get_rid())
@@ -251,17 +253,30 @@ static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array) -> Dicti
 	return world.direct_space_state.intersect_ray(params)
 
 
-## Куда шагнуть в этот кадр: к цели, в обход ящика.
+## Куда шагнуть в этот кадр: к цели или вдоль стены, не в неё.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 	var from := body.global_position
 	var flat_goal := goal
 	flat_goal.y = from.y
 	var wish := flat_goal - from
 	wish.y = 0.0
-	if wish.length() < 0.35 or sees(body, flat_goal):
+	if wish.length() < 0.35:
 		return flat_goal
 	var dir := wish.normalized()
 	var origin := _eye(body)
+	var ahead := _cast(body, origin, origin + dir * Config.ENEMY_PROBE_DISTANCE)
+	if ahead < 0.0:
+		var block := _ray(
+			body,
+			origin,
+			origin + dir * (Config.ENEMY_PROBE_DISTANCE + 1.2),
+			[],
+			Config.MASK_BODY,
+		)
+		if not block.is_empty():
+			ahead = origin.distance_to(block.get("position", origin + dir))
+	if ahead < 0.0 and _walk_clear(body, from, flat_goal):
+		return flat_goal
 	var left := Vector3(-dir.z, 0.0, dir.x)
 	var left_open := _cast(body, origin, origin + left * Config.ENEMY_PROBE_DISTANCE)
 	var right_open := _cast(body, origin, origin - left * Config.ENEMY_PROBE_DISTANCE)
@@ -277,9 +292,19 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 			flat_goal
 		)
 	var side := left if pick_left else -left
-	# Шаг в основном к цели: боковой сдвиг только обходит ящик, а не выводит из зоны.
+	if ahead >= 0.0 and ahead < Config.ENEMY_PROBE_DISTANCE + 0.4:
+		return from + side * Config.ENEMY_FLANK_STEP
 	var step := minf(wish.length(), 1.6)
 	return from + dir * step + side * 0.9
+
+
+## Прямой ход по полу: стена, окно и ящик закрывают. Взгляд сквозь окно сюда не входит.
+static func _walk_clear(body: Node3D, from: Vector3, to: Vector3) -> bool:
+	var eye := from
+	eye.y = Config.ENEMY_EYE_HEIGHT
+	var aim := to
+	aim.y = Config.ENEMY_EYE_HEIGHT
+	return _ray(body, eye, aim, [], Config.MASK_BODY).is_empty()
 
 
 ## Точка глаз над полом.
@@ -426,7 +451,7 @@ static func _buried(body: CharacterBody3D) -> bool:
 	var params := PhysicsShapeQueryParameters3D.new()
 	params.shape = _core_shape()
 	params.transform = Transform3D(Basis.IDENTITY, body.global_position)
-	params.collision_mask = Config.MASK_SOLID
+	params.collision_mask = Config.MASK_BODY
 	params.exclude = [body.get_rid()]
 	return not world.direct_space_state.intersect_shape(params, 1).is_empty()
 
@@ -439,7 +464,7 @@ static func _push_out(body: CharacterBody3D) -> Vector3:
 	var params := PhysicsShapeQueryParameters3D.new()
 	params.shape = _core_shape()
 	params.transform = Transform3D(Basis.IDENTITY, body.global_position)
-	params.collision_mask = Config.MASK_SOLID
+	params.collision_mask = Config.MASK_BODY
 	params.exclude = [body.get_rid()]
 	var push := Vector3.ZERO
 	for hit: Dictionary in world.direct_space_state.intersect_shape(params, 4):
@@ -476,9 +501,7 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 	params.shape = _probe_shape()
 	params.transform = Transform3D(Basis.IDENTITY, from)
 	params.motion = motion
-	params.collision_mask = Config.MASK_SOLID
-	if body is CollisionObject3D:
-		params.exclude = [(body as CollisionObject3D).get_rid()]
+	params.collision_mask = Config.MASK_BODY
 	var hit := world.direct_space_state.cast_motion(params)
 	if hit.size() < 2 or hit[0] >= 0.98:
 		return -1.0

@@ -16,6 +16,7 @@ func _process(_delta: float) -> bool:
 	bad += _two_covers()
 	bad += _wall()
 	bad += _charge()
+	bad += _no_ram()
 	print("BRUTE bad=%d" % bad)
 	if bad > 0:
 		push_error("зрение или таран разошлись")
@@ -70,6 +71,24 @@ func _charge() -> int:
 	boss.call(&"_begin", player)
 	if StringName(boss.get(&"_attack")) != &"charge":
 		return _bad("громила вдали не взял таран")
+	return 0
+
+
+func _no_ram() -> int:
+	_clear()
+	var walker := _watcher(Vector3(0.0, 0.0, 0.0))
+	_box(Vector3(0.0, 1.0, 2.2), Config.LAYER_WORLD)
+	var dest := Steer.move_target(walker, Vector3(0.0, 0.0, 8.0))
+	print("BRUTE ram_wall z=%.2f" % dest.z)
+	if dest.z > 0.55:
+		return _bad("шаг в капитальную стену")
+	_clear()
+	walker = _watcher(Vector3(0.0, 0.0, 0.0))
+	_box(Vector3(0.0, 1.0, 2.2), Config.LAYER_WINDOW)
+	dest = Steer.move_target(walker, Vector3(0.0, 0.0, 8.0))
+	print("BRUTE ram_window z=%.2f" % dest.z)
+	if dest.z > 0.55:
+		return _bad("шаг в окно")
 	return 0
 
 

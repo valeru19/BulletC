@@ -180,10 +180,8 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed, self)
 			_face(direction)
 		else:
-			var goal := player.global_position if seen else Steer.move_target(
-				self,
-				player.global_position,
-			)
+			var dest := Squad.goal(self, player.global_position)
+			var goal := Steer.move_target(self, dest)
 			var step := goal - global_position
 			step.y = 0.0
 			if step.length() > Config.AIM_RAY_EPSILON:
