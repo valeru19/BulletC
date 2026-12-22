@@ -154,10 +154,10 @@ const LAYER_WINDOW: int = 64
 
 # Мир и ящики. Ходы игрока и командира, лучи взгляда, пробы застревания.
 const MASK_SOLID: int = LAYER_WORLD | LAYER_COVER
-# Тела: окна держат корпус, пули и взгляд проходят.
-const MASK_BODY: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW
-# Рядовые: мир, ящики, окна и другие враги. Игрок в маску не входит.
-const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW | LAYER_ENEMY
+# Тела: мир и укрытия. Окна как тип тела сняты.
+const MASK_BODY: int = LAYER_WORLD | LAYER_COVER
+# Рядовые: мир, ящики и другие враги. Игрок в маску не входит.
+const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_ENEMY
 const MASK_PLAYER_BULLET: int = LAYER_WORLD | LAYER_ENEMY | LAYER_COVER
 const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 
@@ -165,7 +165,12 @@ const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 ## Запас для осады, меню и систем без маски. Помещение считает границы по маске клеток.
 const ARENA_HALF_EXTENT: float = 20.0
 const LANE_CELLS: int = 3
+## Проход на сетке 2 м: 2 клетки. Светлый проём 3,0 м (техкоридор 2,5 м) — наличники в stamp.
 const LANE_CELLS_CORRIDOR: int = 2
+const CORRIDOR_CLEAR_M: float = 3.0
+const HALL_CLEAR_M: float = 2.5
+const FLANK_SHARE: float = 0.33
+const NAV_FAR: float = 10.0
 const WALL_HEIGHT: float = 3.0
 const PARTITION_HEIGHT: float = 1.15
 const PARTITION_THICK: float = 0.28

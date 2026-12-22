@@ -1,10 +1,9 @@
-## Зоны помещения, перегородки и окна. Детерминировано rng операции.
+## Зоны помещения и капитальные перегородки. Детерминировано rng операции.
 ## Док: docs/ARCHETYPES.md
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
-const Catalog := preload("res://scripts/data/catalog.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 const ZONE_MIN: int = 3
 const ZONE_MAX: int = 6
@@ -12,10 +11,6 @@ const CELL_MIN: int = 9
 const CORRIDOR_ZONE_M: float = 8.0
 const BOSS_ARENA_CELLS: int = 12
 const DOOR_HAZARD_CELLS: int = 2
-const THIN_SHARE_MIN: float = 0.30
-const THIN_SHARE_MAX: float = 0.50
-const WINDOW_SHARE_MIN: float = 0.20
-const WINDOW_SHARE_MAX: float = 0.40
 
 
 ## Режет маску на зоны, вешает сегменты, раскладывает укрытия и опасности.
@@ -34,15 +29,15 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 	var along: Dictionary = {}
 	var gaps: Dictionary = {}
 	var lines: Array = []
-	var want := 3 + rng.randi() % 4
-	var gap_len := 3 if boss else (2 + rng.randi() % 2)
+	var want := _zone_want(built)
+	var gap_len := 2
 	var gap_n := 1 if rng.randf() < 0.45 else 2
 	if boss:
 		gap_n = 1
-		gap_len = 3
+		gap_len = 2
 	var base := _flood(mask, cores, segs)
-	if base.size() < ZONE_MIN:
-		for _try: int in 12:
+	if base.size() < want:
+		for _try: int in 16:
 			if _flood(mask, cores, segs).size() >= want:
 				break
 			var cut := _pick_cut(mask, cores, segs, reserved, arena, rng, boss)
@@ -63,11 +58,15 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 		zones = _merge_down(mask, zones, want)
 	if zones.size() > ZONE_MAX:
 		zones = _merge_down(mask, zones, ZONE_MAX)
-	if zones.size() < ZONE_MIN and not zones.is_empty():
-		zones = _split_large(zones, ZONE_MIN, rng)
+	if zones.size() < want and not zones.is_empty():
+		zones = _split_large(zones, want, rng)
 	if segs.size() < 8:
 		_seed_border_segs(mask, cores, zones, segs, along, reserved, arena, rng)
 	zones = _separate_entry_exit(built, zones)
+	if zones.size() > want:
+		zones = _merge_down(mask, zones, want)
+	if zones.size() < want and not zones.is_empty():
+		zones = _split_large(zones, want, rng)
 	var zone_of := _zone_map(zones)
 	built["zones"] = _zone_rows(zones, rng)
 	built["zone_of"] = zone_of
@@ -133,7 +132,13 @@ static func path_cells(built: Dictionary, from: Vector2i, to: Vector2i) -> int:
 ## Клетка зоны. −1 вне пола.
 static func _is_wall_block(mark: Variant) -> bool:
 	var k := StringName(str(mark))
-	return k == &"partition" or k == &"capital" or k == &"thin" or k == &"window"
+	return k == &"partition" or k == &"capital"
+
+
+static func _zone_want(built: Dictionary) -> int:
+	var id := StringName(built.get("archetype", &""))
+	var n := int(Archetypes.row(id).get("zones", 4))
+	return clampi(n, ZONE_MIN, ZONE_MAX)
 
 
 static func zone_at(built: Dictionary, cell: Vector2i) -> int:
@@ -141,42 +146,25 @@ static func zone_at(built: Dictionary, cell: Vector2i) -> int:
 	return int(zone_of.get(cell, -1))
 
 
-## Ставит капитальные, тонкие и окна в сцену.
+## Ставит капитальные перегородки. Тонких и окон нет.
 static func stamp(host: Node3D, layout: Dictionary) -> void:
 	var step := Config.GRID_STEP
 	var h := Config.PARTITION_HEIGHT
 	var t := Config.PARTITION_THICK
+	var paint: Color = layout.get("wall_color", Color(0.22, 0.24, 0.28))
 	for row: Dictionary in layout.get("partitions", []):
 		var kind := StringName(row.get("kind", &"capital"))
+		if kind == &"thin" or kind == &"window":
+			continue
 		var cell := Vector2i(int(row.get("x", 0)), int(row.get("z", 0)))
 		var horiz := StringName(row.get("along", &"z")) == &"z"
 		var size := Vector3(step, h, t) if horiz else Vector3(t, h, step)
 		var at := Vector3(float(cell.x) * step, h * 0.5, float(cell.y) * step)
-		if kind == &"thin":
-			var cover := StaticBody3D.new()
-			cover.set_script(CoverScript)
-			var mat := StringName(row.get("material", &"wood"))
-			var hp := Catalog.cover_hp(mat)
-			cover.set("material_id", mat)
-			cover.set("ap_pierces", mat == &"wood")
-			cover.set("explosive", false)
-			cover.set("is_column", false)
-			cover.set("hp", hp)
-			cover.set("_max_hp", hp)
-			cover.set("plate_kind", &"vertical")
-			cover.set("plate_size", size)
-			cover.set_meta(&"partition", true)
-			cover.position = at
-			host.add_child(cover)
-			continue
 		var body := StaticBody3D.new()
 		body.collision_mask = 0
-		if kind == &"window":
-			body.collision_layer = Config.LAYER_WINDOW
-			body.add_to_group(&"windows")
-		else:
-			body.collision_layer = Config.LAYER_WORLD
+		body.collision_layer = Config.LAYER_WORLD
 		body.add_to_group(&"arena_shell")
+		body.set_meta(&"partition", true)
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = size
@@ -187,11 +175,7 @@ static func stamp(host: Node3D, layout: Dictionary) -> void:
 		bm.size = size
 		mesh.mesh = bm
 		var mat3 := StandardMaterial3D.new()
-		if kind == &"window":
-			mat3.albedo_color = Color(0.35, 0.55, 0.72, 0.35)
-			mat3.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		else:
-			mat3.albedo_color = Color(0.22, 0.24, 0.28)
+		mat3.albedo_color = paint
 		mesh.material_override = mat3
 		body.add_child(mesh)
 		body.position = at
@@ -466,7 +450,7 @@ static func _merge_small(mask: Dictionary, cores: Dictionary, segs: Array[Vector
 
 static func _merge_down(mask: Dictionary, zones: Array, want: int) -> Array:
 	var _m := mask
-	want = maxi(ZONE_MIN, want)
+	want = maxi(1, want)
 	while zones.size() > want:
 		var small := 0
 		var best := 999999
@@ -621,39 +605,14 @@ static func _kind_rows(
 	var rows: Array = []
 	if n <= 0:
 		return rows
-	var win_n := clampi(int(round(float(n) * 0.30)), int(ceil(float(n) * WINDOW_SHARE_MIN)), int(floor(float(n) * WINDOW_SHARE_MAX)))
-	var thin_n := clampi(int(round(float(n) * 0.40)), int(ceil(float(n) * THIN_SHARE_MIN)), int(floor(float(n) * THIN_SHARE_MAX)))
-	win_n = clampi(win_n, 0, n)
-	thin_n = clampi(thin_n, 0, n - win_n)
-	var order: Array[int] = []
-	for i: int in n:
-		order.append(i)
-	for i: int in range(n - 1, 0, -1):
-		var j := rng.randi() % (i + 1)
-		var tmp := order[i]
-		order[i] = order[j]
-		order[j] = tmp
-	var kind_of: Dictionary = {}
-	for k: int in mini(win_n, n):
-		kind_of[order[k]] = &"window"
-	var assigned := 0
-	for idx: int in order:
-		if kind_of.has(idx):
-			continue
-		if assigned < thin_n:
-			kind_of[idx] = &"thin"
-			assigned += 1
-		else:
-			kind_of[idx] = &"capital"
+	var _rng := rng
 	for i: int in n:
 		var cell: Vector2i = segs[i]
-		var kind := StringName(kind_of.get(i, &"capital"))
-		var mat := &"wood" if rng.randf() < 0.55 else &"metal"
 		rows.append({
 			"x": cell.x,
 			"z": cell.y,
-			"kind": kind,
-			"material": mat,
+			"kind": &"capital",
+			"material": &"concrete",
 			"along": along.get(cell, &"z"),
 		})
 	var _z := zone_of

@@ -23,6 +23,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(40.5, 58.5),
 		"length_m": Vector2(40.5, 58.5),
 		"shape": &"rect",
+		"zones": 3,
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"center", "cells": [[-4, 0], [4, 0], [-4, 2], [4, 2]]},
 			{"kind": &"barrel", "size": &"barrel", "zone": &"perimeter", "cells": [[-6, 4], [6, 4]]},
@@ -43,6 +44,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(49.5, 67.5),
 		"length_m": Vector2(49.5, 76.5),
 		"shape": &"maze",
+		"zones": 5,
 		"covers": [
 			{"kind": &"wood", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-5, -1], [-5, 1], [-5, 3]]},
 			{"kind": &"wood", "size": &"column", "zone": &"center", "cells": [[5, -3], [5, -1], [5, 1], [5, 3]]},
@@ -64,6 +66,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(31.5, 49.5),
 		"length_m": Vector2(31.5, 49.5),
 		"shape": &"L",
+		"zones": 3,
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
 			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[4, 2], [4, 4]]},
@@ -84,6 +87,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(36.0, 54.0),
 		"length_m": Vector2(36.0, 54.0),
 		"shape": &"rect",
+		"zones": 3,
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -2], [-6, 2], [6, -2], [6, 2]]},
 			{"kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 3], [3, 3]]},
@@ -104,6 +108,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(49.5, 76.5),
 		"length_m": Vector2(36.0, 54.0),
 		"shape": &"passage",
+		"zones": 5,
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-6, 0], [-4, 0], [4, 0], [6, 0]]},
 			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, 2], [6, 2]]},
@@ -124,6 +129,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(13.5, 22.5),
 		"length_m": Vector2(45.0, 67.5),
 		"shape": &"passage",
+		"zones": 4,
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -3], [-5, 3], [5, -3], [5, 3]]},
 		],
@@ -143,6 +149,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(31.5, 49.5),
 		"length_m": Vector2(31.5, 49.5),
 		"shape": &"L",
+		"zones": 3,
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
 			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[4, 4], [4, 2], [2, 4]]},
@@ -163,6 +170,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(36.0, 54.0),
 		"length_m": Vector2(36.0, 54.0),
 		"shape": &"rect",
+		"zones": 4,
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-4, -1], [-4, 1], [4, -1], [4, 1]]},
 			{"kind": &"barrel", "size": &"barrel", "zone": &"perimeter", "cells": [[-6, -4], [6, -4]]},
@@ -183,6 +191,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(54.0, 76.5),
 		"length_m": Vector2(54.0, 76.5),
 		"shape": &"rect",
+		"zones": 4,
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -4], [6, -4], [-6, 4], [6, 4]]},
 			{"kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 0], [3, 0]]},
@@ -203,6 +212,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(45.0, 67.5),
 		"length_m": Vector2(45.0, 67.5),
 		"shape": &"rect",
+		"zones": 4,
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -5], [5, -5], [-5, 5], [5, 5]]},
 		],
@@ -222,6 +232,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(36.0, 54.0),
 		"length_m": Vector2(36.0, 54.0),
 		"shape": &"rect",
+		"zones": 3,
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [4, -4], [-4, 4], [4, 4]]},
 			{"kind": &"column", "size": &"column", "zone": &"perimeter", "cells": [[-6, 0], [6, 0]]},
@@ -242,6 +253,7 @@ const ROWS: Dictionary = {
 		"width_m": Vector2(49.5, 76.5),
 		"length_m": Vector2(49.5, 76.5),
 		"shape": &"maze",
+		"zones": 6,
 		"covers": [
 			{"kind": &"column", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-3, -5], [5, 3], [3, 5]]},
 			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-4, 2], [4, -2], [-2, 4], [2, -4]]},

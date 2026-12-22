@@ -936,6 +936,7 @@ func _apply_look(biome: int, layout: Dictionary = { }) -> void:
 				((child as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = floor_color
 	if _floor_material != null:
 		_floor_material.albedo_color = floor_color
+	_paint_lanes(layout, floor_color)
 	var wall: Color = data["wall"]
 	if layout.has("wall_color"):
 		wall = layout["wall_color"]
@@ -967,6 +968,30 @@ func _apply_look(biome: int, layout: Dictionary = { }) -> void:
 			_environment.ambient_light_energy = 1.0
 			_environment.glow_enabled = _glow_base > 0.0
 		_light.shadow_enabled = not (night_on and not room_lit and not _lights_on)
+
+
+## Полосы на полу вдоль длинной оси — маршрут, не декор.
+func _paint_lanes(layout: Dictionary, floor_color: Color) -> void:
+	for node in get_tree().get_nodes_in_group(&"floor_lane"):
+		node.queue_free()
+	var b: Rect2i = layout.get("shape_bounds", Rect2i())
+	if b.size.x < 4 or b.size.y < 4:
+		return
+	var step := Config.GRID_STEP
+	var long_z := b.size.y >= b.size.x
+	var mesh := BoxMesh.new()
+	if long_z:
+		mesh.size = Vector3(0.12, 0.02, float(b.size.y) * step * 0.7)
+	else:
+		mesh.size = Vector3(float(b.size.x) * step * 0.7, 0.02, 0.12)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = floor_color.lightened(0.18)
+	var stripe := MeshInstance3D.new()
+	stripe.mesh = mesh
+	stripe.material_override = mat
+	stripe.add_to_group(&"floor_lane")
+	stripe.position = Vector3(0.0, 0.03, 0.0)
+	add_child(stripe)
 
 
 ## Ставит рубильник и турель.
