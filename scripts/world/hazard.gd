@@ -114,7 +114,10 @@ func _arm_fuse() -> void:
 
 ## Снимает здоровье тому, кто попал в ловушку, и бьёт укрытия.
 func _hurt(amount: int, source: String) -> void:
+	var CoverKit := preload("res://scripts/world/cover_kit.gd")
 	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
+		if source == "обломок" and CoverKit.roof_over(get_tree(), body.global_position) != null:
+			continue
 		if body.is_in_group(&"player"):
 			body.call(&"take_damage", amount, source)
 		elif body.has_method(&"take_damage"):
@@ -123,8 +126,14 @@ func _hurt(amount: int, source: String) -> void:
 		var cover := node as Node3D
 		if cover == null or not _close(cover, Config.HAZARD_RADIUS):
 			continue
-		if cover.has_method(&"take_damage"):
-			cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE)
+		if not cover.has_method(&"take_damage"):
+			continue
+		if source == "лужа" and StringName(cover.get(&"plate_kind")) != &"":
+			continue
+		if source == "обломок" and StringName(cover.get(&"plate_kind")) == &"roof":
+			cover.call(&"take_damage", Config.HAZARD_DEBRIS_DAMAGE)
+			continue
+		cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE, source)
 
 
 func _ignite_near() -> void:
