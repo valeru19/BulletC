@@ -1,11 +1,12 @@
 ## Комната третьего этажа — 90 тел пачками, не одной толпой. Жетоны этажа — 8 и 7.
-## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Потолок живых двора, все 90 всё равно выходят. Док: docs/DESIGN_BIBLE.md › 7. Масштаб.
+## Проверка, в игру не входит. Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Director := preload("res://scripts/world/director.gd")
 const Layout := preload("res://scripts/world/layout.gd")
+const WavesScript := preload("res://scripts/world/wave_manager.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -28,9 +29,28 @@ func _process(_delta: float) -> bool:
 	if not is_equal_approx(Config.WAVE_PERIOD, 8.0):
 		push_error("пачка не каждые 8 с")
 		bad += 1
+	if int(Config.ROOM_LIVE_CAP[0]) != 0:
+		push_error("склад живых должен быть без потолка")
+		bad += 1
+	if int(Config.ROOM_LIVE_CAP[1]) != 40:
+		push_error("цех живых не 40")
+		bad += 1
+	if int(Config.ROOM_LIVE_CAP[2]) < Config.ROOM_LIVE_CAP_YARD_MIN:
+		push_error("двор живых ниже %d" % Config.ROOM_LIVE_CAP_YARD_MIN)
+		bad += 1
+	if Config.room_live_cap(0, &"normal") != 0:
+		push_error("склад room_live_cap не 0")
+		bad += 1
+	if Config.room_live_cap(1, &"normal") != 40:
+		push_error("цех room_live_cap не 40")
+		bad += 1
+	if Config.SIEGE_ALIVE_CAP != 90:
+		push_error("осада сменила свой потолок 90")
+		bad += 1
 	if int(Config.MELEE_TOKENS[2]) != 8 or int(Config.SHOT_TOKENS[2]) != 7:
 		push_error("жетоны этажа 3 не 8 и 7")
 		bad += 1
+	bad += _sim_yard(plan)
 	print("HORDE bodies=%d thick=%d bad=%d" % [bodies, thick, bad])
 	if bad > 0:
 		push_error("масштаб комнаты разошёлся")
@@ -39,3 +59,87 @@ func _process(_delta: float) -> bool:
 	print("HORDE_EXIT 0")
 	quit(0)
 	return true
+
+
+## Двор: живых не больше потолка, все тела плана выходят, комната пустеет.
+func _sim_yard(plan: Array) -> int:
+	var flow := FlowStub.new()
+	flow.floor_index = 2
+	root.add_child(flow)
+	var waves := Node.new()
+	waves.set_script(WavesScript)
+	root.add_child(waves)
+	waves.set_physics_process(false)
+	waves.call(&"fight_waves", plan.duplicate(true), [Vector3.ZERO])
+	var cap := Config.room_live_cap(2)
+	var peak := 0
+	var spawned := 0
+	var steps := 0
+	var cleared := false
+	while steps < 8000:
+		steps += 1
+		waves.call(&"_physics_process", 0.2)
+		var live := 0
+		var bodies: Array = get_nodes_in_group(&"enemies")
+		for node: Node in bodies:
+			if node != null and is_instance_valid(node) and int(node.get(&"hp")) > 0:
+				live += 1
+		peak = maxi(peak, live)
+		if cap > 0 and live > cap:
+			push_error("двор живых %d выше потолка %d" % [live, cap])
+			_free_sim(waves, flow)
+			return 1
+		var draining := (
+			int(waves.get(&"_pending_waves").size()) == 0
+			and int(waves.get(&"_queue").size()) == 0
+		)
+		if live > 0 and ((cap > 0 and live >= cap) or draining):
+			var victim: Node = bodies[0]
+			spawned += 1
+			victim.set(&"hp", 0)
+			victim.free()
+			waves.call(&"enemy_died")
+		if draining and live <= 1 and int(waves.get(&"_queue").size()) == 0:
+			if live == 0:
+				cleared = true
+				break
+	var left := get_nodes_in_group(&"enemies").size()
+	var pending := int(waves.get(&"_pending_waves").size())
+	var queued := int(waves.get(&"_queue").size())
+	print(
+		"HORDE_LIVE peak=%d cap=%d spawned=%d pending=%d queued=%d left=%d cleared=%s"
+		% [peak, cap, spawned, pending, queued, left, str(cleared)]
+	)
+	var want := 0
+	for wave: Variant in plan:
+		want += (wave as Array).size()
+	_free_sim(waves, flow)
+	if spawned < want:
+		push_error("двор выпустил %d из %d" % [spawned, want])
+		return 1
+	if not cleared:
+		push_error("двор не завершился штатно")
+		return 1
+	return 0
+
+
+func _free_sim(waves: Node, flow: Node) -> void:
+	for node in get_nodes_in_group(&"enemies"):
+		node.free()
+	if waves != null:
+		waves.free()
+	if flow != null:
+		flow.free()
+
+
+class FlowStub extends Node:
+	var floor_index: int = 2
+	var difficulty: StringName = &"normal"
+
+
+	func _init() -> void:
+		add_to_group(&"flow")
+
+
+	func hp_mult_for(_kind: String) -> float:
+		return 1.0

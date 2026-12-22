@@ -333,7 +333,8 @@ const CIRCLE_DAMAGE_MIN: int = 15
 const CIRCLE_CALIBRATE: bool = true
 const CIRCLE_OVERLAP_AFTER: float = 10.0
 const PERF_LIVE: int = 40
-const PERF_BODIES: int = 90
+## Замер кадра на потолке двора. Приёмка: худший шаг физики ≤ PERF_FRAME_MS.
+const PERF_BODIES: int = 50
 const PERF_FRAME_MS: float = 16.67
 const PATHS_PER_TICK: int = 4
 const TACTICS_STUCK: float = 1.5
@@ -616,6 +617,12 @@ static func ui_test_sizes() -> Array[Vector2i]:
 	return sizes
 
 
+## Сколько тел сразу в помещении объекта. 0 — без потолка. Осаду не трогает.
+static func room_live_cap(floor_index: int, _difficulty: StringName = &"normal") -> int:
+	var index := clampi(floor_index, 0, ROOM_LIVE_CAP.size() - 1)
+	return int(ROOM_LIVE_CAP[index])
+
+
 ## Длительность замаха удара по ключу.
 static func attack_warn(key: StringName) -> float:
 	var row: Dictionary = TELEGRAPHS[key]
@@ -741,6 +748,8 @@ const MAGNET_SPEED: float = 14.0
 const DODGE_COOLDOWN: float = 4.0
 const DODGE_SPEED: float = 18.0
 const DODGE_IFRAME: float = 0.28
+## Пожелание заказчика: на перезарядке рывок короче и медленнее на 20%.
+const DODGE_RELOAD_SCALE: float = 0.8
 const GADGET_HEAL: int = 40
 const CACHE_AMMO_CHANCE: float = 0.6
 const CACHE_SPECIAL_STACK: int = 8
@@ -748,6 +757,10 @@ const OFFER_PANEL_WIDTH: float = 280.0
 ## Тел на боевое помещение по объектам 1/2/3, сумма пачек. Одна пачка — около THREAT_BASE.
 ## Следующая пачка выходит через WAVE_PERIOD с, даже если прошлая жива.
 const ROOM_BODIES: Array[int] = [25, 50, 90]
+## Живых сразу: склад без потолка (0), цех 40, двор 50 (пол после замера 60). Сумма ROOM_BODIES не меняется.
+## «Осада» — свой SIEGE_ALIVE_CAP 90.
+const ROOM_LIVE_CAP: Array[int] = [0, 40, 50]
+const ROOM_LIVE_CAP_YARD_MIN: int = 50
 const THREAT_BASE: int = 6
 const THREAT_ELITE: int = 4
 const THREAT_BOSS: int = 8

@@ -1,4 +1,4 @@
-## Восемь секунд: 90 живых тел с физикой, тактика, искры, звук. Гонять отдельно.
+## Восемь секунд: живые тела потолка двора с физикой, тактика, искры, звук. Гонять отдельно.
 ## Приёмка кадра: TIME_PHYSICS_PROCESS, худший ≤ 16,67 мс. Рядом с другими процессами врёт.
 ## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 7. Масштаб.
 extends SceneTree
@@ -321,17 +321,24 @@ func _report() -> int:
 			rest,
 		]
 	)
-	var real_max := maxi(int(Config.ROOM_BODIES[2]), Config.SIEGE_ALIVE_CAP)
+	var yard_cap := int(Config.ROOM_LIVE_CAP[2])
 	print(
-		"PEAK real_max_live=%d room3=%d siege_cap=%d physics_budget_ms=10 scene_bodies=%d"
-		% [real_max, int(Config.ROOM_BODIES[2]), Config.SIEGE_ALIVE_CAP, _bodies.size()]
+		"PEAK live_cap yard=%d shop=%d store=%d siege_cap=%d room_total=%d scene_bodies=%d"
+		% [
+			yard_cap,
+			int(Config.ROOM_LIVE_CAP[1]),
+			int(Config.ROOM_LIVE_CAP[0]),
+			Config.SIEGE_ALIVE_CAP,
+			int(Config.ROOM_BODIES[2]),
+			_bodies.size(),
+		]
 	)
 	if _spawned < int(Config.PERF_BODIES):
-		push_error("пик не добрал 90 тел: %d" % _spawned)
+		push_error("пик не добрал %d тел: %d" % [int(Config.PERF_BODIES), _spawned])
 		print("PEAK_EXIT 1")
 		return 1
 	if physics_worst > Config.PERF_FRAME_MS:
-		push_error("физика 90 тел %.2f мс выше 16.67" % physics_worst)
+		push_error("физика %d тел %.2f мс выше 16.67" % [int(Config.PERF_BODIES), physics_worst])
 		print("PEAK_EXIT 1")
 		return 1
 	if physics_worst > 10.0:

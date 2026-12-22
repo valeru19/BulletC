@@ -359,6 +359,8 @@ func _fill_escort(rank: int) -> void:
 		var cap := int(Config.ENEMY_CAP.get(StringName(kind), 99))
 		var room := mini(need, cap) - have
 		for _n: int in maxi(0, room):
+			if waves.has_method(&"can_spawn_live") and not bool(waves.call(&"can_spawn_live")):
+				return
 			_drop_one(waves, kind, index)
 			index += 1
 

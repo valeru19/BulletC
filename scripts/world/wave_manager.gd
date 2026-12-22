@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 		_corral()
 	if not _queue.is_empty():
 		_spawn_wait -= delta
-		if _spawn_wait <= 0.0:
+		if _spawn_wait <= 0.0 and can_spawn_live():
 			_spawn(_queue.pop_front())
 			_spawn_wait = Config.SPAWN_INTERVAL
 	if _alive > 0 and get_tree().get_nodes_in_group(&"enemies").is_empty():
@@ -120,9 +120,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if _room_mode:
 		if not _pending_waves.is_empty():
-			_wave_gap += delta
-			if _wave_gap >= Config.WAVE_PERIOD:
-				_begin_room_wave()
+			if can_spawn_live() and _queue.is_empty():
+				_wave_gap += delta
+				if _wave_gap >= Config.WAVE_PERIOD:
+					_begin_room_wave()
 			return
 		if not _queue.is_empty() or _alive > 0:
 			return
@@ -177,9 +178,45 @@ func _corral() -> void:
 			actor.velocity = Vector3.ZERO
 
 
+## Есть место под ещё одно живое тело. Осада считает свой потолок отдельно.
+func can_spawn_live() -> bool:
+	var cap := _room_live_cap()
+	if cap <= 0:
+		return true
+	return _count_live() < cap
+
+
 ## Ставит одно дополнительное тело в точку.
 func spawn_extra(kind: String, at: Vector3) -> Node:
+	if not can_spawn_live():
+		return null
 	return _spawn(kind, at)
+
+
+func _room_live_cap() -> int:
+	if _siege:
+		return 0
+	var floor := 0
+	var difficulty := &"normal"
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	if flow != null:
+		floor = int(flow.get(&"floor_index"))
+		difficulty = StringName(String(flow.get(&"difficulty")))
+	return Config.room_live_cap(floor, difficulty)
+
+
+func _count_live() -> int:
+	var n := 0
+	var tree := get_tree()
+	if tree == null:
+		return _alive
+	for node in tree.get_nodes_in_group(&"enemies"):
+		if node == null or not is_instance_valid(node):
+			continue
+		if int(node.get(&"hp")) <= 0:
+			continue
+		n += 1
+	return n
 
 
 ## Создаёт врага и сразу ставит его внутрь арены.

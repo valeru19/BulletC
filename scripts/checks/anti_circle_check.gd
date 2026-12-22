@@ -1,7 +1,7 @@
 ## Игрок бежит по кругу 40 с: углы, хвост, наложения, урон.
 ## Метрики (б) доля сзади и (в) ближний хвост проходили и до правок партии 1.
 ## Приёмочные — (а) разброс углов, (г) наложения, (д) урон игроку.
-## Кадр 90 тел — изолированный peak_check.gd, не эта проверка.
+## Кадр живых — изолированный peak_check.gd (индикатор), не эта проверка.
 ## Проверка, в игру не входит. Док: docs/ENEMIES.md › Как они думают
 extends SceneTree
 
@@ -450,7 +450,7 @@ func _make_bullet(pool: Node) -> Node:
 
 
 func _finish() -> void:
-	print("ANTI_CIRCLE кадр 90 тел — peak_check.gd live=%d" % _alive_count())
+	print("ANTI_CIRCLE кадр живых — peak_check.gd live=%d" % _alive_count())
 	if _fail > 0:
 		print("ANTI_CIRCLE_EXIT 1")
 		quit(1)

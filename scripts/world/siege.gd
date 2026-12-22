@@ -283,7 +283,7 @@ func alive_count() -> int:
 	return get_tree().get_nodes_in_group(&"enemies").size()
 
 
-## Можно выпустить ещё одно тело.
+## Можно выпустить ещё одно тело. Свой потолок 90, не ROOM_LIVE_CAP операции.
 func can_spawn() -> bool:
 	return alive_count() < Config.SIEGE_ALIVE_CAP
 
