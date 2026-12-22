@@ -20,6 +20,7 @@ var _aim_shake: float = 0.0
 var _aim_point: Vector3 = Vector3.ZERO
 var _iframe: float = 0.0
 var _dodge: float = 0.0
+var _dash_speed: float = 0.0
 
 var _body_material: StandardMaterial3D
 var _gun: MeshInstance3D
@@ -96,15 +97,16 @@ func _physics_process(delta: float) -> void:
 		_melee_left = maxf(0.0, _melee_left - delta)
 	if _dodge > 0.0:
 		_dodge = maxf(0.0, _dodge - delta)
-		speed = Config.DODGE_SPEED
+		speed = _dash_speed
 	var focus_free := get_viewport().gui_get_focus_owner() == null
 	if (
 		focus_free and Input.is_action_just_pressed(&"dodge")
 		and board != null and bool(board.call(&"try_dodge"))
 	):
-		_dodge = Config.DODGE_IFRAME
-		_iframe = Config.DODGE_IFRAME
-		speed = Config.DODGE_SPEED
+		_dodge = dash_time()
+		_iframe = _dodge
+		_dash_speed = dash_speed()
+		speed = _dash_speed
 	if weapon != null:
 		if InputMap.has_action(&"slot_1") and Input.is_action_just_pressed(&"slot_1"):
 			weapon.call("select_slot", 0)
@@ -254,11 +256,30 @@ func melee_ratio() -> float:
 	return clampf(_melee_left / Config.PLAYER_MELEE_WAIT, 0.0, 1.0)
 
 
-## Сколько отката кувырка осталось.
+## Зарядка рывка: 1 — готов, 0 — только что рванул.
 func dodge_ratio() -> float:
-	if Config.DODGE_IFRAME <= 0.0:
-		return 0.0
-	return clampf(_dodge / Config.DODGE_IFRAME, 0.0, 1.0)
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board == null or Config.DODGE_COOLDOWN <= 0.0:
+		return 1.0
+	var left := float(board.get(&"dodge_left"))
+	return 1.0 - clampf(left / Config.DODGE_COOLDOWN, 0.0, 1.0)
+
+
+## Скорость рывка. На перезарядке на 20% медленнее.
+func dash_speed() -> float:
+	return Config.DODGE_SPEED * _dash_reload_scale()
+
+
+## Длительность рывка. На перезарядке на 20% короче.
+func dash_time() -> float:
+	return Config.DODGE_IFRAME * _dash_reload_scale()
+
+
+func _dash_reload_scale() -> float:
+	var weapon := get_node_or_null("Weapon")
+	if weapon != null and bool(weapon.call(&"is_reloading")):
+		return Config.DODGE_RELOAD_SCALE
+	return 1.0
 
 
 ## Лечит и не поднимает здоровье выше потолка.

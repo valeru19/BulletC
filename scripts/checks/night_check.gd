@@ -49,6 +49,8 @@ func _process(_delta: float) -> bool:
 	bad += _patrol(night, player, shooter)
 	bad += _hear(night, shooter)
 	bad += _rooms()
+	bad += _muzzle(night, player, shooter)
+	bad += _switch_light(night)
 	print("NIGHT bad=%d" % bad)
 	night.free()
 	player.free()
@@ -294,6 +296,57 @@ func _hear(night: Node, shooter: Node3D) -> int:
 	dummy.free()
 	if Config.HEAR_SHOT != 12.0 or Config.HEAR_BLAST != 20.0 or Config.HEAR_RUN != 6.0:
 		return _bad("радиусы слуха не 12/20/6")
+	return 0
+
+
+func _muzzle(night: Node, player: Node3D, shooter: Node3D) -> int:
+	if Config.MUZZLE_FLASH_RANGE > 6.0 or Config.MUZZLE_FLASH_RANGE < 4.0:
+		return _bad("засвет выстрела не 5 м")
+	night.set(&"lamp_on", false)
+	night.set(&"room_lit", false)
+	night.set(&"battery", Config.FLASHLIGHT_BATTERY)
+	player.global_position = Vector3.ZERO
+	shooter.global_position = Vector3(0.0, 0.0, -12.0)
+	night.call(&"hear_shot", Vector3.ZERO)
+	if bool(night.call(&"sees_player", shooter, player)):
+		return _bad("вспышка засветила дальнего")
+	if bool(night.call(&"camera_lit", shooter.global_position, player)):
+		return _bad("камера видит дальнего от выстрела")
+	shooter.global_position = Vector3(0.0, 0.0, -3.0)
+	if not bool(night.call(&"sees_player", shooter, player)):
+		return _bad("вспышка не засветила ближнего")
+	night.set(&"_muzzle", 0.0)
+	if bool(night.call(&"sees_player", shooter, player)):
+		return _bad("без вспышки видит в 3 м без фонаря")
+	night.set(&"lamp_on", false)
+	night.call(&"toggle_lamp")
+	if not bool(night.get(&"lamp_on")):
+		return _bad("T не включил фонарь")
+	night.call(&"toggle_lamp")
+	if bool(night.get(&"lamp_on")):
+		return _bad("T не выключил фонарь")
+	return 0
+
+
+func _switch_light(night: Node) -> int:
+	if absf(Config.SWITCH_LIGHT_CHANCE - 0.2) > 0.001:
+		return _bad("шанс света с рубильника не 20%")
+	night.set(&"test_on", true)
+	night.set(&"room_lit", false)
+	var hits := 0
+	for seed_n: int in 400:
+		night.set(&"room_lit", false)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1000 + seed_n
+		if bool(night.call(&"try_switch_lights", rng)):
+			hits += 1
+	if hits < 50 or hits > 110:
+		return _bad("рубильник зажигает свет не около 20%% (%d/400)" % hits)
+	night.set(&"room_lit", true)
+	var locked := RandomNumberGenerator.new()
+	locked.seed = 1
+	if not bool(night.call(&"try_switch_lights", locked)):
+		return _bad("уже светлое помещение рубильник гасит")
 	return 0
 
 

@@ -56,10 +56,14 @@
 | Состав группы в помещении | `scripts/world/director.gd`, числа тел — `ROOM_BODIES` в `config.gd` |
 | Интервал волн осады 40–60 с | `config.gd`: `SIEGE_FIRST_DELAY`, `SIEGE_WAVE_MIN`, `SIEGE_WAVE_MAX` |
 | Батарея фонаря 240 с | `config.gd`: `FLASHLIGHT_BATTERY`; логика — `scripts/world/night.gd` |
+| Засвет от выстрела 5 м | `config.gd`: `MUZZLE_FLASH_RANGE`; `night._muzzle_lit` |
+| Свет с рубильника 20% | `config.gd`: `SWITCH_LIGHT_CHANCE`; `night.try_switch_lights`, турель — `main.pull_switch` |
+| Сейв помещения | `flow_store.save_place` → `run.cfg` `place`; продолжение — `flow._restore_place`; проверка — `save_check.gd` |
+| Полоска рывка на HUD | `hud_view.gd` ProgressBar «Рывок»; на перезарядке ×0,8 — `player.dash_speed` / `DODGE_RELOAD_SCALE` |
 | Счёт за убийство ×10 | `config.gd`: `SCORE_KILL`; сборка счёта — `flow_store.compute_score` |
 | Восемь стартовых стволов | `scripts/data/relics.gd`, массив `KITS`; экран — `ui/screens/new_run.gd` |
 | Клавиша (зум, фонарь, переназначение) | `scripts/boot/binds.gd`; UI — вкладка «Игра» в `ui/screens/settings.gd`; проверка — `checks/input_check.gd` |
-| Пауза, «Сохранить и выйти» | `scripts/ui/screens/pause.gd`; запись сейва — `flow_store._write_run` |
+| Пауза, «Сохранить и выйти» | `scripts/ui/screens/pause.gd`; запись сейва — `flow_store._write_run` (`place`, `node`) |
 | Полоска здоровья на HUD | `scripts/ui/widgets/hp_bar.gd`; сборка панелей — `hud_view.gd` |
 | Цвет и сжатие укрытия от прочности | `scripts/world/cover.gd` |
 | Запрещённые слова в текстах | `text_ru.forbidden_stems`; проверка — `checks/text_check.gd` |

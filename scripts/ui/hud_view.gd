@@ -61,7 +61,8 @@ var _hp_bar: HpBar
 var _armor_bar: PlateBar
 var _loadout: Node
 var _hp_label: Label
-var _dodge: HoldRing
+var _dodge: ProgressBar
+var _dodge_fill: StyleBoxFlat
 var _melee_bar: ProgressBar
 var _grenade_label: Label
 var _scrap_label: Label
@@ -484,7 +485,7 @@ func _build_weapon(panel: Panel) -> void:
 		_slot_row.add_child(slot)
 
 
-## Собирает жизнь, пластины, кувырок и гранаты.
+## Собирает жизнь, пластины, полоску рывка и гранаты.
 func _build_vitals(panel: Panel) -> void:
 	panel.set_meta(&"hud_zone", &"vitals")
 	var box := _column(panel)
@@ -499,17 +500,24 @@ func _build_vitals(panel: Panel) -> void:
 	_armor_bar.custom_minimum_size = Vector2(0, 8)
 	_armor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_armor_bar)
-	var dodge_row := HBoxContainer.new()
-	dodge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(dodge_row)
-	_dodge = HoldRing.new()
-	_dodge.custom_minimum_size = Vector2(28, 28)
-	_dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dodge_row.add_child(_dodge)
 	var dodge_name := _make_label(Config.UI_TEXT_PX)
-	dodge_name.text = "Уклонение"
+	dodge_name.text = "Рывок"
 	dodge_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	dodge_row.add_child(dodge_name)
+	box.add_child(dodge_name)
+	_dodge = ProgressBar.new()
+	_dodge.min_value = 0.0
+	_dodge.max_value = 1.0
+	_dodge.show_percentage = false
+	_dodge.custom_minimum_size = Vector2(0, 8)
+	_dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dodge.value = 1.0
+	var dodge_bg := StyleBoxFlat.new()
+	dodge_bg.bg_color = Config.HUD_BAR_BG_COLOR
+	_dodge_fill = StyleBoxFlat.new()
+	_dodge_fill.bg_color = Config.UI_AMBER
+	_dodge.add_theme_stylebox_override(&"background", dodge_bg)
+	_dodge.add_theme_stylebox_override(&"fill", _dodge_fill)
+	box.add_child(_dodge)
 	_grenade_label = _make_label(Config.UI_TEXT_PX)
 	_grenade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_grenade_label)

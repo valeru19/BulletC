@@ -290,8 +290,10 @@ func _tick_vitals() -> void:
 	if _player == null or not is_instance_valid(_player) or _hp_bar == null:
 		return
 	if _player.has_method(&"dodge_ratio") and _dodge != null:
-		_dodge.ratio = float(_player.call(&"dodge_ratio"))
-		_dodge.queue_redraw()
+		var stamina := clampf(float(_player.call(&"dodge_ratio")), 0.0, 1.0)
+		_dodge.value = stamina
+		if _dodge_fill != null:
+			_dodge_fill.bg_color = Config.UI_NEON if stamina >= 0.999 else Config.UI_AMBER
 	if _player.has_method(&"melee_ratio") and _melee_bar != null:
 		_melee_bar.value = float(_player.call(&"melee_ratio"))
 	if _player.has_method(&"max_hp"):

@@ -769,10 +769,14 @@ func room_cleared() -> void:
 func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var biome := 0 if flow == null else int(flow.call(&"current_biome"))
-	_lights_on = true
 	var night := get_tree().get_first_node_in_group(&"night")
-	if night != null:
+	var night_on := night != null and bool(night.call(&"active"))
+	var lit := true
+	if night_on:
+		lit = bool(night.call(&"try_switch_lights"))
+	elif night != null:
 		night.set(&"room_lit", true)
+	_lights_on = lit
 	_apply_look(biome)
 	free_group(&"gates")
 	_calm_turrets()
@@ -792,7 +796,12 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	spawn_pickup(drop, spot, Config.SWITCH_AMMO, 0.0, gun)
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
-		hud.call(&"show_event", "Турель охраны отключена. Ворота открыты.")
+		var note := "Турель охраны отключена. Ворота открыты."
+		if night_on and lit:
+			note = "Турель охраны отключена. Свет включён."
+		elif night_on:
+			note = "Турель охраны отключена."
+		hud.call(&"show_event", note)
 
 
 ## Турели помещения больше не стреляют.

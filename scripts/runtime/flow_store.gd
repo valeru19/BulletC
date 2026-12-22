@@ -266,6 +266,18 @@ func progress_line() -> String:
 	return "Объект %d, помещение %d" % [floor_index + 1, maxi(node_id, 0) + 1]
 
 
+## Куда возвращать операцию: бой, зачистка или карта.
+func save_place() -> String:
+	var at := state
+	if at == State.PAUSED:
+		at = _resume_state
+	if at == State.ROOM:
+		return "room"
+	if at == State.CLEARED:
+		return "cleared"
+	return "map"
+
+
 ## Пишет текущую операцию в run.cfg.
 func _write_run() -> void:
 	var cfg := ConfigFile.new()
@@ -324,6 +336,7 @@ func _write_run() -> void:
 	cfg.set_value("run", "start_gun", String(Relics.save_id(StringName(String(start_gun)))))
 	cfg.set_value("run", "start_solo", start_solo)
 	cfg.set_value("run", "node", node_id)
+	cfg.set_value("run", "place", save_place())
 	cfg.set_value("run", "visited", _blob(_visited))
 	cfg.set_value("run", "done", _blob(_done))
 	cfg.set_value("run", "rewarded", _blob(_rewarded))

@@ -1,5 +1,7 @@
 # Аудит PHASE5
 
+Дописка 22.12.2026. Сейв: `run.cfg` пишет `place`; продолжение открывает то же незачищенное помещение; сосед закрыт до зачистки; «Назад в помещение» собирает комнату, не макет карты. Проверка `save_check.gd` EXIT 0. Ночь: фонарь T в `_process`; вспышка дула 5 м (`MUZZLE_FLASH_RANGE`); рубильник гасит турель всегда, свет 20%. `night_check` / `night_enemies_check` / `beam_check` EXIT 0. HUD: полоска «Рывок» вместо кольца, на перезарядке рывок ×0,8 (`DODGE_RELOAD_SCALE`), `reload_check._dash_reload`.
+
 Дописка 21.12.2026. Раздел **I** в коде: вкладка «Игра», 24 действия, `[input]`, зарядка фонаря **C**, Caps Lock свободен, `input_check.gd`. Циклический гул помещения выключен (V3). Не переснимался полный аудит F1–F4: таблица ниже — прогон 19.12.2026.
 
 Сверка 19.12.2026 после F1–F4. Источники: `docs/GLOSSARY.md`, `docs/BACKLOG.md`, `docs/IMPLEMENTED.md`, код, headless `scripts/checks/*_check.gd` (Godot 4.8, `--headless --path … --script`, без `--quit-after`). Скриптов `audit_*` на диске нет. `sim_check.gd` нет.
@@ -95,7 +97,7 @@
 
 **14. Освещение:** `night.active()` при `flow.mode==night` или `test_on`. 1–2 lit на объект (`night_check._rooms`). На свету батарея не тикает.
 
-**15. Видимость:** `_paint_world` / `_paint_enemies` прячут меши. Близко `FLASHLIGHT_CLOSE=1.6`. Вспышка `MUZZLE_FLASH`.
+**15. Видимость:** `_paint_world` / `_paint_enemies` прячут меши. Близко `FLASHLIGHT_CLOSE=1.6`. Вспышка `MUZZLE_FLASH` 0,25 с, засвет `MUZZLE_FLASH_RANGE=5`. T — `night.toggle_lamp` из `_process`.
 
 **16. Луч:** `intersect_ray` mask WORLD|COVER. `beam_check` EXIT 0: открытый луч есть, сквозь стену и укрытие нет.
 

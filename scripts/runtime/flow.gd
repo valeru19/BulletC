@@ -72,8 +72,7 @@ func boot() -> void:
 		_settle_map()
 		state = State.MAIN_MENU
 		change(State.MAP)
-		if mode == &"siege":
-			travel(0)
+		_restore_place(String(snap.get("place", "")))
 		return
 	if pending_seed > 0:
 		_open_run(pending_seed)
@@ -112,12 +111,18 @@ func travel(target: int) -> bool:
 
 
 ## В это помещение можно войти: оно связано с уже пройденными.
+## Незачищенное текущее можно войти снова. Следующее закрыто, пока текущее не зачищено.
 func can_travel(target: int) -> bool:
 	var nodes := _nodes()
 	if target < 0 or target >= nodes.size():
 		return false
 	if node_id < 0:
 		return target == 0
+	var done_here := _room_in(_done, node_id)
+	if target == node_id:
+		return not done_here
+	if not done_here:
+		return false
 	var nxt: Array = nodes[node_id]["next"]
 	return nxt.has(target)
 
@@ -127,11 +132,16 @@ func leave_to_map() -> bool:
 	return change(State.MAP)
 
 
-## С карты обратно в зачищенное помещение.
+## С карты обратно в текущее помещение: бой, если не зачищено, иначе зачистка с дверями.
 func back_to_cleared() -> bool:
 	if node_id < 0:
 		return false
-	return change(State.CLEARED)
+	if not room_done():
+		return change(State.ROOM)
+	if not change(State.CLEARED):
+		return false
+	_rebuild_cleared()
+	return true
 
 
 ## Снимает паузу и возвращает предыдущее состояние.
@@ -274,6 +284,33 @@ func save_and_leave() -> void:
 	get_tree().reload_current_scene()
 
 
+## После чтения сейва: осада в бой, иначе место паузы.
+func _restore_place(place: String) -> void:
+	if mode == &"siege":
+		travel(0)
+		return
+	if place == "":
+		place = "map" if node_id < 0 or room_done() else "room"
+	if place == "room" and node_id >= 0:
+		change(State.ROOM)
+		return
+	if place == "cleared" and node_id >= 0:
+		if change(State.CLEARED):
+			_rebuild_cleared()
+
+
+func _rebuild_cleared() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"enter_room"):
+		scene.call(&"enter_room")
+	if scene != null and scene.has_method(&"open_doors"):
+		scene.call(&"open_doors")
+
+
+func _room_in(book: Dictionary, room: int) -> bool:
+	return book.get(floor_index, { }).has(room)
+
+
 ## Читает сейв и перезагружает сцену уже в операции.
 func continue_run() -> bool:
 	var snap := take_run()
@@ -372,6 +409,7 @@ static func take_run() -> Dictionary:
 		),
 		"difficulty": String(cfg.get_value("run", "difficulty", "normal")),
 		"node": int(cfg.get_value("run", "node", -1)),
+		"place": String(cfg.get_value("run", "place", "")),
 		"visited": String(cfg.get_value("run", "visited", "")),
 		"done": String(cfg.get_value("run", "done", "")),
 		"rewarded": String(cfg.get_value("run", "rewarded", "")),

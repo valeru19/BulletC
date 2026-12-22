@@ -31,6 +31,7 @@ var _search: Dictionary = { }
 var _blind: Dictionary = { }
 var _spot: SpotLight3D
 var _glow: OmniLight3D
+var _flash: OmniLight3D
 var _player: Node3D
 
 
@@ -167,7 +168,7 @@ func sees_player(body: Node3D, player: Node3D) -> bool:
 		return true
 	if _close(body.global_position, player.global_position):
 		return true
-	if _muzzle > 0.0:
+	if _muzzle_lit(player.global_position, body.global_position):
 		return true
 	if _player_beam_on(player, body.global_position):
 		return true
@@ -264,7 +265,9 @@ func detect_reason(body: Node3D, player: Node3D) -> StringName:
 		return &"ray"
 	if searching(body):
 		return &"noise"
-	if _muzzle > 0.0 and _los(body, player.global_position):
+	if _muzzle_lit(player.global_position, body.global_position) and _los(
+		body, player.global_position
+	):
 		return &"flash"
 	if sees_player(body, player):
 		return &"light"
@@ -284,7 +287,7 @@ func camera_lit(place: Vector3, player: Node3D) -> bool:
 		return false
 	if _close(player.global_position, place):
 		return true
-	if _muzzle > 0.0 and player.global_position.distance_to(place) <= Config.FLASHLIGHT_RANGE:
+	if _muzzle_lit(player.global_position, place):
 		return true
 	return _player_beam_on(player, place)
 
@@ -309,6 +312,8 @@ func _process(delta: float) -> void:
 	if not active():
 		_hide_gear(false)
 		return
+	if InputMap.has_action(&"flashlight") and Input.is_action_just_pressed(&"flashlight"):
+		toggle_lamp()
 	_player = get_tree().get_first_node_in_group(&"player") as Node3D
 	_tick_charge(delta)
 	_tick_battery(delta)
@@ -321,13 +326,32 @@ func _process(delta: float) -> void:
 	_paint_enemies()
 
 
-## C заряжает, T включает луч.
-func _unhandled_input(event: InputEvent) -> void:
-	if not active() or event.is_echo():
+## T включает или гасит луч.
+func toggle_lamp() -> void:
+	if not active():
 		return
-	if event.is_action_pressed(&"flashlight"):
-		lamp_on = not lamp_on
-		get_viewport().set_input_as_handled()
+	lamp_on = not lamp_on
+
+
+## Рубильник: свет с шансом SWITCH_LIGHT_CHANCE. Турель гасит сцена.
+func try_switch_lights(rng: RandomNumberGenerator = null) -> bool:
+	if not active():
+		room_lit = true
+		return true
+	if room_lit:
+		return true
+	var roll := rng
+	if roll == null:
+		var flow := get_tree().get_first_node_in_group(&"flow")
+		if flow != null and flow.get(&"streams") != null:
+			roll = flow.get(&"streams").get(&"map")
+	if roll == null:
+		roll = RandomNumberGenerator.new()
+		roll.randomize()
+	if roll.randf() < Config.SWITCH_LIGHT_CHANCE:
+		room_lit = true
+		return true
+	return false
 
 
 func _tick_charge(delta: float) -> void:
@@ -429,6 +453,14 @@ func _close(a: Vector3, b: Vector3) -> bool:
 	return offset.length() <= Config.FLASHLIGHT_CLOSE
 
 
+func _muzzle_lit(from: Vector3, to: Vector3) -> bool:
+	if _muzzle <= 0.0:
+		return false
+	var offset := from - to
+	offset.y = 0.0
+	return offset.length() <= Config.MUZZLE_FLASH_RANGE
+
+
 func _los(body: Node3D, target: Vector3) -> bool:
 	if body.get_world_3d() == null:
 		return true
@@ -470,27 +502,52 @@ func _kind(body: Node) -> StringName:
 func _apply_player_light() -> void:
 	if _player == null:
 		return
-	if _spot == null:
-		_spot = SpotLight3D.new()
-		_spot.spot_angle = rad_to_deg(Config.FLASHLIGHT_HALF)
-		_spot.shadow_enabled = false
-		_player.add_child(_spot)
-		_glow = OmniLight3D.new()
-		_glow.omni_range = 2.2
-		_glow.shadow_enabled = false
-		_player.add_child(_glow)
-	_spot.position = Vector3(0.0, 0.4, -0.2)
-	_glow.position = Vector3(0.0, 0.3, 0.0)
+	_ensure_lamp(_player)
+	_spot.position = Vector3(0.0, 0.55, -0.15)
+	_spot.rotation = Vector3.ZERO
+	_glow.position = Vector3(0.0, 0.45, -1.6)
+	_flash.position = Vector3(0.0, 0.5, -0.4)
 	var ratio := battery_ratio()
 	var low := ratio < Config.FLASHLIGHT_LOW
 	var blink_on := not low or int(_blink * 6.0) % 2 == 0
 	var cone := lamp_on and battery > 0.0 and not room_lit and blink_on
 	_spot.visible = cone
 	_spot.spot_range = Config.FLASHLIGHT_RANGE_LOW if low else Config.FLASHLIGHT_RANGE
-	_spot.light_energy = 2.4 if cone else 0.0
+	_spot.light_energy = 5.5 if cone else 0.0
+	_spot.spot_angle = rad_to_deg(Config.FLASHLIGHT_HALF)
 	var dim_spot := lamp_on and battery <= 0.0 and not room_lit
-	_glow.visible = dim_spot or room_lit
-	_glow.light_energy = 0.35 if dim_spot else (0.0 if not room_lit else 0.0)
+	_glow.visible = cone or dim_spot
+	_glow.omni_range = 7.0 if cone else 2.2
+	_glow.light_energy = 2.2 if cone else (0.4 if dim_spot else 0.0)
+	var flash_on := _muzzle > 0.0 and not room_lit
+	_flash.visible = flash_on
+	_flash.omni_range = Config.MUZZLE_FLASH_RANGE
+	_flash.light_energy = Config.MUZZLE_LIGHT_ENERGY if flash_on else 0.0
+
+
+func _ensure_lamp(player: Node3D) -> void:
+	if not is_instance_valid(_spot) or _spot.get_parent() != player:
+		if is_instance_valid(_spot):
+			_spot.queue_free()
+		_spot = SpotLight3D.new()
+		_spot.spot_angle = rad_to_deg(Config.FLASHLIGHT_HALF)
+		_spot.shadow_enabled = false
+		_spot.light_volumetric_fog_energy = 0.0
+		player.add_child(_spot)
+	if not is_instance_valid(_glow) or _glow.get_parent() != player:
+		if is_instance_valid(_glow):
+			_glow.queue_free()
+		_glow = OmniLight3D.new()
+		_glow.omni_range = 7.0
+		_glow.shadow_enabled = false
+		player.add_child(_glow)
+	if not is_instance_valid(_flash) or _flash.get_parent() != player:
+		if is_instance_valid(_flash):
+			_flash.queue_free()
+		_flash = OmniLight3D.new()
+		_flash.omni_range = Config.MUZZLE_FLASH_RANGE
+		_flash.shadow_enabled = false
+		player.add_child(_flash)
 
 
 func _paint_world() -> void:
@@ -704,7 +761,9 @@ func _patrol_light(body: Node3D) -> void:
 
 
 func _hide_gear(force: bool) -> void:
-	if _spot != null:
+	if is_instance_valid(_spot):
 		_spot.visible = force
-	if _glow != null:
+	if is_instance_valid(_glow):
 		_glow.visible = force
+	if is_instance_valid(_flash):
+		_flash.visible = force

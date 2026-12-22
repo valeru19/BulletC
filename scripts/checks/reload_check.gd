@@ -44,6 +44,7 @@ func _process(_delta: float) -> bool:
 	bad += _profiles(weapon)
 	bad += _burst(weapon, pool)
 	bad += _shotgun_times(weapon)
+	bad += _dash_reload(player, weapon)
 	print("RELOAD bad=%d" % bad)
 	if bad > 0:
 		push_error("перезарядка разошлась с правилами")
@@ -734,6 +735,31 @@ func _bind(action: StringName) -> void:
 
 func _near(left: float, right: float, tol: float) -> bool:
 	return absf(left - right) <= tol
+
+
+func _dash_reload(player: Node, weapon: Node) -> int:
+	_idle(weapon)
+	_load(weapon, &"rifle", "rrrr", 12)
+	weapon.set(&"_state", 0)
+	if not player.has_method(&"dash_speed") or not player.has_method(&"dash_time"):
+		return _bad("нет длительности рывка")
+	if absf(float(player.call(&"dash_speed")) - Config.DODGE_SPEED) > 0.01:
+		return _bad("рывок вне перезарядки не полной скорости")
+	if absf(float(player.call(&"dash_time")) - Config.DODGE_IFRAME) > 0.01:
+		return _bad("рывок вне перезарядки не полной длины")
+	_load(weapon, &"rifle", "", 12)
+	_press_reload(true)
+	_step(weapon, 0.22)
+	if not bool(weapon.call(&"is_reloading")):
+		return _bad("для рывка не началась перезарядка")
+	var want_speed := Config.DODGE_SPEED * Config.DODGE_RELOAD_SCALE
+	var want_time := Config.DODGE_IFRAME * Config.DODGE_RELOAD_SCALE
+	if absf(float(player.call(&"dash_speed")) - want_speed) > 0.01:
+		return _bad("рывок на перезарядке не медленнее на 20%")
+	if absf(float(player.call(&"dash_time")) - want_time) > 0.01:
+		return _bad("рывок на перезарядке не короче на 20%")
+	_idle(weapon)
+	return 0
 
 
 func _bad(text: String) -> int:

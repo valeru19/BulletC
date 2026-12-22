@@ -984,6 +984,10 @@ const FLASHLIGHT_RANGE_LOW: float = 7.0
 const FLASHLIGHT_HALF: float = 0.38
 const FLASHLIGHT_LOW: float = 0.2
 const MUZZLE_FLASH: float = 0.25
+## Засвет и обнаружение от вспышки дула, не радиус слуха.
+const MUZZLE_FLASH_RANGE: float = 5.0
+## Рубильник в ночи: свет помещения, турель гаснет всегда.
+const SWITCH_LIGHT_CHANCE: float = 0.2
 const HEAR_SHOT: float = 12.0
 const HEAR_BLAST: float = 20.0
 const HEAR_RUN: float = 6.0
