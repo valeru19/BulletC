@@ -37,14 +37,17 @@ static func tick(body: Node3D, delta: float) -> void:
 	if left > 0.0:
 		return
 	body.set_meta(&"spawn_lock", 0.0)
-	var line: Node = body.get_meta(&"rope_mesh", null)
-	if line != null and is_instance_valid(line):
-		line.queue_free()
-	body.remove_meta(&"rope_mesh")
+	if body.has_meta(&"rope_mesh"):
+		var line: Node = body.get_meta(&"rope_mesh")
+		if line != null and is_instance_valid(line):
+			line.queue_free()
+		body.remove_meta(&"rope_mesh")
 
 
 static func _rope_line(body: Node3D, top: Vector3, at: Vector3) -> void:
-	var mesh: MeshInstance3D = body.get_meta(&"rope_mesh", null)
+	var mesh: MeshInstance3D = null
+	if body.has_meta(&"rope_mesh"):
+		mesh = body.get_meta(&"rope_mesh") as MeshInstance3D
 	if mesh == null or not is_instance_valid(mesh):
 		mesh = MeshInstance3D.new()
 		var box := BoxMesh.new()
