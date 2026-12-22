@@ -1,0 +1,232 @@
+## Вход в помещение через отдельную дверь: спавн внутри, барьер, нет автоперехода.
+## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+extends SceneTree
+
+const Config := preload("res://scripts/data/config.gd")
+const Layout := preload("res://scripts/world/layout.gd")
+const RoomShape := preload("res://scripts/world/room_shape.gd")
+const DoorScript := preload("res://scripts/world/door.gd")
+
+var _phase := 0
+var _world: Node3D
+var _bad := 0
+
+
+func _process(_delta: float) -> bool:
+	if _phase == 0:
+		_world = Node3D.new()
+		root.add_child(_world)
+		_phase = 1
+		return false
+	if _phase == 1:
+		_bad += _layouts()
+		_bad += _doors()
+		print("ENTRY_DOOR layouts+doors bad=%d" % _bad)
+		if _bad != 0:
+			quit(1)
+			return true
+		print("ENTRY_DOOR_EXIT 0")
+		quit(0)
+		return true
+	return true
+
+
+func _layouts() -> int:
+	var bad := 0
+	var rooms := 0
+	var multi_wall := 0
+	var same_wall := 0
+	for biome: int in 3:
+		for seed: int in range(1, 81):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed * 17 + biome * 1009
+			var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
+			rooms += 1
+			bad += _one_layout(built)
+			var walls := _wall_types(built)
+			if walls.size() >= 2:
+				multi_wall += 1
+				var entry: Dictionary = built.get("entry_door", { })
+				var ew := StringName(entry.get("wall", &""))
+				var other := false
+				for exit_door: Dictionary in built.get("player_doors", []):
+					if StringName(exit_door.get("wall", &"")) != ew:
+						other = true
+						break
+				if not other:
+					same_wall += 1
+	if rooms == 0:
+		return _fail("нет помещений")
+	if multi_wall == 0:
+		return _fail("нет комнат с двумя стенами")
+	if same_wall > 0:
+		return _fail("вход на той же стене что выходы: %d / %d" % [same_wall, multi_wall])
+	print("ENTRY_DOOR rooms=%d multi_wall=%d same_wall=%d" % [rooms, multi_wall, same_wall])
+	return bad
+
+
+func _one_layout(built: Dictionary) -> int:
+	var mask: Dictionary = built.get("mask", { })
+	var entry: Dictionary = built.get("entry_door", { })
+	if entry.is_empty():
+		return _fail("нет входной двери")
+	if mask.is_empty():
+		return _fail("нет маски")
+	var cell := Vector2i(int(entry.get("x", 0)), int(entry.get("z", 0)))
+	if not mask.has(cell):
+		return _fail("вход вне пола")
+	var spawn: Dictionary = built.get("player", { })
+	var spawn_cell := Vector2i(int(spawn.get("x", 0)), int(spawn.get("z", 0)))
+	if not mask.has(spawn_cell):
+		return _fail("спавн в пустоте")
+	var at := _spawn_pose(entry)
+	var at_cell := Vector2i(int(round(at.x / Config.GRID_STEP)), int(round(at.z / Config.GRID_STEP)))
+	if not mask.has(at_cell) and not mask.has(spawn_cell):
+		return _fail("точка спавна вне маски")
+	for exit_door: Dictionary in built.get("player_doors", []):
+		if int(exit_door.get("x", 0)) == cell.x and int(exit_door.get("z", 0)) == cell.y:
+			return _fail("вход совпал с выходом")
+		if int(exit_door.get("x", 0)) == spawn_cell.x and int(exit_door.get("z", 0)) == spawn_cell.y:
+			return _fail("спавн на клетке выхода")
+	if absi(spawn_cell.x - cell.x) + absi(spawn_cell.y - cell.y) > 8:
+		return _fail("спавн далеко от входа")
+	return 0
+
+
+func _wall_types(built: Dictionary) -> Dictionary:
+	var walls: Dictionary = {}
+	var mask: Dictionary = built.get("mask", { })
+	for run: Dictionary in RoomShape.contour_runs(mask):
+		walls[run.get("wall", &"n")] = true
+	return walls
+
+
+func _spawn_pose(entry: Dictionary) -> Vector3:
+	var at := _portal_world(entry)
+	var wall := StringName(entry.get("wall", &"n"))
+	match wall:
+		&"s":
+			at.z -= 1.9
+		&"e":
+			at.x -= 1.9
+		&"w":
+			at.x += 1.9
+		_:
+			at.z += 1.9
+	return at
+
+
+func _portal_world(row: Dictionary) -> Vector3:
+	var wall := StringName(row.get("wall", &"n"))
+	var x := float(row.get("x", 0)) * Config.GRID_STEP
+	var z := float(row.get("z", 0)) * Config.GRID_STEP
+	var half := Config.GRID_STEP * 0.5
+	match wall:
+		&"s":
+			return Vector3(x, 0.0, z + half)
+		&"e":
+			return Vector3(x + half, 0.0, z)
+		&"w":
+			return Vector3(x - half, 0.0, z)
+		_:
+			return Vector3(x, 0.0, z - half)
+
+
+func _doors() -> int:
+	var stub := _FlowStub.new()
+	stub.name = "flow_stub"
+	root.add_child(stub)
+	stub.add_to_group(&"flow")
+	var player := CharacterBody3D.new()
+	player.add_to_group(&"player")
+	player.position = Vector3(0.0, 0.9, 0.4)
+	_world.add_child(player)
+	var entry := Node3D.new()
+	entry.set_script(DoorScript)
+	entry.set(&"role", &"entry")
+	entry.set(&"wall", &"n")
+	_world.add_child(entry)
+	var barrier := _barrier_of(entry)
+	if barrier == null:
+		return _fail("у входа нет барьера")
+	if int(barrier.collision_layer) != Config.LAYER_WORLD:
+		return _fail("барьер входа выключен")
+	if _has_area(entry):
+		return _fail("у входа зона перехода")
+	entry.call(&"light_up")
+	if bool(entry.get(&"lit")):
+		return _fail("вход зажёгся")
+	if int(barrier.collision_layer) != Config.LAYER_WORLD:
+		return _fail("барьер входа снялся после light_up")
+	stub.trips = 0
+	entry.call(&"_physics_process", 0.016)
+	entry.call(&"_on_body", player)
+	if stub.trips != 0:
+		return _fail("вход вызвал переход")
+	var exit_door := Node3D.new()
+	exit_door.set_script(DoorScript)
+	exit_door.set(&"role", &"player")
+	exit_door.set(&"wall", &"s")
+	_world.add_child(exit_door)
+	if bool(exit_door.get(&"lit")):
+		return _fail("выход горит до зачистки")
+	var exit_bar := _barrier_of(exit_door)
+	if exit_bar == null:
+		return _fail("у выхода нет барьера")
+	stub.trips = 0
+	exit_door.call(&"_physics_process", 0.016)
+	exit_door.call(&"_on_body", player)
+	if stub.trips != 0:
+		return _fail("закрытый выход вызвал переход")
+	exit_door.call(&"light_up")
+	if not bool(exit_door.get(&"lit")):
+		return _fail("выход не зажёгся после зачистки")
+	if int(exit_bar.collision_layer) != 0:
+		return _fail("барьер выхода не снялся")
+	stub.trips = 0
+	exit_door.call(&"_on_body", player)
+	if stub.trips != 1:
+		return _fail("открытый выход не перешёл: %d" % stub.trips)
+	var lit_entry := 0
+	for item in [entry, exit_door]:
+		if StringName(item.get(&"role")) == &"player" and item.has_method(&"light_up"):
+			lit_entry += 1
+	if lit_entry != 1:
+		return _fail("open_doors зажёг не только выходы")
+	print("ENTRY_DOOR live trips=%d" % stub.trips)
+	return 0
+
+
+func _barrier_of(door: Node) -> StaticBody3D:
+	for child in door.get_children():
+		if child is StaticBody3D:
+			return child as StaticBody3D
+	return null
+
+
+func _has_area(door: Node) -> bool:
+	for child in door.get_children():
+		if child is Area3D:
+			return true
+	return false
+
+
+func _fail(text: String) -> int:
+	push_error(text)
+	return 1
+
+
+class _FlowStub extends Node:
+	var trips: int = 0
+
+	func travel(_id: int) -> bool:
+		trips += 1
+		return true
+
+	func finish_floor() -> bool:
+		trips += 1
+		return true
+
+	func leave_to_map() -> bool:
+		trips += 1
+		return true

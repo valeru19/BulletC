@@ -61,6 +61,23 @@ func _data() -> int:
 			bad += _fail("нет двери игрока")
 		if (built.get("enemy_doors", []) as Array).is_empty():
 			bad += _fail("нет двери противника")
+		var entry: Dictionary = built.get("entry_door", { })
+		if entry.is_empty():
+			bad += _fail("нет входной двери")
+		elif not _on_edge(entry, radius, mask):
+			bad += _fail("вход не в стене")
+		else:
+			var px := int(built.get("player", {}).get("x", 0))
+			var pz := int(built.get("player", {}).get("z", 0))
+			var ex := int(entry.get("x", 0))
+			var ez := int(entry.get("z", 0))
+			if absi(px - ex) + absi(pz - ez) > 8:
+				bad += _fail("спавн далеко от входа")
+			for exit_door: Dictionary in built.get("player_doors", []):
+				if int(exit_door.get("x", 0)) == ex and int(exit_door.get("z", 0)) == ez:
+					bad += _fail("вход совпал с выходом")
+				if int(exit_door.get("x", 0)) == px and int(exit_door.get("z", 0)) == pz:
+					bad += _fail("спавн на выходе")
 	for seed: int in [1, 2, 3, 7, 11, 42, 99, 128, 256, 512]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed
@@ -109,6 +126,13 @@ func _live() -> int:
 	door.call(&"light_up")
 	if not bool(door.get(&"lit")):
 		return _fail("дверь игрока не зажглась")
+	var entry_door := Node3D.new()
+	entry_door.set_script(DoorScript)
+	entry_door.set(&"role", &"entry")
+	_world.add_child(entry_door)
+	entry_door.call(&"light_up")
+	if bool(entry_door.get(&"lit")):
+		return _fail("вход зажёгся как выход")
 	var enemy := Node3D.new()
 	door.set(&"role", &"enemy")
 	_waves.set("_armed", true)

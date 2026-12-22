@@ -992,9 +992,29 @@ func _add_fixture(mode: StringName, cell: Dictionary) -> void:
 
 ## Ставит игрока в точку входа помещения.
 func _move_player() -> void:
-	var cell: Dictionary = _layout.get("player", { "x": 0, "z": 0 })
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
-	_player.position = _grid_at(cell, lift)
+	var entry: Dictionary = _layout.get("entry_door", { })
+	if not entry.is_empty():
+		var at := _portal_inside(entry)
+		var wall := StringName(entry.get("wall", &"n"))
+		match wall:
+			&"s":
+				at.z -= 0.7
+				_player.rotation.y = 0.0
+			&"e":
+				at.x -= 0.7
+				_player.rotation.y = PI * 0.5
+			&"w":
+				at.x += 0.7
+				_player.rotation.y = -PI * 0.5
+			_:
+				at.z += 0.7
+				_player.rotation.y = PI
+		at.y = lift
+		_player.position = at
+	else:
+		var cell: Dictionary = _layout.get("player", { "x": 0, "z": 0 })
+		_player.position = _grid_at(cell, lift)
 	if _player is CharacterBody3D:
 		(_player as CharacterBody3D).velocity = Vector3.ZERO
 
@@ -1048,6 +1068,9 @@ func _place_portals(layout: Dictionary) -> void:
 		_add_portal(row, &"player")
 	for row: Dictionary in layout.get("enemy_doors", []):
 		_add_portal(row, &"enemy")
+	var entry: Dictionary = layout.get("entry_door", { })
+	if not entry.is_empty():
+		_add_portal(entry, &"entry")
 
 
 func _add_portal(row: Dictionary, role: StringName) -> void:
@@ -1070,7 +1093,11 @@ func _rebuild_shell(layout: Dictionary) -> void:
 	var height := Config.WALL_HEIGHT
 	var step := Config.GRID_STEP
 	var doors: Dictionary = {}
-	for row: Dictionary in layout.get("player_doors", []) + layout.get("enemy_doors", []):
+	var door_rows: Array = layout.get("player_doors", []) + layout.get("enemy_doors", [])
+	var entry_row: Dictionary = layout.get("entry_door", { })
+	if not entry_row.is_empty():
+		door_rows.append(entry_row)
+	for row: Dictionary in door_rows:
 		var mark := "%s:%d:%d" % [
 			String(row.get("wall", &"n")),
 			int(row.get("x", 0)),

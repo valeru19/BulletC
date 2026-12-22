@@ -1,5 +1,5 @@
-## Дверь в стене: выход игрока или вход противника.
-## Рамка и полотно, проём в оболочке. После зачистки полотно игрока открывается.
+## Дверь в стене: вход игрока, выход игрока или вход противника.
+## Рамка и полотно, проём в оболочке. После зачистки полотно выхода открывается.
 ## Док: docs/IMPLEMENTED.md › Арены
 extends Node3D
 
@@ -59,7 +59,7 @@ func _process(delta: float) -> void:
 func _paint() -> void:
 	if _frame_mat == null:
 		return
-	var sand := role == &"player"
+	var sand := role == &"player" or role == &"entry"
 	var color := Config.DOOR_PLAYER_COLOR if sand else Config.DOOR_ENEMY_COLOR
 	var frame := color.darkened(0.35)
 	_frame_mat.albedo_color = frame
@@ -182,7 +182,7 @@ func _part(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
 
 
 func _build_barrier() -> void:
-	if role != &"player":
+	if role != &"player" and role != &"entry":
 		return
 	_barrier = StaticBody3D.new()
 	_barrier.collision_layer = Config.LAYER_WORLD
@@ -197,6 +197,8 @@ func _build_barrier() -> void:
 
 
 func _build_trigger() -> void:
+	if role != &"player":
+		return
 	var area := Area3D.new()
 	area.collision_layer = 0
 	area.collision_mask = Config.LAYER_PLAYER

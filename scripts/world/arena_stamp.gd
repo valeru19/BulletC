@@ -59,10 +59,15 @@ static func make_arena(
 	Archetypes.apply(built, biome, room_type, map_stream)
 	RoomShape.place_doors(built, rng, exits)
 	RoomShape.snap_covers(built)
+	var all_doors: Array = (built.get("player_doors", []) as Array) + (built.get("enemy_doors", []) as Array)
+	var entry: Dictionary = built.get("entry_door", { })
+	if not entry.is_empty():
+		all_doors.append(entry)
 	_plan = {
 		"player_doors": built.get("player_doors", []),
 		"enemy_doors": built.get("enemy_doors", []),
-		"all": (built.get("player_doors", []) as Array) + (built.get("enemy_doors", []) as Array),
+		"entry_door": entry,
+		"all": all_doors,
 		"player": built.get("player", { "x": 0, "z": 0 }),
 	}
 	_tag_doors(built, int(built.get("radius", radius)), exits)
@@ -108,16 +113,27 @@ static func _place_on_mask(built: Dictionary) -> void:
 	var mask: Dictionary = built.get("mask", { })
 	if mask.is_empty():
 		return
-	var player_doors: Array = built.get("player_doors", [])
-	if not player_doors.is_empty():
-		var door: Dictionary = player_doors[0]
-		var at := _inward_cell(door, 99)
-		for _i: int in 6:
+	var entry: Dictionary = built.get("entry_door", { })
+	if entry.is_empty():
+		var player_doors: Array = built.get("player_doors", [])
+		if not player_doors.is_empty():
+			entry = player_doors[0]
+	if not entry.is_empty():
+		var blocked: Dictionary = {}
+		for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
+			blocked[Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))] = true
+		var placed := false
+		var at := _inward_cell(entry, 99)
+		for _i: int in 8:
 			var cell := Vector2i(int(at.get("x", 0)), int(at.get("z", 0)))
-			if mask.has(cell):
+			if mask.has(cell) and not blocked.has(cell):
 				built["player"] = { "x": cell.x, "z": cell.y }
+				placed = true
 				break
-			at = _inward_cell({ "x": cell.x, "z": cell.y, "wall": door.get("wall", &"n") }, 99)
+			at = _inward_cell({ "x": cell.x, "z": cell.y, "wall": entry.get("wall", &"n") }, 99)
+		if not placed:
+			var start := Vector2i(int(entry.get("x", 0)), int(entry.get("z", 0)))
+			built["player"] = _nearest_open(mask, blocked, start)
 	var reward := Vector2i.ZERO
 	if mask.has(reward):
 		built["reward"] = { "x": 0, "z": 0 }
@@ -140,7 +156,11 @@ static func _shape_ok(built: Dictionary) -> bool:
 		if not mask.has(cell):
 			built["why"] = "укрытие"
 			return false
-	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
+	for door: Dictionary in (
+		built.get("player_doors", [])
+		+ built.get("enemy_doors", [])
+		+ ([built.get("entry_door", {})] if not (built.get("entry_door", {}) as Dictionary).is_empty() else [])
+	):
 		var cell := Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
 		if not mask.has(cell):
 			built["why"] = "дверь"
@@ -238,6 +258,22 @@ static func _edge_cell(wall: StringName, offset: int, radius: int) -> Dictionary
 			return { "x": -radius, "z": offset, "wall": wall }
 		_:
 			return { "x": offset, "z": -radius, "wall": wall }
+
+
+static func _nearest_open(mask: Dictionary, blocked: Dictionary, start: Vector2i) -> Dictionary:
+	var seen: Dictionary = { start: true }
+	var q: Array = [start]
+	while not q.is_empty():
+		var cell: Vector2i = q.pop_front()
+		if mask.has(cell) and not blocked.has(cell) and cell != start:
+			return { "x": cell.x, "z": cell.y }
+		for step: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var nxt: Vector2i = cell + step
+			if seen.has(nxt) or not mask.has(nxt):
+				continue
+			seen[nxt] = true
+			q.append(nxt)
+	return { "x": start.x, "z": start.y }
 
 
 static func _inward_cell(door: Dictionary, radius: int) -> Dictionary:

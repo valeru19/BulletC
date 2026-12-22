@@ -505,6 +505,7 @@ static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: in
 	if runs.is_empty():
 		built["player_doors"] = []
 		built["enemy_doors"] = []
+		built["entry_door"] = {}
 		return
 	var by_wall: Dictionary = {}
 	for run: Dictionary in runs:
@@ -523,7 +524,8 @@ static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: in
 	var player: Array = []
 	var enemy: Array = []
 	var taken: Dictionary = {}
-	var wi := 0
+	var entry := _pick_door(by_wall, walls, 0, rng, taken, &"entry", 0)
+	var wi := 1
 	for slot: int in player_n:
 		var door := _pick_door(by_wall, walls, wi, rng, taken, &"player", slot)
 		wi += 1
@@ -536,6 +538,9 @@ static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: in
 			enemy.append(door)
 	if player.is_empty() and not runs.is_empty():
 		player.append(_door_from_run(runs[0], &"player", 0, rng))
+	if entry.is_empty() and not runs.is_empty():
+		entry = _door_from_run(runs[runs.size() - 1], &"entry", 0, rng)
+	built["entry_door"] = entry
 	built["player_doors"] = player
 	built["enemy_doors"] = enemy
 	built["doors"] = player
@@ -593,6 +598,9 @@ static func snap_covers(built: Dictionary) -> void:
 	var occupied: Dictionary = {}
 	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
 		occupied[Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))] = true
+	var entry: Dictionary = built.get("entry_door", { })
+	if not entry.is_empty():
+		occupied[Vector2i(int(entry.get("x", 0)), int(entry.get("z", 0)))] = true
 	var out: Array = []
 	var blocked: Dictionary = {}
 	for cover: Dictionary in built.get("covers", []):
