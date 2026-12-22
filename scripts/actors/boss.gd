@@ -11,7 +11,7 @@ func _ready() -> void:
 	_max_hp = hp
 	plate_front = Config.BOSS_PLATE
 	collision_layer = Config.LAYER_ENEMY
-	collision_mask = Config.MASK_SOLID
+	collision_mask = Config.MASK_BODY
 	motion_mode = MOTION_MODE_FLOATING
 	_build_body()
 	_bind_boss()

@@ -19,7 +19,7 @@ func _ready() -> void:
 	if behavior == &"swarm" or behavior == &"charger":
 		collision_mask = Config.MASK_MOVE
 	else:
-		collision_mask = Config.MASK_SOLID
+		collision_mask = Config.MASK_BODY
 	motion_mode = MOTION_MODE_FLOATING
 	max_slides = Config.ENEMY_MAX_SLIDES
 	safe_margin = 0.05

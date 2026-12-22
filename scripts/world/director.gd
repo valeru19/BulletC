@@ -43,7 +43,12 @@ static func plan_siege(wave: int, wave_max: int, rng: RandomNumberGenerator) -> 
 
 
 ## Список видов на эту помещение: сколько волн и кто в каждой.
-static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGenerator) -> Array:
+static func plan(
+	room_type: StringName,
+	floor_index: int,
+	rng: RandomNumberGenerator,
+	body_k: float = 1.0,
+) -> Array:
 	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
 	var pool := _pool(room_type, floor)
 	if room_type == Layout.ROOM_BOSS:
@@ -60,7 +65,8 @@ static func plan(room_type: StringName, floor_index: int, rng: RandomNumberGener
 		return [_pair(faced, Config.THREAT_BASE, pool, floor)]
 	## Stage 26, 1.4: many short waves until the floor's body target. Each wave stays
 	## on THREAT_BASE so the live count stays one small pack, not the whole room.
-	var target := int(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)])
+	var k := clampf(body_k, 1.0, 2.0)
+	var target := int(round(float(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)]) * k))
 	var waves: Array = []
 	var bodies := 0
 	var guard := 0

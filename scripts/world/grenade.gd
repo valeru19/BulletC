@@ -58,6 +58,8 @@ func _physics_process(delta: float) -> void:
 	var ratio: float = clampf(_age / Config.GRENADE_TIME, 0.0, 1.0)
 	var flat := _from.lerp(_to, ratio)
 	flat.y += sin(ratio * PI) * 2.2
+	if _clip_wall(global_position, flat):
+		return
 	global_position = flat
 	if ratio < 1.0:
 		return
@@ -68,6 +70,42 @@ func _physics_process(delta: float) -> void:
 	elif effects != null:
 		effects.call("explode", _to, self)
 	queue_free()
+
+
+## Капитальная стена и целый тонкий сегмент останавливают дугу. Окно и проём — нет.
+func _clip_wall(from: Vector3, to: Vector3) -> bool:
+	var world := get_world_3d()
+	if world == null:
+		return false
+	var a := from
+	var b := to
+	a.y = Config.BULLET_HEIGHT
+	b.y = Config.BULLET_HEIGHT
+	var ray := PhysicsRayQueryParameters3D.create(a, b)
+	ray.collision_mask = Config.MASK_SOLID
+	ray.collide_with_bodies = true
+	ray.hit_from_inside = true
+	var hit := world.direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return false
+	var at: Vector3 = hit.get("position", to)
+	var n: Vector3 = hit.get("normal", Vector3.ZERO)
+	if n.length_squared() < 0.01:
+		n = (from - to)
+	if n.length_squared() < 0.01:
+		n = Vector3.UP
+	at += n.normalized() * 0.28
+	at.y = 0.2
+	_to = at
+	global_position = at
+	_spent = true
+	var effects := get_tree().get_first_node_in_group(&"effects")
+	if effects != null and _blast_damage > 0:
+		effects.call(&"explode_tuned", _to, self, _blast_radius, _blast_damage, _cover_damage)
+	elif effects != null:
+		effects.call("explode", _to, self)
+	queue_free()
+	return true
 
 
 ## Бой идёт, взрыв имеет смысл.

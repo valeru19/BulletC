@@ -35,6 +35,8 @@ const SiegeScript := preload("res://scripts/world/siege.gd")
 const FadeScript := preload("res://scripts/world/cover_fade.gd")
 const CoverKit := preload("res://scripts/world/cover_kit.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
+const RoomZones := preload("res://scripts/world/room_zones.gd")
+const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 var _fill: RefCounted
 var _camera: Camera3D
@@ -726,7 +728,12 @@ func enter_room() -> void:
 	elif Layout.fights(room_type) and not bool(flow.call(&"room_done")):
 		if waves != null:
 			var enemy_rng: RandomNumberGenerator = flow.get("streams").get("enemy")
-			var plan: Array = Director.plan(room_type, int(flow.get("floor_index")), enemy_rng)
+			var plan: Array = Director.plan(
+				room_type,
+				int(flow.get("floor_index")),
+				enemy_rng,
+				Archetypes.body_k(_layout),
+			)
 			_box_count = 0
 			if room_type == Layout.ROOM_BOSS:
 				_grant_boss_grenades()
@@ -1142,6 +1149,7 @@ func _rebuild_shell(layout: Dictionary) -> void:
 	for key: Vector2i in cores.keys():
 		var size := Vector3(step, height, step)
 		_place_wall(size, _grid_at({ "x": key.x, "z": key.y }, lift))
+	RoomZones.stamp(self, layout)
 	_apply_look(int(layout.get("biome", 0)), layout)
 
 

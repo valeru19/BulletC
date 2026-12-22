@@ -7,6 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
+const RoomZones := preload("res://scripts/world/room_zones.gd")
 
 const _TEMPLATES: Array = [
 	[[-6, 0], [-4, 0], [4, 0], [6, 0], [-6, 2], [6, 2]],
@@ -72,6 +73,9 @@ static func make_arena(
 	}
 	_tag_doors(built, int(built.get("radius", radius)), exits)
 	_spread(built, rng)
+	_place_on_mask(built)
+	RoomZones.apply(built, rng, room_type)
+	RoomShape.snap_covers(built)
 	_place_on_mask(built)
 	built["ok"] = _shape_ok(built)
 	if not bool(built["ok"]):

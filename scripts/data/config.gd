@@ -145,11 +145,14 @@ const LAYER_ENEMY: int = 4
 const LAYER_COVER: int = 8
 const LAYER_PLAYER_BULLET: int = 16
 const LAYER_ENEMY_BULLET: int = 32
+const LAYER_WINDOW: int = 64
 
 # Мир и ящики. Ходы игрока и командира, лучи взгляда, пробы застревания.
 const MASK_SOLID: int = LAYER_WORLD | LAYER_COVER
-# Рядовые: мир, ящики и другие враги. Игрок в маску не входит.
-const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_ENEMY
+# Тела: окна держат корпус, пули и взгляд проходят.
+const MASK_BODY: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW
+# Рядовые: мир, ящики, окна и другие враги. Игрок в маску не входит.
+const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW | LAYER_ENEMY
 const MASK_PLAYER_BULLET: int = LAYER_WORLD | LAYER_ENEMY | LAYER_COVER
 const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 
@@ -159,6 +162,8 @@ const ARENA_HALF_EXTENT: float = 20.0
 const LANE_CELLS: int = 3
 const LANE_CELLS_CORRIDOR: int = 2
 const WALL_HEIGHT: float = 3.0
+const PARTITION_HEIGHT: float = 1.15
+const PARTITION_THICK: float = 0.28
 const WALL_THICKNESS: float = 1.0
 const FLOOR_THICKNESS: float = 1.0
 const PLAYER_SPAWN: Vector3 = Vector3(0, 0, 0)
@@ -649,11 +654,9 @@ static func ui_test_sizes() -> Array[Vector2i]:
 	return sizes
 
 
-## Сколько тел сразу в помещении объекта. 0 — без потолка. Осаду не трогает.
-## На повышенной массив ROOM_LIVE_CAP не применяется.
+## Сколько тел сразу в помещении объекта. Осаду не трогает. Обе сложности — один массив.
 static func room_live_cap(floor_index: int, difficulty: StringName = &"normal") -> int:
-	if difficulty == &"hard":
-		return 0
+	var _d := difficulty
 	var index := clampi(floor_index, 0, ROOM_LIVE_CAP.size() - 1)
 	return int(ROOM_LIVE_CAP[index])
 
@@ -792,9 +795,9 @@ const OFFER_PANEL_WIDTH: float = 280.0
 ## Тел на боевое помещение по объектам 1/2/3, сумма пачек. Одна пачка — около THREAT_BASE.
 ## Следующая пачка выходит через WAVE_PERIOD с, даже если прошлая жива.
 const ROOM_BODIES: Array[int] = [25, 50, 90]
-## Живых сразу: склад без потолка (0), цех 40, двор 50 (пол после замера 60). Сумма ROOM_BODIES не меняется.
+## Живых сразу: склад 30, цех 40, двор 50. Обе сложности. Сумма ROOM_BODIES не меняется.
 ## «Осада» — свой SIEGE_ALIVE_CAP 90.
-const ROOM_LIVE_CAP: Array[int] = [0, 40, 50]
+const ROOM_LIVE_CAP: Array[int] = [30, 40, 50]
 const ROOM_LIVE_CAP_YARD_MIN: int = 50
 const THREAT_BASE: int = 6
 const THREAT_ELITE: int = 4

@@ -8,6 +8,7 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+const RoomZones := preload("res://scripts/world/room_zones.gd")
 
 ## Номер пачки.
 var wave: int = 1
@@ -382,8 +383,7 @@ func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
 	if at is Vector3:
 		spot = at
 	elif _room_mode and not _points.is_empty():
-		spot = _points[_point_cursor % _points.size()]
-		_point_cursor += 1
+		spot = _pick_spawn_point()
 	if not pin:
 		spot = _spread_spawn(spot, Config.body_radius(StringName(base)))
 	var parent := get_parent()
@@ -413,6 +413,44 @@ func _mark_courier(body: Node, base: String) -> void:
 		return
 	_couriers -= 1
 	body.set_meta(&"courier", true)
+
+
+## Дверь 12–30 м пути от игрока, иначе ближайшая.
+func _pick_spawn_point() -> Vector3:
+	if _points.is_empty():
+		return _edge_position()
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null:
+		var fallback: Vector3 = _points[_point_cursor % _points.size()]
+		_point_cursor += 1
+		return fallback
+	var layout: Dictionary = { }
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"room_layout"):
+		layout = scene.call(&"room_layout")
+	var pc := Vector2i(
+		int(round(player.global_position.x / Config.GRID_STEP)),
+		int(round(player.global_position.z / Config.GRID_STEP)),
+	)
+	var band: Array[Vector3] = []
+	var nearest: Vector3 = _points[0]
+	var nearest_d := 1.0e12
+	for point: Vector3 in _points:
+		var cell := Vector2i(
+			int(round(point.x / Config.GRID_STEP)),
+			int(round(point.z / Config.GRID_STEP)),
+		)
+		var d := RoomZones.path_m(layout, pc, cell)
+		if d < 0.0:
+			d = player.global_position.distance_to(point)
+		if d < nearest_d:
+			nearest_d = d
+			nearest = point
+		if d >= 12.0 and d <= 30.0:
+			band.append(point)
+	if not band.is_empty():
+		return band[_rng.randi() % band.size()]
+	return nearest
 
 
 ## Сдвигает точку, пока тела не пересекаются на диаметр.

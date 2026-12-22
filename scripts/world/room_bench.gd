@@ -7,6 +7,7 @@ const Catalog := preload("res://scripts/data/catalog.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
 const CoverKit := preload("res://scripts/world/cover_kit.gd")
+const RoomZones := preload("res://scripts/world/room_zones.gd")
 const CoverScript := preload("res://scripts/world/cover.gd")
 const HazardScript := preload("res://scripts/world/hazard.gd")
 const FixtureScript := preload("res://scripts/world/fixture.gd")
@@ -48,7 +49,7 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 	floor_body.collision_layer = Config.LAYER_WORLD
 	var floor_shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(80.0, 1.0, 80.0)
+	box.size = Vector3(160.0, 1.0, 160.0)
 	floor_shape.shape = box
 	floor_shape.position = Vector3(0.0, -0.5, 0.0)
 	floor_body.add_child(floor_shape)
@@ -93,6 +94,7 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 	for key: Vector2i in cores.keys():
 		_wall(host, Vector3(step, height, step), Vector3(float(key.x) * step, lift, float(key.y) * step))
 		stats["walls"] = int(stats["walls"]) + 1
+	RoomZones.stamp(host, built)
 	for cover: Dictionary in built.get("covers", []):
 		var kind := StringName(cover.get("kind", &"wood"))
 		var row: Dictionary = Catalog.covers().get(kind, { }).duplicate(true)

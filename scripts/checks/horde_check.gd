@@ -29,8 +29,8 @@ func _process(_delta: float) -> bool:
 	if not is_equal_approx(Config.WAVE_PERIOD, 8.0):
 		push_error("пачка не каждые 8 с")
 		bad += 1
-	if int(Config.ROOM_LIVE_CAP[0]) != 0:
-		push_error("склад живых должен быть без потолка")
+	if int(Config.ROOM_LIVE_CAP[0]) != 30:
+		push_error("склад живых должен быть 30")
 		bad += 1
 	if int(Config.ROOM_LIVE_CAP[1]) != 40:
 		push_error("цех живых не 40")
@@ -38,8 +38,8 @@ func _process(_delta: float) -> bool:
 	if int(Config.ROOM_LIVE_CAP[2]) < Config.ROOM_LIVE_CAP_YARD_MIN:
 		push_error("двор живых ниже %d" % Config.ROOM_LIVE_CAP_YARD_MIN)
 		bad += 1
-	if Config.room_live_cap(0, &"normal") != 0:
-		push_error("склад room_live_cap не 0")
+	if Config.room_live_cap(0, &"normal") != 30:
+		push_error("склад room_live_cap не 30")
 		bad += 1
 	if Config.room_live_cap(1, &"normal") != 40:
 		push_error("цех room_live_cap не 40")
@@ -47,14 +47,14 @@ func _process(_delta: float) -> bool:
 	if Config.room_live_cap(2, &"normal") < Config.ROOM_LIVE_CAP_YARD_MIN:
 		push_error("двор room_live_cap не 50")
 		bad += 1
-	if Config.room_live_cap(0, &"hard") != 0:
-		push_error("повышенная склад не сняла потолок")
+	if Config.room_live_cap(0, &"hard") != 30:
+		push_error("повышенная склад не 30")
 		bad += 1
-	if Config.room_live_cap(1, &"hard") != 0:
-		push_error("повышенная цех не сняла потолок")
+	if Config.room_live_cap(1, &"hard") != 40:
+		push_error("повышенная цех не 40")
 		bad += 1
-	if Config.room_live_cap(2, &"hard") != 0:
-		push_error("повышенная двор не сняла потолок")
+	if Config.room_live_cap(2, &"hard") != 50:
+		push_error("повышенная двор не 50")
 		bad += 1
 	if Config.SIEGE_ALIVE_CAP != 90:
 		push_error("осада сменила свой потолок 90")
@@ -107,8 +107,7 @@ func _sim_yard(plan: Array, difficulty: StringName) -> int:
 			int(waves.get(&"_pending_waves").size()) == 0
 			and int(waves.get(&"_queue").size()) == 0
 		)
-		var hold_hard := difficulty == &"hard" and peak < 60 and not draining
-		if live > 0 and not hold_hard and ((cap > 0 and live >= cap) or draining):
+		if live > 0 and ((cap > 0 and live >= cap) or draining):
 			var victim: Node = null
 			for node: Node in bodies:
 				if node != null and is_instance_valid(node) and int(node.get(&"hp")) > 0:
@@ -143,8 +142,8 @@ func _sim_yard(plan: Array, difficulty: StringName) -> int:
 	if difficulty == &"normal" and peak > cap and cap > 0:
 		push_error("обычный двор peak %d выше %d" % [peak, cap])
 		return 1
-	if difficulty == &"hard" and peak < 60:
-		push_error("повышенный двор peak %d ниже 60" % peak)
+	if difficulty == &"hard" and cap > 0 and peak > cap:
+		push_error("повышенный двор peak %d выше %d" % [peak, cap])
 		return 1
 	if not cleared:
 		push_error("двор %s не завершился штатно" % String(difficulty))

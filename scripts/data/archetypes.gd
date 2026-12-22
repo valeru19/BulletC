@@ -20,8 +20,8 @@ const ROWS: Dictionary = {
 		"biome": 0,
 		"draft": false,
 		"hard": false,
-		"width_m": Vector2(18.0, 26.0),
-		"length_m": Vector2(18.0, 26.0),
+		"width_m": Vector2(40.5, 58.5),
+		"length_m": Vector2(40.5, 58.5),
 		"shape": &"rect",
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"center", "cells": [[-4, 0], [4, 0], [-4, 2], [4, 2]]},
@@ -40,8 +40,8 @@ const ROWS: Dictionary = {
 		"biome": 0,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(22.0, 30.0),
-		"length_m": Vector2(22.0, 34.0),
+		"width_m": Vector2(49.5, 67.5),
+		"length_m": Vector2(49.5, 76.5),
 		"shape": &"maze",
 		"covers": [
 			{"kind": &"wood", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-5, -1], [-5, 1], [-5, 3]]},
@@ -61,8 +61,8 @@ const ROWS: Dictionary = {
 		"biome": 0,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(14.0, 22.0),
-		"length_m": Vector2(14.0, 22.0),
+		"width_m": Vector2(31.5, 49.5),
+		"length_m": Vector2(31.5, 49.5),
 		"shape": &"L",
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
@@ -81,8 +81,8 @@ const ROWS: Dictionary = {
 		"biome": 0,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(16.0, 24.0),
-		"length_m": Vector2(16.0, 24.0),
+		"width_m": Vector2(36.0, 54.0),
+		"length_m": Vector2(36.0, 54.0),
 		"shape": &"rect",
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -2], [-6, 2], [6, -2], [6, 2]]},
@@ -101,8 +101,8 @@ const ROWS: Dictionary = {
 		"biome": 1,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(22.0, 34.0),
-		"length_m": Vector2(16.0, 24.0),
+		"width_m": Vector2(49.5, 76.5),
+		"length_m": Vector2(36.0, 54.0),
 		"shape": &"passage",
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-6, 0], [-4, 0], [4, 0], [6, 0]]},
@@ -121,8 +121,8 @@ const ROWS: Dictionary = {
 		"biome": 1,
 		"draft": false,
 		"hard": false,
-		"width_m": Vector2(12.0, 20.0),
-		"length_m": Vector2(20.0, 30.0),
+		"width_m": Vector2(13.5, 22.5),
+		"length_m": Vector2(45.0, 67.5),
 		"shape": &"passage",
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -3], [-5, 3], [5, -3], [5, 3]]},
@@ -140,8 +140,8 @@ const ROWS: Dictionary = {
 		"biome": 1,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(14.0, 22.0),
-		"length_m": Vector2(14.0, 22.0),
+		"width_m": Vector2(31.5, 49.5),
+		"length_m": Vector2(31.5, 49.5),
 		"shape": &"L",
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
@@ -160,8 +160,8 @@ const ROWS: Dictionary = {
 		"biome": 1,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(16.0, 24.0),
-		"length_m": Vector2(16.0, 24.0),
+		"width_m": Vector2(36.0, 54.0),
+		"length_m": Vector2(36.0, 54.0),
 		"shape": &"rect",
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-4, -1], [-4, 1], [4, -1], [4, 1]]},
@@ -180,8 +180,8 @@ const ROWS: Dictionary = {
 		"biome": 2,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(24.0, 34.0),
-		"length_m": Vector2(24.0, 34.0),
+		"width_m": Vector2(54.0, 76.5),
+		"length_m": Vector2(54.0, 76.5),
 		"shape": &"rect",
 		"covers": [
 			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -4], [6, -4], [-6, 4], [6, 4]]},
@@ -200,8 +200,8 @@ const ROWS: Dictionary = {
 		"biome": 2,
 		"draft": false,
 		"hard": false,
-		"width_m": Vector2(20.0, 30.0),
-		"length_m": Vector2(20.0, 30.0),
+		"width_m": Vector2(45.0, 67.5),
+		"length_m": Vector2(45.0, 67.5),
 		"shape": &"rect",
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -5], [5, -5], [-5, 5], [5, 5]]},
@@ -219,8 +219,8 @@ const ROWS: Dictionary = {
 		"biome": 2,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(16.0, 24.0),
-		"length_m": Vector2(16.0, 24.0),
+		"width_m": Vector2(36.0, 54.0),
+		"length_m": Vector2(36.0, 54.0),
 		"shape": &"rect",
 		"covers": [
 			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [4, -4], [-4, 4], [4, 4]]},
@@ -239,8 +239,8 @@ const ROWS: Dictionary = {
 		"biome": 2,
 		"draft": false,
 		"hard": true,
-		"width_m": Vector2(22.0, 34.0),
-		"length_m": Vector2(22.0, 34.0),
+		"width_m": Vector2(49.5, 76.5),
+		"length_m": Vector2(49.5, 76.5),
 		"shape": &"maze",
 		"covers": [
 			{"kind": &"column", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-3, -5], [5, 3], [3, 5]]},
@@ -460,6 +460,24 @@ static func pick(biome: int, rng: RandomNumberGenerator, room_type: StringName) 
 ## Карточка расстановки архетипа.
 static func plan(id: StringName) -> Dictionary:
 	return PLANS.get(id, { })
+
+
+## k тел от площади пола объекта: 1.0 у самого малого, 2.0 у самого большого.
+static func body_k(built: Dictionary) -> float:
+	var biome := clampi(int(built.get("biome", 0)), 0, BY_BIOME.size() - 1)
+	var area := float((built.get("mask", { }) as Dictionary).size())
+	var lo := 1.0e12
+	var hi := 1.0
+	for id: StringName in BY_BIOME[biome]:
+		var row: Dictionary = ROWS[id]
+		var w: Vector2 = row["width_m"]
+		var l: Vector2 = row["length_m"]
+		var cell := Config.GRID_STEP * Config.GRID_STEP
+		lo = minf(lo, (w.x * l.x) / cell)
+		hi = maxf(hi, (w.y * l.y) / cell)
+	if hi <= lo:
+		return 1.0
+	return lerpf(1.0, 2.0, clampf((area - lo) / (hi - lo), 0.0, 1.0))
 
 
 ## Можно ли спускаться по верёвке в этом архетипе.

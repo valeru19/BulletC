@@ -351,7 +351,7 @@ func _report() -> int:
 	print(
 		(
 			"PEAK difficulty=normal live_cap yard=%d shop=%d store=%d "
-			+ "(hard: room_live_cap unused=0/0/0) siege_cap=%d room_total=%d scene_bodies=%d"
+			+ "(hard: same caps) siege_cap=%d room_total=%d scene_bodies=%d"
 		)
 		% [
 			yard_cap,

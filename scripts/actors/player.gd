@@ -54,7 +54,7 @@ func _ready() -> void:
 	add_to_group(&"player")
 	hp = Config.PLAYER_MAX_HP
 	collision_layer = Config.LAYER_PLAYER
-	collision_mask = Config.MASK_SOLID
+	collision_mask = Config.MASK_BODY
 	motion_mode = MOTION_MODE_FLOATING
 	_build_body()
 	var weapon := Node.new()

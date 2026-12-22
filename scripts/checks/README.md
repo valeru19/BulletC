@@ -34,6 +34,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `door_spawn_check.gd` | Двери в стенах, верёвка, экранирование |
 | `entry_door_check.gd` | Входная дверь: спавн внутри, барьер, нет автоперехода |
 | `room_shape_check.gd` | Маска формы, контур, двери, укрытия на полу |
+| `room_zone_check.gd` | Зоны 3–6, перегородки, окна, граната о стену |
 | `cover_layout_check.gd` | Таблица укрытий §3 |
 | `cover_assembled_check.gd` | Сборные плиты 20–30%, крыша, обломки |
 | `fade_check.gd` | Прозрачность камеры 70%/85%, alpha 0,1 |
