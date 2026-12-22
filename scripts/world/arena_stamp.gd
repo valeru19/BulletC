@@ -5,6 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
+const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 const _TEMPLATES: Array = [
 	[[-6, 0], [-4, 0], [4, 0], [6, 0], [-6, 2], [6, 2]],
@@ -30,6 +31,8 @@ static func make_arena(
 	biome: int,
 	radius: int,
 	exits: int,
+	room_type: StringName = &"combat",
+	map_rng: RandomNumberGenerator = null,
 ) -> Dictionary:
 	var names: PackedStringArray = []
 	var first_why := ""
@@ -41,6 +44,9 @@ static func make_arena(
 			built["ok"] = true
 			built["first_why"] = first_why
 			_spread(built, rng)
+			built["room_type"] = room_type
+			Archetypes.apply(built, biome, room_type, map_rng)
+			_overlay(built, biome, radius, exits)
 			return built
 		if attempt == 0:
 			first_why = str(built.get("why", "счёт"))
@@ -50,10 +56,57 @@ static func make_arena(
 	fallback["ok"] = _valid(fallback, radius)
 	fallback["first_why"] = first_why
 	_spread(fallback, rng)
+	fallback["room_type"] = room_type
+	Archetypes.apply(fallback, biome, room_type, map_rng)
+	_overlay(fallback, biome, radius, exits)
 	return fallback
 
 
-## Выбирает шаблон укрытий. Этаж чаще берёт свой набор.
+## Ставит клетки шаблона архетипа, если проход и плотность держатся.
+static func _overlay(built: Dictionary, biome: int, radius: int, exits: int) -> void:
+	var extra: Dictionary = Archetypes.template_blocked(StringName(built.get("archetype", &"")))
+	if extra.is_empty():
+		return
+	var blocked: Dictionary = built.get("blocked", { }).duplicate()
+	var saved_blocked: Dictionary = built.get("blocked", { })
+	var saved_covers: Array = built.get("covers", [])
+	var names: PackedStringArray = built.get("names", PackedStringArray())
+	var room_type := StringName(built.get("room_type", &"combat"))
+	for cell: Vector2i in extra.keys():
+		var kind := Archetypes.fit_kind(StringName(extra[cell]), biome, room_type)
+		if blocked.has(cell):
+			blocked[cell] = kind
+			continue
+		if _reserved(cell.x, cell.y, radius) or _spawn_cell(cell.x, cell.y, radius):
+			continue
+		var trial: Dictionary = blocked.duplicate()
+		trial[cell] = kind
+		if _accepts(trial, biome, radius, exits, names):
+			blocked = trial
+	var marked: Dictionary = { }
+	for cover: Dictionary in built.get("covers", []):
+		if bool(cover.get("foreign", false)):
+			marked[Vector2i(int(cover["x"]), int(cover["z"]))] = cover
+	var covers: Array = []
+	for key: Vector2i in blocked.keys():
+		var row := { "x": key.x, "z": key.y, "kind": blocked[key] }
+		if StringName(built.get("shape", &"")) == &"maze" and StringName(blocked[key]) == &"wood":
+			row["is_column"] = true
+		if marked.has(key):
+			row["foreign"] = true
+			row["foreign_from"] = marked[key].get("foreign_from", &"")
+		covers.append(row)
+	built["blocked"] = blocked
+	built["covers"] = covers
+	if not _valid(built, radius):
+		built["blocked"] = saved_blocked
+		built["covers"] = saved_covers
+		built["ok"] = true
+		return
+	built["ok"] = true
+
+
+## Выбирает шаблон укрытий. Объект чаще берёт свой набор.
 static func _pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 	var prefer: Array = Biomes.templates(biome)
 	if not prefer.is_empty() and rng.randf() < 0.8:
@@ -294,6 +347,7 @@ static func _pack(
 		"names": names,
 		"ok": false,
 		"attempts": 1,
+		"room_type": &"combat",
 	}
 
 

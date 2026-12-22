@@ -35,11 +35,13 @@ static func room_title(room_type: StringName, hidden: bool) -> String:
 	return FloorMap.room_title(room_type, hidden)
 
 
-## Просит сетку помещения у arena_stamp.
+## Просит сетку помещения у arena_stamp. map_rng — поток карты для архетипа.
 static func make_arena(
 	rng: RandomNumberGenerator,
 	biome: int,
 	radius: int,
 	exits: int,
+	room_type: StringName = ROOM_COMBAT,
+	map_rng: RandomNumberGenerator = null,
 ) -> Dictionary:
-	return ArenaStamp.make_arena(rng, biome, radius, exits)
+	return ArenaStamp.make_arena(rng, biome, radius, exits, room_type, map_rng)
