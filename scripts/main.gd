@@ -21,7 +21,6 @@ const FlowScript := preload("res://scripts/runtime/flow.gd")
 const ShellScript := preload("res://scripts/ui/shell.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 const RoomFillScript := preload("res://scripts/world/room_fill.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
 const Director := preload("res://scripts/world/director.gd")
 const SideScript := preload("res://scripts/ui/side_panel.gd")
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
@@ -37,6 +36,7 @@ const CoverKit := preload("res://scripts/world/cover_kit.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
 const RoomFloor := preload("res://scripts/world/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room_shell.gd")
+const RoomPortals := preload("res://scripts/world/room_portals.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 var _fill: RefCounted
@@ -792,36 +792,7 @@ func _ensure_player_doors() -> void:
 
 ## После зачистки открывает выходы.
 func open_doors() -> void:
-	free_group(&"gates")
-	_calm_turrets()
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null:
-		return
-	var node: Dictionary = flow.call(&"current_node")
-	if node.is_empty():
-		return
-	if get_tree().get_nodes_in_group(&"doors").is_empty():
-		_place_portals(_layout)
-	var nxt: Array = node["next"]
-	var player_doors: Array = []
-	for item in get_tree().get_nodes_in_group(&"doors"):
-		if StringName(item.get(&"role")) == &"player":
-			player_doors.append(item)
-	for index: int in player_doors.size():
-		var door: Node = player_doors[index]
-		if nxt.is_empty():
-			door.set(&"target_id", -1)
-			door.set(&"title", "Дальше")
-		elif index < nxt.size():
-			var target := int(nxt[index])
-			var target_row: Dictionary = flow.call(&"node_at", target)
-			var hidden := bool(target_row.get("hidden", false)) and not bool(flow.call(&"seen", target))
-			var kind := StringName(target_row.get("type", &"combat"))
-			door.set(&"target_id", target)
-			door.set(&"title", Layout.room_title(kind, hidden))
-		if door.has_method(&"light_up"):
-			door.call(&"light_up")
-	_fill.furnish(flow, node)
+	RoomPortals.open(self, _layout, _fill)
 
 
 ## Бой кончился: турели молчат, ставится награда.
@@ -1040,55 +1011,15 @@ func _spawn_points() -> Array:
 
 
 func _portal_world(row: Dictionary) -> Vector3:
-	var wall := StringName(row.get("wall", &"n"))
-	var x := float(row.get("x", 0)) * Config.GRID_STEP
-	var z := float(row.get("z", 0)) * Config.GRID_STEP
-	var half := Config.GRID_STEP * 0.5
-	match wall:
-		&"s":
-			return Vector3(x, 0.0, z + half)
-		&"e":
-			return Vector3(x + half, 0.0, z)
-		&"w":
-			return Vector3(x - half, 0.0, z)
-		_:
-			return Vector3(x, 0.0, z - half)
+	return RoomPortals.world(row)
 
 
 func _portal_inside(row: Dictionary) -> Vector3:
-	var at := _portal_world(row)
-	var wall := StringName(row.get("wall", &"n"))
-	match wall:
-		&"s":
-			at.z -= 1.2
-		&"e":
-			at.x -= 1.2
-		&"w":
-			at.x += 1.2
-		_:
-			at.z += 1.2
-	at.y = 0.9
-	return at
+	return RoomPortals.inside(row)
 
 
 func _place_portals(layout: Dictionary) -> void:
-	free_group(&"doors")
-	for row: Dictionary in layout.get("player_doors", layout.get("doors", [])):
-		_add_portal(row, &"player")
-	for row: Dictionary in layout.get("enemy_doors", []):
-		_add_portal(row, &"enemy")
-	var entry: Dictionary = layout.get("entry_door", { })
-	if not entry.is_empty():
-		_add_portal(entry, &"entry")
-
-
-func _add_portal(row: Dictionary, role: StringName) -> void:
-	var door := Node3D.new()
-	door.set_script(DoorScript)
-	door.set(&"role", role)
-	door.set(&"wall", StringName(row.get("wall", &"n")))
-	door.position = _portal_world(row)
-	add_child(door)
+	RoomPortals.place(self, layout)
 
 
 func _rebuild_shell(layout: Dictionary) -> void:
