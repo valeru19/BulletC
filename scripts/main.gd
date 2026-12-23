@@ -36,6 +36,7 @@ const FadeScript := preload("res://scripts/world/cover_fade.gd")
 const CoverKit := preload("res://scripts/world/cover_kit.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
 const RoomZones := preload("res://scripts/world/room_zones.gd")
+const RoomFloor := preload("res://scripts/world/room_floor.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 var _fill: RefCounted
@@ -936,7 +937,7 @@ func _apply_look(biome: int, layout: Dictionary = { }) -> void:
 				((child as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = floor_color
 	if _floor_material != null:
 		_floor_material.albedo_color = floor_color
-	_paint_lanes(layout, floor_color)
+	RoomFloor.paint_lanes(self, layout, floor_color)
 	var wall: Color = data["wall"]
 	if layout.has("wall_color"):
 		wall = layout["wall_color"]
@@ -968,30 +969,6 @@ func _apply_look(biome: int, layout: Dictionary = { }) -> void:
 			_environment.ambient_light_energy = 1.0
 			_environment.glow_enabled = _glow_base > 0.0
 		_light.shadow_enabled = not (night_on and not room_lit and not _lights_on)
-
-
-## Полосы на полу вдоль длинной оси — маршрут, не декор.
-func _paint_lanes(layout: Dictionary, floor_color: Color) -> void:
-	for node in get_tree().get_nodes_in_group(&"floor_lane"):
-		node.queue_free()
-	var b: Rect2i = layout.get("shape_bounds", Rect2i())
-	if b.size.x < 4 or b.size.y < 4:
-		return
-	var step := Config.GRID_STEP
-	var long_z := b.size.y >= b.size.x
-	var mesh := BoxMesh.new()
-	if long_z:
-		mesh.size = Vector3(0.12, 0.02, float(b.size.y) * step * 0.7)
-	else:
-		mesh.size = Vector3(float(b.size.x) * step * 0.7, 0.02, 0.12)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = floor_color.lightened(0.18)
-	var stripe := MeshInstance3D.new()
-	stripe.mesh = mesh
-	stripe.material_override = mat
-	stripe.add_to_group(&"floor_lane")
-	stripe.position = Vector3(0.0, 0.03, 0.0)
-	add_child(stripe)
 
 
 ## Ставит рубильник и турель.
@@ -1419,63 +1396,7 @@ func _build_floor() -> void:
 
 
 func _rebuild_floor(layout: Dictionary) -> void:
-	for node in get_tree().get_nodes_in_group(&"arena_floor"):
-		node.queue_free()
-	_floor_material = null
-	var mask: Dictionary = layout.get("mask", { })
-	var y := -Config.FLOOR_THICKNESS * 0.5
-	if mask.is_empty():
-		var size := Vector3(
-			Config.ARENA_HALF_EXTENT * 2.0,
-			Config.FLOOR_THICKNESS,
-			Config.ARENA_HALF_EXTENT * 2.0,
-		)
-		var body := _make_static_box(size, Config.FLOOR_COLOR)
-		body.position = Vector3(0.0, y, 0.0)
-		body.add_to_group(&"arena_floor")
-		add_child(body)
-		_remember_floor(body)
-		return
-	var rows: Dictionary = {}
-	for key: Vector2i in mask.keys():
-		var list: Array = rows.get(key.y, [])
-		list.append(key.x)
-		rows[key.y] = list
-	for z: int in rows.keys():
-		var xs: Array = rows[z]
-		xs.sort()
-		var start: int = xs[0]
-		var prev: int = xs[0]
-		for i: int in range(1, xs.size()):
-			var x: int = xs[i]
-			if x == prev + 1:
-				prev = x
-				continue
-			_floor_strip(start, prev, z, y)
-			start = x
-			prev = x
-		_floor_strip(start, prev, z, y)
-
-
-func _floor_strip(x0: int, x1: int, z: int, y: float) -> void:
-	var step := Config.GRID_STEP
-	var n := x1 - x0 + 1
-	var size := Vector3(float(n) * step, Config.FLOOR_THICKNESS, step)
-	var mid_x := (float(x0 + x1) * 0.5) * step
-	var body := _make_static_box(size, Config.FLOOR_COLOR)
-	body.position = Vector3(mid_x, y, float(z) * step)
-	body.add_to_group(&"arena_floor")
-	add_child(body)
-	_remember_floor(body)
-
-
-func _remember_floor(body: Node) -> void:
-	if _floor_material != null:
-		return
-	for child in body.get_children():
-		if child is MeshInstance3D:
-			_floor_material = (child as MeshInstance3D).material_override as StandardMaterial3D
-			return
+	_floor_material = RoomFloor.rebuild(self, layout)
 
 
 func clamp_inside(at: Vector3, pad: float) -> Vector3:
