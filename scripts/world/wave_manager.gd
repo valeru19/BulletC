@@ -6,6 +6,7 @@ extends Node
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
+const EnemyFactory := preload("res://scripts/actors/enemy_factory.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const RoomZones := preload("res://scripts/world/room_zones.gd")
@@ -335,73 +336,41 @@ func _count_live() -> int:
 ## Создаёт врага и сразу ставит его внутрь арены.
 ## Появление тел
 func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
-	var base := kind
-	var marks: Array = []
-	if kind.contains("@"):
-		var parts := kind.split("@")
-		base = parts[0]
-		for piece: String in parts[1].split("+"):
-			marks.append(StringName(piece))
-	var row: Dictionary = Catalog.enemies().get(StringName(base), { })
-	if row.is_empty():
+	var spec: Dictionary = EnemyFactory.parse_spec(kind)
+	var base: StringName = spec["id"]
+	var body: CharacterBody3D = EnemyFactory.create_body(base)
+	if body == null:
 		return null
-	var body := CharacterBody3D.new()
-	body.set_script(row["script"])
-	body.set("kind", StringName(base))
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var hp_scale := 1.0
 	if flow != null:
-		hp_scale = float(flow.call(&"hp_mult_for", base))
-	body.set("hp", maxi(1, int(round(float(row["hp"]) * hp_scale))))
-	body.set("speed", float(row["speed"]))
-	body.set("color", row["color"])
-	body.set("affixes", marks)
-	if row.has("behavior"):
-		body.set("behavior", row["behavior"])
-	if row.has("title"):
-		body.set("title", String(row["title"]))
-	if row.has("phases"):
-		body.set("phases", int(row["phases"]))
-	if row.has("melee_damage"):
-		body.set("melee_damage", int(row["melee_damage"]))
-		body.set("melee_range", float(row["melee_range"]))
-		body.set("melee_cooldown", float(row["melee_cooldown"]))
-	if bool(row.get("uses_pool", false)):
-		body.set("bullet_pool", _pool)
-	if row.has("behavior"):
-		pass
-	elif base == "runner":
-		body.set("hunt_speed", float(row["hunt_speed"]))
-		body.set("melee_damage", int(row["melee_damage"]))
-		body.set("melee_range", float(row["melee_range"]))
-		body.set("melee_cooldown", float(row["melee_cooldown"]))
-	else:
-		body.set("fire_range", float(row["fire_range"]))
-		body.set("fire_interval", float(row["fire_interval"]))
-		body.set("hunt_interval", float(row["hunt_interval"]))
-		body.set("shot_damage", int(row["shot_damage"]))
-		body.set("retarget_interval", float(row["retarget_interval"]))
-		body.set("bullet_pool", _pool)
-	var pad := Config.body_radius(StringName(base)) + 1.1
+		hp_scale = float(flow.call(&"hp_mult_for", String(base)))
+	EnemyFactory.init_body(
+		body,
+		base,
+		{"hp_scale": hp_scale, "affixes": spec["affixes"], "bullet_pool": _pool},
+	)
+	var pad := Config.body_radius(base) + 1.1
 	var spot := _edge_position()
 	if at is Vector3:
 		spot = at
 	elif _room_mode and not _points.is_empty():
 		spot = _pick_spawn_point()
 	if not pin:
-		spot = _spread_spawn(spot, Config.body_radius(StringName(base)))
+		spot = _spread_spawn(spot, Config.body_radius(base))
 	var parent := get_parent()
 	if parent == null:
+		body.free()
 		return null
 	parent.add_child(body)
 	body.global_position = Steer.inside(spot, pad)
 	if not pin:
-		_begin_entry(body, base, body.global_position)
+		_begin_entry(body, String(base), body.global_position)
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null and night.has_method(&"arm_patrol") and not pin:
 		night.call(&"arm_patrol", body)
 	if not pin:
-		_mark_courier(body, base)
+		_mark_courier(body, String(base))
 	if _pool != null:
 		# Считаются раньше пуль, чтобы убийство в этом кадре ещё не открыло обойма.
 		parent.move_child(body, _pool.get_index())
@@ -523,7 +492,7 @@ func _edge_position() -> Vector3:
 	return fallback
 
 
-## Дверь, верёвка или выход из-за укрытия.
+## Дверь, верёвка или выход из-за укрытия. Способ выбирает спавнер, мета — фабрика.
 func _begin_entry(body: Node3D, base: String, spot: Vector3) -> void:
 	var via := &"door"
 	if (
@@ -532,20 +501,12 @@ func _begin_entry(body: Node3D, base: String, spot: Vector3) -> void:
 		and SpawnEntry.can_rope(base)
 		and _rng.randf() < Config.ROPE_SPAWN_SHARE
 	):
-		via = &"rope"
 		var span := _rng.randf_range(Config.ROPE_TIME_MIN, Config.ROPE_TIME_MAX)
-		body.set_meta(&"spawn_lock", span)
-		body.set_meta(&"spawn_via", via)
-		body.set_meta(&"spawn_to", spot)
-		body.set_meta(&"spawn_span", span)
-		var start := spot
-		start.y = 4.2
-		body.global_position = start
+		EnemyFactory.apply_entry(body, {"entry": &"rope", "rope_span": span, "spawn_to": spot})
 		return
 	var hid := _hide_behind(spot)
-	body.set_meta(&"spawn_via", &"cover" if hid.distance_to(spot) > 0.4 else via)
-	body.set_meta(&"spawn_lock", 0.35)
-	body.global_position = hid
+	via = &"cover" if hid.distance_to(spot) > 0.4 else via
+	EnemyFactory.apply_entry(body, {"entry": via, "hide_at": hid})
 
 
 ## Ставит тело сбоку ближайшего ящика, не на открытом месте.
