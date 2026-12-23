@@ -337,12 +337,7 @@ static func inside(at: Vector3, pad: float) -> Vector3:
 			var hx := Config.SIEGE_HALF_X - pad
 			var hz := Config.SIEGE_HALF_Z - pad
 			return Vector3(clampf(at.x, -hx, hx), at.y, clampf(at.z, -hz, hz))
-		var walls = null
-		if SceneContext.current != null:
-			walls = SceneContext.current.walls
-		else:
-			var scene := tree.current_scene
-			walls = null if scene == null else scene.get("walls")
+		var walls = null if SceneContext.current == null else SceneContext.current.walls
 		if walls != null:
 			return walls.clamp_inside(at, pad) as Vector3
 	var h := Config.ARENA_HALF_EXTENT - pad
