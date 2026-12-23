@@ -11,6 +11,7 @@ const Crosshair = preload("res://scripts/ui/widgets/crosshair.gd")
 const PlateBar = preload("res://scripts/ui/widgets/plate_bar.gd")
 const HpBar = preload("res://scripts/ui/widgets/hp_bar.gd")
 const GunMark = preload("res://scripts/ui/widgets/gun_mark.gd")
+const HudWeaponView := preload("res://scripts/ui/hud_weapon_view.gd")
 
 var _weapon_name: Label
 var _ammo: Label
@@ -92,6 +93,7 @@ var _fade: float = 1.0
 var _signature: String = ""
 var _rooms_lock: int = -1
 var _bar_fill: StyleBoxFlat
+var _weapon_view := HudWeaponView.new()
 
 
 ## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
@@ -133,7 +135,7 @@ func _ready() -> void:
 	root.add_child(_status_panel)
 	_weapon_panel = _panel()
 	root.add_child(_weapon_panel)
-	_build_weapon(_weapon_panel)
+	_weapon_view.build(self, _weapon_panel)
 	_vitals_panel = _panel()
 	root.add_child(_vitals_panel)
 	_build_vitals(_vitals_panel)
@@ -402,87 +404,7 @@ func _column(panel: Control) -> VBoxContainer:
 
 ## Собирает панель ствола: имя, клетки обоймы, три вида патрона, слоты.
 func _build_weapon(panel: Panel) -> void:
-	panel.set_meta(&"hud_zone", &"weapon")
-	var box := _column(panel)
-	var head := HBoxContainer.new()
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(head)
-	_gun_mark = GunMark.new()
-	_gun_mark.custom_minimum_size = Vector2(72, 28)
-	_gun_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(_gun_mark)
-	_weapon_name = _make_label(Config.UI_TEXT_PX)
-	_weapon_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_weapon_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_weapon_name)
-	_ammo = _make_label(Config.UI_AMMO_PX)
-	_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_tabular(_ammo)
-	box.add_child(_ammo)
-	_cells = GridContainer.new()
-	_cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cells.add_theme_constant_override(&"h_separation", 3)
-	_cells.add_theme_constant_override(&"v_separation", 3)
-	_cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(_cells)
-	_ammo_title = _make_label(Config.UI_TEXT_PX)
-	_ammo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_ammo_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ammo_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ammo_title.text = Text.action_line(&"wheel_ammo", "Тип патрона")
-	box.add_child(_ammo_title)
-	for pool: String in ["fmj", "ap", "fire", "shrap"]:
-		var pick := Button.new()
-		pick.focus_mode = Control.FOCUS_NONE
-		pick.flat = false
-		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		pick.mouse_filter = Control.MOUSE_FILTER_STOP
-		pick.set_meta(&"hud_press", true)
-		pick.pressed.connect(Callable(self, &"_pick_ammo").bind(StringName(pool)))
-		box.add_child(pick)
-		_ammo_picks.append(pick)
-	var types := HBoxContainer.new()
-	types.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(types)
-	_type_label = _make_label(Config.UI_TEXT_PX)
-	_type_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	types.add_child(_type_label)
-	_special_label = _make_label(Config.UI_TEXT_PX)
-	_special_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_special_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	types.add_child(_special_label)
-	_wheel_label = _make_label(Config.UI_TEXT_PX)
-	_wheel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_wheel_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_wheel_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(_wheel_label)
-	_mode_label = _make_label(Config.UI_TEXT_PX)
-	_mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(_mode_label)
-	_holster = _mode_label
-	_bar = ProgressBar.new()
-	_bar.min_value = 0.0
-	_bar.max_value = 1.0
-	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(0, 10)
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.visible = false
-	box.add_child(_bar)
-	_style_bar()
-	_slot_row = HBoxContainer.new()
-	_slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slot_row.add_theme_constant_override(&"separation", 6)
-	box.add_child(_slot_row)
-	for index: int in 4:
-		var slot := VBoxContainer.new()
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var mark := GunMark.new()
-		mark.custom_minimum_size = Vector2(52, 18)
-		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(mark)
-		var count := _make_label(14)
-		slot.add_child(count)
-		_slot_row.add_child(slot)
+	_weapon_view.build(self, panel)
 
 
 ## Собирает жизнь, пластины, полоску рывка и гранаты.
@@ -609,12 +531,7 @@ func _gadget_name(id: StringName) -> String:
 
 ## Стиль полоски.
 func _style_bar() -> void:
-	var background := StyleBoxFlat.new()
-	background.bg_color = Config.HUD_BAR_BG_COLOR
-	_bar_fill = StyleBoxFlat.new()
-	_bar_fill.bg_color = Config.UI_NEON
-	_bar.add_theme_stylebox_override(&"background", background)
-	_bar.add_theme_stylebox_override(&"fill", _bar_fill)
+	_weapon_view.style_bar(self)
 
 
 ## Старый корень паузы. Паузу рисует оболочка, этот корень скрыт.
@@ -838,33 +755,7 @@ func _ensure_boss() -> void:
 
 ## Четыре слота: силуэт и патроны в стволе и в запасе.
 func _paint_slots(weapon: Node, active: int) -> void:
-	if _slot_row == null:
-		return
-	for index: int in _slot_row.get_child_count():
-		var slot := _slot_row.get_child(index) as VBoxContainer
-		if slot == null or slot.get_child_count() < 2:
-			continue
-		var mark := slot.get_child(0) as GunMark
-		var count := slot.get_child(1) as Label
-		var id := StringName(weapon.call(&"slot_gun", index))
-		var pack := Vector2i(-1, -1)
-		if id != &"":
-			pack = weapon.call(&"slot_rounds", index)
-		mark.kind = _class_of(id)
-		mark.empty = id == &""
-		mark.dry = id != &"" and pack.x <= 0
-		mark.active = index == active
-		mark.queue_redraw()
-		count.add_theme_font_size_override(&"font_size", maxi(12, _font_px - 4))
-		if id == &"":
-			count.text = "—"
-			count.add_theme_color_override(&"font_color", Color(0.45, 0.45, 0.48))
-		else:
-			count.text = "Патроны: %d/%d" % [pack.x, pack.y]
-			count.add_theme_color_override(
-				&"font_color",
-				Config.HUD_LOSS_COLOR if pack.x <= 0 else Config.HUD_TEXT_COLOR,
-			)
+	_weapon_view.paint_slots(self, weapon, active)
 
 
 ## Строки подсказок.
