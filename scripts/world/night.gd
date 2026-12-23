@@ -8,6 +8,7 @@ extends Node
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Проверка без flow может включить сценарий сама.
 var test_on: bool = false
@@ -918,10 +919,9 @@ func arm_patrol(body: Node3D, rng: RandomNumberGenerator = null) -> void:
 	var pad := Config.ENEMY_RADIUS + 1.4
 	var height := body.global_position.y
 	var points: Array = []
-	var scene := get_tree().current_scene
 	var mask: Dictionary = {}
-	if scene != null and scene.get("_layout") is Dictionary:
-		mask = (scene.get("_layout") as Dictionary).get("mask", { })
+	if SceneContext.current != null and SceneContext.current.room_run != null:
+		mask = SceneContext.current.room_run.room_layout().get("mask", { })
 	for _i: int in count:
 		if not mask.is_empty():
 			var keys: Array = mask.keys()

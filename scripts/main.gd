@@ -35,13 +35,6 @@ const DebugF7 := preload("res://scripts/world/debug_f7.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var ctx: RefCounted
-var fill: RefCounted
-var rig: RefCounted
-var walls: RefCounted
-var portals: RefCounted
-var loot: RefCounted
-var room_run: RefCounted
-var debug: RefCounted
 var _camera: Camera3D
 var _player: Node3D
 var _running: bool = false
@@ -59,29 +52,22 @@ var _preview_salt: int = 0
 
 ## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
 func _ready() -> void:
-	fill = RoomFillScript.new()
-	fill.setup(self)
-	rig = CameraRig.new()
-	rig.setup(self)
-	walls = RoomShell.new()
-	walls.setup(self)
-	portals = RoomPortals.new()
-	portals.setup(self)
-	loot = RoomLoot.new()
-	loot.setup(self)
-	room_run = RoomRun.new()
-	room_run.setup(self)
-	debug = DebugF7.new()
-	debug.setup(self)
 	ctx = SceneContext.new()
 	ctx.host = self
-	ctx.fill = fill
-	ctx.rig = rig
-	ctx.walls = walls
-	ctx.portals = portals
-	ctx.loot = loot
-	ctx.room_run = room_run
-	ctx.debug = debug
+	ctx.fill = RoomFillScript.new()
+	ctx.fill.setup(self)
+	ctx.rig = CameraRig.new()
+	ctx.rig.setup(self)
+	ctx.walls = RoomShell.new()
+	ctx.walls.setup(self)
+	ctx.portals = RoomPortals.new()
+	ctx.portals.setup(self)
+	ctx.loot = RoomLoot.new()
+	ctx.loot.setup(self)
+	ctx.room_run = RoomRun.new()
+	ctx.room_run.setup(self)
+	ctx.debug = DebugF7.new()
+	ctx.debug.setup(self)
 	SceneContext.current = ctx
 	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
@@ -112,12 +98,12 @@ func _ready() -> void:
 	_build_effects()
 	_build_arena()
 	_build_player()
-	rig.bind(_camera, _player)
+	ctx.rig.bind(_camera, _player)
 	_build_waves()
 	_build_pool()
 	_build_hud()
 	_build_side()
-	loot.spawn_floor_gun(&"smg", Vector3(6.0, 0.4, 6.0), "rrrrrr", 40)
+	ctx.loot.spawn_floor_gun(&"smg", Vector3(6.0, 0.4, 6.0), "rrrrrr", 40)
 	var flow := Node.new()
 	flow.name = "Flow"
 	flow.set_script(FlowScript)
@@ -128,7 +114,7 @@ func _ready() -> void:
 	shell.set_script(ShellScript)
 	add_child(shell)
 	flow.call("boot")
-	debug.build_layer()
+	ctx.debug.build_layer()
 	if get_tree().get_nodes_in_group(&"covers").is_empty():
 		present_map()
 
@@ -158,7 +144,7 @@ func set_playing(playing: bool) -> void:
 	_running = playing
 	if playing:
 		if not was_running:
-			rig.apply_zoom(true)
+			ctx.rig.apply_zoom(true)
 		return
 	var sound := get_node_or_null("Sound")
 	if sound != null and sound.has_method(&"hush_game"):
@@ -184,20 +170,20 @@ func end_game(victory: bool, why: String = "") -> void:
 
 ## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут в rig.
 func _process(delta: float) -> void:
-	if debug != null:
-		debug.tick(delta)
-	if rig != null:
-		rig.tick(delta, _running)
+	if ctx != null and ctx.debug != null:
+		ctx.debug.tick(delta)
+	if ctx != null and ctx.rig != null:
+		ctx.rig.tick(delta, _running)
 
 
 ## H прячет подсказки, M открывает карту после зачистки. F3/F4/F6 — отладка.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"zoom_in"):
-		rig.nudge_zoom(-1, _running)
+		ctx.rig.nudge_zoom(-1, _running)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"zoom_out"):
-		rig.nudge_zoom(1, _running)
+		ctx.rig.nudge_zoom(1, _running)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"hints"):
@@ -218,13 +204,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 	if key.keycode == KEY_F3 or key.keycode == KEY_F4 or key.keycode == KEY_F6 or key.keycode == KEY_F7:
-		debug.handle_key(key)
+		ctx.debug.handle_key(key)
 
 
 ## Полный экран, vsync, тряска и качество эффектов.
 func apply_video(data: Dictionary) -> void:
-	if rig != null:
-		rig.shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
+	if ctx != null and ctx.rig != null:
+		ctx.rig.shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
 	var effects := get_node_or_null("Effects")
 	if effects != null and effects.has_method(&"set_quality"):
 		effects.call(&"set_quality", int(data.get("fx", Config.FX_QUALITY_DEFAULT)))
@@ -259,7 +245,7 @@ func present_map() -> void:
 	rng.seed = 11
 	_arena_seed = 11
 	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
-	room_run.apply_layout(_layout)
+	ctx.room_run.apply_layout(_layout)
 
 
 ## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
@@ -311,8 +297,8 @@ func _build_arena() -> void:
 	_build_environment()
 	_build_light()
 	_build_camera()
-	room_run.build_floor()
-	room_run.build_walls()
+	ctx.room_run.build_floor()
+	ctx.room_run.build_walls()
 
 
 ## Небо, туман и свечение.
@@ -353,9 +339,9 @@ func _build_light() -> void:
 func _build_camera() -> void:
 	var camera := Camera3D.new()
 	camera.current = true
-	rig.zoom_index = Config.CAMERA_ZOOM_START
-	rig.offset = Config.camera_offset_at(Config.zoom_distance(rig.zoom_index))
-	camera.position = Config.PLAYER_SPAWN + rig.offset
+	ctx.rig.zoom_index = Config.CAMERA_ZOOM_START
+	ctx.rig.offset = Config.camera_offset_at(Config.zoom_distance(ctx.rig.zoom_index))
+	camera.position = Config.PLAYER_SPAWN + ctx.rig.offset
 	add_child(camera)
 	camera.add_to_group(&"camera")
 	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
@@ -380,7 +366,7 @@ func _build_covers() -> void:
 		var row: Dictionary = Catalog.covers()[StringName(kind)]
 		var spots: Array = row["positions"]
 		for spot: Vector3 in spots:
-			room_run.add_cover(spot, row)
+			ctx.room_run.add_cover(spot, row)
 
 
 ## Менеджер пачек.
