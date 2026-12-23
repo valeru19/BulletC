@@ -1,6 +1,5 @@
-## Корень сборки. Одна сцена, арена строится в _ready, автозагрузки нет.
-## Пул пуль создаётся после менеджера волн.
-## Здесь же вход в помещение, зум камеры, оболочка осады и ночной свет.
+## Собирает окружение и ведёт игровой контекст.
+## Пол, стены, проёмы, зажим камеры — модули в scripts/world/.
 ## Связан с: flow.gd (состояния), shell.gd (меню), night.gd, siege.gd.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; README.md › Запуск; docs/CODE_GUIDE.md
 extends Node3D
@@ -32,10 +31,10 @@ const NightScript := preload("res://scripts/world/night.gd")
 const SiegeScript := preload("res://scripts/world/siege.gd")
 const FadeScript := preload("res://scripts/world/cover_fade.gd")
 const CoverKit := preload("res://scripts/world/cover_kit.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
 const RoomFloor := preload("res://scripts/world/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room_shell.gd")
 const RoomPortals := preload("res://scripts/world/room_portals.gd")
+const RoomClamp := preload("res://scripts/world/room_clamp.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 var _fill: RefCounted
@@ -1222,23 +1221,11 @@ func _rebuild_floor(layout: Dictionary) -> void:
 
 
 func clamp_inside(at: Vector3, pad: float) -> Vector3:
-	var mask: Dictionary = _layout.get("mask", { })
-	if mask.is_empty():
-		var h := Config.ARENA_HALF_EXTENT - pad
-		return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
-	return RoomShape.nearest_floor(mask, at, pad)
+	return RoomClamp.inside(_layout, at, pad)
 
 
 func _clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
-	var mask: Dictionary = _layout.get("mask", { })
-	if mask.is_empty():
-		return cam
-	var box := RoomShape.aabb_m(mask)
-	var pad := 8.0
-	cam.x = clampf(cam.x, box.position.x - pad, box.end.x + pad)
-	cam.z = clampf(cam.z, box.position.y - pad, box.end.y + pad)
-	var _look := look
-	return cam
+	return RoomClamp.camera(_layout, cam, look)
 
 
 ## Четыре стены. За них тела не выходят.
