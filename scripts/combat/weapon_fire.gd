@@ -197,9 +197,6 @@ func add_reserve(amount: int) -> void:
 func add_shells(amount: int) -> void:
 	_shot_mod.add_shells(self, amount)
 
-## Сейв: slot_a..slot_d. Три слота читаются как четыре, четвёртый пустой.
-## fan вычёркивается. Слоты без классов: ствол остаётся в своей ячейке.
-
 
 func apply_run(data: Dictionary) -> void:
 	_save_mod.apply_run(self, data)
