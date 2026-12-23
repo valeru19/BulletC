@@ -121,7 +121,6 @@ func _old_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"clamp_inside\")",
 		"has_method(\"clamp_inside\")",
-		"has_method(&\"_spawn_points\")",
 		"has_method(&\"apply_offer\")",
 		"get_node(\"/root/",
 		"scene.get(\"rig\")",

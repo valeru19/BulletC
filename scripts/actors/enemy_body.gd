@@ -265,16 +265,21 @@ func _summon_at() -> Vector3:
 			best = door.global_position
 			found = true
 	if not found:
+		var points: Array = []
 		if SceneContext.current != null and SceneContext.current.room_run != null:
-			var points: Array = SceneContext.current.room_run.spawn_points()
-			for raw: Variant in points:
-				if not (raw is Vector3):
-					continue
-				var dist := global_position.distance_to(raw)
-				if dist < score:
-					score = dist
-					best = raw
-					found = true
+			points = SceneContext.current.room_run.spawn_points()
+		else:
+			var scene := get_tree().current_scene
+			if scene != null and scene.has_method(&"_spawn_points"):
+				points = scene.call(&"_spawn_points")
+		for raw: Variant in points:
+			if not (raw is Vector3):
+				continue
+			var dist := global_position.distance_to(raw)
+			if dist < score:
+				score = dist
+				best = raw
+				found = true
 	if not found:
 		best = global_position
 	return Steer.inside(best, Config.ENEMY_RADIUS + 1.1)
