@@ -58,6 +58,7 @@ var last_copied: String = ""
 var _copy_left: float = 0.0
 
 
+## --- Жизненный цикл ---
 ## Оболочка меню: слой поверх боя, живёт на паузе, группа shell.
 func _ready() -> void:
 	add_to_group(&"shell")
@@ -148,6 +149,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## --- Раскладка ---
 ## Размер окна.
 func view_size() -> Vector2:
 	return _view
@@ -165,6 +167,7 @@ func layout_view(view: Vector2) -> void:
 	_place()
 
 
+## --- Страницы ---
 ## Открывает страницу и ставит фокус.
 func open_page(next: StringName) -> void:
 	page = next
@@ -202,6 +205,7 @@ func open_new_run() -> void:
 	refresh()
 
 
+## --- Команды операции ---
 ## Стартует операцию по выбранным правилам.
 func launch() -> void:
 	_click()
@@ -350,6 +354,7 @@ func _find_copy_flash(node: Node) -> Label:
 	return null
 
 
+## --- Esc, пауза, настройки ---
 ## Из настроек: в паузу продолжает бой, из меню — на список.
 func back_from_settings() -> void:
 	_click()
@@ -582,6 +587,7 @@ func _place() -> void:
 	_place_fps()
 
 
+## --- FPS и подпись копирования ---
 ## Счётчик FPS в правом верхнем углу. Не входит в раскладку страниц.
 func _make_fps() -> Control:
 	var box := PanelContainer.new()
