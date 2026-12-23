@@ -10,6 +10,7 @@ const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const WeaponReload := preload("res://scripts/combat/weapon_reload.gd")
 const WeaponBurst := preload("res://scripts/combat/weapon_burst.gd")
 const WeaponSave := preload("res://scripts/combat/weapon_save.gd")
+const WeaponShot := preload("res://scripts/combat/weapon_shot.gd")
 
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State {
@@ -94,6 +95,7 @@ var _low_sent: bool = false
 var _reload_mod := WeaponReload.new()
 var _burst_mod := WeaponBurst.new()
 var _save_mod := WeaponSave.new()
+var _shot_mod := WeaponShot.new()
 
 
 ## Идёт перезарядка, не пауза между выстрелами.
@@ -108,35 +110,32 @@ func hold_ratio() -> float:
 
 ## Спуск отвергнут: пусто, перезарядка или курсор на интерфейсе.
 func reject_active() -> bool:
-	return _reject > 0.0
+	return _shot_mod.reject_active(self)
 
 
 ## Ствол ещё достают после смены.
 func drawing() -> bool:
-	return _draw_left > 0.0
+	return _shot_mod.drawing(self)
 
 
 ## Насколько разброс раздут относительно своего потолка.
 func spread_ratio() -> float:
-	var cap := _spread_cap()
-	if cap <= 0.001:
-		return 0.0
-	return clampf(spread / cap, 0.0, 1.0)
+	return _shot_mod.spread_ratio(self)
 
 
 ## Как быстро корпус доворачивается за прицелом у этого ствола.
 func turn_rate() -> float:
-	return float(Relics.feel(active_gun()).get("turn", 14.0))
+	return _shot_mod.turn_rate(self)
 
 
 ## Множитель шага от веса ствола.
 func walk_scale() -> float:
-	return float(Relics.feel(active_gun()).get("walk", 1.0))
+	return _shot_mod.walk_scale(self)
 
 
 ## Насколько отдачу ещё не выбрали в сторону.
 func recoil_yaw() -> float:
-	return _recoil_yaw
+	return _shot_mod.recoil_yaw(self)
 
 
 ## Множитель шага на перезарядке.
@@ -146,15 +145,12 @@ func move_scale() -> float:
 
 ## Буква патрона, который вылетит следующим.
 func chamber() -> String:
-	return _rounds(active_gun())
+	return _shot_mod.chamber(self)
 
 
 ## Строка обоймы для клеток на панели.
 func mag_markup() -> String:
-	var id := active_gun()
-	var text := _rounds(id)
-	var gap := maxi(0, _cap(id) - text.length())
-	return text + ".".repeat(gap)
+	return _shot_mod.mag_markup(self)
 
 
 ## Доля уже прошедшей перезарядки.
@@ -287,32 +283,12 @@ func _feed_step() -> void:
 
 ## Курсор над панелью, спуск не стреляет.
 func _pointer_on_hud() -> bool:
-	var hovered := get_viewport().gui_get_hovered_control()
-	var node: Node = hovered
-	while node != null:
-		if node.has_meta(&"hud_press"):
-			return true
-		node = node.get_parent()
-	return false
+	return _shot_mod.pointer_on_hud(self)
 
 
 ## Спуск зажат и это не клик по интерфейсу.
 func _trigger_down() -> bool:
-	var down := Input.is_action_pressed(&"fire")
-	if down and _pointer_on_hud():
-		_fire_was = true
-		return false
-	var pressed := down and not _fire_was
-	_fire_was = down
-	_fire_edge = pressed
-	if active_gun() == &"rifle":
-		if fire_mode == &"single" or fire_single:
-			return pressed
-		return down
-	var prof := Relics.slot(active_gun())
-	if bool(prof.get("hold", false)):
-		return down
-	return pressed
+	return _shot_mod.trigger_down(self)
 
 
 ## Выстрел из ствола в руках: одна пуля, очередь или дробь.
@@ -328,27 +304,7 @@ func _spawn_bullet(
 	announce: bool = true,
 	pellet: bool = false,
 ) -> bool:
-	var shooter := get_parent() as Node3D
-	if shooter == null:
-		return false
-	var forward: Vector3 = -shooter.global_transform.basis.z
-	forward.y = 0.0
-	if forward.length_squared() < Config.AIM_RAY_EPSILON:
-		return false
-	forward = forward.normalized()
-	var yaw: float = yaw_bias + randf_range(-spread, spread)
-	forward = forward.rotated(Vector3.UP, yaw)
-	var origin := shooter.global_position + forward * Config.MUZZLE_DISTANCE
-	origin.y = Config.BULLET_HEIGHT
-	if _pool == null:
-		return false
-	var bullet := _pool.call("acquire") as Node
-	if bullet == null:
-		return false
-	bullet.call("launch", forward, origin, is_ap, damage, true, -1.0, pellet)
-	if announce:
-		_emit_shot(is_ap, origin, forward)
-	return true
+	return _shot_mod.spawn_bullet(self, is_ap, damage, yaw_bias, announce, pellet)
 
 ## Этап 26: гранатомёт стреляет через общий спуск/R, как любой другой ствол в слоте.
 
@@ -374,98 +330,47 @@ func _fire_pellets(letter: String) -> bool:
 
 ## Сводит разброс, пока не стреляют.
 func _recover_spread(delta: float) -> void:
-	var row := Relics.feel(active_gun())
-	var body := get_parent() as CharacterBody3D
-	var moving := body != null and Vector2(body.velocity.x, body.velocity.z).length() > 0.2
-	if moving:
-		spread = minf(_spread_cap(), spread + float(row.get("spread_move", 0.0)) * delta)
-	else:
-		spread = maxf(0.0, spread - float(row.get("spread_recover", Config.SPREAD_RECOVER)) * delta)
+	_shot_mod.recover_spread(self, delta)
 
 
 ## Потолок разброса этого ствола.
 func _spread_cap() -> float:
-	var cap := float(Relics.feel(active_gun()).get("spread_max", Config.SPREAD_MAX))
-	return maxf(cap, 0.001)
+	return _shot_mod.spread_cap(self)
 
 
 ## Начинает доставание ствола после смены слота.
 func _begin_draw() -> void:
-	var row := Relics.feel(active_gun())
-	_draw_left = float(row.get("draw", 0.0))
-	_ready_left = 0.0
-	_need_ready = float(row.get("ready", 0.0)) > 0.0
-	_queued_shot = false
-	_low_sent = false
+	_shot_mod.begin_draw(self)
 
 
 ## Один раз сообщает, что обойма почти пуст.
 func _warn_low() -> void:
-	if _low_sent:
-		return
-	_low_sent = true
-	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null:
-		sound.call(&"low_mag")
+	_shot_mod.warn_low(self)
 
 
 ## Сухой щелчок: стрелять нечем.
 func _dry() -> void:
-	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null:
-		sound.call(&"dry")
+	_shot_mod.dry(self)
 
 
 ## Отказ спуска с короткой вспышкой.
 func _deny() -> void:
-	_reject = Config.REJECT_FLASH_TIME
-	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null:
-		sound.call(&"dry")
+	_shot_mod.deny(self)
 
 
 ## Отдача и тряска камеры под этот ствол.
 func _apply_feel(id: StringName) -> void:
-	var row := Relics.feel(id)
-	var step := float(row.get("spread_step", 0.0))
-	if step > 0.0:
-		spread = minf(_spread_cap(), spread + step)
-	_recoil_yaw = minf(_recoil_yaw + float(row.get("recoil", 0.0)), Config.RECOIL_CAP)
-	var body := get_parent() as Node
-	if body != null and body.has_method(&"kick_gun"):
-		body.call(&"kick_gun", float(row.get("kick", 0.0)), float(row.get("kick_time", 0.08)))
-	if _rounds(id).length() > 2:
-		_low_sent = false
+	_shot_mod.apply_feel(self, id)
 
 
 ## Толчок ствола назад в момент выстрела.
 func _punch(id: StringName, direction: Vector3) -> void:
-	var row := Relics.feel(id)
-	var flat := direction
-	flat.y = 0.0
-	if flat.length_squared() < 0.0001:
-		flat = Vector3.FORWARD
-	else:
-		flat = flat.normalized()
-	_recoil_yaw = minf(_recoil_yaw + float(row.get("recoil", 0.0)), Config.RECOIL_CAP)
-	var body := get_parent() as Node
-	if body != null and body.has_method(&"kick_gun"):
-		body.call(&"kick_gun", float(row.get("kick", 0.0)), float(row.get("kick_time", 0.08)))
-	var cam = _rig()
-	if cam != null:
-		cam.add_shake(float(row.get("shake", 0.0)))
-		cam.add_kick(-flat, float(row.get("cam", 0.0)))
-	var effects := get_tree().get_first_node_in_group(&"effects")
-	if effects != null and effects.has_method(&"flash_muzzle") and body is Node3D:
-		var place := (body as Node3D).global_position
-		effects.call(&"flash_muzzle", place, Color(1.0, 0.86, 0.45))
+	_shot_mod.punch(self, id, direction)
 
 
 ## Сообщает шине, что выстрел ушёл.
 func _emit_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
-	var bus := get_tree().get_first_node_in_group(&"bus")
-	if bus != null:
-		bus.emit_signal(&"shot_fired", is_ap, place, direction)
+	_shot_mod.emit_shot(self, is_ap, place, direction)
 
 
 ## Сообщает интерфейсу, что запас патронов изменился.
@@ -702,13 +607,7 @@ func _step_time(id: StringName, long_mode: bool) -> float:
 
 ## Урон одной пули этого ствола и этой буквы.
 func _shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
-	if letter == "a":
-		return int(prof.get("ap_damage", prof.get("damage", 1)))
-	if letter == "f":
-		return int(prof.get("fire_damage", prof.get("damage", 1)))
-	if id == &"rifle":
-		return int(prof.get("damage", Config.AP_DAMAGE))
-	return int(prof.get("damage", 1))
+	return _shot_mod.shot_damage(id, letter, prof)
 
 
 ## Сколько дробин и какой урон у одной для этой буквы.
@@ -752,24 +651,7 @@ func _launch(
 	bullet_speed: float,
 	announce: bool,
 ) -> bool:
-	var shooter := get_parent() as Node3D
-	if shooter == null or _pool == null:
-		return false
-	var forward: Vector3 = -shooter.global_transform.basis.z
-	forward.y = 0.0
-	if forward.length_squared() < Config.AIM_RAY_EPSILON:
-		return false
-	forward = forward.normalized().rotated(Vector3.UP, yaw_bias)
-	var origin := shooter.global_position + forward * Config.MUZZLE_DISTANCE
-	origin.y = Config.BULLET_HEIGHT
-	var bullet := _pool.call(&"acquire") as Node
-	if bullet == null:
-		return false
-	bullet.call(&"launch", forward, origin, armor_piercing, damage, true, bullet_speed)
-	set_meta(&"scoring_gun", active_gun())
-	if announce:
-		_emit_shot(armor_piercing, origin, forward)
-	return true
+	return _shot_mod.launch(self, damage, armor_piercing, yaw_bias, bullet_speed, announce)
 
 
 ## Выстрел гранатомёта: дуга до точки, не прямая пуля.
