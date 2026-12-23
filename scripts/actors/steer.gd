@@ -6,6 +6,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 
 ## Скорость шага. Аура офицера +20% бега у рядовых в 7 м с прямой видимостью.
@@ -336,8 +337,12 @@ static func inside(at: Vector3, pad: float) -> Vector3:
 			var hx := Config.SIEGE_HALF_X - pad
 			var hz := Config.SIEGE_HALF_Z - pad
 			return Vector3(clampf(at.x, -hx, hx), at.y, clampf(at.z, -hz, hz))
-		var scene := tree.current_scene
-		var walls = null if scene == null else scene.get("walls")
+		var walls = null
+		if SceneContext.current != null:
+			walls = SceneContext.current.walls
+		else:
+			var scene := tree.current_scene
+			walls = null if scene == null else scene.get("walls")
 		if walls != null:
 			return walls.clamp_inside(at, pad) as Vector3
 	var h := Config.ARENA_HALF_EXTENT - pad
