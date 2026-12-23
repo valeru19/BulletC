@@ -82,7 +82,10 @@ func _pick(index: int) -> void:
 	if index < 0 or index >= _rows.size():
 		return
 	var scene := get_tree().current_scene
-	if scene == null or not bool(scene.call(&"apply_offer", _rows[index])):
+	if scene == null:
+		return
+	var fill = scene.get("fill")
+	if fill == null or not bool(fill.apply_offer(_rows[index])):
 		return
 	call_deferred(&"_after_pick")
 

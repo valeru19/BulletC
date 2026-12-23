@@ -417,11 +417,6 @@ func _cleared_hint() -> String:
 	return text
 
 
-## Выбор ряда тумбы или пункта снабжения. Счёт ведёт room_fill.
-func apply_offer(offer: Dictionary) -> bool:
-	return fill.apply_offer(offer)
-
-
 ## Отладка: пересобирает помещение другим сидом.
 func _preview_arena() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")

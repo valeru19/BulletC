@@ -20,6 +20,8 @@ var _wait := 0
 
 func _process(_delta: float) -> bool:
 	_wait += 1
+	if _wait == 1:
+		_bad += _old_offer_calls()
 	if _wait > 400:
 		push_error("ui_check не закончился")
 		quit(1)
@@ -743,3 +745,38 @@ func _has_forbidden_abort(root: Node) -> bool:
 func _fail(text: String) -> void:
 	_bad += 1
 	push_error(text)
+
+
+func _old_offer_calls() -> int:
+	var needles := PackedStringArray([
+		"has_method(&\"apply_offer\")",
+		"call(&\"apply_offer\"",
+	])
+	var hits := _scan_dir("res://scripts", needles)
+	if hits > 0:
+		_fail("старый адрес apply_offer: %d" % hits)
+	return 0
+
+
+func _scan_dir(path: String, needles: PackedStringArray) -> int:
+	var hits := 0
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = dir.get_next()
+			continue
+		var child := path.path_join(name)
+		if dir.current_is_dir():
+			if name != "checks":
+				hits += _scan_dir(child, needles)
+		elif name.ends_with(".gd"):
+			var body := FileAccess.get_file_as_string(child)
+			for needle: String in needles:
+				if body.contains(needle):
+					hits += 1
+		name = dir.get_next()
+	return hits
