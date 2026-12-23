@@ -12,6 +12,7 @@ const PlateBar = preload("res://scripts/ui/widgets/plate_bar.gd")
 const HpBar = preload("res://scripts/ui/widgets/hp_bar.gd")
 const GunMark = preload("res://scripts/ui/widgets/gun_mark.gd")
 const HudWeaponView := preload("res://scripts/ui/hud_weapon_view.gd")
+const HudVitalsView := preload("res://scripts/ui/hud_vitals_view.gd")
 
 var _weapon_name: Label
 var _ammo: Label
@@ -94,6 +95,7 @@ var _signature: String = ""
 var _rooms_lock: int = -1
 var _bar_fill: StyleBoxFlat
 var _weapon_view := HudWeaponView.new()
+var _vitals_view := HudVitalsView.new()
 
 
 ## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
@@ -138,7 +140,7 @@ func _ready() -> void:
 	_weapon_view.build(self, _weapon_panel)
 	_vitals_panel = _panel()
 	root.add_child(_vitals_panel)
-	_build_vitals(_vitals_panel)
+	_vitals_view.build(self, _vitals_panel)
 	_hints_panel = _panel()
 	root.add_child(_hints_panel)
 	_build_hints(_hints_panel)
@@ -409,66 +411,7 @@ func _build_weapon(panel: Panel) -> void:
 
 ## Собирает жизнь, пластины, полоску рывка и гранаты.
 func _build_vitals(panel: Panel) -> void:
-	panel.set_meta(&"hud_zone", &"vitals")
-	var box := _column(panel)
-	_hp_label = _make_label(Config.UI_TEXT_PX)
-	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(_hp_label)
-	_hp_bar = HpBar.new()
-	_hp_bar.custom_minimum_size = Vector2(0, 14)
-	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_hp_bar)
-	_armor_bar = PlateBar.new()
-	_armor_bar.custom_minimum_size = Vector2(0, 8)
-	_armor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_armor_bar)
-	var dodge_name := _make_label(Config.UI_TEXT_PX)
-	dodge_name.text = "Рывок"
-	dodge_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(dodge_name)
-	_dodge = ProgressBar.new()
-	_dodge.min_value = 0.0
-	_dodge.max_value = 1.0
-	_dodge.show_percentage = false
-	_dodge.custom_minimum_size = Vector2(0, 8)
-	_dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dodge.value = 1.0
-	var dodge_bg := StyleBoxFlat.new()
-	dodge_bg.bg_color = Config.HUD_BAR_BG_COLOR
-	_dodge_fill = StyleBoxFlat.new()
-	_dodge_fill.bg_color = Config.UI_AMBER
-	_dodge.add_theme_stylebox_override(&"background", dodge_bg)
-	_dodge.add_theme_stylebox_override(&"fill", _dodge_fill)
-	box.add_child(_dodge)
-	_grenade_label = _make_label(Config.UI_TEXT_PX)
-	_grenade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(_grenade_label)
-	_scrap_label = _make_label(Config.UI_TEXT_PX)
-	_scrap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(_scrap_label)
-	_battery_label = _make_label(Config.UI_TEXT_PX)
-	_battery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_battery_label.visible = false
-	box.add_child(_battery_label)
-	_battery_bar = ProgressBar.new()
-	_battery_bar.min_value = 0.0
-	_battery_bar.max_value = 1.0
-	_battery_bar.show_percentage = false
-	_battery_bar.custom_minimum_size = Vector2(0, 8)
-	_battery_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_battery_bar.visible = false
-	box.add_child(_battery_bar)
-	var melee_name := _make_label(Config.UI_TEXT_PX)
-	melee_name.text = "Рукопашный удар"
-	melee_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(melee_name)
-	_melee_bar = ProgressBar.new()
-	_melee_bar.min_value = 0.0
-	_melee_bar.max_value = 1.0
-	_melee_bar.show_percentage = false
-	_melee_bar.custom_minimum_size = Vector2(0, 8)
-	_melee_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_melee_bar)
+	_vitals_view.build(self, panel)
 
 
 ## Собирает окно подсказок и кнопку «Скрыть».
