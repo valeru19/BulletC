@@ -1,7 +1,23 @@
 ## Расстановка проёмов помещения и открытие выхода после зачистки.
 ## Узел двери — door.gd: рамка, light_up, группы. Этот файл только ставит и зажигает.
+## Поле main.portals.
 ## Док: docs/IMPLEMENTED.md › Арены
-extends Object
+extends RefCounted
+
+var host: Node
+
+
+func setup(p_host: Node) -> void:
+	host = p_host
+
+
+## После зачистки открывает выходы.
+func open_doors() -> void:
+	if host == null:
+		return
+	var layout: Dictionary = host.get(&"_layout") as Dictionary
+	var fill: RefCounted = host.get(&"_fill") as RefCounted
+	open(host, layout, fill)
 
 const Config := preload("res://scripts/data/config.gd")
 const DoorScript := preload("res://scripts/world/door.gd")

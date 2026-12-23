@@ -40,6 +40,7 @@ const Archetypes := preload("res://scripts/data/archetypes.gd")
 var _fill: RefCounted
 var rig: RefCounted
 var walls: RefCounted
+var portals: RefCounted
 var _camera: Camera3D
 var _player: Node3D
 var _running: bool = false
@@ -78,6 +79,8 @@ func _ready() -> void:
 	rig.setup(self)
 	walls = RoomShell.new()
 	walls.setup(self)
+	portals = RoomPortals.new()
+	portals.setup(self)
 	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -661,7 +664,8 @@ func _ensure_player_doors() -> void:
 
 ## После зачистки открывает выходы.
 func open_doors() -> void:
-	RoomPortals.open(self, _layout, _fill)
+	if portals != null:
+		portals.open_doors()
 
 
 ## Бой кончился: турели молчат, ставится награда.
