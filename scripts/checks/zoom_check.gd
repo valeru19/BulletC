@@ -138,7 +138,7 @@ func _rays() -> int:
 
 func _pause_live() -> int:
 	var world := _scene
-	if world == null or not world.has_method(&"set_playing"):
+	if world == null or SceneContext.current == null or SceneContext.current.host == null:
 		push_error("нет мира для зума")
 		return 1
 	var flow := get_first_node_in_group(&"flow")
@@ -170,7 +170,7 @@ func _pause_live() -> int:
 
 func _cycle() -> int:
 	var world := _scene
-	if world == null or not world.has_method(&"set_playing"):
+	if world == null or SceneContext.current == null or SceneContext.current.host == null:
 		push_error("нет мира для цикла зума")
 		return 1
 	var flow := get_first_node_in_group(&"flow")
@@ -218,7 +218,7 @@ func _cycle() -> int:
 
 func _hold_on_clear() -> int:
 	var world := _scene
-	if world == null or not world.has_method(&"set_playing"):
+	if world == null or SceneContext.current == null or SceneContext.current.host == null:
 		push_error("нет мира для удержания зума")
 		return 1
 	var flow := get_first_node_in_group(&"flow")

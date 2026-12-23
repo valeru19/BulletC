@@ -13,6 +13,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const Binds := preload("res://scripts/boot/binds.gd")
 const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
 const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
@@ -688,9 +689,8 @@ func _push_settings() -> void:
 	if flow != null and flow.has_method(&"store_settings"):
 		flow.call(&"store_settings", settings)
 	_write_extra()
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"apply_video"):
-		scene.call(&"apply_video", settings)
+	if SceneContext.current != null and SceneContext.current.host != null:
+		SceneContext.current.host.apply_video(settings)
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null and hud.has_method(&"apply_ui"):
 		hud.call(&"apply_ui", settings)

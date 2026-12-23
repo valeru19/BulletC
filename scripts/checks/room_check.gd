@@ -3,6 +3,8 @@
 ## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+
 var _frames: int = 0
 var _flow: Node
 
@@ -62,7 +64,7 @@ func _check_fight() -> void:
 		push_error("бой не начался")
 		quit(1)
 		return
-	var run = current_scene.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
 		run.room_cleared()
 

@@ -265,9 +265,8 @@ func _summon_at() -> Vector3:
 			best = door.global_position
 			found = true
 	if not found:
-		var scene := get_tree().current_scene
-		if scene != null and scene.has_method(&"_spawn_points"):
-			var points: Array = scene.call(&"_spawn_points")
+		if SceneContext.current != null and SceneContext.current.room_run != null:
+			var points: Array = SceneContext.current.room_run.spawn_points()
 			for raw: Variant in points:
 				if not (raw is Vector3):
 					continue

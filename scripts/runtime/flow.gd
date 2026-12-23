@@ -337,10 +337,10 @@ func continue_run() -> bool:
 
 ## После смены состояния: пауза дерева, вход в помещение, карта, конец.
 func _apply(previous: int) -> void:
-	var scene := get_tree().current_scene
+	var host = null if SceneContext.current == null else SceneContext.current.host
 	var playing := state == State.ROOM or state == State.CLEARED
-	if scene != null and scene.has_method(&"set_playing"):
-		scene.call("set_playing", playing)
+	if host != null:
+		host.set_playing(playing)
 	get_tree().paused = state == State.PAUSED or state == State.RUN_END
 	if state == State.ROOM and previous != State.PAUSED:
 		if started_msec == 0:
@@ -356,8 +356,8 @@ func _apply(previous: int) -> void:
 		if doors != null:
 			doors.open_doors()
 	elif state == State.MAP and previous != State.PAUSED:
-		if scene != null:
-			scene.call(&"present_map")
+		if host != null:
+			host.present_map()
 	elif state == State.RUN_END:
 		Engine.time_scale = 1.0
 		UserFiles.erase("run.cfg")

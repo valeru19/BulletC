@@ -4,6 +4,7 @@
 extends CanvasLayer
 
 const Config := preload("res://scripts/data/config.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var source: Node = null
 var _title: Label
@@ -81,11 +82,9 @@ func hide_offers() -> void:
 func _pick(index: int) -> void:
 	if index < 0 or index >= _rows.size():
 		return
-	var scene := get_tree().current_scene
-	if scene == null:
+	if SceneContext.current == null or SceneContext.current.fill == null:
 		return
-	var fill = scene.get("fill")
-	if fill == null or not bool(fill.apply_offer(_rows[index])):
+	if not bool(SceneContext.current.fill.apply_offer(_rows[index])):
 		return
 	call_deferred(&"_after_pick")
 
