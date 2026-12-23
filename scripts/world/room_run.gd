@@ -23,7 +23,7 @@ func setup(p_host: Node3D) -> void:
 
 
 func room_layout() -> Dictionary:
-	return host._layout
+	return host.layout
 
 
 ## Собирает помещение по узлу карты: сетка, враги, награды.
@@ -54,24 +54,24 @@ func enter_room() -> void:
 	var waves := host.get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		waves.call(&"stop_fight")
-	if host._pool != null:
-		host._pool.call(&"disarm")
+	if host.pool != null:
+		host.pool.call(&"disarm")
 	var nxt: Array = node["next"]
 	var radius := Config.ARENA_SIZE_SMALL
 	if int(node["layer"]) >= 3 or StringName(node["type"]) == Layout.ROOM_BOSS:
 		radius = Config.ARENA_SIZE_MEDIUM
 	var arena_rng: RandomNumberGenerator = flow.get("streams").get("arena")
-	host._arena_seed = int(arena_rng.seed)
-	host._preview_salt = 0
+	host.arena_seed = int(arena_rng.seed)
+	host.preview_salt = 0
 	var siege := host.get_tree().get_first_node_in_group(&"siege")
 	if siege != null and bool(siege.call(&"active")):
 		var biome := posmod(int(flow.get(&"seed_value")), 3)
 		flow.set(&"floor_index", biome)
-		host._layout = siege.call(&"make_layout", biome, arena_rng)
+		host.layout = siege.call(&"make_layout", biome, arena_rng)
 		var night := host.get_tree().get_first_node_in_group(&"night")
 		if night != null:
 			night.call(&"enter_room")
-		apply_layout(host._layout)
+		apply_layout(host.layout)
 		if siege.has_method(&"build_shell"):
 			siege.call(&"build_shell", host)
 		set_arena_shell(false)
@@ -80,7 +80,7 @@ func enter_room() -> void:
 		return
 	var room_type := StringName(node["type"])
 	var map_rng: RandomNumberGenerator = flow.get("streams").get("map")
-	host._layout = Layout.make_arena(
+	host.layout = Layout.make_arena(
 		arena_rng,
 		int(flow.call(&"current_biome")),
 		radius,
@@ -91,7 +91,7 @@ func enter_room() -> void:
 	var night := host.get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"enter_room")
-	apply_layout(host._layout)
+	apply_layout(host.layout)
 	move_player()
 	var fight: Dictionary = { }
 	if flow.has_method(&"take_fight"):
@@ -108,7 +108,7 @@ func enter_room() -> void:
 				room_type,
 				int(flow.get("floor_index")),
 				enemy_rng,
-				Archetypes.body_k(host._layout),
+				Archetypes.body_k(host.layout),
 			)
 			if SceneContext.current != null and SceneContext.current.loot != null:
 				SceneContext.current.loot.box_count = 0
@@ -126,7 +126,7 @@ func enter_room() -> void:
 func resume_fight(fight: Dictionary, waves: Node) -> void:
 	if SceneContext.current != null and SceneContext.current.loot != null:
 		SceneContext.current.loot.box_count = 0
-	var player: Node3D = host._player
+	var player: Node3D = host.player_body
 	if player != null and fight.has("px"):
 		player.global_position = Vector3(
 			float(fight.get("px", 0.0)),
@@ -173,7 +173,7 @@ func room_cleared() -> void:
 		flow.call(&"on_room_cleared")
 	var hud := host.get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
-		hud.call(&"show_event", host._cleared_hint())
+		hud.call(&"show_event", host.cleared_hint())
 
 
 func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
@@ -186,8 +186,8 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		lit = bool(night.call(&"try_switch_lights"))
 	elif night != null:
 		night.set(&"room_lit", true)
-	host._lights_on = lit
-	apply_look(biome, host._layout)
+	host.lights_on = lit
+	apply_look(biome, host.layout)
 	host.free_group(&"gates")
 	calm_turrets()
 	for node in host.get_tree().get_nodes_in_group(&"hazards"):
@@ -230,7 +230,7 @@ func apply_layout(layout: Dictionary) -> void:
 	if tactics != null:
 		tactics.call(&"bind", layout)
 	var biome := int(layout.get("biome", 0))
-	host._lights_on = false
+	host.lights_on = false
 	apply_look(biome, layout)
 	for cover: Dictionary in layout.get("covers", []):
 		var kind := StringName(cover["kind"])
@@ -274,40 +274,40 @@ func apply_look(biome: int, layout: Dictionary = { }) -> void:
 		for child in node.get_children():
 			if child is MeshInstance3D and (child as MeshInstance3D).material_override is StandardMaterial3D:
 				((child as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = floor_color
-	if host._floor_material != null:
-		host._floor_material.albedo_color = floor_color
+	if host.floor_material != null:
+		host.floor_material.albedo_color = floor_color
 	RoomFloor.paint_lanes(host, layout, floor_color)
 	var wall: Color = data["wall"]
 	if layout.has("wall_color"):
 		wall = layout["wall_color"]
-	for material: StandardMaterial3D in host._wall_materials:
+	for material: StandardMaterial3D in host.wall_materials:
 		material.albedo_color = wall
-	if host._environment != null:
-		host._environment.ambient_light_color = data["ambient"]
-		host._environment.background_color = data["sky"]
-		host._environment.fog_enabled = false
-	if host._light != null:
-		host._light.light_color = data["light"]
+	if host.world_environment != null:
+		host.world_environment.ambient_light_color = data["ambient"]
+		host.world_environment.background_color = data["sky"]
+		host.world_environment.fog_enabled = false
+	if host.world_light != null:
+		host.world_light.light_color = data["light"]
 		var energy := float(data["energy"])
 		var night := host.get_tree().get_first_node_in_group(&"night")
 		var night_on := night != null and bool(night.call(&"active"))
 		var room_lit := true if night == null else bool(night.get(&"room_lit"))
-		if night_on and not room_lit and not host._lights_on:
+		if night_on and not room_lit and not host.lights_on:
 			energy = Config.NIGHT_DARK_ENERGY
-		elif biome == 2 and not host._lights_on:
+		elif biome == 2 and not host.lights_on:
 			energy *= Config.NIGHT_LIGHT_DIM
-		elif host._lights_on:
+		elif host.lights_on:
 			energy *= 1.2
-		host._light.light_energy = energy
-		if host._environment != null and night_on and not room_lit and not host._lights_on:
-			host._environment.ambient_light_energy = Config.NIGHT_DARK_ENERGY
-			host._environment.ambient_light_color = Color.BLACK
-			host._environment.background_color = Color.BLACK
-			host._environment.glow_enabled = false
-		elif host._environment != null:
-			host._environment.ambient_light_energy = 1.0
-			host._environment.glow_enabled = host._glow_base > 0.0
-		host._light.shadow_enabled = not (night_on and not room_lit and not host._lights_on)
+		host.world_light.light_energy = energy
+		if host.world_environment != null and night_on and not room_lit and not host.lights_on:
+			host.world_environment.ambient_light_energy = Config.NIGHT_DARK_ENERGY
+			host.world_environment.ambient_light_color = Color.BLACK
+			host.world_environment.background_color = Color.BLACK
+			host.world_environment.glow_enabled = false
+		elif host.world_environment != null:
+			host.world_environment.ambient_light_energy = 1.0
+			host.world_environment.glow_enabled = host.glow_base > 0.0
+		host.world_light.shadow_enabled = not (night_on and not room_lit and not host.lights_on)
 
 
 func grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
@@ -316,8 +316,8 @@ func grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
 
 func move_player() -> void:
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
-	var player: Node3D = host._player
-	var entry: Dictionary = host._layout.get("entry_door", { })
+	var player: Node3D = host.player_body
+	var entry: Dictionary = host.layout.get("entry_door", { })
 	if not entry.is_empty():
 		var at := RoomPortals.inside(entry)
 		var wall := StringName(entry.get("wall", &"n"))
@@ -337,7 +337,7 @@ func move_player() -> void:
 		at.y = lift
 		player.position = at
 	else:
-		var cell: Dictionary = host._layout.get("player", { "x": 0, "z": 0 })
+		var cell: Dictionary = host.layout.get("player", { "x": 0, "z": 0 })
 		player.position = grid_at(cell, lift)
 	if player is CharacterBody3D:
 		(player as CharacterBody3D).velocity = Vector3.ZERO
@@ -345,10 +345,10 @@ func move_player() -> void:
 
 func spawn_points() -> Array:
 	var points: Array = []
-	for door: Dictionary in host._layout.get("enemy_doors", []):
+	for door: Dictionary in host.layout.get("enemy_doors", []):
 		points.append(RoomPortals.inside(door))
 	if points.is_empty():
-		for spawn: Dictionary in host._layout.get("spawns", []):
+		for spawn: Dictionary in host.layout.get("spawns", []):
 			points.append(grid_at(spawn, 0.9))
 	return points
 
@@ -376,11 +376,11 @@ func add_cover(spot: Vector3, row: Dictionary) -> void:
 
 
 func rebuild_floor(layout: Dictionary) -> void:
-	host._floor_material = RoomFloor.rebuild(host, layout)
+	host.floor_material = RoomFloor.rebuild(host, layout)
 
 
 func rebuild_shell(layout: Dictionary) -> void:
-	host._wall_materials = RoomShell.rebuild(host, layout)
+	host.wall_materials = RoomShell.rebuild(host, layout)
 
 
 func build_floor() -> void:
@@ -388,7 +388,7 @@ func build_floor() -> void:
 
 
 func build_walls() -> void:
-	host._wall_materials = RoomShell.build(host)
+	host.wall_materials = RoomShell.build(host)
 
 
 func set_arena_shell(on: bool) -> void:

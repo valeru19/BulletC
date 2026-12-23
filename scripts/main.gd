@@ -48,6 +48,66 @@ var _lights_on: bool = false
 var _layout: Dictionary = { }
 var _arena_seed: int = 0
 var _preview_salt: int = 0
+## Тот же словарь, что `_layout`. Для модулей сцены, без копии.
+var layout: Dictionary:
+	get:
+		return _layout
+	set(value):
+		_layout = value
+var arena_seed: int:
+	get:
+		return _arena_seed
+	set(value):
+		_arena_seed = value
+var preview_salt: int:
+	get:
+		return _preview_salt
+	set(value):
+		_preview_salt = value
+var pool: Node:
+	get:
+		return _pool
+	set(value):
+		_pool = value
+var player_body: Node3D:
+	get:
+		return _player
+	set(value):
+		_player = value
+var lights_on: bool:
+	get:
+		return _lights_on
+	set(value):
+		_lights_on = value
+var floor_material: StandardMaterial3D:
+	get:
+		return _floor_material
+	set(value):
+		_floor_material = value
+var wall_materials: Array[StandardMaterial3D]:
+	get:
+		return _wall_materials
+	set(value):
+		_wall_materials = value
+var world_environment: Environment:
+	get:
+		return _environment
+	set(value):
+		_environment = value
+var world_light: DirectionalLight3D:
+	get:
+		return _light
+	set(value):
+		_light = value
+var glow_base: float:
+	get:
+		return _glow_base
+	set(value):
+		_glow_base = value
+
+
+func get_layout() -> Dictionary:
+	return _layout
 
 
 ## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
@@ -249,6 +309,10 @@ func present_map() -> void:
 
 
 ## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
+func cleared_hint() -> String:
+	return _cleared_hint()
+
+
 func _cleared_hint() -> String:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var Text := preload("res://scripts/data/text_ru.gd")

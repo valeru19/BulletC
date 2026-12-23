@@ -44,7 +44,7 @@ func handle_key(key: InputEventKey) -> void:
 			overlay.visible = not overlay.visible
 			overlay.text = debug_text()
 		KEY_F4:
-			host._preview_salt += 1
+			host.preview_salt += 1
 			preview_arena()
 		KEY_F6:
 			cycle_window()
@@ -82,16 +82,16 @@ func cycle_window() -> void:
 
 func preview_arena() -> void:
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
-	var layout: Dictionary = host._layout
+	var layout: Dictionary = host.layout
 	if flow == null or layout.is_empty():
 		return
 	var state := int(flow.get("state"))
 	if state != int(flow.State.CLEARED) and state != int(flow.State.MAP):
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = host._arena_seed + host._preview_salt
+	rng.seed = host.arena_seed + host.preview_salt
 	var exits := (layout.get("doors", []) as Array).size()
-	host._layout = Layout.make_arena(
+	host.layout = Layout.make_arena(
 		rng,
 		int(layout.get("biome", 0)),
 		int(layout.get("radius", Config.ARENA_SIZE_SMALL)),
@@ -100,7 +100,7 @@ func preview_arena() -> void:
 	)
 	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
-		run.apply_layout(host._layout)
+		run.apply_layout(host.layout)
 	if state == int(flow.State.CLEARED):
 		var portals = null if SceneContext.current == null else SceneContext.current.portals
 		if portals != null:
@@ -111,7 +111,7 @@ func preview_arena() -> void:
 
 
 func start_stress() -> void:
-	if not OS.is_debug_build() or not bool(host._running) or host._player == null:
+	if not OS.is_debug_build() or not host.is_running() or host.player_body == null:
 		return
 	var sizes: Array[int] = Config.STRESS_PACK
 	stress_slot = (stress_slot + 1) % sizes.size()
@@ -122,10 +122,10 @@ func start_stress() -> void:
 
 
 func drain_stress() -> void:
-	if not OS.is_debug_build() or not bool(host._running):
+	if not OS.is_debug_build() or not host.is_running():
 		stress_left = 0
 		return
-	if stress_left <= 0 or host._player == null:
+	if stress_left <= 0 or host.player_body == null:
 		return
 	var waves := host.get_tree().get_first_node_in_group(&"waves")
 	if waves == null or not waves.has_method(&"debug_force_spawn"):
@@ -135,7 +135,7 @@ func drain_stress() -> void:
 	for index: int in burst:
 		var kind: StringName = stress_kinds[(stress_left + index) % stress_kinds.size()]
 		var yaw := TAU * float(stress_left) / 12.0
-		var at: Vector3 = host._player.global_position + Vector3(cos(yaw) * 10.0, 0.0, sin(yaw) * 10.0)
+		var at: Vector3 = host.player_body.global_position + Vector3(cos(yaw) * 10.0, 0.0, sin(yaw) * 10.0)
 		waves.call(&"debug_force_spawn", String(kind), at)
 		stress_left -= 1
 	if overlay != null:
@@ -147,7 +147,7 @@ func drain_stress() -> void:
 
 
 func debug_text() -> String:
-	var layout: Dictionary = host._layout
+	var layout: Dictionary = host.layout
 	if layout.is_empty():
 		return "Арена ещё не собрана"
 	var radius := int(layout.get("radius", 6))
@@ -164,7 +164,7 @@ func debug_text() -> String:
 	var start := Vector2i(int(player_cell.get("x", 0)), int(player_cell.get("z", 0)))
 	var lines: PackedStringArray = PackedStringArray()
 	var tries := int(layout.get("attempts", 1))
-	lines.append("Код арены %d, попытка %d" % [host._arena_seed + host._preview_salt, tries])
+	lines.append("Код арены %d, попытка %d" % [host.arena_seed + host.preview_salt, tries])
 	var template_names: PackedStringArray = layout.get("names", PackedStringArray())
 	lines.append("Шаблоны: %s" % ", ".join(template_names))
 	for z: int in range(radius, -radius - 1, -1):
