@@ -35,25 +35,24 @@ const RoomFloor := preload("res://scripts/world/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room_shell.gd")
 const RoomPortals := preload("res://scripts/world/room_portals.gd")
 const RoomClamp := preload("res://scripts/world/room_clamp.gd")
+const CameraRig := preload("res://scripts/world/camera_rig.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 var _fill: RefCounted
+var rig: RefCounted
 var _camera: Camera3D
 var _player: Node3D
-var _camera_offset: Vector3 = Vector3.ZERO
-var _zoom_index: int = Config.CAMERA_ZOOM_START
 var _running: bool = false
 var _pool: Node = null
 var _environment: Environment
 var _light: DirectionalLight3D
-var _shake_scale: float = 1.0
-var _shake: float = 0.0
-var _push: Vector3 = Vector3.ZERO
-var _hit_stop_until: int = 0
-var _slow_until: int = 0
-var _stop_seconds: float = 0.0
-var _glow_until: int = 0
 var _glow_base: float = 0.0
+var _zoom_index: int:
+	get:
+		return Config.CAMERA_ZOOM_START if rig == null else int(rig.zoom_index)
+	set(value):
+		if rig != null:
+			rig.zoom_index = value
 var _floor_material: StandardMaterial3D
 var _wall_materials: Array[StandardMaterial3D] = []
 var _lights_on: bool = false
@@ -81,6 +80,8 @@ var _stress_kinds: Array[StringName] = [
 func _ready() -> void:
 	_fill = RoomFillScript.new()
 	_fill.host = self
+	rig = CameraRig.new()
+	rig.setup(self)
 	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -109,6 +110,7 @@ func _ready() -> void:
 	_build_effects()
 	_build_arena()
 	_build_player()
+	rig.bind(_camera, _player)
 	_build_waves()
 	_build_pool()
 	_build_hud()
@@ -148,7 +150,7 @@ func set_playing(playing: bool) -> void:
 	_running = playing
 	if playing:
 		if not was_running:
-			_apply_zoom(true)
+			rig.apply_zoom(true)
 		return
 	var sound := get_node_or_null("Sound")
 	if sound != null and sound.has_method(&"hush_game"):
@@ -172,50 +174,21 @@ func end_game(victory: bool, why: String = "") -> void:
 	flow.call("change", flow.State.RUN_END)
 
 
-## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут здесь.
+## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут в rig.
 func _process(delta: float) -> void:
 	_drain_stress()
-	if _camera == null or _player == null:
-		return
-	if not _running:
-		var angle := float(Time.get_ticks_msec()) * 0.001 * Config.MENU_ORBIT_SPEED
-		var radius := Config.CAMERA_DISTANCE * 0.55
-		var orbit := Vector3(sin(angle) * radius, _camera_offset.y, cos(angle) * radius)
-		_camera.global_position = orbit
-		_camera.look_at(Vector3.ZERO, Vector3.UP)
-		return
-	var target: Vector3 = _player.global_position + _camera_offset
-	var blend: float = 1.0 - exp(-Config.CAMERA_FOLLOW_SPEED * delta)
-	var now := Time.get_ticks_msec()
-	if now >= _hit_stop_until:
-		if now < _slow_until:
-			Engine.time_scale = Config.BOSS_SLOW_SCALE
-		else:
-			Engine.time_scale = 1.0
-	if _environment != null and _glow_until > 0 and Time.get_ticks_msec() >= _glow_until:
-		_environment.glow_enabled = true
-		_environment.fog_enabled = false
-		_environment.glow_intensity = _glow_base
-		_glow_until = 0
-	var kick := Vector3.ZERO
-	if _shake > 0.0:
-		kick = Vector3(randf_range(-_shake, _shake), 0.0, randf_range(-_shake, _shake))
-		_shake = move_toward(_shake, 0.0, Config.SHAKE_DECAY * delta)
-	_push = _push.move_toward(Vector3.ZERO, Config.SHAKE_DECAY * 3.0 * delta)
-	var cam_at := _camera.global_position.lerp(target + kick + _push, blend)
-	cam_at = _clamp_camera(cam_at, _player.global_position)
-	_camera.global_position = cam_at
-	_camera.look_at(_player.global_position, Vector3.UP)
+	if rig != null:
+		rig.tick(delta, _running)
 
 
 ## H прячет подсказки, M открывает карту после зачистки. F3/F4/F6 — отладка.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"zoom_in"):
-		_nudge_zoom(-1)
+		rig.nudge_zoom(-1, _running)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"zoom_out"):
-		_nudge_zoom(1)
+		rig.nudge_zoom(1, _running)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"hints"):
@@ -294,9 +267,9 @@ func _build_light() -> void:
 func _build_camera() -> void:
 	var camera := Camera3D.new()
 	camera.current = true
-	_zoom_index = Config.CAMERA_ZOOM_START
-	_camera_offset = Config.camera_offset_at(Config.zoom_distance(_zoom_index))
-	camera.position = Config.PLAYER_SPAWN + _camera_offset
+	rig.zoom_index = Config.CAMERA_ZOOM_START
+	rig.offset = Config.camera_offset_at(Config.zoom_distance(rig.zoom_index))
+	camera.position = Config.PLAYER_SPAWN + rig.offset
 	add_child(camera)
 	camera.add_to_group(&"camera")
 	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
@@ -305,46 +278,19 @@ func _build_camera() -> void:
 
 ## Зум только в бою, не в паузе и не в меню.
 func _zoom_allowed() -> bool:
-	if not _running:
-		return false
-	if get_tree().paused:
-		return false
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null:
-		return false
-	var state := int(flow.get(&"state"))
-	if state != flow.State.ROOM and state != flow.State.CLEARED:
-		return false
-	var shell := get_tree().get_first_node_in_group(&"shell")
-	if shell != null:
-		var stage: Control = shell.get(&"_stage") as Control
-		if stage != null and stage.visible:
-			return false
-	return true
+	return rig != null and bool(rig.zoom_allowed(_running))
 
 
 ## Сдвигает шаг зума и сразу ставит смещение камеры.
 func _nudge_zoom(delta: int) -> void:
-	if not _zoom_allowed():
-		return
-	var next := Config.zoom_index(_zoom_index + delta)
-	if next == _zoom_index:
-		return
-	_zoom_index = next
-	_apply_zoom(true)
+	if rig != null:
+		rig.nudge_zoom(delta, _running)
 
 
 ## Пишет смещение камеры по текущему шагу.
 func _apply_zoom(snap: bool) -> void:
-	_camera_offset = Config.camera_offset_at(Config.zoom_distance(_zoom_index))
-	if not snap or _camera == null:
-		return
-	if _player != null and is_instance_valid(_player):
-		_camera.global_position = _player.global_position + _camera_offset
-		_camera.look_at(_player.global_position, Vector3.UP)
-	else:
-		_camera.global_position = Config.PLAYER_SPAWN + _camera_offset
-		_camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
+	if rig != null:
+		rig.apply_zoom(snap)
 
 
 ## Узлы вспышек и звука.
@@ -361,33 +307,30 @@ func _build_effects() -> void:
 
 ## Трясёт камеру.
 func add_shake(amount: float) -> void:
-	_shake = maxf(_shake, amount * _shake_scale)
+	if rig != null:
+		rig.add_shake(amount)
 
 
 ## Толкает камеру в сторону отдачи.
 func add_kick(direction: Vector3, amount: float) -> void:
-	if _shake_scale <= 0.0 or amount <= 0.0:
-		return
-	var flat := direction
-	flat.y = 0.0
-	if flat.length_squared() < 0.0001:
-		return
-	_push = flat.normalized() * amount * _shake_scale
+	if rig != null:
+		rig.add_kick(direction, amount)
 
 
 ## Насколько силён текущий толчок камеры.
 func kick_length() -> float:
-	return _push.length()
+	return 0.0 if rig == null else float(rig.kick_length())
 
 
 ## Сколько ещё длится хит-стоп.
 func stop_seconds() -> float:
-	return _stop_seconds
+	return 0.0 if rig == null else float(rig.stop_seconds())
 
 
 ## Полный экран, vsync, тряска и качество эффектов.
 func apply_video(data: Dictionary) -> void:
-	_shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
+	if rig != null:
+		rig.shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
 	var effects := get_node_or_null("Effects")
 	if effects != null and effects.has_method(&"set_quality"):
 		effects.call(&"set_quality", int(data.get("fx", Config.FX_QUALITY_DEFAULT)))
@@ -416,31 +359,20 @@ func apply_video(data: Dictionary) -> void:
 
 ## Короткая вспышка свечения после сильного удара.
 func bump_glow() -> void:
-	if _environment == null or _glow_base <= 0.0:
-		return
-	_environment.fog_enabled = false
-	_environment.glow_intensity = _glow_base * 1.8
-	_glow_until = Time.get_ticks_msec() + 180
+	if rig != null:
+		rig.bump_glow()
 
 
 ## Замирает время на долю секунды.
 func hit_stop(seconds: float = Config.HIT_STOP_TIME) -> void:
-	if Time.get_ticks_msec() < _hit_stop_until:
-		return
-	seconds = clampf(seconds, 0.0, Config.HIT_STOP_CAP)
-	_stop_seconds = seconds
-	Engine.time_scale = Config.HIT_STOP_SCALE
-	_hit_stop_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	if rig != null:
+		rig.hit_stop(seconds)
 
 
 ## Короткое замедление после удара босса.
 func micro_slow() -> void:
-	var now := Time.get_ticks_msec()
-	var start := maxi(now, _hit_stop_until)
-	_slow_until = start + int(Config.BOSS_SLOW_TIME * 1000.0)
-	if now < _hit_stop_until:
-		return
-	Engine.time_scale = Config.BOSS_SLOW_SCALE
+	if rig != null:
+		rig.micro_slow()
 
 
 ## Роняет патроны с трупа. Вид и число зависят от убитого и ствола в руках.
@@ -1225,7 +1157,7 @@ func clamp_inside(at: Vector3, pad: float) -> Vector3:
 
 
 func _clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
-	return RoomClamp.camera(_layout, cam, look)
+	return cam if rig == null else rig.clamp_camera(cam, look)
 
 
 ## Четыре стены. За них тела не выходят.
