@@ -113,17 +113,28 @@ func _bounds(weapon: Node) -> int:
 
 
 func _camera_and_sparks() -> int:
+	var leftover := _old_rig_calls()
+	if leftover > 0:
+		return leftover
 	var main := Node3D.new()
 	main.set_script(MainScript)
 	root.add_child(main)
+	current_scene = main
+	var cam = main.get("rig")
+	if cam == null:
+		return _bad("нет main.rig")
 	main.call(&"apply_video", { "shake": 0.0, "fx": 0 })
-	main.call(&"add_kick", Vector3.RIGHT, 1.0)
-	if float(main.call(&"kick_length")) > 0.0001:
+	cam.add_kick(Vector3.RIGHT, 1.0)
+	if float(cam.kick_length()) > 0.0001:
 		return _bad("нулевая тряска толкнула камеру")
-	main.call(&"hit_stop", 0.5)
-	var stopped := float(main.call(&"stop_seconds"))
+	cam.hit_stop(0.5)
+	var stopped := float(cam.stop_seconds())
 	if stopped > Config.HIT_STOP_CAP + 0.0001 or stopped <= 0.0:
 		return _bad("хит-стоп не уложился в 0.07, сейчас %.3f" % stopped)
+	OS.delay_msec(int(Config.HIT_STOP_CAP * 1000.0) + 20)
+	cam.tick(0.016, true)
+	if not is_equal_approx(Engine.time_scale, 1.0):
+		return _bad("после хит-стопа time_scale=%.3f" % Engine.time_scale)
 	var effects := main.get_node("Effects")
 	var before := int(effects.call(&"spark_spawns"))
 	effects.call(&"impact", Vector3.ZERO, &"metal")
@@ -139,6 +150,10 @@ func _camera_and_sparks() -> int:
 		effects.call(&"impact", Vector3.ZERO, &"wood")
 	if int(effects.call(&"spark_live")) > Config.SPARK_CAP_HIGH:
 		return _bad("пул искр качества 2 выше 24")
+	main.call(&"apply_video", { "shake": 1.0, "fx": 1 })
+	effects.call(&"explode", Vector3.ZERO, main, 1.0, 0)
+	if float(cam.shake) <= 0.0:
+		return _bad("взрыв не тряхнул камеру")
 	return 0
 
 
@@ -155,6 +170,50 @@ func _press_fire(down: bool) -> void:
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1
+
+
+func _old_rig_calls() -> int:
+	var needles := PackedStringArray([
+		"has_method(&\"add_shake\")",
+		"has_method(&\"add_kick\")",
+		"has_method(&\"hit_stop\")",
+		"has_method(&\"micro_slow\")",
+		"has_method(&\"bump_glow\")",
+		"has_method(&\"kick_length\")",
+		"has_method(&\"stop_seconds\")",
+	])
+	var hits := 0
+	var dir := DirAccess.open("res://scripts")
+	if dir == null:
+		return _bad("нет scripts для поиска старых вызовов")
+	hits = _scan_dir("res://scripts", needles)
+	if hits > 0:
+		return _bad("старый адрес камеры: %d" % hits)
+	return 0
+
+
+func _scan_dir(path: String, needles: PackedStringArray) -> int:
+	var hits := 0
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = dir.get_next()
+			continue
+		var child := path.path_join(name)
+		if dir.current_is_dir():
+			if name != "checks":
+				hits += _scan_dir(child, needles)
+		elif name.ends_with(".gd"):
+			var body := FileAccess.get_file_as_string(child)
+			for needle: String in needles:
+				if body.contains(needle):
+					hits += 1
+		name = dir.get_next()
+	return hits
 
 
 class Pool extends Node:

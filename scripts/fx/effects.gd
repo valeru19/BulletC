@@ -151,11 +151,10 @@ func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 		gun = StringName(weapon.call(&"active_gun"))
 	var row := Relics.feel(gun)
 	var shake := float(row.get("shake", Config.SHAKE_SHOT))
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", shake)
-	if scene != null and scene.has_method(&"add_kick"):
-		scene.call("add_kick", -direction, float(row.get("cam", shake)))
+	var cam = _rig()
+	if cam != null:
+		cam.add_shake(shake)
+		cam.add_kick(-direction, float(row.get("cam", shake)))
 	_speak(&"shot", gun)
 
 
@@ -181,9 +180,9 @@ func _on_hit(victim: StringName, source: StringName, place: Vector3, _damage: in
 		)
 		var label := String(victim)
 		if label == "elite" or label.begins_with("boss_") or label.begins_with("mini_"):
-			var scene := get_tree().current_scene
-			if scene != null and scene.has_method(&"micro_slow"):
-				scene.call(&"micro_slow")
+			var cam = _rig()
+			if cam != null:
+				cam.micro_slow()
 	if victim == &"player":
 		var hud := get_tree().get_first_node_in_group(&"hud")
 		if hud != null:
@@ -224,9 +223,9 @@ func _on_kill(kind: StringName, place: Vector3, _by_ap: bool) -> void:
 		stop += 0.02
 	elif label.begins_with("mini_") or label == "elite":
 		stop += 0.012
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"hit_stop"):
-		scene.call("hit_stop", stop)
+	var cam = _rig()
+	if cam != null:
+		cam.hit_stop(stop)
 	_speak(&"kill")
 
 
@@ -241,9 +240,9 @@ func _on_cover(place: Vector3) -> void:
 		Vector3.ZERO,
 		Config.DECAL_LIFETIME,
 	)
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", Config.SHAKE_BREAK)
+	var cam = _rig()
+	if cam != null:
+		cam.add_shake(Config.SHAKE_BREAK)
 
 
 ## След на стене от пули.
@@ -392,9 +391,9 @@ func _detonate(
 	hit_stop: bool,
 ) -> void:
 	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", Config.SHAKE_BLAST)
+	var cam = _rig()
+	if cam != null:
+		cam.add_shake(Config.SHAKE_BLAST)
 	_blast_depth += 1
 	blast_ray_capped = false
 	var world := get_viewport().get_world_3d()
@@ -453,10 +452,10 @@ func _detonate(
 		hazard.call(&"take_damage", enemy_damage)
 	_blast_depth -= 1
 	_speak(&"explode")
-	if scene != null and scene.has_method(&"bump_glow"):
-		scene.call(&"bump_glow")
-	if hit_stop and scene != null and scene.has_method(&"hit_stop"):
-		scene.call(&"hit_stop")
+	if cam != null:
+		cam.bump_glow()
+		if hit_stop:
+			cam.hit_stop()
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null and hud.has_method(&"flash_chroma"):
 		hud.call(&"flash_chroma")
@@ -581,3 +580,10 @@ func _ignite_blast(enemy: Node, source: Node) -> void:
 ## Тела в радиусе точки.
 func _near(body: Node3D, place: Vector3, radius: float) -> bool:
 	return body.global_position.distance_to(place) <= radius
+
+
+func _rig() -> Variant:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	return scene.get("rig")

@@ -149,16 +149,17 @@ func _pause_live() -> int:
 	flow.set(&"state", flow.State.ROOM)
 	if shell != null and shell.has_method(&"_hide"):
 		shell.call(&"_hide")
-	var start := int(world.get(&"_zoom_index"))
+	var cam = world.get("rig")
+	var start := int(cam.zoom_index)
 	paused = true
-	world.call(&"_nudge_zoom", -1)
-	var paused_i := int(world.get(&"_zoom_index"))
+	cam.nudge_zoom(-1, bool(world.call(&"is_running")))
+	var paused_i := int(cam.zoom_index)
 	paused = false
 	if paused_i != start:
 		push_error("зум сдвинулся на паузе")
 		return 1
-	world.call(&"_nudge_zoom", -1)
-	var after := int(world.get(&"_zoom_index"))
+	cam.nudge_zoom(-1, bool(world.call(&"is_running")))
+	var after := int(cam.zoom_index)
 	print("ZOOM pause_hold=%d after=%d start=%d" % [paused_i, after, start])
 	if after == start:
 		push_error("зум не сдвинулся после паузы")
@@ -181,31 +182,33 @@ func _cycle() -> int:
 	if shell != null and shell.has_method(&"_hide"):
 		shell.call(&"_hide")
 	paused = false
-	world.set(&"_zoom_index", Config.CAMERA_ZOOM_START)
-	world.call(&"_apply_zoom", true)
+	var cam = world.get("rig")
+	cam.zoom_index = Config.CAMERA_ZOOM_START
+	cam.apply_zoom(true)
 	var steps: Array = Config.CAMERA_ZOOM_STEPS
 	var guard := 0
-	while int(world.get(&"_zoom_index")) > 0 and guard < 8:
-		world.call(&"_nudge_zoom", -1)
+	var running := bool(world.call(&"is_running"))
+	while int(cam.zoom_index) > 0 and guard < 8:
+		cam.nudge_zoom(-1, running)
 		guard += 1
-	if int(world.get(&"_zoom_index")) != 0:
+	if int(cam.zoom_index) != 0:
 		push_error("плюс не довёл до ближнего шага")
 		return 1
-	world.call(&"_nudge_zoom", -1)
-	if int(world.get(&"_zoom_index")) != 0:
+	cam.nudge_zoom(-1, running)
+	if int(cam.zoom_index) != 0:
 		push_error("ближний зум вышел за массив")
 		return 1
 	var seen := PackedInt32Array([0])
 	guard = 0
-	while int(world.get(&"_zoom_index")) < steps.size() - 1 and guard < 8:
-		world.call(&"_nudge_zoom", 1)
-		seen.append(int(world.get(&"_zoom_index")))
+	while int(cam.zoom_index) < steps.size() - 1 and guard < 8:
+		cam.nudge_zoom(1, running)
+		seen.append(int(cam.zoom_index))
 		guard += 1
-	if seen.size() != steps.size() or int(world.get(&"_zoom_index")) != steps.size() - 1:
+	if seen.size() != steps.size() or int(cam.zoom_index) != steps.size() - 1:
 		push_error("минус не прошёл все шаги зума")
 		return 1
-	world.call(&"_nudge_zoom", 1)
-	if int(world.get(&"_zoom_index")) != steps.size() - 1:
+	cam.nudge_zoom(1, running)
+	if int(cam.zoom_index) != steps.size() - 1:
 		push_error("дальний зум вышел за массив")
 		return 1
 	print("ZOOM cycle=%s" % str(seen))
@@ -227,15 +230,16 @@ func _hold_on_clear() -> int:
 	if shell != null and shell.has_method(&"_hide"):
 		shell.call(&"_hide")
 	paused = false
-	world.set(&"_zoom_index", 0)
-	world.call(&"_apply_zoom", true)
+	var cam = world.get("rig")
+	cam.zoom_index = 0
+	cam.apply_zoom(true)
 	world.call(&"set_playing", true)
-	if int(world.get(&"_zoom_index")) != 0:
+	if int(cam.zoom_index) != 0:
 		push_error("зум сбросился при повторном set_playing")
 		return 1
 	flow.set(&"state", flow.State.CLEARED)
 	world.call(&"set_playing", true)
-	if int(world.get(&"_zoom_index")) != 0:
+	if int(cam.zoom_index) != 0:
 		push_error("зум сбросился после зачистки")
 		return 1
 	print("ZOOM hold_clear=0")

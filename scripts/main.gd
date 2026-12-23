@@ -47,12 +47,6 @@ var _pool: Node = null
 var _environment: Environment
 var _light: DirectionalLight3D
 var _glow_base: float = 0.0
-var _zoom_index: int:
-	get:
-		return Config.CAMERA_ZOOM_START if rig == null else int(rig.zoom_index)
-	set(value):
-		if rig != null:
-			rig.zoom_index = value
 var _floor_material: StandardMaterial3D
 var _wall_materials: Array[StandardMaterial3D] = []
 var _lights_on: bool = false
@@ -276,23 +270,6 @@ func _build_camera() -> void:
 	_camera = camera
 
 
-## Зум только в бою, не в паузе и не в меню.
-func _zoom_allowed() -> bool:
-	return rig != null and bool(rig.zoom_allowed(_running))
-
-
-## Сдвигает шаг зума и сразу ставит смещение камеры.
-func _nudge_zoom(delta: int) -> void:
-	if rig != null:
-		rig.nudge_zoom(delta, _running)
-
-
-## Пишет смещение камеры по текущему шагу.
-func _apply_zoom(snap: bool) -> void:
-	if rig != null:
-		rig.apply_zoom(snap)
-
-
 ## Узлы вспышек и звука.
 func _build_effects() -> void:
 	var effects := Node.new()
@@ -303,28 +280,6 @@ func _build_effects() -> void:
 	sound.name = "Sound"
 	sound.set_script(SoundScript)
 	add_child(sound)
-
-
-## Трясёт камеру.
-func add_shake(amount: float) -> void:
-	if rig != null:
-		rig.add_shake(amount)
-
-
-## Толкает камеру в сторону отдачи.
-func add_kick(direction: Vector3, amount: float) -> void:
-	if rig != null:
-		rig.add_kick(direction, amount)
-
-
-## Насколько силён текущий толчок камеры.
-func kick_length() -> float:
-	return 0.0 if rig == null else float(rig.kick_length())
-
-
-## Сколько ещё длится хит-стоп.
-func stop_seconds() -> float:
-	return 0.0 if rig == null else float(rig.stop_seconds())
 
 
 ## Полный экран, vsync, тряска и качество эффектов.
@@ -355,24 +310,6 @@ func apply_video(data: Dictionary) -> void:
 		_glow_base = glow
 	if _light != null:
 		_light.shadow_enabled = quality > 0
-
-
-## Короткая вспышка свечения после сильного удара.
-func bump_glow() -> void:
-	if rig != null:
-		rig.bump_glow()
-
-
-## Замирает время на долю секунды.
-func hit_stop(seconds: float = Config.HIT_STOP_TIME) -> void:
-	if rig != null:
-		rig.hit_stop(seconds)
-
-
-## Короткое замедление после удара босса.
-func micro_slow() -> void:
-	if rig != null:
-		rig.micro_slow()
 
 
 ## Роняет патроны с трупа. Вид и число зависят от убитого и ствола в руках.
@@ -1154,10 +1091,6 @@ func _rebuild_floor(layout: Dictionary) -> void:
 
 func clamp_inside(at: Vector3, pad: float) -> Vector3:
 	return RoomClamp.inside(_layout, at, pad)
-
-
-func _clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
-	return cam if rig == null else rig.clamp_camera(cam, look)
 
 
 ## Четыре стены. За них тела не выходят.

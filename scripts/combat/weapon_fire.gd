@@ -668,13 +668,10 @@ func _punch(id: StringName, direction: Vector3) -> void:
 	var body := get_parent() as Node
 	if body != null and body.has_method(&"kick_gun"):
 		body.call(&"kick_gun", float(row.get("kick", 0.0)), float(row.get("kick_time", 0.08)))
-	var scene := get_tree().current_scene
-	if scene == null:
-		return
-	if scene.has_method(&"add_shake"):
-		scene.call(&"add_shake", float(row.get("shake", 0.0)))
-	if scene.has_method(&"add_kick"):
-		scene.call(&"add_kick", -flat, float(row.get("cam", 0.0)))
+	var cam = _rig()
+	if cam != null:
+		cam.add_shake(float(row.get("shake", 0.0)))
+		cam.add_kick(-flat, float(row.get("cam", 0.0)))
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null and effects.has_method(&"flash_muzzle") and body is Node3D:
 		var place := (body as Node3D).global_position
@@ -1147,3 +1144,10 @@ func clamp_reserve(limit: int) -> void:
 		row["reserve"] = mini(int(row.get("reserve", 0)), limit)
 		_guns[id] = row
 	_mirror()
+
+
+func _rig() -> Variant:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	return scene.get("rig")
