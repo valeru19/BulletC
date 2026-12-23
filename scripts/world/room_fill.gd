@@ -14,6 +14,10 @@ const MerchantScript := preload("res://scripts/world/merchant.gd")
 var host: Node
 
 
+func setup(p_host: Node) -> void:
+	host = p_host
+
+
 ## Игрок выбрал ряд. Ствол или бесплатная выдача.
 func apply_offer(offer: Dictionary) -> bool:
 	var offer_id := StringName(offer.get("id", &""))

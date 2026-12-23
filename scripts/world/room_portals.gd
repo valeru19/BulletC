@@ -16,7 +16,7 @@ func open_doors() -> void:
 	if host == null:
 		return
 	var layout: Dictionary = host.get(&"_layout") as Dictionary
-	var fill: RefCounted = host.get(&"_fill") as RefCounted
+	var fill: RefCounted = host.get(&"fill") as RefCounted
 	open(host, layout, fill)
 
 const Config := preload("res://scripts/data/config.gd")

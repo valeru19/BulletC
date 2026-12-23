@@ -32,7 +32,7 @@ const CameraRig := preload("res://scripts/world/camera_rig.gd")
 const RoomLoot := preload("res://scripts/world/room_loot.gd")
 const RoomRun := preload("res://scripts/world/room_run.gd")
 
-var _fill: RefCounted
+var fill: RefCounted
 var rig: RefCounted
 var walls: RefCounted
 var portals: RefCounted
@@ -69,8 +69,8 @@ var _stress_kinds: Array[StringName] = [
 
 ## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
 func _ready() -> void:
-	_fill = RoomFillScript.new()
-	_fill.host = self
+	fill = RoomFillScript.new()
+	fill.setup(self)
 	rig = CameraRig.new()
 	rig.setup(self)
 	walls = RoomShell.new()
@@ -419,7 +419,7 @@ func _cleared_hint() -> String:
 
 ## Выбор ряда тумбы или пункта снабжения. Счёт ведёт room_fill.
 func apply_offer(offer: Dictionary) -> bool:
-	return _fill.apply_offer(offer)
+	return fill.apply_offer(offer)
 
 
 ## Отладка: пересобирает помещение другим сидом.
