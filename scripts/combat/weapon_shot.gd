@@ -1,0 +1,251 @@
+## Спуск, расчёт выстрела, отдача/кик/тряска, строка обоймы, «Магазин пуст» / «Мало патронов».
+## Вызывает владелец из своего тика. Ссылка на оружие — аргумент w.
+## Док: docs/DESIGN_BIBLE.md › 5. Оружие
+extends RefCounted
+
+const Config := preload("res://scripts/data/config.gd")
+const Relics := preload("res://scripts/data/relics.gd")
+
+
+## Спуск отвергнут: пусто, перезарядка или курсор на интерфейсе.
+func reject_active(w: Node) -> bool:
+	return w._reject > 0.0
+
+
+## Ствол ещё достают после смены.
+func drawing(w: Node) -> bool:
+	return w._draw_left > 0.0
+
+
+## Насколько разброс раздут относительно своего потолка.
+func spread_ratio(w: Node) -> float:
+	var cap: float = spread_cap(w)
+	if cap <= 0.001:
+		return 0.0
+	return clampf(w.spread / cap, 0.0, 1.0)
+
+
+## Как быстро корпус доворачивается за прицелом у этого ствола.
+func turn_rate(w: Node) -> float:
+	return float(Relics.feel(w.active_gun()).get("turn", 14.0))
+
+
+## Множитель шага от веса ствола.
+func walk_scale(w: Node) -> float:
+	return float(Relics.feel(w.active_gun()).get("walk", 1.0))
+
+
+## Насколько отдачу ещё не выбрали в сторону.
+func recoil_yaw(w: Node) -> float:
+	return w._recoil_yaw
+
+
+## Буква патрона, который вылетит следующим.
+func chamber(w: Node) -> String:
+	return w._rounds(w.active_gun())
+
+
+## Строка обоймы для клеток на панели.
+func mag_markup(w: Node) -> String:
+	var id: StringName = w.active_gun()
+	var text: String = w._rounds(id)
+	var gap: int = maxi(0, w._cap(id) - text.length())
+	return text + ".".repeat(gap)
+
+
+## Курсор над панелью, спуск не стреляет.
+func pointer_on_hud(w: Node) -> bool:
+	var hovered: Control = w.get_viewport().gui_get_hovered_control()
+	var node: Node = hovered
+	while node != null:
+		if node.has_meta(&"hud_press"):
+			return true
+		node = node.get_parent()
+	return false
+
+
+## Спуск зажат и это не клик по интерфейсу.
+func trigger_down(w: Node) -> bool:
+	var down: bool = Input.is_action_pressed(&"fire")
+	if down and pointer_on_hud(w):
+		w._fire_was = true
+		return false
+	var pressed: bool = down and not w._fire_was
+	w._fire_was = down
+	w._fire_edge = pressed
+	if w.active_gun() == &"rifle":
+		if w.fire_mode == &"single" or w.fire_single:
+			return pressed
+		return down
+	var prof: Dictionary = Relics.slot(w.active_gun())
+	if bool(prof.get("hold", false)):
+		return down
+	return pressed
+
+
+## Берёт пулю из пула и пускает её с этим уроном и смещением.
+func spawn_bullet(
+	w: Node,
+	is_ap: bool,
+	damage: int,
+	yaw_bias: float = 0.0,
+	announce: bool = true,
+	pellet: bool = false,
+) -> bool:
+	var shooter: Node3D = w.get_parent() as Node3D
+	if shooter == null:
+		return false
+	var forward: Vector3 = -shooter.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < Config.AIM_RAY_EPSILON:
+		return false
+	forward = forward.normalized()
+	var yaw: float = yaw_bias + randf_range(-w.spread, w.spread)
+	forward = forward.rotated(Vector3.UP, yaw)
+	var origin: Vector3 = shooter.global_position + forward * Config.MUZZLE_DISTANCE
+	origin.y = Config.BULLET_HEIGHT
+	if w._pool == null:
+		return false
+	var bullet: Node = w._pool.call("acquire") as Node
+	if bullet == null:
+		return false
+	bullet.call("launch", forward, origin, is_ap, damage, true, -1.0, pellet)
+	if announce:
+		emit_shot(w, is_ap, origin, forward)
+	return true
+
+
+## Собирает одну пулю и отдаёт её в полёт.
+func launch(
+	w: Node,
+	damage: int,
+	armor_piercing: bool,
+	yaw_bias: float,
+	bullet_speed: float,
+	announce: bool,
+) -> bool:
+	var shooter: Node3D = w.get_parent() as Node3D
+	if shooter == null or w._pool == null:
+		return false
+	var forward: Vector3 = -shooter.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < Config.AIM_RAY_EPSILON:
+		return false
+	forward = forward.normalized().rotated(Vector3.UP, yaw_bias)
+	var origin: Vector3 = shooter.global_position + forward * Config.MUZZLE_DISTANCE
+	origin.y = Config.BULLET_HEIGHT
+	var bullet: Node = w._pool.call(&"acquire") as Node
+	if bullet == null:
+		return false
+	bullet.call(&"launch", forward, origin, armor_piercing, damage, true, bullet_speed)
+	w.set_meta(&"scoring_gun", w.active_gun())
+	if announce:
+		emit_shot(w, armor_piercing, origin, forward)
+	return true
+
+
+## Урон одной пули этого ствола и этой буквы.
+func shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
+	if letter == "a":
+		return int(prof.get("ap_damage", prof.get("damage", 1)))
+	if letter == "f":
+		return int(prof.get("fire_damage", prof.get("damage", 1)))
+	if id == &"rifle":
+		return int(prof.get("damage", Config.AP_DAMAGE))
+	return int(prof.get("damage", 1))
+
+
+## Сводит разброс, пока не стреляют.
+func recover_spread(w: Node, delta: float) -> void:
+	var row: Dictionary = Relics.feel(w.active_gun())
+	var body: CharacterBody3D = w.get_parent() as CharacterBody3D
+	var moving: bool = body != null and Vector2(body.velocity.x, body.velocity.z).length() > 0.2
+	if moving:
+		w.spread = minf(spread_cap(w), w.spread + float(row.get("spread_move", 0.0)) * delta)
+	else:
+		w.spread = maxf(0.0, w.spread - float(row.get("spread_recover", Config.SPREAD_RECOVER)) * delta)
+
+
+## Потолок разброса этого ствола.
+func spread_cap(w: Node) -> float:
+	var cap: float = float(Relics.feel(w.active_gun()).get("spread_max", Config.SPREAD_MAX))
+	return maxf(cap, 0.001)
+
+
+## Начинает доставание ствола после смены слота.
+func begin_draw(w: Node) -> void:
+	var row: Dictionary = Relics.feel(w.active_gun())
+	w._draw_left = float(row.get("draw", 0.0))
+	w._ready_left = 0.0
+	w._need_ready = float(row.get("ready", 0.0)) > 0.0
+	w._queued_shot = false
+	w._low_sent = false
+
+
+## Один раз сообщает, что обойма почти пуст.
+func warn_low(w: Node) -> void:
+	if w._low_sent:
+		return
+	w._low_sent = true
+	var sound: Node = w.get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"low_mag")
+
+
+## Сухой щелчок: стрелять нечем.
+func dry(w: Node) -> void:
+	var sound: Node = w.get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"dry")
+
+
+## Отказ спуска с короткой вспышкой.
+func deny(w: Node) -> void:
+	w._reject = Config.REJECT_FLASH_TIME
+	var sound: Node = w.get_tree().get_first_node_in_group(&"sound")
+	if sound != null:
+		sound.call(&"dry")
+
+
+## Отдача и тряска камеры под этот ствол.
+func apply_feel(w: Node, id: StringName) -> void:
+	var row: Dictionary = Relics.feel(id)
+	var step: float = float(row.get("spread_step", 0.0))
+	if step > 0.0:
+		w.spread = minf(spread_cap(w), w.spread + step)
+	w._recoil_yaw = minf(w._recoil_yaw + float(row.get("recoil", 0.0)), Config.RECOIL_CAP)
+	var body: Node = w.get_parent() as Node
+	if body != null and body.has_method(&"kick_gun"):
+		body.call(&"kick_gun", float(row.get("kick", 0.0)), float(row.get("kick_time", 0.08)))
+	if w._rounds(id).length() > 2:
+		w._low_sent = false
+
+
+## Толчок ствола назад в момент выстрела.
+func punch(w: Node, id: StringName, direction: Vector3) -> void:
+	var row: Dictionary = Relics.feel(id)
+	var flat: Vector3 = direction
+	flat.y = 0.0
+	if flat.length_squared() < 0.0001:
+		flat = Vector3.FORWARD
+	else:
+		flat = flat.normalized()
+	w._recoil_yaw = minf(w._recoil_yaw + float(row.get("recoil", 0.0)), Config.RECOIL_CAP)
+	var body: Node = w.get_parent() as Node
+	if body != null and body.has_method(&"kick_gun"):
+		body.call(&"kick_gun", float(row.get("kick", 0.0)), float(row.get("kick_time", 0.08)))
+	var cam: Variant = w._rig()
+	if cam != null:
+		cam.add_shake(float(row.get("shake", 0.0)))
+		cam.add_kick(-flat, float(row.get("cam", 0.0)))
+	var effects: Node = w.get_tree().get_first_node_in_group(&"effects")
+	if effects != null and effects.has_method(&"flash_muzzle") and body is Node3D:
+		var place: Vector3 = (body as Node3D).global_position
+		effects.call(&"flash_muzzle", place, Color(1.0, 0.86, 0.45))
+
+
+## Сообщает шине, что выстрел ушёл.
+func emit_shot(w: Node, is_ap: bool, place: Vector3, direction: Vector3) -> void:
+	var bus: Node = w.get_tree().get_first_node_in_group(&"bus")
+	if bus != null:
+		bus.emit_signal(&"shot_fired", is_ap, place, direction)
