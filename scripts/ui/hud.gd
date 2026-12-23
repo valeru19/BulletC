@@ -3,6 +3,14 @@
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends "res://scripts/ui/hud_view.gd"
 
+const HudBanners := preload("res://scripts/ui/hud_banners.gd")
+const HudAmmo := preload("res://scripts/ui/hud_ammo.gd")
+const HudStatus := preload("res://scripts/ui/hud_status.gd")
+
+var _banner_mod := HudBanners.new()
+var _ammo_mod := HudAmmo.new()
+var _status_mod := HudStatus.new()
+
 
 ## Всплывающая прибавка патронов.
 func popup_reserve(amount: int) -> void:
@@ -96,16 +104,7 @@ func _ease_chroma(delta: float) -> void:
 
 ## Баннер события помещения.
 func show_event(text: String) -> void:
-	if text == "":
-		_banners.clear()
-		_sync_banners()
-		return
-	if not _banners.is_empty() and String(_banners.back()["text"]) == text:
-		return
-	if _banners.size() >= 2:
-		_banners.pop_front()
-	_banners.append({ "text": text, "age": 0.0 })
-	_sync_banners()
+	_banner_mod.show_event(self, text)
 
 
 ## Клавиша H прячет или показывает подсказки и помнит это.
@@ -218,46 +217,12 @@ func _on_reserve(_delta: int, _after: int, _reason: StringName) -> void:
 
 ## Доигрывает верхние баннеры.
 func _tick_banners(delta: float) -> void:
-	if _banners.is_empty():
-		return
-	var keep: Array[Dictionary] = []
-	var changed := false
-	for index: int in _banners.size():
-		var row := _banners[index]
-		var age := float(row["age"]) + delta
-		row["age"] = age
-		var alpha := 1.0
-		if age < Config.UI_BANNER_IN:
-			alpha = age / Config.UI_BANNER_IN
-		elif age > Config.UI_BANNER_HOLD:
-			alpha = 1.0 - (age - Config.UI_BANNER_HOLD) / Config.UI_BANNER_IN
-		if alpha <= 0.0 and age > Config.UI_BANNER_HOLD:
-			changed = true
-			continue
-		if index < _banner_nodes.size() and is_instance_valid(_banner_nodes[index]):
-			_banner_nodes[index].modulate.a = clampf(alpha, 0.0, 1.0)
-		keep.append(row)
-	_banners = keep
-	if changed:
-		_sync_banners()
+	_banner_mod.tick(self, delta)
 
 
 ## Согласует текст баннеров с помещением.
 func _sync_banners() -> void:
-	for label: Label in _banner_nodes:
-		if is_instance_valid(label):
-			label.queue_free()
-	_banner_nodes.clear()
-	_banner_host.visible = not _banners.is_empty()
-	for row: Dictionary in _banners:
-		var label := _make_label(_font_px)
-		label.text = String(row["text"])
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_banner_box.add_child(label)
-		_banner_nodes.append(label)
+	_banner_mod.sync(self)
 
 
 ## Живые числа: патроны, жизнь, босс.
@@ -488,15 +453,7 @@ func _paint_status(
 
 ## Процент и полоска батареи фонаря только в ночном сценарии.
 func _paint_battery(night: Node, bat: int) -> void:
-	var on := night != null and bool(night.call(&"active"))
-	if _battery_label != null:
-		_battery_label.visible = on
-		if on:
-			_battery_label.text = "Батарея %d%%" % bat
-	if _battery_bar != null:
-		_battery_bar.visible = on
-		if on:
-			_battery_bar.value = clampf(float(bat) / 100.0, 0.0, 1.0)
+	_status_mod.paint_battery(self, night, bat)
 
 
 ## Панель ствола: имя, обойма, запас, вид патрона, Средства.
@@ -511,121 +468,27 @@ func _paint_weapon(
 	scrap: int,
 	active: int,
 ) -> void:
-	if weapon == null or _ammo == null:
-		return
-	_weapon_name.text = String(weapon.call(&"hud_name"))
-	_gun_mark.kind = _class_of(gun)
-	_gun_mark.empty = false
-	_gun_mark.dry = mag == 0
-	_gun_mark.active = true
-	_gun_mark.queue_redraw()
-	_ammo.text = "Патроны: %d/%d" % [mag, stock]
-	var rejected: bool = weapon.call(&"reject_active") == true
-	_ammo.add_theme_color_override(
-		&"font_color",
-		Config.HUD_LOSS_COLOR if rejected or mag == 0 else Config.HUD_TEXT_COLOR,
-	)
-	var picked := StringName(weapon.get(&"wheel"))
-	var ink := _type_ink(gun, picked, ap, fire)
-	_type_label.visible = false
-	_special_label.visible = false
-	_weapon_panel.add_theme_stylebox_override(&"panel", _flat(ink, 1.0))
-	var cap := maxi(1, int(weapon.call(&"active_cap")))
-	_paint_mag(mag, cap, ink)
-	_paint_picks(gun, picked, stock, ap, fire, shrap)
-	_wheel_label.visible = true
-	_wheel_label.text = _ammo_hint(gun, picked, ap, fire, shrap)
-	var rifle := gun == &"rifle"
-	_mode_label.visible = rifle
-	if rifle:
-		var mode_key := Text.key_name(&"fire_mode")
-		var mode := StringName(String(weapon.get(&"fire_mode")))
-		_mode_label.text = "%s — %s" % [
-			mode_key if mode_key != "" else "B",
-			Text.rifle_mode_name(mode),
-		]
-	_scrap_label.text = "Средства: %d" % scrap
-	_paint_slots(weapon, active)
+	_ammo_mod.paint_weapon(self, weapon, gun, mag, stock, ap, fire, shrap, scrap, active)
 
 
 ## Клетки обоймы: светлые — патроны, тёмные — пустые места. Их ровно столько, сколько влезает.
 func _paint_mag(filled: int, cap: int, ink: Color) -> void:
-	var count := maxi(1, cap)
-	var loaded := clampi(filled, 0, count)
-	var width := _cells.size.x if _cells != null else 0.0
-	if width < 24.0 and _weapon_panel != null:
-		width = maxf(24.0, _weapon_panel.size.x - 28.0)
-	var key := "%d/%d/%d/%s" % [loaded, count, int(width), ink.to_html()]
-	if _cells == null or key == _cell_key:
-		return
-	_cell_key = key
-	for child: Node in _cells.get_children():
-		child.free()
-	var gap := 3.0
-	var min_w := 6.0
-	var max_w := 14.0
-	var cols := count
-	var cell_w := max_w
-	var rows := 1
-	while rows < count:
-		var span := width - gap * float(maxi(0, cols - 1))
-		var w := span / float(maxi(1, cols))
-		if w >= min_w or cols <= 1:
-			cell_w = minf(max_w, maxf(min_w, w))
-			break
-		rows += 1
-		cols = int(ceil(float(count) / float(rows)))
-	_cells.columns = maxi(1, cols)
-	var cell_h := maxf(8.0, float(_font_px) * 0.55)
-	for index: int in count:
-		var cell := ColorRect.new()
-		cell.custom_minimum_size = Vector2(cell_w, cell_h)
-		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.color = ink if index < loaded else Config.HUD_BAR_BG_COLOR
-		_cells.add_child(cell)
+	_ammo_mod.paint_mag(self, filled, cap, ink)
 
 
 ## Показывает полоску босса, если он на сцене.
 func _show_boss_bar() -> void:
-	var alive := _boss_node()
-	if _boss_label != null:
-		_boss_label.visible = alive != null
-	if _boss_bar != null:
-		_boss_bar.visible = alive != null
-	if alive == null:
-		return
-	var cap := maxi(1, int(alive.get(&"_max_hp")))
-	_boss_bar.max_value = cap
-	_boss_bar.value = int(alive.get(&"hp"))
-	_boss_label.text = "%s   %d / %d   фаза %d" % [
-		String(alive.get(&"title")),
-		int(alive.get(&"hp")),
-		cap,
-		int(alive.get(&"phase")),
-	]
+	_status_mod.show_boss_bar(self)
 
 
 ## Тело босса.
 func _boss_node() -> Node:
-	if _boss != null and is_instance_valid(_boss) and int(_boss.get(&"hp")) > 0:
-		return _boss
-	_boss = null
-	_boss_scan -= get_process_delta_time()
-	if _boss_scan > 0.0:
-		return null
-	_boss_scan = 0.5
-	for node: Node in get_tree().get_nodes_in_group(&"bosses"):
-		if int(node.get(&"hp")) > 0:
-			_boss = node
-			return _boss
-	return null
+	return _status_mod.boss_node(self)
 
 
 ## Клик по строке вида патрона.
 func _pick_ammo(pool: StringName) -> void:
-	if _weapon != null and is_instance_valid(_weapon) and _weapon.has_method(&"select_wheel"):
-		_weapon.call(&"select_wheel", pool)
-	_signature = ""
+	_ammo_mod.pick_ammo(self, pool)
 
 
 ## Три кнопки видов патрона: обычные, бронебойные, огонь.
@@ -637,124 +500,24 @@ func _paint_picks(
 	fire: int,
 	shrap: int,
 ) -> void:
-	var names: PackedStringArray = [
-		"Обычные (FMJ)",
-		"Бронебойные (AP)",
-		"Зажигательные",
-		"Шрапнельная граната",
-	]
-	var pools: Array[StringName] = [&"fmj", &"ap", &"fire", &"shrap"]
-	var counts: Array[int] = [stock, ap, fire, shrap]
-	if id == &"launcher":
-		names[0] = "Фугасная граната (HE)"
-	for index: int in _ammo_picks.size():
-		var button := _ammo_picks[index]
-		var pool := pools[index]
-		var show := (
-			(id == &"launcher" and (pool == &"fmj" or pool == &"shrap"))
-			or (id != &"launcher" and pool != &"shrap")
-		)
-		button.visible = show
-		if not show:
-			continue
-		var blocked := id == &"launcher" and pool == &"ap"
-		var selected := pool == picked
-		var mark := "▶ " if selected else "○ "
-		if blocked:
-			button.text = "%s%s  нет" % [mark, names[index]]
-		else:
-			button.text = "%s%s  %d" % [mark, names[index], counts[index]]
-		button.add_theme_font_size_override(&"font_size", maxi(12, _font_px - 2))
-		var ink := Color(0.62, 0.64, 0.68)
-		if selected:
-			ink = _type_ink(id, pool, 1, 1)
-		button.add_theme_color_override(&"font_color", ink)
-		button.add_theme_color_override(&"font_hover_color", ink)
-		button.add_theme_color_override(&"font_pressed_color", ink)
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(ink.r, ink.g, ink.b, 0.28) if selected else Color(
-			0.08,
-			0.09,
-			0.12,
-			0.9,
-		)
-		plate.border_color = ink
-		plate.set_border_width_all(2 if selected else 1)
-		plate.set_corner_radius_all(4)
-		plate.content_margin_left = 6.0
-		plate.content_margin_right = 6.0
-		plate.content_margin_top = 1.0
-		plate.content_margin_bottom = 1.0
-		button.add_theme_stylebox_override(&"normal", plate)
-		button.add_theme_stylebox_override(&"hover", plate)
-		button.add_theme_stylebox_override(&"pressed", plate)
-		button.add_theme_stylebox_override(&"focus", plate)
+	_ammo_mod.paint_picks(self, id, picked, stock, ap, fire, shrap)
 
 
 ## Подсказка, как выбрать вид и чем заряжает R.
 func _ammo_hint(id: StringName, picked: StringName, ap: int, fire: int, shrap: int = 0) -> String:
-	if id != &"launcher" and picked == &"ap" and ap <= 0:
-		return "Бронебойных нет. Перезарядка возьмёт FMJ."
-	if id != &"launcher" and picked == &"fire" and fire <= 0:
-		return "Зажигательных нет. Перезарядка возьмёт FMJ."
-	if id == &"launcher" and picked == &"shrap" and shrap <= 0:
-		return "Шрапнельных гранат нет. Перезарядка возьмёт HE."
-	if id == &"launcher" and picked == &"ap":
-		return "У гранатомёта нет AP."
-	if picked == &"ap":
-		return "Бронебойные (AP)."
-	if picked == &"fire":
-		return "Зажигательные."
-	if picked == &"shrap":
-		return "Шрапнельная граната."
-	if id == &"launcher":
-		return "Фугасная граната (HE)."
-	return "Обычные (FMJ)."
+	return _ammo_mod.ammo_hint(id, picked, ap, fire, shrap)
 
 
 ## Имя выбранного вида.
 func _type_name(id: StringName, wheel: StringName, ap: int, fire: int) -> String:
-	if id == &"launcher":
-		if wheel == &"shrap":
-			return "Шрапнельная граната"
-		return "Фугасная граната (HE)"
-	if wheel == &"fire" and fire > 0:
-		return "Зажигательные"
-	if wheel == &"ap" and ap > 0:
-		return "Бронебойные (AP)"
-	return "Обычные (FMJ)"
+	return _ammo_mod.type_name(id, wheel, ap, fire)
 
 
 ## Цвет выбранного вида.
 func _type_ink(id: StringName, wheel: StringName, ap: int, fire: int) -> Color:
-	if id == &"launcher":
-		if wheel == &"shrap":
-			return Color(0.85, 0.75, 0.35)
-		return Color(0.45, 0.7, 1.0)
-	if wheel == &"fire" and fire > 0:
-		return Color(1.0, 0.5, 0.15)
-	if wheel == &"ap" and ap > 0:
-		return Color(0.95, 0.78, 0.28)
-	return Color(0.9, 0.9, 0.92)
+	return _ammo_mod.type_ink(id, wheel, ap, fire)
 
 
 ## Красит клетки обоймы по буквам.
 func _paint_cells(markup: String) -> void:
-	if _cells == null or markup == _cell_key:
-		return
-	_cell_key = markup
-	for child in _cells.get_children():
-		child.free()
-	_cells.visible = markup != ""
-	for index: int in markup.length():
-		var mark := markup.substr(index, 1)
-		var cell := ColorRect.new()
-		cell.custom_minimum_size = Vector2(8, 14)
-		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if mark == "a":
-			cell.color = Config.AP_CELL_COLOR
-		elif mark == "r":
-			cell.color = Config.RAW_CELL_COLOR
-		else:
-			cell.color = Config.HUD_BAR_BG_COLOR
-		_cells.add_child(cell)
+	_ammo_mod.paint_cells(self, markup)
