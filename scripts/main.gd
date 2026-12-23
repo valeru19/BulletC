@@ -32,7 +32,9 @@ const CameraRig := preload("res://scripts/world/camera_rig.gd")
 const RoomLoot := preload("res://scripts/world/room_loot.gd")
 const RoomRun := preload("res://scripts/world/room_run.gd")
 const DebugF7 := preload("res://scripts/world/debug_f7.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+var ctx: RefCounted
 var fill: RefCounted
 var rig: RefCounted
 var walls: RefCounted
@@ -71,6 +73,16 @@ func _ready() -> void:
 	room_run.setup(self)
 	debug = DebugF7.new()
 	debug.setup(self)
+	ctx = SceneContext.new()
+	ctx.host = self
+	ctx.fill = fill
+	ctx.rig = rig
+	ctx.walls = walls
+	ctx.portals = portals
+	ctx.loot = loot
+	ctx.room_run = room_run
+	ctx.debug = debug
+	SceneContext.current = ctx
 	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -88,6 +100,7 @@ func _ready() -> void:
 	tactics.name = "Tactics"
 	tactics.set_script(TacticsScript)
 	add_child(tactics)
+	ctx.tactics = tactics
 	var fade := Node.new()
 	fade.name = "CoverFade"
 	fade.set_script(FadeScript)
@@ -109,6 +122,7 @@ func _ready() -> void:
 	flow.name = "Flow"
 	flow.set_script(FlowScript)
 	add_child(flow)
+	ctx.flow = flow
 	var shell := CanvasLayer.new()
 	shell.name = "Shell"
 	shell.set_script(ShellScript)
@@ -125,6 +139,11 @@ func _on_close() -> void:
 	if sound != null and sound.has_method(&"shutdown"):
 		sound.call(&"shutdown")
 	get_tree().quit()
+
+
+func _exit_tree() -> void:
+	if SceneContext.current != null and SceneContext.current.host == self:
+		SceneContext.current = null
 
 
 ## Забег в помещении или на зачистке, камера следует за игроком.
@@ -271,6 +290,7 @@ func _build_bus() -> void:
 	bus.name = "EventBus"
 	bus.set_script(BusScript)
 	add_child(bus)
+	ctx.bus = bus
 
 
 ## Узлы вспышек и звука.
@@ -279,6 +299,7 @@ func _build_effects() -> void:
 	effects.name = "Effects"
 	effects.set_script(EffectsScript)
 	add_child(effects)
+	ctx.effects = effects
 	var sound := Node.new()
 	sound.name = "Sound"
 	sound.set_script(SoundScript)
@@ -339,6 +360,7 @@ func _build_camera() -> void:
 	camera.add_to_group(&"camera")
 	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 	_camera = camera
+	ctx.camera = camera
 
 
 ## Герой и ствол в руках.
@@ -349,6 +371,7 @@ func _build_player() -> void:
 	player.position = Config.PLAYER_SPAWN + Vector3(0.0, lift, 0.0)
 	add_child(player)
 	_player = player
+	ctx.player = player
 
 
 ## Укрытия с карты помещения.
@@ -365,6 +388,7 @@ func _build_waves() -> void:
 	var waves := Node.new()
 	waves.set_script(WaveScript)
 	add_child(waves)
+	ctx.waves = waves
 
 
 ## Интерфейс боя.
@@ -372,6 +396,7 @@ func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(HudScript)
 	add_child(hud)
+	ctx.hud = hud
 
 
 func _build_side() -> void:
