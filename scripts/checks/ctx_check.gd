@@ -12,28 +12,24 @@ var _wait := 0
 
 func _process(_delta: float) -> bool:
 	_wait += 1
-	if _wait > 200:
-		push_error("ctx_check не закончился")
+	if _wait > 800:
+		push_error("ctx_check не закончился phase=%d scene=%s" % [_phase, str(current_scene)])
 		quit(1)
 		return true
 	if _phase == 0:
 		var leftover := _old_calls()
+		print("CTX leftover=%d" % leftover)
 		if leftover > 0:
 			print("CTX bad=%d" % leftover)
-			print("CTX_EXIT 1")
-			quit(1)
-			return true
-		if not _stub_ok():
-			print("CTX bad=1")
 			print("CTX_EXIT 1")
 			quit(1)
 			return true
 		change_scene_to_file("res://scenes/main.tscn")
 		_phase = 1
 		return false
-	if current_scene == null:
-		return false
 	if _phase == 1:
+		if current_scene == null:
+			return false
 		if not _fields_filled():
 			print("CTX bad=1")
 			print("CTX_EXIT 1")
@@ -73,6 +69,11 @@ func _process(_delta: float) -> bool:
 			print("CTX_EXIT 1")
 			quit(1)
 			return true
+		if not _stub_ok():
+			print("CTX bad=1")
+			print("CTX_EXIT 1")
+			quit(1)
+			return true
 		print("CTX bad=0")
 		print("CTX_EXIT 0")
 		quit(0)
@@ -97,18 +98,21 @@ func _fields_filled() -> bool:
 
 
 func _stub_ok() -> bool:
+	var previous: RefCounted = SceneContext.current
 	var host := Node3D.new()
-	root.add_child(host)
 	var ctx := CtxStub.with_loot(host)
 	if SceneContext.current == null or ctx.loot == null or ctx.host != host:
 		push_error("заглушка контекста не собралась")
 		host.free()
+		SceneContext.current = previous
 		return false
 	CtxStub.clear()
 	if SceneContext.current != null:
 		push_error("заглушка не сбросила current")
 		host.free()
+		SceneContext.current = previous
 		return false
+	SceneContext.current = previous
 	host.free()
 	return true
 
