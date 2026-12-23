@@ -74,6 +74,7 @@ func _process(delta: float) -> void:
 
 
 ## Взрыв с заданным радиусом и уроном. Самоурон — 40 без множителей.
+## Взрыв
 func explode_tuned(
 	place: Vector3,
 	source: Node,
@@ -130,6 +131,7 @@ func _make_fx(pool: Node) -> Node:
 
 
 ## Вспышка дула на выстреле.
+## Выстрел и попадания
 func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 	var color: Color = Config.BULLET_COLOR if is_ap else Config.RAW_BULLET_COLOR
 	_muzzle.global_position = place
@@ -325,6 +327,7 @@ func _pool_live(pool: Node) -> int:
 
 
 ## Искра попадания.
+## Искры и кровь
 func impact(place: Vector3, kind: StringName) -> void:
 	var color := Color(0.72, 0.7, 0.64)
 	match kind:

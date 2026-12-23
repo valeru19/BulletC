@@ -45,6 +45,7 @@ static func accepts(current: int, next: int) -> bool:
 
 
 ## Единственная запись состояния. Никто больше state не пишет.
+## Переходы состояний
 func change(next: int) -> bool:
 	var allowed: Array = _edges.get(state, [])
 	if not allowed.has(next):
@@ -282,6 +283,7 @@ func _nodes() -> Array:
 
 
 ## Пишет сейв и перезагружает сцену в меню.
+## Сейв и снимок
 func save_and_leave() -> void:
 	_write_run()
 	pending_seed = -1
@@ -483,6 +485,7 @@ func arm_rules(data: Dictionary) -> void:
 
 
 ## Множитель здоровья рядовых по объекту.
+## Множители сложности
 func hp_mult() -> float:
 	return _floor_factor(Config.FLOOR_HP) * hard_hp_mult()
 

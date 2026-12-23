@@ -37,6 +37,7 @@ func _ready() -> void:
 
 
 ## Принимает план пачек и точки спавна на этот бой.
+## Старт стычки
 func fight_waves(plan: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
@@ -118,6 +119,7 @@ func apply_run(_snap: Dictionary) -> void:
 
 
 ## Снимок живого боя: очередь, оставшиеся пачки, тела.
+## Сейв боя
 func export_fight() -> Dictionary:
 	if not _armed or not _room_mode:
 		return { }
@@ -331,6 +333,7 @@ func _count_live() -> int:
 
 
 ## Создаёт врага и сразу ставит его внутрь арены.
+## Появление тел
 func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
 	var base := kind
 	var marks: Array = []

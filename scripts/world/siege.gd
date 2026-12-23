@@ -7,9 +7,9 @@ extends Node
 
 const Config := preload("res://scripts/data/config.gd")
 const Director := preload("res://scripts/world/director.gd")
-const CrateScript := preload("res://scripts/world/siege_crate.gd")
 const DoorScript := preload("res://scripts/world/siege_door.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const SiegeBoxes := preload("res://scripts/world/siege_boxes.gd")
 
 ## Проверка без flow.
 var test_on: bool = false
@@ -35,6 +35,7 @@ var _static_mid: bool = false
 var _static_last: bool = false
 ## Сдвиг прохода по Z, метры. Пишет make_layout из того же потока.
 var _pass_shift: float = 0.0
+var _boxes := SiegeBoxes.new()
 
 
 ## Группа siege.
@@ -495,51 +496,13 @@ func _pay_scrap(body: Node) -> void:
 	weapon.call(&"add_scrap", _loot.randi_range(low, high))
 
 
-## Ящик после волн 4 и 8, на повышенной ещё 12. Не после последней группы.
-func _maybe_crate(index: int) -> void:
-	if index >= wave_max:
-		return
-	if not crate_waves(wave_max).has(index):
-		return
-	_spawn_crate(room_center(room), &"wave", index)
-
-
-## Ящик в цехе и особый во дворе ставятся при старте, не после волн.
-func _place_static_crates() -> void:
-	if not _static_mid:
-		_spawn_crate(room_center(1), &"mid", 0)
-		_static_mid = true
-	if not _static_last:
-		_spawn_crate(room_center(2), &"last", 0)
-		_static_last = true
-
-
-## Ставит ящик. Содержимое крутит поток loot, не randf.
+## Ящики
+func _maybe_crate(index: int) -> void: _boxes.maybe_crate(self, index)
+func _place_static_crates() -> void: _boxes.place_static_crates(self)
 func _spawn_crate(place: Vector3, kind: StringName, wave_n: int) -> void:
-	var crate := Node3D.new()
-	crate.set_script(CrateScript)
-	crate.set(&"crate_kind", kind)
-	crate.set(&"wave_n", wave_n)
-	var band := 2
-	if kind == &"wave":
-		band = third(maxi(1, wave_n), wave_max)
-	elif kind == &"mid":
-		band = 1
-	crate.set(&"third", band)
-	get_parent().add_child(crate)
-	crate.global_position = Vector3(place.x, 0.4, place.z)
-
-
-## Бросок из потока добычи.
-func loot_roll() -> float:
-	return _loot.randf()
-
-
-## Целое из потока добычи.
-func loot_index(count: int) -> int:
-	if count <= 0:
-		return 0
-	return _loot.randi() % count
+	_boxes.spawn_crate(self, place, kind, wave_n)
+func loot_roll() -> float: return _boxes.loot_roll(self)
+func loot_index(count: int) -> int: return _boxes.loot_index(self, count)
 
 
 ## Группа уничтожена, в том числе тела в очереди потолка.
@@ -604,70 +567,11 @@ func build_shell(host: Node) -> void:
 		)
 
 
-## Удержание у ящика: не стреляет, уязвим. Задержка следования — только чужое помещение.
 func tick_actor(body: CharacterBody3D, _player: Node3D, pace: float) -> bool:
-	if not active() or int(body.get(&"hp")) <= 0:
-		return false
-	if held(body):
-		body.velocity = Vector3.ZERO
-		body.move_and_slide()
-		return true
-	var crate := _near_crate(body)
-	if crate == null:
-		return false
-	var offset := crate.global_position - body.global_position
-	offset.y = 0.0
-	if offset.length() > 1.4:
-		body.velocity = offset.normalized() * pace
-		body.move_and_slide()
-		return true
-	if _looter == 0:
-		_looter = body.get_instance_id()
-		_loot_left = _loot.randf_range(Config.SIEGE_LOOT_MIN, Config.SIEGE_LOOT_MAX)
-	if _looter != body.get_instance_id():
-		return false
-	body.velocity = Vector3.ZERO
-	body.move_and_slide()
-	if _loot_left > 0.0:
-		return true
-	_looter = 0
-	body.set_meta(&"siege_loot", true)
-	return false
-
-
-## Ближний ящик для мародёрства.
-func _near_crate(body: Node3D) -> Node3D:
-	var best: Node3D = null
-	var best_d := 4.0
-	for node in get_tree().get_nodes_in_group(&"siege_crates"):
-		var crate := node as Node3D
-		if crate == null:
-			continue
-		var d := body.global_position.distance_to(crate.global_position)
-		if d < best_d:
-			best_d = d
-			best = crate
-	return best
-
-
-## Предмет с ящика при смерти мародёра.
-func drop_loot(place: Vector3) -> void:
-	var bag = null if SceneContext.current == null else SceneContext.current.loot
-	if bag != null:
-		bag.spawn_pickup(&"ammo", place, 8, 0.0)
-
-
-## Операция выполнена: эвакуация после последней группы или по таймеру.
-func _evacuate() -> void:
-	if _done:
-		return
-	_done = true
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null:
-		return
-	flow.set(&"victory", true)
-	flow.set(&"reason", "Операция выполнена")
-	flow.call(&"change", flow.State.RUN_END)
+	return _boxes.tick_actor(self, body, pace)
+func _near_crate(body: Node3D) -> Node3D: return _boxes.near_crate(self, body)
+func drop_loot(place: Vector3) -> void: _boxes.drop_loot(place)
+func _evacuate() -> void: _boxes.evacuate(self)
 
 
 ## Бой идёт: сцена в помещении, не пауза меню.

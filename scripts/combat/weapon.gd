@@ -63,6 +63,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Кладёт дробовик в свободный слот. Если места нет, спрашивает замену.
+## Слоты и смена ствола
 func equip_shotgun() -> String:
 	if carrying(&"shotgun"):
 		has_shotgun = true
@@ -336,6 +337,7 @@ func _tick_offer_keys() -> void:
 
 
 ## Берёт слот в руки. Незаконченная перезарядка сначала возвращает патрон.
+## Выбор слота и подбор
 func select_slot(index: int) -> bool:
 	if index < 0 or index > 3:
 		return false
@@ -678,6 +680,7 @@ func hud_hint() -> String:
 ## в слоте, и активный слот указывает на реально занятый слот.
 
 
+## Колесо патронов
 func cycle_wheel(step: int = 1) -> void:
 	var order: Array[StringName] = [&"fmj", &"ap", &"fire"]
 	if active_gun() == &"launcher":

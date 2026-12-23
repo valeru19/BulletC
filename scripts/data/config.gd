@@ -4,7 +4,7 @@
 class_name Config
 extends Object
 
-# Игрок
+## Игрок
 const PLAYER_MAX_HP: int = 100
 const PLAYER_SPEED: float = 6.0
 const RELOAD_HOLD_THRESHOLD: float = 0.22
@@ -29,7 +29,7 @@ const RIFLE_BURST_INTERVAL: float = 0.08
 const RIFLE_BURST_TAIL: float = 0.35
 const SMG_YAW: float = 0.05
 
-# Оружие
+## Оружие
 const MAG_SIZE: int = 30
 const START_RESERVE: int = 120
 const RELOAD_TIME: float = 2.2
@@ -50,7 +50,7 @@ const SPECIAL_PER_SCRAP: int = 4
 const AP_MAX_RICOCHETS: int = 2
 const BULLET_SPEED: float = 30.0
 
-# Враги
+## Враги
 const RUNNER_HP: int = 30
 const RUNNER_SPEED: float = 3.5
 const RUNNER_MELEE_DAMAGE: int = 12
@@ -143,6 +143,7 @@ const COVER_BOX_POSITIONS: Array[Vector3] = [
 # Волны
 const SPAWN_INTERVAL: float = 0.5
 
+## Слои
 # Слои столкновений. Бит 1 — мир, поэтому тело без своего слоя всё равно встречает пол.
 const LAYER_WORLD: int = 1
 const LAYER_PLAYER: int = 2
@@ -161,6 +162,7 @@ const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_ENEMY
 const MASK_PLAYER_BULLET: int = LAYER_WORLD | LAYER_ENEMY | LAYER_COVER
 const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 
+## Форма комнаты
 # Геометрия арены.
 ## Запас для осады, меню и систем без маски. Помещение считает границы по маске клеток.
 const ARENA_HALF_EXTENT: float = 20.0
@@ -448,6 +450,7 @@ const SHOP_BUTTON_HEIGHT: float = 40.0
 const SHOP_PANEL_COLOR: Color = Color(0.08, 0.09, 0.12, 0.94)
 const HUD_END_FONT_SIZE: int = 48
 
+## HUD
 # Интерфейс.
 const HUD_CANVAS_LAYER: int = 20
 const HUD_PANEL_WIDTH: float = 320.0
@@ -538,6 +541,7 @@ const FOG_DENSITY: float = 0.018
 const METAL_HP: int = 180
 const WOOD_HP: int = 90
 const BARREL_HP: int = 1
+## Взрыв
 const BLAST_RADIUS: float = 3.2
 const BLAST_DAMAGE: int = 40
 ## Вражеский взрыв по игроку. Бочка и свой взрыв — BARREL_PLAYER_DAMAGE / self_damage.
@@ -1032,6 +1036,7 @@ const DOOR_REACH: float = 3.2
 const DOOR_AUTO: float = 2.0
 const DOOR_PLAYER_COLOR: Color = Color(0.82, 0.68, 0.32)
 const DOOR_ENEMY_COLOR: Color = Color(0.55, 0.18, 0.16)
+## Ночь
 const NIGHT_LIGHT_DIM: float = 0.42
 const NIGHT_DARK_ENERGY: float = 0.0
 const FLASHLIGHT_BATTERY: float = 240.0
@@ -1072,6 +1077,7 @@ const PATROL_SPEED: float = 1.2
 const PATROL_POINTS_MIN: int = 2
 const PATROL_POINTS_MAX: int = 3
 const SEARCH_TIME: float = 6.0
+## Сценарии
 # Осада: таймеры волн, комплекс из трёх помещений, вилка Средств — заглушка G/H.
 const SIEGE_FIRST_DELAY: float = 20.0
 const SIEGE_WAVE_MIN: float = 40.0
