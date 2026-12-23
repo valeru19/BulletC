@@ -307,8 +307,9 @@ func _rebuild_cleared() -> void:
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method(&"enter_room"):
 		scene.call(&"enter_room")
-	if scene != null and scene.has_method(&"open_doors"):
-		scene.call(&"open_doors")
+	var doors = null if scene == null else scene.get("portals")
+	if doors != null:
+		doors.open_doors()
 
 
 func _room_in(book: Dictionary, room: int) -> bool:
@@ -349,8 +350,9 @@ func _apply(previous: int) -> void:
 		if scene != null:
 			scene.call(&"enter_room")
 	elif state == State.CLEARED and previous == State.ROOM:
-		if scene != null:
-			scene.call(&"open_doors")
+		var doors = null if scene == null else scene.get("portals")
+		if doors != null:
+			doors.open_doors()
 	elif state == State.MAP and previous != State.PAUSED:
 		if scene != null:
 			scene.call(&"present_map")

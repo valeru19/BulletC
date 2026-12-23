@@ -659,11 +659,6 @@ func _ensure_player_doors() -> void:
 			continue
 		if bool(item.get(&"lit")):
 			return
-	open_doors()
-
-
-## После зачистки открывает выходы.
-func open_doors() -> void:
 	if portals != null:
 		portals.open_doors()
 
@@ -947,7 +942,8 @@ func _preview_arena() -> void:
 	)
 	_apply_layout(_layout)
 	if state == int(flow.State.CLEARED):
-		open_doors()
+		if portals != null:
+			portals.open_doors()
 	_debug.visible = true
 	_debug.text = _debug_text()
 

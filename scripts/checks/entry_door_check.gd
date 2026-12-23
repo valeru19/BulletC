@@ -19,6 +19,7 @@ func _process(_delta: float) -> bool:
 		_phase = 1
 		return false
 	if _phase == 1:
+		_bad += _old_open_calls()
 		_bad += _layouts()
 		_bad += _doors()
 		print("ENTRY_DOOR layouts+doors bad=%d" % _bad)
@@ -214,6 +215,41 @@ func _has_area(door: Node) -> bool:
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1
+
+
+func _old_open_calls() -> int:
+	var needles := PackedStringArray([
+		"has_method(&\"open_doors\")",
+		"has_method(\"open_doors\")",
+	])
+	var hits := _scan_dir("res://scripts", needles)
+	if hits > 0:
+		return _fail("старый адрес open_doors: %d" % hits)
+	return 0
+
+
+func _scan_dir(path: String, needles: PackedStringArray) -> int:
+	var hits := 0
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = dir.get_next()
+			continue
+		var child := path.path_join(name)
+		if dir.current_is_dir():
+			if name != "checks":
+				hits += _scan_dir(child, needles)
+		elif name.ends_with(".gd"):
+			var body := FileAccess.get_file_as_string(child)
+			for needle: String in needles:
+				if body.contains(needle):
+					hits += 1
+		name = dir.get_next()
+	return hits
 
 
 class _FlowStub extends Node:
