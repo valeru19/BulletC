@@ -14,6 +14,7 @@ const GunMark = preload("res://scripts/ui/widgets/gun_mark.gd")
 const HudWeaponView := preload("res://scripts/ui/hud_weapon_view.gd")
 const HudVitalsView := preload("res://scripts/ui/hud_vitals_view.gd")
 const HudHintView := preload("res://scripts/ui/hud_hint_view.gd")
+const HudEdgeArrows := preload("res://scripts/ui/hud_edge_arrows.gd")
 
 var _weapon_name: Label
 var _ammo: Label
@@ -98,6 +99,7 @@ var _bar_fill: StyleBoxFlat
 var _weapon_view := HudWeaponView.new()
 var _vitals_view := HudVitalsView.new()
 var _hint_view := HudHintView.new()
+var _edge_mod := HudEdgeArrows.new()
 
 
 ## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
@@ -178,59 +180,7 @@ func _ready() -> void:
 
 ## Стрелки к врагам за краем экрана.
 func _edge_arrows() -> void:
-	if _arrows.is_empty():
-		var root := get_child(0) as Control
-		if root == null:
-			return
-		for _index: int in Config.EDGE_ARROW_COUNT:
-			var arrow := Label.new()
-			arrow.text = ">"
-			arrow.add_theme_font_size_override(&"font_size", 28)
-			arrow.add_theme_color_override(&"font_color", Config.TELEGRAPH_LINE)
-			arrow.visible = false
-			arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			root.add_child(arrow)
-			_arrows.append(arrow)
-	if _tactics == null or not is_instance_valid(_tactics):
-		_tactics = get_tree().get_first_node_in_group(&"tactics")
-	if _tactics == null:
-		for arrow: Label in _arrows:
-			arrow.visible = false
-		return
-	var marks: Array = []
-	marks.append_array(_tactics.call(&"marked", &"sniper"))
-	marks.append_array(_tactics.call(&"marked", &"grenadier"))
-	var boss: Variant = _tactics.call(&"boss_body")
-	if boss is Node3D:
-		marks.append(boss)
-	var camera := get_viewport().get_camera_3d()
-	var size := get_viewport().get_visible_rect().size
-	var used := 0
-	for body: Variant in marks:
-		if used >= _arrows.size() or camera == null or not (body is Node3D):
-			break
-		var node := body as Node3D
-		var screen := camera.unproject_position(node.global_position)
-		var behind := camera.is_position_behind(node.global_position)
-		var inside := (
-			not behind and screen.x >= 0.0 and screen.y >= 0.0
-			and screen.x <= size.x and screen.y <= size.y
-		)
-		var arrow := _arrows[used]
-		used += 1
-		if inside:
-			arrow.visible = false
-			continue
-		var point := screen
-		if behind:
-			point = size - screen
-		var margin := Config.EDGE_ARROW_MARGIN
-		point.x = clampf(point.x, margin, size.x - margin)
-		point.y = clampf(point.y, margin, size.y - margin)
-		arrow.position = point
-		arrow.visible = true
-	for index: int in range(used, _arrows.size()):
-		_arrows[index].visible = false
+	_edge_mod.edge_arrows(self)
 
 
 ## Слой хроматической вспышки.
