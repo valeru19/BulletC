@@ -40,6 +40,7 @@ const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 var _fill: RefCounted
 var rig: RefCounted
+var walls: RefCounted
 var _camera: Camera3D
 var _player: Node3D
 var _running: bool = false
@@ -76,6 +77,8 @@ func _ready() -> void:
 	_fill.host = self
 	rig = CameraRig.new()
 	rig.setup(self)
+	walls = RoomShell.new()
+	walls.setup(self)
 	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1090,7 +1093,7 @@ func _rebuild_floor(layout: Dictionary) -> void:
 
 
 func clamp_inside(at: Vector3, pad: float) -> Vector3:
-	return RoomClamp.inside(_layout, at, pad)
+	return at if walls == null else walls.clamp_inside(at, pad)
 
 
 ## Четыре стены. За них тела не выходят.
@@ -1105,22 +1108,4 @@ func _set_arena_shell(on: bool) -> void:
 
 ## Коробка мира: пол или стена, слой WALL.
 func _make_static_box(size: Vector3, color: Color) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.collision_layer = Config.LAYER_WORLD
-	body.collision_mask = 0
-
-	var shape_node := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	shape_node.shape = shape
-	body.add_child(shape_node)
-
-	var mesh_node := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh_node.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	mesh_node.material_override = material
-	body.add_child(mesh_node)
-	return body
+	return RoomShell.make_static_box(size, color)

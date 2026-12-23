@@ -1,11 +1,51 @@
 ## Внешние стены помещения: укрупнённые коллайдеры контура и квадрат арены.
 ## Проёмы дверей вырезает merged_walls. В осаде квадрат гасится.
+## Поле main.walls: зажим тел и коробка мира.
 ## Док: docs/IMPLEMENTED.md › Арены
-extends Object
+extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
 const RoomZones := preload("res://scripts/world/room_zones.gd")
+
+var host: Node3D
+
+
+func setup(p_host: Node3D) -> void:
+	host = p_host
+
+
+## Тело внутри пола помещения.
+func clamp_inside(at: Vector3, pad: float) -> Vector3:
+	var layout: Dictionary = { }
+	if host != null:
+		layout = host.get(&"_layout") as Dictionary
+	var mask: Dictionary = layout.get("mask", { })
+	if mask.is_empty():
+		var h := Config.ARENA_HALF_EXTENT - pad
+		return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
+	return RoomShape.nearest_floor(mask, at, pad)
+
+
+## Коробка мира: пол или стена, слой WALL.
+static func make_static_box(size: Vector3, color: Color) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = Config.LAYER_WORLD
+	body.collision_mask = 0
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	shape_node.shape = shape
+	body.add_child(shape_node)
+	var mesh_node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_node.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	mesh_node.material_override = material
+	body.add_child(mesh_node)
+	return body
 
 
 ## Четыре стены квадрата арены.
@@ -151,6 +191,8 @@ static func _place(
 	position: Vector3,
 ) -> void:
 	var body := host.call(&"_make_static_box", size, Config.WALL_COLOR) as StaticBody3D
+	if body == null:
+		body = make_static_box(size, Config.WALL_COLOR)
 	body.position = position
 	body.add_to_group(&"arena_shell")
 	host.add_child(body)
