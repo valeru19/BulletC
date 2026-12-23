@@ -50,6 +50,8 @@ func _init() -> void:
 	)
 	# Было unique20>=12 (случайный штамп). Стало >=4: 4 архетипа склада, клетки из плана.
 	if bad != 0 or maps_bad != 0 or rate >= 0.15 or signatures.size() < 4 or triple == 0:
+		print("ARENA_EXIT 1")
 		quit(1)
 	else:
+		print("ARENA_EXIT 0")
 		quit(0)

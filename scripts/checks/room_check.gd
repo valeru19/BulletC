@@ -94,6 +94,7 @@ func _check_doors() -> void:
 	print(
 		"NEXT state=%d covers=%d" % [int(_flow.get("state")), get_nodes_in_group(&"covers").size()]
 	)
+	print("ROOM_EXIT 0")
 	quit(0)
 
 

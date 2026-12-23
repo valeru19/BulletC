@@ -47,4 +47,5 @@ func _init() -> void:
 		push_error("меню пускает в комнату мимо карты")
 		quit(1)
 		return
+	print("STREAMS_EXIT 0")
 	quit(0)
