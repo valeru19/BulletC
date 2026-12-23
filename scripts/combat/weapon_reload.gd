@@ -69,9 +69,9 @@ func refund_pending(w: Node) -> void:
 
 ## Следит за удержанием R и решает, короткая это зарядка или полная.
 func tick_arm(w: Node, delta: float, allow_press: bool = true) -> void:
-	var down := Input.is_action_pressed(&"reload")
-	var pressed := down and not w._reload_was
-	var released := not down and w._reload_was
+	var down: bool = Input.is_action_pressed(&"reload")
+	var pressed: bool = down and not w._reload_was
+	var released: bool = not down and w._reload_was
 	w._reload_was = down
 	if allow_press and not w._arming and pressed:
 		if take_count(w, w.active_gun(), false) <= 0:
@@ -93,9 +93,9 @@ func tick_arm(w: Node, delta: float, allow_press: bool = true) -> void:
 ## Начинает перезарядку выбранным видом. Пустой спецзапас берёт обычные.
 func commit(w: Node, held_long: bool) -> void:
 	var id: StringName = w.active_gun()
-	var long_mode := held_long or w._cap(id) <= 1
-	var pool := feed_pool(w, id, long_mode)
-	var count := take_count(w, id, long_mode)
+	var long_mode: bool = held_long or w._cap(id) <= 1
+	var pool: StringName = feed_pool(w, id, long_mode)
+	var count: int = take_count(w, id, long_mode)
 	w._arming = false
 	w._arm_time = 0.0
 	if count <= 0:
@@ -139,14 +139,14 @@ func feed_step(w: Node) -> void:
 ## Сколько патронов забрать из запаса: треть на коротком R, весь обойма на длинном.
 func take_count(w: Node, id: StringName, long_mode: bool) -> int:
 	var room: int = w._cap(id) - w._rounds(id).length()
-	var pool := feed_pool(w, id, long_mode)
+	var pool: StringName = feed_pool(w, id, long_mode)
 	var stock: int = w._stock(id) if pool == &"fmj" else w._side(id, pool)
 	if room <= 0 or stock <= 0:
 		return 0
 	if long_mode or w._cap(id) <= 1:
 		return mini(room, stock)
-	var listed := int(Relics.slot(id).get("fast_count", 0))
-	var ceiling := listed if listed > 0 else Config.fast_rounds(w._cap(id))
+	var listed: int = int(Relics.slot(id).get("fast_count", 0))
+	var ceiling: int = listed if listed > 0 else Config.fast_rounds(w._cap(id))
 	return mini(ceiling, mini(room, stock))
 
 
@@ -182,7 +182,7 @@ func letter(w: Node, id: StringName, long_mode: bool) -> String:
 ## Длительность одного шага перезарядки.
 func step_time(w: Node, id: StringName, long_mode: bool) -> float:
 	var prof := Relics.slot(id)
-	var duration := float(prof.get("long", 1.0)) if long_mode or w._cap(id) <= 1 else float(
+	var duration: float = float(prof.get("long", 1.0)) if long_mode or w._cap(id) <= 1 else float(
 		prof.get("fast", 1.0)
 	)
 	return w._paced(duration)
