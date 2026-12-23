@@ -6,9 +6,9 @@ extends Node
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Relics := preload("res://scripts/data/relics.gd")
-const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const WeaponReload := preload("res://scripts/combat/weapon_reload.gd")
+const WeaponBurst := preload("res://scripts/combat/weapon_burst.gd")
 
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State {
@@ -91,6 +91,7 @@ var _queued_shot: bool = false
 var _recoil_yaw: float = 0.0
 var _low_sent: bool = false
 var _reload_mod := WeaponReload.new()
+var _burst_mod := WeaponBurst.new()
 
 
 ## Идёт перезарядка, не пауза между выстрелами.
@@ -171,8 +172,7 @@ func abort_arm() -> void:
 
 ## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.
 func _stop_burst() -> void:
-	_burst_left = 0
-	_burst_reset = false
+	_burst_mod.stop_burst(self)
 
 
 ## Куда сдавать выпущенные пули.
@@ -378,64 +378,7 @@ func _trigger_down() -> bool:
 
 ## Выстрел из ствола в руках: одна пуля, очередь или дробь.
 func _fire_active() -> void:
-	var id := active_gun()
-	if _draw_left > 0.0:
-		return
-	if _need_ready:
-		var wait := float(Relics.feel(id).get("ready", 0.0))
-		_need_ready = false
-		if wait > 0.0:
-			_ready_left = wait
-			_queued_shot = true
-			return
-	if _ready_left > 0.0:
-		_queued_shot = true
-		return
-	_queued_shot = false
-	var text := _rounds(id)
-	if text.is_empty():
-		if _fire_edge:
-			_deny()
-		return
-	var letter := text.substr(text.length() - 1, 1)
-	set_meta(&"round_letter", letter)
-	set_meta(&"lob_fire", letter == "f")
-	set_meta(&"lob_shrap", letter == "s")
-	var ap := letter == "a"
-	var fired := false
-	if id == &"shotgun":
-		fired = _fire_pellets(letter)
-	elif id == &"launcher":
-		fired = _fire_grenade()
-	else:
-		var yaw := 0.0
-		if id == &"smg" or id == &"machine_gun":
-			yaw = randf_range(-Config.SMG_YAW, Config.SMG_YAW)
-		yaw += randf_range(-spread, spread)
-		var prof := Relics.slot(id)
-		var damage := _shot_damage(id, letter, prof)
-		fired = _launch(damage, ap, yaw, float(prof.get("bullet_speed", Config.BULLET_SPEED)), true)
-	if not fired:
-		return
-	_set_rounds(id, text.substr(0, text.length() - 1))
-	if id != &"launcher":
-		_apply_feel(id)
-	if text.length() <= 2:
-		_warn_low()
-	if id == &"rifle" and fire_mode == &"burst":
-		if _burst_left <= 0:
-			_burst_left = mini(Config.RIFLE_BURST_COUNT, text.length())
-		_burst_left -= 1
-		if _burst_left > 0:
-			_arm_cooldown(float(Relics.slot(id).get("burst_interval", Config.RIFLE_BURST_INTERVAL)))
-		else:
-			_burst_reset = true
-			_arm_cooldown(float(Relics.slot(id).get("burst_tail", Config.RIFLE_BURST_TAIL)))
-		return
-	var gap := shot_gap()
-	if id == &"machine_gun":
-		_spool += gap
-	_arm_cooldown(gap)
+	_burst_mod.fire_active(self)
 
 
 ## Берёт пулю из пула и пускает её с этим уроном и смещением.
@@ -472,57 +415,22 @@ func _spawn_bullet(
 
 
 func _fire_grenade() -> bool:
-	set_meta(&"scoring_gun", &"launcher")
-	_lob(false, true)
-	return true
+	return _burst_mod.fire_grenade(self)
 
 
 ## Пауза до следующего выстрела этого ствола.
 func shot_gap() -> float:
-	var id := active_gun()
-	var prof := Relics.slot(id)
-	if id == &"rifle":
-		if fire_mode == &"single" or fire_single:
-			return float(prof.get("single", Config.RIFLE_SINGLE_INTERVAL))
-		if fire_mode == &"burst":
-			if _burst_left > 0:
-				return float(prof.get("burst_interval", Config.RIFLE_BURST_INTERVAL))
-			return float(prof.get("burst_tail", Config.RIFLE_BURST_TAIL))
-		return float(prof.get("interval", Config.FIRE_INTERVAL))
-	if id == &"machine_gun":
-		var warm := float(prof.get("spool", 0.4))
-		if _spool < warm:
-			return float(prof.get("spool_interval", 0.14))
-		return float(prof.get("interval", 0.09))
-	return float(prof.get("interval", Config.FIRE_INTERVAL))
+	return _burst_mod.shot_gap(self)
 
 
 ## У штурмовой крутит три режима. Не сбрасывает паузу следующего выстрела.
 func toggle_fire_mode() -> void:
-	if active_gun() != &"rifle":
-		return
-	if fire_mode == &"auto":
-		fire_mode = &"burst"
-	elif fire_mode == &"burst":
-		fire_mode = &"single"
-	else:
-		fire_mode = &"auto"
-	fire_single = fire_mode == &"single"
-	_burst_left = 0
+	_burst_mod.toggle_fire_mode(self)
 
 
 ## Веер дроби одним спуском.
 func _fire_pellets(letter: String) -> bool:
-	var pack := _pellet_pack(letter)
-	var count := pack.x
-	var pellet_damage := pack.y
-	var fired := false
-	for index: int in count:
-		var along: float = 0.5 if count <= 1 else float(index) / float(count - 1)
-		var yaw: float = lerpf(-Config.SHOTGUN_SPREAD, Config.SHOTGUN_SPREAD, along)
-		if _spawn_bullet(letter == "a", pellet_damage, yaw, not fired, true):
-			fired = true
-	return fired
+	return _burst_mod.fire_pellets(self, letter)
 
 
 ## Сводит разброс, пока не стреляют.
@@ -866,11 +774,7 @@ func _shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
 
 ## Сколько дробин и какой урон у одной для этой буквы.
 func _pellet_pack(letter: String) -> Vector2i:
-	if letter == "a":
-		return Vector2i(Config.SHOTGUN_AP_PELLETS, Config.SHOTGUN_AP_DAMAGE)
-	if letter == "f":
-		return Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_FIRE_DAMAGE)
-	return Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_RAW_DAMAGE)
+	return _burst_mod.pellet_pack(letter)
 
 
 ## Читает строку сейва стволов в словарь.
@@ -991,59 +895,12 @@ func _launch(
 
 ## Выстрел гранатомёта: дуга до точки, не прямая пуля.
 func _lob(at_feet: bool, tuned: bool = false) -> void:
-	var shooter := get_parent() as Node3D
-	if shooter == null or get_tree().current_scene == null:
-		return
-	var from := shooter.global_position
-	var prof := Relics.gun(&"launcher")
-	var aim := from
-	if not at_feet:
-		aim = _lob_aim(shooter, from, float(prof.get("range", 12.0))) if tuned else from + (
-			-shooter.global_transform.basis.z
-		) * 11.0
-	var shell := Node3D.new()
-	shell.set_script(GrenadeScript)
-	get_tree().current_scene.add_child(shell)
-	var origin := from + Vector3(0.0, 1.1, 0.0)
-	var damage := int(prof.get("damage", 12))
-	var radius := float(prof.get("radius", 4.8))
-	var cover := int(prof.get("cover", 5))
-	var shrap := bool(get_meta(&"lob_shrap", false))
-	if shrap:
-		damage = int(round(float(damage) * Config.SHRAPNEL_DAMAGE_MULT))
-		radius *= Config.SHRAPNEL_RADIUS_MULT
-		cover = int(round(float(cover) * Config.SHRAPNEL_COVER_MULT))
-	if tuned:
-		shell.call(&"launch", origin, aim, damage, radius, cover)
-	else:
-		shell.call(&"launch", origin, aim)
-	shell.set(&"incendiary", bool(get_meta(&"lob_fire", false)))
-	if not tuned:
-		return
-	var speaker := get_tree().get_first_node_in_group(&"sound")
-	if speaker != null:
-		speaker.call(&"shot", &"launcher")
-	var lob_dir := aim - from
-	lob_dir.y = 0.0
-	_punch(&"launcher", lob_dir)
+	_burst_mod.lob(self, at_feet, tuned)
 
 
 ## Куда гранатомёт кладёт снаряд.
 func _lob_aim(shooter: Node3D, from: Vector3, reach: float) -> Vector3:
-	var point: Vector3 = shooter.get(&"_aim_point")
-	var flat := point - from
-	flat.y = 0.0
-	if flat.length() > reach:
-		flat = flat.normalized() * reach
-	if flat.length_squared() < 0.16:
-		var forward := -shooter.global_transform.basis.z
-		forward.y = 0.0
-		if forward.length_squared() < 0.01:
-			forward = Vector3.FORWARD
-		flat = forward.normalized() * minf(reach, 6.0)
-	var aim := from + flat
-	aim.y = 0.2
-	return aim
+	return _burst_mod.lob_aim(shooter, from, reach)
 
 
 ## Обрезает запас потолком, если он задан.
