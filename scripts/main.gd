@@ -202,6 +202,89 @@ func _unhandled_input(event: InputEvent) -> void:
 		debug.handle_key(key)
 
 
+## Полный экран, vsync, тряска и качество эффектов.
+func apply_video(data: Dictionary) -> void:
+	if rig != null:
+		rig.shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
+	var effects := get_node_or_null("Effects")
+	if effects != null and effects.has_method(&"set_quality"):
+		effects.call(&"set_quality", int(data.get("fx", Config.FX_QUALITY_DEFAULT)))
+	if DisplayServer.get_name() == "headless":
+		return
+	var window_mode := DisplayServer.WINDOW_MODE_WINDOWED
+	if bool(data.get("fullscreen", true)):
+		window_mode = DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(window_mode)
+	var vsync_mode := DisplayServer.VSYNC_DISABLED
+	if bool(data.get("vsync", true)):
+		vsync_mode = DisplayServer.VSYNC_ENABLED
+	DisplayServer.window_set_vsync_mode(vsync_mode)
+	var quality := int(data.get("fx", Config.FX_QUALITY_DEFAULT))
+	if _environment != null:
+		_environment.glow_enabled = quality > 0
+		_environment.fog_enabled = false
+		var glow := Config.GLOW_INTENSITY
+		if quality > 1:
+			glow *= 1.35
+		_environment.glow_intensity = glow
+		_glow_base = glow
+	if _light != null:
+		_light.shadow_enabled = quality > 0
+
+
+## Показывает карту объекта, помещения ещё нет.
+func present_map() -> void:
+	if not get_tree().get_nodes_in_group(&"covers").is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	_arena_seed = 11
+	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
+	room_run.apply_layout(_layout)
+
+
+## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
+func _cleared_hint() -> String:
+	var flow := get_tree().get_first_node_in_group(&"flow")
+	var Text := preload("res://scripts/data/text_ru.gd")
+	var text := "%s. %s. %s." % [
+		Text.action_line(&"magnet", "Расходник"),
+		Text.action_line(&"dodge", "Уклонение"),
+		Text.action_line(&"interact", "Взаимодействие"),
+	]
+	if flow != null and bool(flow.call(&"last_merchant_floor")):
+		var node: Dictionary = flow.call(&"current_node")
+		if not node.is_empty() and StringName(node.get("type", &"")) == Layout.ROOM_SHOP:
+			text += " Последний пункт снабжения."
+	return text
+
+
+## Удаляет все узлы группы.
+func free_group(group_name: StringName) -> void:
+	for node in get_tree().get_nodes_in_group(group_name):
+		node.queue_free()
+
+
+## Шина убийств и попаданий.
+func _build_bus() -> void:
+	var bus := Node.new()
+	bus.name = "EventBus"
+	bus.set_script(BusScript)
+	add_child(bus)
+
+
+## Узлы вспышек и звука.
+func _build_effects() -> void:
+	var effects := Node.new()
+	effects.name = "Effects"
+	effects.set_script(EffectsScript)
+	add_child(effects)
+	var sound := Node.new()
+	sound.name = "Sound"
+	sound.set_script(SoundScript)
+	add_child(sound)
+
+
 ## Собирает свет, камеру, пол и стены.
 func _build_arena() -> void:
 	_build_environment()
@@ -258,54 +341,44 @@ func _build_camera() -> void:
 	_camera = camera
 
 
-## Узлы вспышек и звука.
-func _build_effects() -> void:
-	var effects := Node.new()
-	effects.name = "Effects"
-	effects.set_script(EffectsScript)
-	add_child(effects)
-	var sound := Node.new()
-	sound.name = "Sound"
-	sound.set_script(SoundScript)
-	add_child(sound)
+## Герой и ствол в руках.
+func _build_player() -> void:
+	var player := CharacterBody3D.new()
+	player.set_script(PlayerScript)
+	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
+	player.position = Config.PLAYER_SPAWN + Vector3(0.0, lift, 0.0)
+	add_child(player)
+	_player = player
 
 
-## Полный экран, vsync, тряска и качество эффектов.
-func apply_video(data: Dictionary) -> void:
-	if rig != null:
-		rig.shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
-	var effects := get_node_or_null("Effects")
-	if effects != null and effects.has_method(&"set_quality"):
-		effects.call(&"set_quality", int(data.get("fx", Config.FX_QUALITY_DEFAULT)))
-	if DisplayServer.get_name() == "headless":
-		return
-	var window_mode := DisplayServer.WINDOW_MODE_WINDOWED
-	if bool(data.get("fullscreen", true)):
-		window_mode = DisplayServer.WINDOW_MODE_FULLSCREEN
-	DisplayServer.window_set_mode(window_mode)
-	var vsync_mode := DisplayServer.VSYNC_DISABLED
-	if bool(data.get("vsync", true)):
-		vsync_mode = DisplayServer.VSYNC_ENABLED
-	DisplayServer.window_set_vsync_mode(vsync_mode)
-	var quality := int(data.get("fx", Config.FX_QUALITY_DEFAULT))
-	if _environment != null:
-		_environment.glow_enabled = quality > 0
-		_environment.fog_enabled = false
-		var glow := Config.GLOW_INTENSITY
-		if quality > 1:
-			glow *= 1.35
-		_environment.glow_intensity = glow
-		_glow_base = glow
-	if _light != null:
-		_light.shadow_enabled = quality > 0
+## Укрытия с карты помещения.
+func _build_covers() -> void:
+	for kind: String in ["column", "box", "wood", "barrel"]:
+		var row: Dictionary = Catalog.covers()[StringName(kind)]
+		var spots: Array = row["positions"]
+		for spot: Vector3 in spots:
+			room_run.add_cover(spot, row)
 
 
-## Шина убийств и попаданий.
-func _build_bus() -> void:
-	var bus := Node.new()
-	bus.name = "EventBus"
-	bus.set_script(BusScript)
-	add_child(bus)
+## Менеджер пачек.
+func _build_waves() -> void:
+	var waves := Node.new()
+	waves.set_script(WaveScript)
+	add_child(waves)
+
+
+## Интерфейс боя.
+func _build_hud() -> void:
+	var hud := CanvasLayer.new()
+	hud.set_script(HudScript)
+	add_child(hud)
+
+
+func _build_side() -> void:
+	var panel := CanvasLayer.new()
+	panel.name = "Offers"
+	panel.set_script(SideScript)
+	add_child(panel)
 
 
 ## Склад пуль. Создаётся после волн.
@@ -332,76 +405,3 @@ func _make_bullet() -> Node:
 	bullet.set("pool", _pool)
 	_pool.add_child(bullet)
 	return bullet
-
-
-## Герой и ствол в руках.
-func _build_player() -> void:
-	var player := CharacterBody3D.new()
-	player.set_script(PlayerScript)
-	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
-	player.position = Config.PLAYER_SPAWN + Vector3(0.0, lift, 0.0)
-	add_child(player)
-	_player = player
-
-
-## Укрытия с карты помещения.
-func _build_covers() -> void:
-	for kind: String in ["column", "box", "wood", "barrel"]:
-		var row: Dictionary = Catalog.covers()[StringName(kind)]
-		var spots: Array = row["positions"]
-		for spot: Vector3 in spots:
-			room_run.add_cover(spot, row)
-
-
-## Показывает карту объекта, помещения ещё нет.
-func present_map() -> void:
-	if not get_tree().get_nodes_in_group(&"covers").is_empty():
-		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	_arena_seed = 11
-	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
-	room_run.apply_layout(_layout)
-
-
-func _build_side() -> void:
-	var panel := CanvasLayer.new()
-	panel.name = "Offers"
-	panel.set_script(SideScript)
-	add_child(panel)
-
-
-## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
-func _cleared_hint() -> String:
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	var Text := preload("res://scripts/data/text_ru.gd")
-	var text := "%s. %s. %s." % [
-		Text.action_line(&"magnet", "Расходник"),
-		Text.action_line(&"dodge", "Уклонение"),
-		Text.action_line(&"interact", "Взаимодействие"),
-	]
-	if flow != null and bool(flow.call(&"last_merchant_floor")):
-		var node: Dictionary = flow.call(&"current_node")
-		if not node.is_empty() and StringName(node.get("type", &"")) == Layout.ROOM_SHOP:
-			text += " Последний пункт снабжения."
-	return text
-
-
-## Удаляет все узлы группы.
-func free_group(group_name: StringName) -> void:
-	for node in get_tree().get_nodes_in_group(group_name):
-		node.queue_free()
-
-
-## Менеджер пачек.
-func _build_waves() -> void:
-	var waves := Node.new()
-	waves.set_script(WaveScript)
-	add_child(waves)
-
-
-## Интерфейс боя.
-func _build_hud() -> void:
-	var hud := CanvasLayer.new()
-	hud.set_script(HudScript)
-	add_child(hud)
