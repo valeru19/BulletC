@@ -5,6 +5,7 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Binds := preload("res://scripts/boot/binds.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var _scene: Node
 var _phase := 0
@@ -149,7 +150,7 @@ func _pause_live() -> int:
 	flow.set(&"state", flow.State.ROOM)
 	if shell != null and shell.has_method(&"_hide"):
 		shell.call(&"_hide")
-	var cam = world.get("rig")
+	var cam = null if SceneContext.current == null else SceneContext.current.rig
 	var start := int(cam.zoom_index)
 	paused = true
 	cam.nudge_zoom(-1, bool(world.call(&"is_running")))
@@ -182,7 +183,7 @@ func _cycle() -> int:
 	if shell != null and shell.has_method(&"_hide"):
 		shell.call(&"_hide")
 	paused = false
-	var cam = world.get("rig")
+	var cam = null if SceneContext.current == null else SceneContext.current.rig
 	cam.zoom_index = Config.CAMERA_ZOOM_START
 	cam.apply_zoom(true)
 	var steps: Array = Config.CAMERA_ZOOM_STEPS
@@ -230,7 +231,7 @@ func _hold_on_clear() -> int:
 	if shell != null and shell.has_method(&"_hide"):
 		shell.call(&"_hide")
 	paused = false
-	var cam = world.get("rig")
+	var cam = null if SceneContext.current == null else SceneContext.current.rig
 	cam.zoom_index = 0
 	cam.apply_zoom(true)
 	world.call(&"set_playing", true)

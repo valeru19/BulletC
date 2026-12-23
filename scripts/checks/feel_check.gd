@@ -7,6 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const MainScript := preload("res://scripts/main.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var _fire_down := false
 
@@ -120,7 +121,7 @@ func _camera_and_sparks() -> int:
 	main.set_script(MainScript)
 	root.add_child(main)
 	current_scene = main
-	var cam = main.get("rig")
+	var cam = null if SceneContext.current == null else SceneContext.current.rig
 	if cam == null:
 		return _bad("нет main.rig")
 	main.call(&"apply_video", { "shake": 0.0, "fx": 0 })

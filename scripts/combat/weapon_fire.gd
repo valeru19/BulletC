@@ -1148,9 +1148,6 @@ func clamp_reserve(limit: int) -> void:
 
 
 func _rig() -> Variant:
-	if SceneContext.current != null:
-		return SceneContext.current.rig
-	var scene := get_tree().current_scene
-	if scene == null:
+	if SceneContext.current == null:
 		return null
-	return scene.get("rig")
+	return SceneContext.current.rig

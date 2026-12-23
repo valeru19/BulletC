@@ -40,10 +40,6 @@ func _scan() -> void:
 	var camera := tree.get_first_node_in_group(&"camera") as Camera3D
 	if camera == null and SceneContext.current != null:
 		camera = SceneContext.current.camera
-	if camera == null:
-		var scene := tree.current_scene
-		if scene != null:
-			camera = scene.get("_camera") as Camera3D
 	var player := tree.get_first_node_in_group(&"player") as Node3D
 	if camera == null or player == null:
 		return
