@@ -13,7 +13,7 @@ func in_player_beam(n: Node, player: Node3D, place: Vector3) -> bool:
 
 
 ## Конус без луча в мир: для проверок геометрии.
-func in_cone(from: Vector3, facing: Vector3, to: Vector3, reach: float, half: float) -> bool:
+static func in_cone(from: Vector3, facing: Vector3, to: Vector3, reach: float, half: float) -> bool:
 	var offset: Vector3 = to - from
 	offset.y = 0.0
 	facing.y = 0.0

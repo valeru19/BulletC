@@ -148,7 +148,7 @@ func detected(body: Node3D, player: Node3D) -> bool: return _sense_mod.detected(
 func camera_lit(place: Vector3, player: Node3D) -> bool: return _vis_mod.camera_lit(self, place, player)
 func in_player_beam(player: Node3D, place: Vector3) -> bool: return _beam_mod.in_player_beam(self, player, place)
 static func in_cone(from: Vector3, facing: Vector3, to: Vector3, reach: float, half: float) -> bool:
-	return NightBeam.new().in_cone(from, facing, to, reach, half)
+	return NightBeam.in_cone(from, facing, to, reach, half)
 
 
 func _process(delta: float) -> void:
