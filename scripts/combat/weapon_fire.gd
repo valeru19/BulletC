@@ -461,101 +461,57 @@ func _paced(duration: float) -> float:
 
 ## Запись ствола в словаре: буквы обоймы и запас.
 func _row(id: StringName) -> Dictionary:
-	if not _guns.has(id):
-		_guns[id] = _blank(id)
-	return _guns[id]
+	return _shot_mod.row(self, id)
 
 
 ## Пустая запись нового ствола по его карточке.
 func _blank(id: StringName) -> Dictionary:
-	return {
-		"rounds": "r".repeat(_fresh_count(id)),
-		"reserve": _fresh_stock(id),
-		"ap": 0,
-		"fire": 0,
-		"shrap": 0,
-		"wheel": "fmj",
-	}
+	return _shot_mod.blank(self, id)
 
 
 ## Берёт выбранный тип из записи активного ствола.
 func _sync_wheel() -> void:
-	var packed := StringName(String(_row(active_gun()).get("wheel", "fmj")))
-	wheel = _wheel_id(packed)
+	_shot_mod.sync_wheel(self)
 
 
 ## Сколько патронов новый ствол получает в обойма.
 func _fresh_count(id: StringName) -> int:
-	if id == &"rifle":
-		return mag_cap()
-	if id == &"shotgun":
-		return Config.SHOTGUN_START_TUBE
-	return int(Relics.gun(id).get("mag", 1))
+	return _shot_mod.fresh_count(self, id)
 
 
 ## Сколько патронов новый ствол получает в запас.
 func _fresh_stock(id: StringName) -> int:
-	if id == &"rifle":
-		return Config.START_RESERVE
-	if id == &"shotgun":
-		return Config.SHOTGUN_RESERVE
-	return int(Relics.gun(id).get("reserve", 0))
+	return _shot_mod.fresh_stock(self, id)
 
 
 ## Буквы обоймы этого ствола. Левый край — дно, правый — следующий выстрел.
 func _rounds(id: StringName) -> String:
-	return String(_row(id).get("rounds", ""))
+	return _shot_mod.rounds(self, id)
 
 
 ## Запас этого ствола вне обоймы.
 func _stock(id: StringName) -> int:
-	return int(_row(id).get("reserve", 0))
+	return _shot_mod.stock(self, id)
 
 
 ## Переписывает буквы обоймы.
 func _set_rounds(id: StringName, text: String) -> void:
-	var row := _row(id)
-	row["rounds"] = text
-	row["mag"] = text.length()
-	_guns[id] = row
-	_mirror()
+	_shot_mod.set_rounds(self, id, text)
 
 
 ## Переписывает запас и не даёт ему уйти ниже нуля.
 func _set_stock(id: StringName, amount: int) -> void:
-	var row := _row(id)
-	row["reserve"] = amount
-	_guns[id] = row
-	_mirror()
+	_shot_mod.set_stock(self, id, amount)
 
 
 ## Копирует активный ствол в старые поля mag и reserve, их ещё читает сейв.
 func _mirror() -> void:
-	if _guns.has(&"rifle"):
-		var rifle: Dictionary = _guns[&"rifle"]
-		mag = String(rifle.get("rounds", "")).length()
-		reserve = int(rifle.get("reserve", 0))
-	else:
-		mag = 0
-		reserve = 0
-	if _guns.has(&"shotgun"):
-		var shells: Dictionary = _guns[&"shotgun"]
-		tube = String(shells.get("rounds", "")).length()
-		shotgun_reserve = int(shells.get("reserve", 0))
-	else:
-		tube = 0
-		shotgun_reserve = 0
+	_shot_mod.mirror(self)
 
 
 ## Ёмкость обоймы конкретного ствола, не обязательно того, что в руках.
 func _cap(id: StringName) -> int:
-	if id == &"rifle":
-		return mag_cap()
-	if id == &"shotgun":
-		return Config.SHOTGUN_TUBE
-	if id == &"smg":
-		return int(Relics.gun(&"smg").get("mag", 24)) + mag_cap() - mag_size
-	return int(Relics.gun(id).get("mag", 1))
+	return _shot_mod.cap(self, id)
 
 
 ## Сколько патронов забрать из запаса: треть на коротком R, весь обойма на длинном.
@@ -580,24 +536,12 @@ func _letter(id: StringName, long_mode: bool) -> String:
 
 ## Сколько спецпатронов этого вида у ствола.
 func _side(id: StringName, pool: StringName) -> int:
-	var key := "ap"
-	if pool == &"fire":
-		key = "fire"
-	elif pool == &"shrap":
-		key = "shrap"
-	return int(_row(id).get(key, 0))
+	return _shot_mod.side(self, id, pool)
 
 
 ## Пишет число спецпатронов этого вида.
 func _set_side(id: StringName, pool: StringName, amount: int) -> void:
-	var row := _row(id)
-	var key := "ap"
-	if pool == &"fire":
-		key = "fire"
-	elif pool == &"shrap":
-		key = "shrap"
-	row[key] = maxi(0, amount)
-	_guns[id] = row
+	_shot_mod.set_side(self, id, pool, amount)
 
 
 ## Длительность одного шага перезарядки.

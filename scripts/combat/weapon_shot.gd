@@ -249,3 +249,124 @@ func emit_shot(w: Node, is_ap: bool, place: Vector3, direction: Vector3) -> void
 	var bus: Node = w.get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.emit_signal(&"shot_fired", is_ap, place, direction)
+
+
+## Запись ствола в словаре: буквы обоймы и запас.
+func row(w: Node, id: StringName) -> Dictionary:
+	if not w._guns.has(id):
+		w._guns[id] = blank(w, id)
+	return w._guns[id]
+
+
+## Пустая запись нового ствола по его карточке.
+func blank(w: Node, id: StringName) -> Dictionary:
+	return {
+		"rounds": "r".repeat(fresh_count(w, id)),
+		"reserve": fresh_stock(w, id),
+		"ap": 0,
+		"fire": 0,
+		"shrap": 0,
+		"wheel": "fmj",
+	}
+
+
+## Берёт выбранный тип из записи активного ствола.
+func sync_wheel(w: Node) -> void:
+	var packed: StringName = StringName(String(row(w, w.active_gun()).get("wheel", "fmj")))
+	w.wheel = w._wheel_id(packed)
+
+
+## Сколько патронов новый ствол получает в обойма.
+func fresh_count(w: Node, id: StringName) -> int:
+	if id == &"rifle":
+		return w.mag_cap()
+	if id == &"shotgun":
+		return Config.SHOTGUN_START_TUBE
+	return int(Relics.gun(id).get("mag", 1))
+
+
+## Сколько патронов новый ствол получает в запас.
+func fresh_stock(w: Node, id: StringName) -> int:
+	if id == &"rifle":
+		return Config.START_RESERVE
+	if id == &"shotgun":
+		return Config.SHOTGUN_RESERVE
+	return int(Relics.gun(id).get("reserve", 0))
+
+
+## Буквы обоймы этого ствола. Левый край — дно, правый — следующий выстрел.
+func rounds(w: Node, id: StringName) -> String:
+	return String(row(w, id).get("rounds", ""))
+
+
+## Запас этого ствола вне обоймы.
+func stock(w: Node, id: StringName) -> int:
+	return int(row(w, id).get("reserve", 0))
+
+
+## Переписывает буквы обоймы.
+func set_rounds(w: Node, id: StringName, text: String) -> void:
+	var rec: Dictionary = row(w, id)
+	rec["rounds"] = text
+	rec["mag"] = text.length()
+	w._guns[id] = rec
+	mirror(w)
+
+
+## Переписывает запас и не даёт ему уйти ниже нуля.
+func set_stock(w: Node, id: StringName, amount: int) -> void:
+	var rec: Dictionary = row(w, id)
+	rec["reserve"] = amount
+	w._guns[id] = rec
+	mirror(w)
+
+
+## Копирует активный ствол в старые поля mag и reserve, их ещё читает сейв.
+func mirror(w: Node) -> void:
+	if w._guns.has(&"rifle"):
+		var rifle: Dictionary = w._guns[&"rifle"]
+		w.mag = String(rifle.get("rounds", "")).length()
+		w.reserve = int(rifle.get("reserve", 0))
+	else:
+		w.mag = 0
+		w.reserve = 0
+	if w._guns.has(&"shotgun"):
+		var shells: Dictionary = w._guns[&"shotgun"]
+		w.tube = String(shells.get("rounds", "")).length()
+		w.shotgun_reserve = int(shells.get("reserve", 0))
+	else:
+		w.tube = 0
+		w.shotgun_reserve = 0
+
+
+## Ёмкость обоймы конкретного ствола, не обязательно того, что в руках.
+func cap(w: Node, id: StringName) -> int:
+	if id == &"rifle":
+		return w.mag_cap()
+	if id == &"shotgun":
+		return Config.SHOTGUN_TUBE
+	if id == &"smg":
+		return int(Relics.gun(&"smg").get("mag", 24)) + w.mag_cap() - w.mag_size
+	return int(Relics.gun(id).get("mag", 1))
+
+
+## Сколько спецпатронов этого вида у ствола.
+func side(w: Node, id: StringName, pool: StringName) -> int:
+	var key: String = "ap"
+	if pool == &"fire":
+		key = "fire"
+	elif pool == &"shrap":
+		key = "shrap"
+	return int(row(w, id).get(key, 0))
+
+
+## Пишет число спецпатронов этого вида.
+func set_side(w: Node, id: StringName, pool: StringName, amount: int) -> void:
+	var rec: Dictionary = row(w, id)
+	var key: String = "ap"
+	if pool == &"fire":
+		key = "fire"
+	elif pool == &"shrap":
+		key = "shrap"
+	rec[key] = maxi(0, amount)
+	w._guns[id] = rec
