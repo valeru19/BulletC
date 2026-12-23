@@ -10,6 +10,10 @@ var _flow: Node
 func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames == 1:
+		var leftover := _old_run_calls()
+		if leftover > 0:
+			quit(1)
+			return true
 		change_scene_to_file("res://scenes/main.tscn")
 		return false
 	if current_scene == null:
@@ -58,7 +62,9 @@ func _check_fight() -> void:
 		push_error("бой не начался")
 		quit(1)
 		return
-	current_scene.call(&"room_cleared")
+	var run = current_scene.get("room_run")
+	if run != null:
+		run.room_cleared()
 
 
 func _check_doors() -> void:
@@ -87,3 +93,38 @@ func _check_doors() -> void:
 		"NEXT state=%d covers=%d" % [int(_flow.get("state")), get_nodes_in_group(&"covers").size()]
 	)
 	quit(0)
+
+
+func _old_run_calls() -> int:
+	var needles := PackedStringArray([
+		"has_method(&\"enter_room\")",
+		"has_method(&\"room_layout\")",
+		"has_method(&\"pull_switch\")",
+		"has_method(&\"room_cleared\")",
+	])
+	return _scan_dir("res://scripts", needles)
+
+
+func _scan_dir(path: String, needles: PackedStringArray) -> int:
+	var hits := 0
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = dir.get_next()
+			continue
+		var child := path.path_join(name)
+		if dir.current_is_dir():
+			if name != "checks":
+				hits += _scan_dir(child, needles)
+		elif name.ends_with(".gd"):
+			var body := FileAccess.get_file_as_string(child)
+			for needle: String in needles:
+				if body.contains(needle):
+					hits += 1
+					push_error("старый адрес помещения %s in %s" % [needle, child])
+		name = dir.get_next()
+	return hits

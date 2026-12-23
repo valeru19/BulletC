@@ -76,8 +76,9 @@ func _switch() -> void:
 		return
 	_used = true
 	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"pull_switch"):
-		scene.call(&"pull_switch", global_position)
+	var run = null if scene == null else scene.get("room_run")
+	if run != null:
+		run.pull_switch(global_position)
 
 
 ## После зачистки турель больше не стреляет.

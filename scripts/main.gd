@@ -381,46 +381,6 @@ func present_map() -> void:
 	room_run.apply_layout(_layout)
 
 
-## Собирает помещение по узлу карты: сетка, враги, награды.
-func enter_room() -> void:
-	if room_run != null:
-		room_run.enter_room()
-
-
-func _resume_fight(fight: Dictionary, waves: Node) -> void:
-	if room_run != null:
-		room_run.resume_fight(fight, waves)
-
-
-func room_cleared() -> void:
-	if room_run != null:
-		room_run.room_cleared()
-
-
-func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
-	if room_run != null:
-		room_run.pull_switch(at)
-
-
-func _apply_layout(layout: Dictionary) -> void:
-	if room_run != null:
-		room_run.apply_layout(layout)
-
-
-func _apply_look(biome: int, layout: Dictionary = { }) -> void:
-	if room_run != null:
-		room_run.apply_look(biome, layout)
-
-
-func _calm_turrets() -> void:
-	if room_run != null:
-		room_run.calm_turrets()
-
-
-func room_layout() -> Dictionary:
-	return { } if room_run == null else room_run.room_layout()
-
-
 func _build_side() -> void:
 	var panel := CanvasLayer.new()
 	panel.name = "Offers"
@@ -480,7 +440,7 @@ func _preview_arena() -> void:
 		maxi(1, exits),
 		StringName(_layout.get("room_type", Layout.ROOM_COMBAT)),
 	)
-	_apply_layout(_layout)
+	room_run.apply_layout(_layout)
 	if state == int(flow.State.CLEARED):
 		if portals != null:
 			portals.open_doors()

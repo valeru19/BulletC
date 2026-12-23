@@ -92,7 +92,9 @@ static func rebuild(host: Node3D, layout: Dictionary) -> Array[StandardMaterial3
 		_gapped(host, materials, true, Vector3(0.0, lift, inset), [])
 		_gapped(host, materials, false, Vector3(-inset, lift, 0.0), [])
 		_gapped(host, materials, false, Vector3(inset, lift, 0.0), [])
-		host.call(&"_apply_look", int(layout.get("biome", 0)), layout)
+		var run = host.get("room_run")
+		if run != null:
+			run.apply_look(int(layout.get("biome", 0)), layout)
 		return materials
 	for run: Dictionary in RoomShape.merged_walls(mask, doors):
 		var cells: Array = run.get("cells", [])
@@ -130,7 +132,9 @@ static func rebuild(host: Node3D, layout: Dictionary) -> Array[StandardMaterial3
 			Vector3(float(key.x) * step, lift, float(key.y) * step),
 		)
 	RoomZones.stamp(host, layout)
-	host.call(&"_apply_look", int(layout.get("biome", 0)), layout)
+	var look = host.get("room_run")
+	if look != null:
+		look.apply_look(int(layout.get("biome", 0)), layout)
 	return materials
 
 

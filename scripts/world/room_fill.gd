@@ -201,7 +201,9 @@ func _place_merchant(flow: Node, spot: Vector3, loot: RandomNumberGenerator) -> 
 
 ## Точка награды на сетке помещения.
 func _reward_spot() -> Vector3:
-	var cell: Dictionary = host.room_layout().get("reward", { "x": 0, "z": 0 })
+	var run = host.get("room_run")
+	var layout: Dictionary = { } if run == null else run.room_layout()
+	var cell: Dictionary = layout.get("reward", { "x": 0, "z": 0 })
 	return Vector3(
 		float(cell.get("x", 0)) * Config.GRID_STEP,
 		0.0,

@@ -305,8 +305,9 @@ func _restore_place(place: String) -> void:
 
 func _rebuild_cleared() -> void:
 	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"enter_room"):
-		scene.call(&"enter_room")
+	var run = null if scene == null else scene.get("room_run")
+	if run != null:
+		run.enter_room()
 	var doors = null if scene == null else scene.get("portals")
 	if doors != null:
 		doors.open_doors()
@@ -347,8 +348,9 @@ func _apply(previous: int) -> void:
 			kills = 0
 			shots = 0
 			hits = 0
-		if scene != null:
-			scene.call(&"enter_room")
+		var run = null if scene == null else scene.get("room_run")
+		if run != null:
+			run.enter_room()
 	elif state == State.CLEARED and previous == State.ROOM:
 		var doors = null if scene == null else scene.get("portals")
 		if doors != null:

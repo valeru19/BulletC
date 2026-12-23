@@ -83,7 +83,9 @@ static func add(host: Node3D, row: Dictionary, role: StringName) -> void:
 ## После зачистки: гасит створ, подписывает выходы, light_up без телепорта.
 static func open(host: Node, layout: Dictionary, fill: RefCounted) -> void:
 	host.call(&"free_group", &"gates")
-	host.call(&"_calm_turrets")
+	var run = host.get("room_run")
+	if run != null:
+		run.calm_turrets()
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		return

@@ -89,9 +89,10 @@ func fight_siege() -> void:
 ## Помещение с потолком: часть тел спускается по верёвке.
 func _layout_allows_rope() -> bool:
 	var scene := get_tree().current_scene
-	if scene == null or not scene.has_method(&"room_layout"):
+	var run = null if scene == null else scene.get("room_run")
+	if run == null:
 		return _allow_rope
-	var layout: Dictionary = scene.call(&"room_layout")
+	var layout: Dictionary = run.room_layout()
 	return bool(layout.get("rope", false))
 
 
@@ -238,8 +239,9 @@ func _physics_process(delta: float) -> void:
 		if hud != null:
 			hud.call("show_event", "")
 		var room := get_tree().current_scene
-		if room != null:
-			room.call(&"room_cleared")
+		var run = null if room == null else room.get("room_run")
+		if run != null:
+			run.room_cleared()
 		return
 
 
@@ -426,8 +428,9 @@ func _pick_spawn_point() -> Vector3:
 		return fallback
 	var layout: Dictionary = { }
 	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"room_layout"):
-		layout = scene.call(&"room_layout")
+	var run = null if scene == null else scene.get("room_run")
+	if run != null:
+		layout = run.room_layout()
 	var pc := Vector2i(
 		int(round(player.global_position.x / Config.GRID_STEP)),
 		int(round(player.global_position.z / Config.GRID_STEP)),
