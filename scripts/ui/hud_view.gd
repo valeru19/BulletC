@@ -13,6 +13,7 @@ const HpBar = preload("res://scripts/ui/widgets/hp_bar.gd")
 const GunMark = preload("res://scripts/ui/widgets/gun_mark.gd")
 const HudWeaponView := preload("res://scripts/ui/hud_weapon_view.gd")
 const HudVitalsView := preload("res://scripts/ui/hud_vitals_view.gd")
+const HudHintView := preload("res://scripts/ui/hud_hint_view.gd")
 
 var _weapon_name: Label
 var _ammo: Label
@@ -96,6 +97,7 @@ var _rooms_lock: int = -1
 var _bar_fill: StyleBoxFlat
 var _weapon_view := HudWeaponView.new()
 var _vitals_view := HudVitalsView.new()
+var _hint_view := HudHintView.new()
 
 
 ## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
@@ -143,7 +145,7 @@ func _ready() -> void:
 	_vitals_view.build(self, _vitals_panel)
 	_hints_panel = _panel()
 	root.add_child(_hints_panel)
-	_build_hints(_hints_panel)
+	_hint_view.build(self, _hints_panel)
 	_status_meta()
 	_ring = HoldRing.new()
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -416,44 +418,7 @@ func _build_vitals(panel: Panel) -> void:
 
 ## Собирает окно подсказок и кнопку «Скрыть».
 func _build_hints(panel: Panel) -> void:
-	panel.set_meta(&"hud_zone", &"hints")
-	var box := _column(panel)
-	box.add_theme_constant_override(&"separation", 2)
-	var head := HBoxContainer.new()
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_theme_constant_override(&"separation", 6)
-	box.add_child(head)
-	_hint_chip = _make_label(Config.UI_TEXT_PX)
-	_hint_chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_hint_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_hint_chip)
-	_hint = _hint_chip
-	_hint_close = Button.new()
-	_hint_close.text = "Скрыть"
-	_hint_close.focus_mode = Control.FOCUS_NONE
-	_hint_close.flat = true
-	_hint_close.mouse_filter = Control.MOUSE_FILTER_STOP
-	_hint_close.set_meta(&"hud_press", true)
-	_hint_close.custom_minimum_size = Vector2(68, 22)
-	_hint_close.pressed.connect(Callable(self, &"hide_hints"))
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.1, 0.12, 0.16, 0.95)
-	plate.border_color = Config.UI_NEON
-	plate.set_border_width_all(1)
-	plate.set_corner_radius_all(6)
-	plate.content_margin_left = 8.0
-	plate.content_margin_right = 8.0
-	plate.content_margin_top = 1.0
-	plate.content_margin_bottom = 1.0
-	_hint_close.add_theme_stylebox_override(&"normal", plate)
-	_hint_close.add_theme_stylebox_override(&"hover", plate)
-	_hint_close.add_theme_stylebox_override(&"pressed", plate)
-	_hint_close.add_theme_color_override(&"font_color", Config.UI_NEON)
-	head.add_child(_hint_close)
-	_hint_body = VBoxContainer.new()
-	_hint_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint_body.add_theme_constant_override(&"separation", 1)
-	box.add_child(_hint_body)
+	_hint_view.build(self, panel)
 
 
 ## Подпись левой панели.
@@ -703,45 +668,12 @@ func _paint_slots(weapon: Node, active: int) -> void:
 
 ## Строки подсказок.
 func _fill_hints() -> void:
-	if _hint_body == null:
-		return
-	for child: Node in _hint_body.get_children():
-		child.free()
-	_hint_chip.text = Text.action_line(&"hints", "Подсказки")
-	_hint_chip.add_theme_font_size_override(&"font_size", _font_px)
-	for group: Dictionary in Text.hint_groups():
-		var rows: Array = group["rows"]
-		for row: Dictionary in rows:
-			var line := HBoxContainer.new()
-			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			line.add_theme_constant_override(&"separation", 4)
-			_hint_body.add_child(line)
-			line.add_child(_capsule(String(row["keys"])))
-			var note := _make_label(_hint_px)
-			note.text = String(row["text"])
-			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			line.add_child(note)
+	_hint_view.fill(self)
 
 
 ## Капсула одной подсказки.
 func _capsule(text: String) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.12, 0.14, 0.18, 0.95)
-	box.border_color = Config.UI_NEON
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(8)
-	box.content_margin_left = 6.0
-	box.content_margin_right = 6.0
-	box.content_margin_top = 1.0
-	box.content_margin_bottom = 1.0
-	panel.add_theme_stylebox_override(&"panel", box)
-	var label := _make_label(_hint_px)
-	label.text = text
-	panel.add_child(label)
-	return panel
+	return _hint_view.capsule(self, text)
 
 
 ## Размер шрифта панелей от масштаба.
