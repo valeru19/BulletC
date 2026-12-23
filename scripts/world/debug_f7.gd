@@ -65,7 +65,6 @@ func build_layer() -> void:
 	overlay.add_theme_color_override(&"font_color", Config.UI_NEON)
 	overlay.visible = false
 	layer.add_child(overlay)
-	host._debug = overlay
 
 
 func cycle_window() -> void:

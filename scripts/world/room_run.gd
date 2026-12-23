@@ -117,8 +117,9 @@ func enter_room() -> void:
 	else:
 		flow.call(&"on_room_cleared")
 		ensure_player_doors()
-	if host._debug != null and host._debug.visible:
-		host._debug.text = host._debug_text()
+	var dbg = host.get("debug")
+	if dbg != null:
+		dbg.refresh_if_visible()
 
 
 func resume_fight(fight: Dictionary, waves: Node) -> void:

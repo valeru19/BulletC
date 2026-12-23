@@ -53,7 +53,6 @@ var _lights_on: bool = false
 var _layout: Dictionary = { }
 var _arena_seed: int = 0
 var _preview_salt: int = 0
-var _debug: Label
 
 
 ## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
@@ -115,7 +114,7 @@ func _ready() -> void:
 	shell.set_script(ShellScript)
 	add_child(shell)
 	flow.call("boot")
-	_build_debug_layer()
+	debug.build_layer()
 	if get_tree().get_nodes_in_group(&"covers").is_empty():
 		present_map()
 
@@ -372,11 +371,6 @@ func _build_side() -> void:
 	add_child(panel)
 
 
-func _cycle_window() -> void:
-	if debug != null:
-		debug.cycle_window()
-
-
 ## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
 func _cleared_hint() -> String:
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -391,30 +385,6 @@ func _cleared_hint() -> String:
 		if not node.is_empty() and StringName(node.get("type", &"")) == Layout.ROOM_SHOP:
 			text += " Последний пункт снабжения."
 	return text
-
-
-func _preview_arena() -> void:
-	if debug != null:
-		debug.preview_arena()
-
-
-func _start_stress() -> void:
-	if debug != null:
-		debug.start_stress()
-
-
-func _drain_stress() -> void:
-	if debug != null:
-		debug.drain_stress()
-
-
-func _debug_text() -> String:
-	return "" if debug == null else debug.debug_text()
-
-
-func _build_debug_layer() -> void:
-	if debug != null:
-		debug.build_layer()
 
 
 ## Удаляет все узлы группы.
@@ -435,4 +405,3 @@ func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(HudScript)
 	add_child(hud)
-

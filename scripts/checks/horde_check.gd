@@ -11,6 +11,7 @@ const WavesScript := preload("res://scripts/world/wave_manager.gd")
 
 func _process(_delta: float) -> bool:
 	var bad := 0
+	bad += _old_debug_calls()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 35
 	var plan: Array = Director.plan(Layout.ROOM_COMBAT, 2, rng)
@@ -149,6 +150,44 @@ func _sim_yard(plan: Array, difficulty: StringName) -> int:
 		push_error("двор %s не завершился штатно" % String(difficulty))
 		return 1
 	return 0
+
+
+func _old_debug_calls() -> int:
+	var needles := PackedStringArray([
+		"has_method(&\"_start_stress\")",
+		"has_method(&\"_debug_text\")",
+		"has_method(&\"_drain_stress\")",
+		"has_method(&\"_preview_arena\")",
+	])
+	var hits := _scan_dir("res://scripts", needles)
+	if hits > 0:
+		push_error("старый адрес отладки: %d" % hits)
+		return 1
+	return 0
+
+
+func _scan_dir(path: String, needles: PackedStringArray) -> int:
+	var hits := 0
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = dir.get_next()
+			continue
+		var child := path.path_join(name)
+		if dir.current_is_dir():
+			if name != "checks":
+				hits += _scan_dir(child, needles)
+		elif name.ends_with(".gd"):
+			var body := FileAccess.get_file_as_string(child)
+			for needle: String in needles:
+				if body.contains(needle):
+					hits += 1
+		name = dir.get_next()
+	return hits
 
 
 func _free_sim(waves: Node, flow: Node) -> void:
