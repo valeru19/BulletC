@@ -14,7 +14,6 @@ const PoolScript := preload("res://scripts/combat/pool.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const SoundScript := preload("res://scripts/fx/sound.gd")
-const PickupScript := preload("res://scripts/world/pickup.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const FlowScript := preload("res://scripts/runtime/flow.gd")
 const ShellScript := preload("res://scripts/ui/shell.gd")
@@ -23,7 +22,6 @@ const RoomFillScript := preload("res://scripts/world/room_fill.gd")
 const Director := preload("res://scripts/world/director.gd")
 const SideScript := preload("res://scripts/ui/side_panel.gd")
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
-const Relics := preload("res://scripts/data/relics.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 const FixtureScript := preload("res://scripts/world/fixture.gd")
 const TacticsScript := preload("res://scripts/world/tactics.gd")
@@ -35,12 +33,14 @@ const RoomFloor := preload("res://scripts/world/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room_shell.gd")
 const RoomPortals := preload("res://scripts/world/room_portals.gd")
 const CameraRig := preload("res://scripts/world/camera_rig.gd")
+const RoomLoot := preload("res://scripts/world/room_loot.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
 var _fill: RefCounted
 var rig: RefCounted
 var walls: RefCounted
 var portals: RefCounted
+var loot: RefCounted
 var _camera: Camera3D
 var _player: Node3D
 var _running: bool = false
@@ -52,7 +52,6 @@ var _floor_material: StandardMaterial3D
 var _wall_materials: Array[StandardMaterial3D] = []
 var _lights_on: bool = false
 var _layout: Dictionary = { }
-var _box_count: int = 0
 var _arena_seed: int = 0
 var _preview_salt: int = 0
 var _debug: Label
@@ -81,6 +80,8 @@ func _ready() -> void:
 	walls.setup(self)
 	portals = RoomPortals.new()
 	portals.setup(self)
+	loot = RoomLoot.new()
+	loot.setup(self)
 	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -319,53 +320,8 @@ func apply_video(data: Dictionary) -> void:
 
 ## Роняет патроны с трупа. Вид и число зависят от убитого и ствола в руках.
 func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
-	var courier := source != null and source.has_meta(&"courier")
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	var gun := &"rifle"
-	if weapon != null:
-		gun = StringName(weapon.call(&"active_gun"))
-	var spot := place
-	spot.y = 0.4
-	spot.x += randf_range(-0.45, 0.45)
-	spot.z += randf_range(-0.45, 0.45)
-	var siege := get_tree().get_first_node_in_group(&"siege")
-	if siege != null and bool(siege.call(&"active")):
-		_siege_drop(spot, gun)
-		return
-	var kind: StringName = &"shell" if gun == &"shotgun" else &"ammo"
-	var drop_kind := &"courier" if courier else _drop_kind(source)
-	spawn_pickup(kind, spot, Config.roll_ammo(drop_kind), 0.0, gun)
-	if courier or randf() < Config.DROP_HEAL_CHANCE:
-		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
-
-
-## Дроп осады: обычные 40%, бронебойные 20%, зажигательные 8%, гранаты 2%.
-func _siege_drop(spot: Vector3, gun: StringName) -> void:
-	var roll := randf()
-	if roll < 0.40:
-		var ammo := &"ammo" if gun != &"shotgun" else &"shell"
-		spawn_pickup(ammo, spot, Config.roll_ammo(&"runner"), 0.0, gun)
-	elif roll < 0.60:
-		spawn_pickup(&"box", spot, 6, 0.0, gun, &"ap")
-	elif roll < 0.68:
-		spawn_pickup(&"box", spot, 6, 0.0, gun, &"fire")
-	elif roll < 0.70:
-		if randf() < 0.5:
-			spawn_pickup(&"grenade", spot, 1, 0.0)
-		else:
-			spawn_pickup(&"box", spot, 1, 0.0, &"launcher", &"shrap")
-
-
-## Какие патроны падают с этого трупа.
-func _drop_kind(source: Node) -> StringName:
-	if source == null:
-		return &"runner"
-	var raw: Variant = source.get(&"kind")
-	if raw == null and source.has_meta(&"kind"):
-		raw = source.get_meta(&"kind")
-	if raw == null:
-		return &"runner"
-	return StringName(raw)
+	if loot != null:
+		loot.drop_kill_ammo(place, source)
 
 
 ## Кладёт ствол на пол с заданной обоймой и запасом.
@@ -378,40 +334,14 @@ func spawn_floor_gun(
 	fire_n: int = 0,
 	shrap_n: int = 0,
 ) -> void:
-	var pickup := Node3D.new()
-	pickup.set_script(PickupScript)
-	pickup.set("kind", &"gun")
-	pickup.set("gun_id", id)
-	pickup.set("rounds", loaded)
-	pickup.set("amount", stock)
-	pickup.set("ap_count", ap_n)
-	pickup.set("fire_count", fire_n)
-	pickup.set("shrap_count", shrap_n)
-	pickup.position = place
-	add_child(pickup)
+	if loot != null:
+		loot.spawn_floor_gun(id, place, loaded, stock, ap_n, fire_n, shrap_n)
 
 
 ## После боя иногда кладёт ещё не надетый ствол.
 func _offer_gun() -> void:
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	var player := get_tree().get_first_node_in_group(&"player") as Node3D
-	if flow == null or weapon == null or player == null:
-		return
-	var node: Dictionary = flow.call(&"node_at", int(flow.get(&"node_id")))
-	var room := StringName(String(node.get("type", "")))
-	if room != &"combat" and room != &"elite":
-		return
-	if randf() > 0.45:
-		return
-	var id := StringName(weapon.call(&"missing_gun"))
-	if id == &"":
-		return
-	var spot := player.global_position + Vector3(1.4, 0.0, 0.6)
-	spot.y = 0.4
-	var rounds := String(weapon.call(&"partial_rounds", id))
-	var stock := int(weapon.call(&"partial_stock", id))
-	spawn_floor_gun(id, spot, rounds, stock)
+	if loot != null:
+		loot.offer_gun()
 
 
 ## Ставит коробку: патроны, спецзапас или ствол.
@@ -423,40 +353,14 @@ func spawn_pickup(
 	gun_id: StringName = &"",
 	ammo_kind: StringName = &"ap",
 ) -> void:
-	var pickup := Node3D.new()
-	pickup.set_script(PickupScript)
-	pickup.set("kind", kind)
-	pickup.set("amount", amount)
-	pickup.set("life", life)
-	pickup.set("gun_id", gun_id)
-	pickup.set("ammo_kind", ammo_kind)
-	pickup.position = place
-	add_child(pickup)
+	if loot != null:
+		loot.spawn_pickup(kind, place, amount, life, gun_id, ammo_kind)
 
 
 ## Коробка спецпатронов для ствола в руках.
 func drop_special_box(place: Vector3) -> void:
-	if _box_count >= Config.AMMO_BOX_CAP:
-		return
-	var weapon := get_tree().get_first_node_in_group(&"weapon")
-	if weapon == null:
-		return
-	var id := StringName(weapon.call(&"active_gun"))
-	var pool := StringName(weapon.call(&"wheel_name"))
-	if pool != &"ap" and pool != &"fire":
-		var ap := int(weapon.call(&"special_stock", id, &"ap"))
-		var fire := int(weapon.call(&"special_stock", id, &"fire"))
-		pool = &"fire" if ap > fire else &"ap"
-	if id == &"launcher" and pool == &"ap":
-		pool = &"fire"
-	var key := "ap_box" if pool == &"ap" else "fire_box"
-	var amount := int(Relics.slot(id).get(key, 0))
-	if amount <= 0:
-		return
-	_box_count += 1
-	var spot := place
-	spot.y = 0.4
-	spawn_pickup(&"box", spot, amount, 0.0, id, pool)
+	if loot != null:
+		loot.drop_special_box(place)
 
 
 ## Шина убийств и попаданий.
@@ -607,7 +511,8 @@ func enter_room() -> void:
 				enemy_rng,
 				Archetypes.body_k(_layout),
 			)
-			_box_count = 0
+			if loot != null:
+				loot.box_count = 0
 			if room_type == Layout.ROOM_BOSS:
 				_grant_boss_grenades()
 			waves.call(&"fight_waves", plan, _spawn_points())
@@ -620,7 +525,8 @@ func enter_room() -> void:
 
 ## Ставит тела, очередь и игрока из сейва.
 func _resume_fight(fight: Dictionary, waves: Node) -> void:
-	_box_count = 0
+	if loot != null:
+		loot.box_count = 0
 	if _player != null and fight.has("px"):
 		_player.global_position = Vector3(
 			float(fight.get("px", 0.0)),
