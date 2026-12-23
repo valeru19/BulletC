@@ -653,9 +653,6 @@ func _near_crate(body: Node3D) -> Node3D:
 ## Предмет с ящика при смерти мародёра.
 func drop_loot(place: Vector3) -> void:
 	var bag = null if SceneContext.current == null else SceneContext.current.loot
-	if bag == null:
-		var scene := get_tree().current_scene
-		bag = null if scene == null else scene.get("loot")
 	if bag != null:
 		bag.spawn_pickup(&"ammo", place, 8, 0.0)
 

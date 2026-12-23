@@ -53,9 +53,6 @@ func _physics_process(_delta: float) -> void:
 func _dump() -> void:
 	var bag = null if SceneContext.current == null else SceneContext.current.loot
 	if bag == null:
-		var scene := get_tree().current_scene
-		bag = null if scene == null else scene.get("loot")
-	if bag == null:
 		return
 	var place := global_position + Vector3(0.0, 0.0, 0.8)
 	if crate_kind == &"mid":

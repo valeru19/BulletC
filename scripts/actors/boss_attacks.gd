@@ -388,9 +388,6 @@ func _die() -> void:
 	set_meta(&"dead", true)
 	_drop_fx()
 	var bag = null if SceneContext.current == null else SceneContext.current.loot
-	if bag == null:
-		var scene := get_tree().current_scene
-		bag = null if scene == null else scene.get("loot")
 	if bag != null:
 		bag.drop_kill_ammo(global_position, self)
 	var waves := get_tree().get_first_node_in_group(&"waves")

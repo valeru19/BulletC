@@ -222,9 +222,6 @@ func _drop_pack(pack: Dictionary) -> void:
 		return
 	var bag = null if SceneContext.current == null else SceneContext.current.loot
 	if bag == null:
-		var scene := get_tree().current_scene
-		bag = null if scene == null else scene.get("loot")
-	if bag == null:
 		return
 	var body := get_parent() as Node3D
 	var spot := Vector3(2.2, 0.4, 0.0)

@@ -6,7 +6,7 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
 const Binds := preload("res://scripts/boot/binds.gd")
-const RoomLoot := preload("res://scripts/world/room_loot.gd")
+const CtxStub := preload("res://scripts/checks/ctx_stub.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -77,9 +77,8 @@ func _kill_drop() -> int:
 	var world := Node3D.new()
 	root.add_child(world)
 	current_scene = world
-	var bag: RefCounted = RoomLoot.new()
-	bag.setup(world)
-	world.set("loot", bag)
+	var ctx := CtxStub.with_loot(world)
+	var bag: RefCounted = ctx.loot
 	bag.drop_kill_ammo(Vector3.ZERO, null)
 	var n := world.get_tree().get_nodes_in_group(&"pickups").size()
 	if n <= 0:
