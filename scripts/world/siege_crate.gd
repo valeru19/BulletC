@@ -51,19 +51,19 @@ func _physics_process(_delta: float) -> void:
 ## Содержимое: оружие трети и патроны по таблице. Броски из потока добычи.
 func _dump() -> void:
 	var scene := get_tree().current_scene
-	if scene == null:
+	var bag = null if scene == null else scene.get("loot")
+	if bag == null:
 		return
 	var place := global_position + Vector3(0.0, 0.0, 0.8)
 	if crate_kind == &"mid":
-		scene.call(&"spawn_pickup", &"ammo", place, 12, 0.0)
+		bag.spawn_pickup(&"ammo", place, 12, 0.0)
 		if _roll() < 0.45:
-			scene.call(&"spawn_pickup", &"heal", place + Vector3(0.5, 0.0, 0.0), 25, 0.0)
+			bag.spawn_pickup(&"heal", place + Vector3(0.5, 0.0, 0.0), 25, 0.0)
 		return
 	var pool := _guns()
 	var id: StringName = pool[_index(pool.size())]
-	if scene.has_method(&"spawn_floor_gun"):
-		scene.call(&"spawn_floor_gun", id, place, "rrrr", Relics.slot(id).get("reserve", 30) / 4)
-	_ammo(scene, place + Vector3(0.7, 0.0, 0.0), crate_kind == &"last")
+	bag.spawn_floor_gun(id, place, "rrrr", Relics.slot(id).get("reserve", 30) / 4)
+	_ammo(bag, place + Vector3(0.7, 0.0, 0.0), crate_kind == &"last")
 
 
 func _guns() -> Array[StringName]:
@@ -76,50 +76,26 @@ func _guns() -> Array[StringName]:
 	return [&"dmr", &"sniper", &"launcher"]
 
 
-func _ammo(scene: Node, place: Vector3, all_types: bool) -> void:
+func _ammo(bag: Variant, place: Vector3, all_types: bool) -> void:
 	if all_types:
-		scene.call(&"spawn_pickup", &"ammo", place, 20, 0.0)
-		scene.call(
-			&"spawn_pickup",
-			&"box",
-			place + Vector3(0.4, 0.0, 0.2),
-			10,
-			0.0,
-			&"rifle",
-			&"ap",
-		)
-		scene.call(
-			&"spawn_pickup",
-			&"box",
-			place + Vector3(0.8, 0.0, 0.2),
-			8,
-			0.0,
-			&"rifle",
-			&"fire",
-		)
-		scene.call(&"spawn_pickup", &"grenade", place + Vector3(0.2, 0.0, 0.5), 1, 0.0)
-		scene.call(
-			&"spawn_pickup",
-			&"box",
-			place + Vector3(0.6, 0.0, 0.5),
-			2,
-			0.0,
-			&"launcher",
-			&"shrap",
-		)
+		bag.spawn_pickup(&"ammo", place, 20, 0.0)
+		bag.spawn_pickup(&"box", place + Vector3(0.4, 0.0, 0.2), 10, 0.0, &"rifle", &"ap")
+		bag.spawn_pickup(&"box", place + Vector3(0.8, 0.0, 0.2), 8, 0.0, &"rifle", &"fire")
+		bag.spawn_pickup(&"grenade", place + Vector3(0.2, 0.0, 0.5), 1, 0.0)
+		bag.spawn_pickup(&"box", place + Vector3(0.6, 0.0, 0.5), 2, 0.0, &"launcher", &"shrap")
 		return
 	var roll := _roll()
 	if roll < 0.60:
-		scene.call(&"spawn_pickup", &"ammo", place, 16, 0.0)
+		bag.spawn_pickup(&"ammo", place, 16, 0.0)
 	elif roll < 0.85:
-		scene.call(&"spawn_pickup", &"box", place, 10, 0.0, &"rifle", &"ap")
+		bag.spawn_pickup(&"box", place, 10, 0.0, &"rifle", &"ap")
 	elif roll < 0.95:
-		scene.call(&"spawn_pickup", &"box", place, 8, 0.0, &"rifle", &"fire")
+		bag.spawn_pickup(&"box", place, 8, 0.0, &"rifle", &"fire")
 	else:
 		if _roll() < 0.5:
-			scene.call(&"spawn_pickup", &"grenade", place, 1, 0.0)
+			bag.spawn_pickup(&"grenade", place, 1, 0.0)
 		else:
-			scene.call(&"spawn_pickup", &"box", place, 1, 0.0, &"launcher", &"shrap")
+			bag.spawn_pickup(&"box", place, 1, 0.0, &"launcher", &"shrap")
 
 
 ## Бросок из потока loot узла осады, не randf.

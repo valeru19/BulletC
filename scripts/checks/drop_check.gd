@@ -6,13 +6,16 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
 const Binds := preload("res://scripts/boot/binds.gd")
+const RoomLoot := preload("res://scripts/world/room_loot.gd")
 
 
 func _process(_delta: float) -> bool:
 	var bad := 0
+	bad += _old_loot_calls()
 	bad += _spans()
 	bad += _rolls()
 	bad += _hint()
+	bad += _kill_drop()
 	print("DROP bad=%d" % bad)
 	if bad > 0:
 		push_error("добыча или подсказка разошлись")
@@ -68,6 +71,58 @@ func _hint() -> int:
 	if not low.contains("рукопаш") or not low.contains("гранат"):
 		return _bad("подсказка не говорит про удар и гранату")
 	return 0
+
+
+func _kill_drop() -> int:
+	var world := Node3D.new()
+	root.add_child(world)
+	current_scene = world
+	var bag: RefCounted = RoomLoot.new()
+	bag.setup(world)
+	world.set("loot", bag)
+	bag.drop_kill_ammo(Vector3.ZERO, null)
+	var n := world.get_tree().get_nodes_in_group(&"pickups").size()
+	if n <= 0:
+		return _bad("после смерти нет патронов")
+	print("DROP kill_pickups=%d" % n)
+	return 0
+
+
+func _old_loot_calls() -> int:
+	var needles := PackedStringArray([
+		"has_method(&\"drop_kill_ammo\")",
+		"has_method(&\"drop_special_box\")",
+		"has_method(&\"spawn_floor_gun\")",
+		"has_method(&\"spawn_pickup\")",
+	])
+	var hits := _scan_dir("res://scripts", needles)
+	if hits > 0:
+		return _bad("старый адрес добычи: %d" % hits)
+	return 0
+
+
+func _scan_dir(path: String, needles: PackedStringArray) -> int:
+	var hits := 0
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = dir.get_next()
+			continue
+		var child := path.path_join(name)
+		if dir.current_is_dir():
+			if name != "checks":
+				hits += _scan_dir(child, needles)
+		elif name.ends_with(".gd"):
+			var body := FileAccess.get_file_as_string(child)
+			for needle: String in needles:
+				if body.contains(needle):
+					hits += 1
+		name = dir.get_next()
+	return hits
 
 
 func _bad(text: String) -> int:

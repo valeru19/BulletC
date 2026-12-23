@@ -221,15 +221,15 @@ func _drop_pack(pack: Dictionary) -> void:
 	if pack.is_empty():
 		return
 	var scene := get_tree().current_scene
-	if scene == null or not scene.has_method(&"spawn_floor_gun"):
+	var bag = null if scene == null else scene.get("loot")
+	if bag == null:
 		return
 	var body := get_parent() as Node3D
 	var spot := Vector3(2.2, 0.4, 0.0)
 	if body != null:
 		spot = body.global_position + Vector3(2.2, 0.0, 0.6)
 		spot.y = 0.4
-	scene.call(
-		&"spawn_floor_gun",
+	bag.spawn_floor_gun(
 		StringName(String(pack["id"])),
 		spot,
 		String(pack["rounds"]),

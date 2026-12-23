@@ -652,8 +652,9 @@ func _near_crate(body: Node3D) -> Node3D:
 ## Предмет с ящика при смерти мародёра.
 func drop_loot(place: Vector3) -> void:
 	var scene := get_tree().current_scene
-	if scene != null:
-		scene.call(&"spawn_pickup", &"ammo", place, 8, 0.0)
+	var bag = null if scene == null else scene.get("loot")
+	if bag != null:
+		bag.spawn_pickup(&"ammo", place, 8, 0.0)
 
 
 ## Операция выполнена: эвакуация после последней группы или по таймеру.

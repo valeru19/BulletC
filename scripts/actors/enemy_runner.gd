@@ -213,8 +213,9 @@ func _die() -> void:
 	set_meta(&"dead", true)
 	Affix.on_death(self)
 	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"drop_kill_ammo"):
-		scene.call("drop_kill_ammo", global_position, self)
+	var bag = null if scene == null else scene.get("loot")
+	if bag != null:
+		bag.drop_kill_ammo(global_position, self)
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		waves.call("enemy_died")

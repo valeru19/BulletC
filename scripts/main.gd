@@ -115,7 +115,7 @@ func _ready() -> void:
 	_build_pool()
 	_build_hud()
 	_build_side()
-	spawn_floor_gun(&"smg", Vector3(6.0, 0.4, 6.0), "rrrrrr", 40)
+	loot.spawn_floor_gun(&"smg", Vector3(6.0, 0.4, 6.0), "rrrrrr", 40)
 	var flow := Node.new()
 	flow.name = "Flow"
 	flow.set_script(FlowScript)
@@ -316,51 +316,6 @@ func apply_video(data: Dictionary) -> void:
 		_glow_base = glow
 	if _light != null:
 		_light.shadow_enabled = quality > 0
-
-
-## Роняет патроны с трупа. Вид и число зависят от убитого и ствола в руках.
-func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
-	if loot != null:
-		loot.drop_kill_ammo(place, source)
-
-
-## Кладёт ствол на пол с заданной обоймой и запасом.
-func spawn_floor_gun(
-	id: StringName,
-	place: Vector3,
-	loaded: String,
-	stock: int,
-	ap_n: int = 0,
-	fire_n: int = 0,
-	shrap_n: int = 0,
-) -> void:
-	if loot != null:
-		loot.spawn_floor_gun(id, place, loaded, stock, ap_n, fire_n, shrap_n)
-
-
-## После боя иногда кладёт ещё не надетый ствол.
-func _offer_gun() -> void:
-	if loot != null:
-		loot.offer_gun()
-
-
-## Ставит коробку: патроны, спецзапас или ствол.
-func spawn_pickup(
-	kind: StringName,
-	place: Vector3,
-	amount: int,
-	life: float,
-	gun_id: StringName = &"",
-	ammo_kind: StringName = &"ap",
-) -> void:
-	if loot != null:
-		loot.spawn_pickup(kind, place, amount, life, gun_id, ammo_kind)
-
-
-## Коробка спецпатронов для ствола в руках.
-func drop_special_box(place: Vector3) -> void:
-	if loot != null:
-		loot.drop_special_box(place)
 
 
 ## Шина убийств и попаданий.
@@ -607,7 +562,8 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		gun = StringName(weapon.call(&"active_gun"))
 	var spot := at + Vector3(0.0, 0.4, 0.8)
 	var drop: StringName = &"shell" if gun == &"shotgun" else &"ammo"
-	spawn_pickup(drop, spot, Config.SWITCH_AMMO, 0.0, gun)
+	if loot != null:
+		loot.spawn_pickup(drop, spot, Config.SWITCH_AMMO, 0.0, gun)
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
 		var note := "Турель охраны отключена. Ворота открыты."
