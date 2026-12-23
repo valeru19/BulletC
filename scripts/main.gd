@@ -26,7 +26,6 @@ const SideScript := preload("res://scripts/ui/side_panel.gd")
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
-const HazardScript := preload("res://scripts/world/hazard.gd")
 const FixtureScript := preload("res://scripts/world/fixture.gd")
 const TacticsScript := preload("res://scripts/world/tactics.gd")
 const NightScript := preload("res://scripts/world/night.gd")
@@ -944,15 +943,7 @@ func _apply_look(biome: int, layout: Dictionary = { }) -> void:
 
 ## Ставит рубильник и турель.
 func _place_fixtures(layout: Dictionary) -> void:
-	for hazard: Dictionary in layout.get("hazards", []):
-		var body := StaticBody3D.new()
-		body.set_script(HazardScript)
-		body.set(&"kind", StringName(hazard.get("kind", &"plate")))
-		body.position = _grid_at(hazard)
-		add_child(body)
-	_add_fixture(&"gate", layout.get("gate", { }))
-	_add_fixture(&"switch", layout.get("switch", { }))
-	_add_fixture(&"turret", layout.get("turret", { }))
+	FixtureScript.place(self, layout)
 
 
 func _grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
@@ -961,13 +952,7 @@ func _grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
 
 ## Один рубильник или турель в клетку.
 func _add_fixture(mode: StringName, cell: Dictionary) -> void:
-	if cell.is_empty():
-		return
-	var body := StaticBody3D.new()
-	body.set_script(FixtureScript)
-	body.set(&"mode", mode)
-	body.position = _grid_at(cell)
-	add_child(body)
+	FixtureScript.add(self, mode, cell)
 
 
 ## Ставит игрока в точку входа помещения.

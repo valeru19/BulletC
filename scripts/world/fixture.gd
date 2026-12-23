@@ -4,6 +4,7 @@ extends StaticBody3D
 
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
+const HazardScript := preload("res://scripts/world/hazard.gd")
 
 var mode: StringName = &"switch"
 var hp: int = 4
@@ -85,6 +86,34 @@ func calm() -> void:
 	_aiming = false
 	_aim_player = false
 	_show_laser(false)
+
+
+## Ловушки, створ, рубильник и турель из штампа помещения.
+static func place(host: Node3D, layout: Dictionary) -> void:
+	for hazard: Dictionary in layout.get("hazards", []):
+		var body := StaticBody3D.new()
+		body.set_script(HazardScript)
+		body.set(&"kind", StringName(hazard.get("kind", &"plate")))
+		body.position = cell_at(hazard)
+		host.add_child(body)
+	add(host, &"gate", layout.get("gate", { }))
+	add(host, &"switch", layout.get("switch", { }))
+	add(host, &"turret", layout.get("turret", { }))
+
+
+## Один рубильник, створ или турель в клетку.
+static func add(host: Node3D, mode: StringName, cell: Dictionary) -> void:
+	if cell.is_empty():
+		return
+	var body := StaticBody3D.new()
+	body.set_script(preload("res://scripts/world/fixture.gd"))
+	body.set(&"mode", mode)
+	body.position = cell_at(cell)
+	host.add_child(body)
+
+
+static func cell_at(cell: Dictionary, y: float = 0.0) -> Vector3:
+	return Vector3(float(cell["x"]) * Config.GRID_STEP, y, float(cell["z"]) * Config.GRID_STEP)
 
 
 ## Доворот и выстрел турели по игроку или по врагу, если она союзная.
