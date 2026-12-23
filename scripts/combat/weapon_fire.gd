@@ -7,6 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State {
@@ -1147,6 +1148,8 @@ func clamp_reserve(limit: int) -> void:
 
 
 func _rig() -> Variant:
+	if SceneContext.current != null:
+		return SceneContext.current.rig
 	var scene := get_tree().current_scene
 	if scene == null:
 		return null

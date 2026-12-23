@@ -10,6 +10,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 const FxScript := preload("res://scripts/fx/fx.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var _quality: int = 1
 var _spark_spawns: int = 0
@@ -583,6 +584,8 @@ func _near(body: Node3D, place: Vector3, radius: float) -> bool:
 
 
 func _rig() -> Variant:
+	if SceneContext.current != null:
+		return SceneContext.current.rig
 	var scene := get_tree().current_scene
 	if scene == null:
 		return null

@@ -4,6 +4,7 @@
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var fading: Array[Node] = []
 
@@ -37,6 +38,8 @@ func _scan() -> void:
 	if tree == null:
 		return
 	var camera := tree.get_first_node_in_group(&"camera") as Camera3D
+	if camera == null and SceneContext.current != null:
+		camera = SceneContext.current.camera
 	if camera == null:
 		var scene := tree.current_scene
 		if scene != null:
