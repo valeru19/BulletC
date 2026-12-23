@@ -82,16 +82,7 @@ func toggle_weapon() -> bool:
 
 ## Возвращает патрон, уже снятый в незаконченную перезарядку.
 func _refund_pending() -> void:
-	if _pending <= 0:
-		return
-	var id := active_gun()
-	if _frozen_pool == &"ap" or _frozen_pool == &"fire":
-		_set_side(id, _frozen_pool, _side(id, _frozen_pool) + _pending)
-	else:
-		_set_stock(id, _stock(id) + _pending)
-		if id == &"rifle":
-			_announce_reserve(_pending, &"reload_hold")
-	_pending = 0
+	_reload_mod.refund_pending(self)
 
 
 ## Бой идёт, спуск и перезарядка имеют смысл.

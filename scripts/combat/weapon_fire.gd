@@ -8,6 +8,7 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const WeaponReload := preload("res://scripts/combat/weapon_reload.gd")
 
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State {
@@ -89,18 +90,17 @@ var _need_ready: bool = false
 var _queued_shot: bool = false
 var _recoil_yaw: float = 0.0
 var _low_sent: bool = false
+var _reload_mod := WeaponReload.new()
 
 
 ## Идёт перезарядка, не пауза между выстрелами.
 func is_reloading() -> bool:
-	return _state == State.RELOADING
+	return _reload_mod.is_reloading(self)
 
 
 ## Насколько долго уже держат R. От этого зависит короткая или полная зарядка.
 func hold_ratio() -> float:
-	if not _arming or Config.RELOAD_HOLD_THRESHOLD <= 0.0:
-		return 0.0
-	return clampf(_arm_time / Config.RELOAD_HOLD_THRESHOLD, 0.0, 1.0)
+	return _reload_mod.hold_ratio(self)
 
 
 ## Спуск отвергнут: пусто, перезарядка или курсор на интерфейсе.
@@ -138,9 +138,7 @@ func recoil_yaw() -> float:
 
 ## Множитель шага на перезарядке.
 func move_scale() -> float:
-	if _state != State.RELOADING:
-		return 1.0
-	return minf(_move_mult, 1.0)
+	return _reload_mod.move_scale(self)
 
 
 ## Буква патрона, который вылетит следующим.
@@ -158,26 +156,17 @@ func mag_markup() -> String:
 
 ## Доля уже прошедшей перезарядки.
 func reload_ratio() -> float:
-	if _state != State.RELOADING or _frozen_step <= 0.0:
-		return 0.0
-	return clampf(_reload_elapsed / _frozen_step, 0.0, 1.0)
+	return _reload_mod.reload_ratio(self)
 
 
 ## Магазин не полон и запас есть: панель может просить R.
 func wants_reload_hint() -> bool:
-	var id := active_gun()
-	return (
-		_state == State.READY and not _arming and _rounds(id).length() < _cap(id) and _stock(id) > 0
-	)
+	return _reload_mod.wants_reload_hint(self)
 
 
 ## Бросает начатую перезарядку и возвращает снятый патрон.
 func abort_arm() -> void:
-	_arming = false
-	_arm_time = 0.0
-	_stop_burst()
-	_reload_was = Input.is_action_pressed(&"reload")
-	_fire_was = Input.is_action_pressed(&"fire")
+	_reload_mod.abort_arm(self)
 
 
 ## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.
@@ -344,71 +333,17 @@ func _transition(next: State) -> void:
 
 ## Следит за удержанием R и решает, короткая это зарядка или полная.
 func _tick_arm(delta: float, allow_press: bool = true) -> void:
-	var down := Input.is_action_pressed(&"reload")
-	var pressed := down and not _reload_was
-	var released := not down and _reload_was
-	_reload_was = down
-	if allow_press and not _arming and pressed:
-		if _take_count(active_gun(), false) <= 0:
-			_deny()
-		var id := active_gun()
-		if _take_count(id, false) <= 0 and _take_count(id, true) <= 0:
-			return
-		_arming = true
-		_arm_time = 0.0
-	if not _arming:
-		return
-	_arm_time += delta
-	if _arm_time >= Config.RELOAD_HOLD_THRESHOLD:
-		_commit(true)
-	elif released:
-		_commit(false)
+	_reload_mod.tick_arm(self, delta, allow_press)
 
 
 ## Начинает перезарядку выбранным видом. Пустой спецзапас берёт обычные.
 func _commit(held_long: bool) -> void:
-	var id := active_gun()
-	var long_mode := held_long or _cap(id) <= 1
-	var pool := _feed_pool(id, long_mode)
-	var count := _take_count(id, long_mode)
-	_arming = false
-	_arm_time = 0.0
-	if count <= 0:
-		_deny()
-		return
-	_stop_burst()
-	if pool == &"fmj":
-		_set_stock(id, _stock(id) - count)
-		if id == &"rifle":
-			_announce_reserve(-count, &"reload_hold")
-	else:
-		_set_side(id, pool, _side(id, pool) - count)
-	_pending = count
-	_frozen_pool = pool
-	_frozen_letter = _mark(pool)
-	_frozen_step = _step_time(id, long_mode)
-	reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
-	_move_mult = Config.RELOAD_LONG_MOVE_MULT if long_mode else Config.RELOAD_FAST_MOVE_MULT
-	_transition(State.RELOADING)
-	reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
+	_reload_mod.commit(self, held_long)
 
 
 ## Кладёт в обойма одну порцию патронов текущего шага перезарядки.
 func _feed_step() -> void:
-	var id := active_gun()
-	var prof := Relics.slot(id)
-	if StringName(prof.get("feed", &"batch")) == &"shell":
-		_set_rounds(id, _rounds(id) + _frozen_letter)
-		_low_sent = false
-		_pending -= 1
-		_reload_elapsed = 0.0
-		if _pending <= 0:
-			_transition(State.READY)
-		return
-	_set_rounds(id, _rounds(id) + _frozen_letter.repeat(_pending))
-	_low_sent = false
-	_pending = 0
-	_transition(State.READY)
+	_reload_mod.feed_step(self)
 
 
 ## Курсор над панелью, спуск не стреляет.
@@ -873,45 +808,22 @@ func _cap(id: StringName) -> int:
 
 ## Сколько патронов забрать из запаса: треть на коротком R, весь обойма на длинном.
 func _take_count(id: StringName, long_mode: bool) -> int:
-	var room := _cap(id) - _rounds(id).length()
-	var pool := _feed_pool(id, long_mode)
-	var stock := _stock(id) if pool == &"fmj" else _side(id, pool)
-	if room <= 0 or stock <= 0:
-		return 0
-	if long_mode or _cap(id) <= 1:
-		return mini(room, stock)
-	var listed := int(Relics.slot(id).get("fast_count", 0))
-	var ceiling := listed if listed > 0 else Config.fast_rounds(_cap(id))
-	return mini(ceiling, mini(room, stock))
+	return _reload_mod.take_count(self, id, long_mode)
 
 
 ## Из какого запаса кормить обойма. Пустой спецзапас падает на обычные.
-func _feed_pool(id: StringName, _long_mode: bool) -> StringName:
-	if id == &"launcher":
-		if wheel == &"shrap" and _side(id, &"shrap") > 0:
-			return &"shrap"
-		return &"fmj"
-	if wheel == &"fire" and _side(id, &"fire") > 0:
-		return &"fire"
-	if wheel == &"ap" and _side(id, &"ap") > 0:
-		return &"ap"
-	return &"fmj"
+func _feed_pool(id: StringName, long_mode: bool) -> StringName:
+	return _reload_mod.feed_pool(self, id, long_mode)
 
 
 ## Буква вида патрона: r обычный, a бронебойный, f огонь, s шрапнель.
 func _mark(pool: StringName) -> String:
-	if pool == &"ap":
-		return "a"
-	if pool == &"fire":
-		return "f"
-	if pool == &"shrap":
-		return "s"
-	return "r"
+	return _reload_mod.mark(pool)
 
 
 ## Какую букву класть в обойма на этом шаге перезарядки.
 func _letter(id: StringName, long_mode: bool) -> String:
-	return _mark(_feed_pool(id, long_mode))
+	return _reload_mod.letter(self, id, long_mode)
 
 
 ## Сколько спецпатронов этого вида у ствола.
@@ -938,11 +850,7 @@ func _set_side(id: StringName, pool: StringName, amount: int) -> void:
 
 ## Длительность одного шага перезарядки.
 func _step_time(id: StringName, long_mode: bool) -> float:
-	var prof := Relics.slot(id)
-	var duration := float(prof.get("long", 1.0)) if long_mode or _cap(id) <= 1 else float(
-		prof.get("fast", 1.0)
-	)
-	return _paced(duration)
+	return _reload_mod.step_time(self, id, long_mode)
 
 
 ## Урон одной пули этого ствола и этой буквы.
