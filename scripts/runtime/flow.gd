@@ -5,6 +5,7 @@
 extends "res://scripts/runtime/flow_store.gd"
 
 const Text := preload("res://scripts/data/text_ru.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 static var pending_seed: int = -1
 static var pending_snapshot: Dictionary = { }
@@ -304,11 +305,10 @@ func _restore_place(place: String) -> void:
 
 
 func _rebuild_cleared() -> void:
-	var scene := get_tree().current_scene
-	var run = null if scene == null else scene.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
 		run.enter_room()
-	var doors = null if scene == null else scene.get("portals")
+	var doors = null if SceneContext.current == null else SceneContext.current.portals
 	if doors != null:
 		doors.open_doors()
 
@@ -348,11 +348,11 @@ func _apply(previous: int) -> void:
 			kills = 0
 			shots = 0
 			hits = 0
-		var run = null if scene == null else scene.get("room_run")
+		var run = null if SceneContext.current == null else SceneContext.current.room_run
 		if run != null:
 			run.enter_room()
 	elif state == State.CLEARED and previous == State.ROOM:
-		var doors = null if scene == null else scene.get("portals")
+		var doors = null if SceneContext.current == null else SceneContext.current.portals
 		if doors != null:
 			doors.open_doors()
 	elif state == State.MAP and previous != State.PAUSED:

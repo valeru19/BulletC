@@ -13,6 +13,7 @@ const CoverKit := preload("res://scripts/world/cover_kit.gd")
 const RoomFloor := preload("res://scripts/world/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room_shell.gd")
 const RoomPortals := preload("res://scripts/world/room_portals.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var host: Node3D
 
@@ -109,22 +110,22 @@ func enter_room() -> void:
 				enemy_rng,
 				Archetypes.body_k(host._layout),
 			)
-			if host.loot != null:
-				host.loot.box_count = 0
+			if SceneContext.current != null and SceneContext.current.loot != null:
+				SceneContext.current.loot.box_count = 0
 			if room_type == Layout.ROOM_BOSS:
 				_grant_boss_grenades()
 			waves.call(&"fight_waves", plan, spawn_points())
 	else:
 		flow.call(&"on_room_cleared")
 		ensure_player_doors()
-	var dbg = host.get("debug")
+	var dbg = null if SceneContext.current == null else SceneContext.current.debug
 	if dbg != null:
 		dbg.refresh_if_visible()
 
 
 func resume_fight(fight: Dictionary, waves: Node) -> void:
-	if host.loot != null:
-		host.loot.box_count = 0
+	if SceneContext.current != null and SceneContext.current.loot != null:
+		SceneContext.current.loot.box_count = 0
 	var player: Node3D = host._player
 	if player != null and fight.has("px"):
 		player.global_position = Vector3(
@@ -162,8 +163,8 @@ func ensure_player_doors() -> void:
 			continue
 		if bool(item.get(&"lit")):
 			return
-	if host.portals != null:
-		host.portals.open_doors()
+	if SceneContext.current != null and SceneContext.current.portals != null:
+		SceneContext.current.portals.open_doors()
 
 
 func room_cleared() -> void:
@@ -202,8 +203,8 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		gun = StringName(weapon.call(&"active_gun"))
 	var spot := at + Vector3(0.0, 0.4, 0.8)
 	var drop: StringName = &"shell" if gun == &"shotgun" else &"ammo"
-	if host.loot != null:
-		host.loot.spawn_pickup(drop, spot, Config.SWITCH_AMMO, 0.0, gun)
+	if SceneContext.current != null and SceneContext.current.loot != null:
+		SceneContext.current.loot.spawn_pickup(drop, spot, Config.SWITCH_AMMO, 0.0, gun)
 	var hud := host.get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
 		var note := "Турель охраны отключена. Ворота открыты."

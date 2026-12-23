@@ -5,6 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Layout := preload("res://scripts/world/layout.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var host: Node3D
 var overlay: Label
@@ -97,11 +98,11 @@ func preview_arena() -> void:
 		maxi(1, exits),
 		StringName(layout.get("room_type", Layout.ROOM_COMBAT)),
 	)
-	var run = host.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
 		run.apply_layout(host._layout)
 	if state == int(flow.State.CLEARED):
-		var portals = host.get("portals")
+		var portals = null if SceneContext.current == null else SceneContext.current.portals
 		if portals != null:
 			portals.open_doors()
 	if overlay != null:

@@ -5,6 +5,7 @@ extends StaticBody3D
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const HazardScript := preload("res://scripts/world/hazard.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var mode: StringName = &"switch"
 var hp: int = 4
@@ -75,8 +76,7 @@ func _switch() -> void:
 	if offset.length() > 2.0 or not Input.is_action_just_pressed(&"interact"):
 		return
 	_used = true
-	var scene := get_tree().current_scene
-	var run = null if scene == null else scene.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
 		run.pull_switch(global_position)
 

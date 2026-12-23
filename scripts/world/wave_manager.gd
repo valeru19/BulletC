@@ -9,6 +9,7 @@ const Catalog := preload("res://scripts/data/catalog.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const RoomZones := preload("res://scripts/world/room_zones.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Номер пачки.
 var wave: int = 1
@@ -88,8 +89,7 @@ func fight_siege() -> void:
 
 ## Помещение с потолком: часть тел спускается по верёвке.
 func _layout_allows_rope() -> bool:
-	var scene := get_tree().current_scene
-	var run = null if scene == null else scene.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run == null:
 		return _allow_rope
 	var layout: Dictionary = run.room_layout()
@@ -238,8 +238,7 @@ func _physics_process(delta: float) -> void:
 		var hud := get_tree().get_first_node_in_group(&"hud")
 		if hud != null:
 			hud.call("show_event", "")
-		var room := get_tree().current_scene
-		var run = null if room == null else room.get("room_run")
+		var run = null if SceneContext.current == null else SceneContext.current.room_run
 		if run != null:
 			run.room_cleared()
 		return
@@ -427,8 +426,7 @@ func _pick_spawn_point() -> Vector3:
 		_point_cursor += 1
 		return fallback
 	var layout: Dictionary = { }
-	var scene := get_tree().current_scene
-	var run = null if scene == null else scene.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
 		layout = run.room_layout()
 	var pc := Vector2i(
@@ -488,10 +486,10 @@ func _spread_spawn(spot: Vector3, radius: float) -> Vector3:
 func _edge_position() -> Vector3:
 	var height: float = Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
-	var scene := get_tree().current_scene
 	var doors: Array = []
-	if scene != null and scene.get("_layout") is Dictionary:
-		doors = (scene.get("_layout") as Dictionary).get("enemy_doors", [])
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
+	if run != null:
+		doors = run.room_layout().get("enemy_doors", [])
 	if not doors.is_empty():
 		var row: Dictionary = doors[randi() % doors.size()]
 		var at := Vector3(

@@ -7,6 +7,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
 const RoomZones := preload("res://scripts/world/room_zones.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var host: Node3D
 
@@ -92,7 +93,7 @@ static func rebuild(host: Node3D, layout: Dictionary) -> Array[StandardMaterial3
 		_gapped(host, materials, true, Vector3(0.0, lift, inset), [])
 		_gapped(host, materials, false, Vector3(-inset, lift, 0.0), [])
 		_gapped(host, materials, false, Vector3(inset, lift, 0.0), [])
-		var run = host.get("room_run")
+		var run = null if SceneContext.current == null else SceneContext.current.room_run
 		if run != null:
 			run.apply_look(int(layout.get("biome", 0)), layout)
 		return materials
@@ -132,7 +133,7 @@ static func rebuild(host: Node3D, layout: Dictionary) -> Array[StandardMaterial3
 			Vector3(float(key.x) * step, lift, float(key.y) * step),
 		)
 	RoomZones.stamp(host, layout)
-	var look = host.get("room_run")
+	var look = null if SceneContext.current == null else SceneContext.current.room_run
 	if look != null:
 		look.apply_look(int(layout.get("biome", 0)), layout)
 	return materials

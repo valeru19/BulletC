@@ -9,6 +9,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const PedestalScript := preload("res://scripts/world/pedestal.gd")
 const MerchantScript := preload("res://scripts/world/merchant.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Узел сцены. Через него группы и постановка тумбы.
 var host: Node
@@ -205,7 +206,7 @@ func _place_merchant(flow: Node, spot: Vector3, loot: RandomNumberGenerator) -> 
 
 ## Точка награды на сетке помещения.
 func _reward_spot() -> Vector3:
-	var run = host.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	var layout: Dictionary = { } if run == null else run.room_layout()
 	var cell: Dictionary = layout.get("reward", { "x": 0, "z": 0 })
 	return Vector3(

@@ -4,6 +4,8 @@
 ## Док: docs/IMPLEMENTED.md › Арены
 extends RefCounted
 
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+
 var host: Node
 
 
@@ -16,7 +18,7 @@ func open_doors() -> void:
 	if host == null:
 		return
 	var layout: Dictionary = host.get(&"_layout") as Dictionary
-	var fill: RefCounted = host.get(&"fill") as RefCounted
+	var fill: RefCounted = null if SceneContext.current == null else SceneContext.current.fill
 	open(host, layout, fill)
 
 const Config := preload("res://scripts/data/config.gd")
@@ -83,7 +85,7 @@ static func add(host: Node3D, row: Dictionary, role: StringName) -> void:
 ## После зачистки: гасит створ, подписывает выходы, light_up без телепорта.
 static func open(host: Node, layout: Dictionary, fill: RefCounted) -> void:
 	host.call(&"free_group", &"gates")
-	var run = host.get("room_run")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
 		run.calm_turrets()
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
