@@ -615,26 +615,7 @@ func add_gun_ammo(id: StringName, amount: int) -> void:
 
 ## Строка сейва: каждый ствол, его запас и буквы обоймы.
 func guns_blob() -> String:
-	var parts: PackedStringArray = PackedStringArray()
-	for id: Variant in _guns.keys():
-		var key := StringName(String(id))
-		var state: Dictionary = _guns[key]
-		var extra := _pending if _state == State.RELOADING and key == active_gun() else 0
-		var rounds := String(state.get("rounds", ""))
-		var shown := "." if rounds.is_empty() else rounds
-		parts.append(
-			"%s:%d:%s:%d:%d:%d:%s"
-			% [
-				String(Relics.save_id(key)),
-				int(state.get("reserve", 0)) + extra,
-				shown,
-				int(state.get("ap", 0)),
-				int(state.get("fire", 0)),
-				int(state.get("shrap", 0)),
-				String(state.get("wheel", "fmj")),
-			]
-		)
-	return "|".join(parts)
+	return _save_mod.guns_blob(self)
 
 
 ## Цвет ствола в руках для коробки и вспышки.

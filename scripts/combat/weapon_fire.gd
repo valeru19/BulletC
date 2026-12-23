@@ -9,6 +9,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const WeaponReload := preload("res://scripts/combat/weapon_reload.gd")
 const WeaponBurst := preload("res://scripts/combat/weapon_burst.gd")
+const WeaponSave := preload("res://scripts/combat/weapon_save.gd")
 
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State {
@@ -92,6 +93,7 @@ var _recoil_yaw: float = 0.0
 var _low_sent: bool = false
 var _reload_mod := WeaponReload.new()
 var _burst_mod := WeaponBurst.new()
+var _save_mod := WeaponSave.new()
 
 
 ## Идёт перезарядка, не пауза между выстрелами.
@@ -216,85 +218,22 @@ func add_shells(amount: int) -> void:
 
 
 func apply_run(data: Dictionary) -> void:
-	reload_time = Config.RELOAD_TIME
-	mag_size = Config.MAG_SIZE
-	upgrades = { }
-	if data.has("upgrades") and data["upgrades"] is Dictionary:
-		upgrades = (data["upgrades"] as Dictionary).duplicate(true)
-	mag = int(data.get("mag", mag_size))
-	reserve = int(data.get("reserve", 0))
-	pierce_bonus = 0
-	ricochet_bonus = 0
-	if data.has("scrap"):
-		scrap = int(data.get("scrap", 0))
-	else:
-		scrap = Config.SCRAP_START
-	has_shotgun = bool(data.get("has_shotgun", false))
-	tube = int(data.get("tube", 0))
-	shotgun_reserve = int(data.get("shotgun_reserve", 0))
-	_guns.clear()
-	var guns_text := _migrate_blob(String(data.get("guns", "")))
-	slot_a = &""
-	slot_b = &""
-	slot_c = &""
-	slot_d = &""
-	if data.has("slot_a"):
-		slot_a = _migrate_id(StringName(String(data.get("slot_a", ""))))
-		slot_b = _migrate_id(StringName(String(data.get("slot_b", ""))))
-		slot_c = _migrate_id(StringName(String(data.get("slot_c", ""))))
-		slot_d = _migrate_id(StringName(String(data.get("slot_d", ""))))
-		active_slot = int(data.get("active_slot", 0))
-		_read_blob(guns_text)
-	elif has_shotgun:
-		slot_a = &"revolver"
-		slot_b = &"shotgun"
-		active_slot = 1
-	if has_shotgun and not _guns.has(&"shotgun"):
-		_guns[&"shotgun"] = {
-			"rounds": "a".repeat(maxi(0, tube)),
-			"reserve": shotgun_reserve,
-			"ap": 0,
-			"fire": 0,
-			"shrap": 0,
-		}
-	_drop_special_slots()
-	_mirror()
-	_sync_wheel()
-	_read_fire_mode(data)
-	_stop_burst()
-	_transition(State.READY)
-	_draw_left = 0.0
-	_ready_left = 0.0
-	_need_ready = false
-	_queued_shot = false
+	_save_mod.apply_run(self, data)
 
 
 ## Старый сейв: веер вычёркивается. `sniper:` — снайперская игрока, не штурмовая.
 func _migrate_blob(text: String) -> String:
-	var kept: PackedStringArray = []
-	for piece: String in text.split("|", false):
-		if piece.begins_with("fan:"):
-			continue
-		if piece.begins_with("sniper:") and not piece.begins_with("sniper_rifle:"):
-			piece = "sniper_rifle:" + piece.substr("sniper:".length())
-		kept.append(piece)
-	return "|".join(kept)
+	return _save_mod.migrate_blob(text)
 
 
 ## Старый id ствола: веер вычёркивается. `sniper` читается как снайперская игрока.
 func _migrate_id(id: StringName) -> StringName:
-	if id == &"fan":
-		return &""
-	return Relics.live_id(id)
+	return _save_mod.migrate_id(id)
 
 
 ## Режим штурмовой из сейва. Старая запись без поля — автоматический.
 func _read_fire_mode(data: Dictionary) -> void:
-	var packed := StringName(String(data.get("fire_mode", "auto")))
-	if packed != &"single" and packed != &"burst":
-		packed = &"auto"
-	fire_mode = packed
-	fire_single = fire_mode == &"single"
+	_save_mod.read_fire_mode(self, data)
 
 
 ## Класс ствола больше не назначает слот. Оставлено для старых вызовов.
@@ -779,82 +718,22 @@ func _pellet_pack(letter: String) -> Vector2i:
 
 ## Читает строку сейва стволов в словарь.
 func _read_blob(blob: String) -> void:
-	for piece: String in blob.split("|", false):
-		var bits := piece.split(":")
-		if bits.size() < 3:
-			continue
-		var id := StringName(bits[0])
-		var ap := 0
-		var fire := 0
-		if bits.size() >= 5 and _digits(bits[3]) and _digits(bits[4]):
-			ap = int(bits[3])
-			fire = int(bits[4])
-		var shrap := 0
-		if bits.size() >= 6 and _digits(bits[5]):
-			shrap = int(bits[5])
-		id = Relics.live_id(id)
-		var chosen := &"fmj"
-		if bits.size() >= 7:
-			chosen = _wheel_id(StringName(bits[6]))
-		if bits.size() == 3 and _digits(bits[2]) and _digits(bits[1]):
-			_guns[id] = {
-				"rounds": "a".repeat(maxi(0, int(bits[1]))),
-				"reserve": int(bits[2]),
-				"ap": 0,
-				"fire": 0,
-				"shrap": 0,
-				"wheel": String(chosen),
-			}
-			continue
-		var letters := _letters(bits[2])
-		if letters.is_empty() and bits[2] != "." and _digits(bits[1]) and _digits(bits[2]):
-			_guns[id] = {
-				"rounds": "a".repeat(maxi(0, int(bits[1]))),
-				"reserve": int(bits[2]),
-				"ap": ap,
-				"fire": fire,
-				"shrap": shrap,
-				"wheel": String(chosen),
-			}
-			continue
-		_guns[id] = {
-			"rounds": letters,
-			"reserve": int(bits[1]) if _digits(bits[1]) else 0,
-			"ap": ap,
-			"fire": fire,
-			"shrap": shrap,
-			"wheel": String(chosen),
-		}
+	_save_mod.read_blob(self, blob)
 
 
 ## Идентификатор типа из сейва. Номер позиции колеса не хранится.
 func _wheel_id(value: StringName) -> StringName:
-	if value == &"ap" or value == &"fire" or value == &"shrap":
-		return value
-	return &"fmj"
+	return _save_mod.wheel_id(value)
 
 
 ## В куске сейва только цифры.
 func _digits(text: String) -> bool:
-	if text.is_empty():
-		return false
-	for index: int in text.length():
-		var code := text.unicode_at(index)
-		if code < 48 or code > 57:
-			return false
-	return true
+	return _save_mod.digits(text)
 
 
 ## Оставляет в обойме только буквы r, a и f.
 func _letters(text: String) -> String:
-	if text == ".":
-		return ""
-	var out := ""
-	for index: int in text.length():
-		var ch := text.substr(index, 1)
-		if ch == "a" or ch == "r" or ch == "f" or ch == "s":
-			out += ch
-	return out
+	return _save_mod.letters_only(text)
 
 
 ## Ставит паузу между выстрелами.
