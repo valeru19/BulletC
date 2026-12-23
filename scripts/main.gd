@@ -31,6 +31,7 @@ const RoomPortals := preload("res://scripts/world/room_portals.gd")
 const CameraRig := preload("res://scripts/world/camera_rig.gd")
 const RoomLoot := preload("res://scripts/world/room_loot.gd")
 const RoomRun := preload("res://scripts/world/room_run.gd")
+const DebugF7 := preload("res://scripts/world/debug_f7.gd")
 
 var fill: RefCounted
 var rig: RefCounted
@@ -38,6 +39,7 @@ var walls: RefCounted
 var portals: RefCounted
 var loot: RefCounted
 var room_run: RefCounted
+var debug: RefCounted
 var _camera: Camera3D
 var _player: Node3D
 var _running: bool = false
@@ -52,19 +54,6 @@ var _layout: Dictionary = { }
 var _arena_seed: int = 0
 var _preview_salt: int = 0
 var _debug: Label
-var _window_slot: int = 0
-var _stress_slot: int = 0
-var _stress_left: int = 0
-var _stress_kinds: Array[StringName] = [
-	&"runner",
-	&"shooter",
-	&"swarm",
-	&"charger",
-	&"heavy",
-	&"shield",
-	&"grenadier",
-	&"sniper",
-]
 
 
 ## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
@@ -81,6 +70,8 @@ func _ready() -> void:
 	loot.setup(self)
 	room_run = RoomRun.new()
 	room_run.setup(self)
+	debug = DebugF7.new()
+	debug.setup(self)
 	get_tree().root.close_requested.connect(_on_close)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -175,7 +166,8 @@ func end_game(victory: bool, why: String = "") -> void:
 
 ## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут в rig.
 func _process(delta: float) -> void:
-	_drain_stress()
+	if debug != null:
+		debug.tick(delta)
 	if rig != null:
 		rig.tick(delta, _running)
 
@@ -207,16 +199,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_F3:
-		_debug.visible = not _debug.visible
-		_debug.text = _debug_text()
-	elif key.keycode == KEY_F4:
-		_preview_salt += 1
-		_preview_arena()
-	elif key.keycode == KEY_F6:
-		_cycle_window()
-	elif key.keycode == KEY_F7:
-		_start_stress()
+	if key.keycode == KEY_F3 or key.keycode == KEY_F4 or key.keycode == KEY_F6 or key.keycode == KEY_F7:
+		debug.handle_key(key)
 
 
 ## Собирает свет, камеру, пол и стены.
@@ -388,17 +372,9 @@ func _build_side() -> void:
 	add_child(panel)
 
 
-## Отладка: следующий тестовый размер окна.
 func _cycle_window() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var sizes := Config.ui_test_sizes()
-	if sizes.is_empty():
-		return
-	_window_slot = (_window_slot + 1) % sizes.size()
-	var next := sizes[_window_slot]
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_size(next)
+	if debug != null:
+		debug.cycle_window()
 
 
 ## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
@@ -417,116 +393,28 @@ func _cleared_hint() -> String:
 	return text
 
 
-## Отладка: пересобирает помещение другим сидом.
 func _preview_arena() -> void:
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null or _layout.is_empty():
-		return
-	var state := int(flow.get("state"))
-	if state != int(flow.State.CLEARED) and state != int(flow.State.MAP):
-		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = _arena_seed + _preview_salt
-	var exits := (_layout.get("doors", []) as Array).size()
-	_layout = Layout.make_arena(
-		rng,
-		int(_layout.get("biome", 0)),
-		int(_layout.get("radius", Config.ARENA_SIZE_SMALL)),
-		maxi(1, exits),
-		StringName(_layout.get("room_type", Layout.ROOM_COMBAT)),
-	)
-	room_run.apply_layout(_layout)
-	if state == int(flow.State.CLEARED):
-		if portals != null:
-			portals.open_doors()
-	_debug.visible = true
-	_debug.text = _debug_text()
+	if debug != null:
+		debug.preview_arena()
 
 
-## F7: стресс-пачка 20/30/40/50 в текущем помещении. Только debug-сборка.
 func _start_stress() -> void:
-	if not OS.is_debug_build() or not _running or _player == null:
-		return
-	var sizes: Array[int] = Config.STRESS_PACK
-	_stress_slot = (_stress_slot + 1) % sizes.size()
-	_stress_left = int(sizes[_stress_slot])
-	_debug.visible = true
-	_debug.text = "F7 стресс %d (очередь %d)" % [_stress_left, _stress_left]
+	if debug != null:
+		debug.start_stress()
 
 
 func _drain_stress() -> void:
-	if not OS.is_debug_build() or not _running:
-		_stress_left = 0
-		return
-	if _stress_left <= 0 or _player == null:
-		return
-	var waves := get_tree().get_first_node_in_group(&"waves")
-	if waves == null or not waves.has_method(&"debug_force_spawn"):
-		_stress_left = 0
-		return
-	var burst := mini(4, _stress_left)
-	for index: int in burst:
-		var kind: StringName = _stress_kinds[(_stress_left + index) % _stress_kinds.size()]
-		var yaw := TAU * float(_stress_left) / 12.0
-		var at := _player.global_position + Vector3(cos(yaw) * 10.0, 0.0, sin(yaw) * 10.0)
-		waves.call(&"debug_force_spawn", String(kind), at)
-		_stress_left -= 1
-	if _debug != null:
-		_debug.visible = true
-		_debug.text = "F7 живых ~%d, очередь %d" % [get_tree().get_nodes_in_group(&"enemies").size(), _stress_left]
+	if debug != null:
+		debug.drain_stress()
 
 
-## Текст слоя F3.
 func _debug_text() -> String:
-	if _layout.is_empty():
-		return "Арена ещё не собрана"
-	var radius := int(_layout.get("radius", 6))
-	var blocked: Dictionary = { }
-	for cover: Dictionary in _layout.get("covers", []):
-		blocked[Vector2i(int(cover["x"]), int(cover["z"]))] = str(cover["kind"]).substr(0, 1)
-	var spawns: Dictionary = { }
-	for spawn: Dictionary in _layout.get("spawns", []):
-		spawns[Vector2i(int(spawn["x"]), int(spawn["z"]))] = true
-	var doors: Dictionary = { }
-	for door: Dictionary in _layout.get("doors", []):
-		doors[Vector2i(int(door["x"]), int(door["z"]))] = true
-	var player_cell: Dictionary = _layout.get("player", { })
-	var start := Vector2i(int(player_cell.get("x", 0)), int(player_cell.get("z", 0)))
-	var lines: PackedStringArray = PackedStringArray()
-	var tries := int(_layout.get("attempts", 1))
-	lines.append("Код арены %d, попытка %d" % [_arena_seed + _preview_salt, tries])
-	var template_names: PackedStringArray = _layout.get("names", PackedStringArray())
-	lines.append("Шаблоны: %s" % ", ".join(template_names))
-	for z: int in range(radius, -radius - 1, -1):
-		var row := ""
-		for x: int in range(-radius, radius + 1):
-			var cell := Vector2i(x, z)
-			if cell == start:
-				row += "И"
-			elif spawns.has(cell):
-				row += "В"
-			elif doors.has(cell):
-				row += "Д"
-			elif blocked.has(cell):
-				row += String(blocked[cell])
-			elif x == 0 or x == 1:
-				row += "+"
-			else:
-				row += "."
-		lines.append(row)
-	return "\n".join(lines)
+	return "" if debug == null else debug.debug_text()
 
 
-## Слой отладочного текста.
 func _build_debug_layer() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 25
-	add_child(layer)
-	_debug = Label.new()
-	_debug.position = Vector2(12, 12)
-	_debug.add_theme_color_override(&"font_color", Config.UI_NEON)
-	_debug.visible = false
-	layer.add_child(_debug)
+	if debug != null:
+		debug.build_layer()
 
 
 ## Удаляет все узлы группы.
