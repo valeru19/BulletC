@@ -360,6 +360,63 @@ func side(w: Node, id: StringName, pool: StringName) -> int:
 	return int(row(w, id).get(key, 0))
 
 
+## Тратит Средства. Не хватает — покупка не проходит.
+func spend_reserve(w: Node, amount: int) -> bool:
+	if w.scrap < amount:
+		return false
+	w.scrap -= amount
+	announce_reserve(w, -amount, &"shop")
+	popup(w, -amount)
+	return true
+
+
+## Кладёт Средства и показывает прибавку.
+func add_scrap(w: Node, amount: int) -> void:
+	if amount == 0:
+		return
+	w.scrap = maxi(0, w.scrap + amount)
+	if amount > 0:
+		popup(w, amount)
+
+
+## Кладёт обычные патроны в запас штурмовой.
+func add_reserve(w: Node, amount: int) -> void:
+	set_stock(w, &"rifle", stock(w, &"rifle") + amount)
+	announce_reserve(w, amount, &"kill")
+	popup(w, amount)
+
+
+## Кладёт патроны в запас дробовика.
+func add_shells(w: Node, amount: int) -> void:
+	set_stock(w, &"shotgun", stock(w, &"shotgun") + amount)
+	popup(w, amount)
+
+
+## Сообщает интерфейсу, что запас патронов изменился.
+func announce_reserve(w: Node, delta: int, reason: StringName) -> void:
+	var bus: Node = w.get_tree().get_first_node_in_group(&"bus")
+	if bus != null:
+		bus.emit_signal(&"reserve_changed", delta, w.reserve, reason)
+
+
+## Просит панель показать прибавку патронов.
+func popup(w: Node, amount: int) -> void:
+	if amount == 0:
+		return
+	var hud: Node = w.get_tree().get_first_node_in_group(&"hud")
+	if hud != null:
+		hud.call("popup_reserve", amount)
+
+
+## Обрезает запас потолком, если он задан.
+func clamp_reserve(w: Node, limit: int) -> void:
+	for id: StringName in w._guns:
+		var rec: Dictionary = w._guns[id]
+		rec["reserve"] = mini(int(rec.get("reserve", 0)), limit)
+		w._guns[id] = rec
+	mirror(w)
+
+
 ## Пишет число спецпатронов этого вида.
 func set_side(w: Node, id: StringName, pool: StringName, amount: int) -> void:
 	var rec: Dictionary = row(w, id)

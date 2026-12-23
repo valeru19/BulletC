@@ -180,34 +180,22 @@ func set_pool(pool: Node) -> void:
 
 ## Тратит Средства. Не хватает — покупка не проходит.
 func spend_reserve(amount: int) -> bool:
-	if scrap < amount:
-		return false
-	scrap -= amount
-	_announce_reserve(-amount, &"shop")
-	_popup(-amount)
-	return true
+	return _shot_mod.spend_reserve(self, amount)
 
 
 ## Кладёт Средства и показывает прибавку.
 func add_scrap(amount: int) -> void:
-	if amount == 0:
-		return
-	scrap = maxi(0, scrap + amount)
-	if amount > 0:
-		_popup(amount)
+	_shot_mod.add_scrap(self, amount)
 
 
 ## Кладёт обычные патроны в запас штурмовой.
 func add_reserve(amount: int) -> void:
-	_set_stock(&"rifle", _stock(&"rifle") + amount)
-	_announce_reserve(amount, &"kill")
-	_popup(amount)
+	_shot_mod.add_reserve(self, amount)
 
 
 ## Кладёт патроны в запас дробовика.
 func add_shells(amount: int) -> void:
-	_set_stock(&"shotgun", _stock(&"shotgun") + amount)
-	_popup(amount)
+	_shot_mod.add_shells(self, amount)
 
 ## Сейв: slot_a..slot_d. Три слота читаются как четыре, четвёртый пустой.
 ## fan вычёркивается. Слоты без классов: ствол остаётся в своей ячейке.
@@ -375,18 +363,12 @@ func _emit_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 
 ## Сообщает интерфейсу, что запас патронов изменился.
 func _announce_reserve(delta: int, reason: StringName) -> void:
-	var bus := get_tree().get_first_node_in_group(&"bus")
-	if bus != null:
-		bus.emit_signal(&"reserve_changed", delta, reserve, reason)
+	_shot_mod.announce_reserve(self, delta, reason)
 
 
 ## Просит панель показать прибавку патронов.
 func _popup(amount: int) -> void:
-	if amount == 0:
-		return
-	var hud := get_tree().get_first_node_in_group(&"hud")
-	if hud != null:
-		hud.call("popup_reserve", amount)
+	_shot_mod.popup(self, amount)
 
 
 ## Id ствола в слоте. Пустой слот — пустое имя.
@@ -610,11 +592,7 @@ func _lob_aim(shooter: Node3D, from: Vector3, reach: float) -> Vector3:
 
 ## Обрезает запас потолком, если он задан.
 func clamp_reserve(limit: int) -> void:
-	for id: StringName in _guns:
-		var row: Dictionary = _guns[id]
-		row["reserve"] = mini(int(row.get("reserve", 0)), limit)
-		_guns[id] = row
-	_mirror()
+	_shot_mod.clamp_reserve(self, limit)
 
 
 func _rig() -> Variant:
