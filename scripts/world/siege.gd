@@ -9,6 +9,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Director := preload("res://scripts/world/director.gd")
 const CrateScript := preload("res://scripts/world/siege_crate.gd")
 const DoorScript := preload("res://scripts/world/siege_door.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Проверка без flow.
 var test_on: bool = false
@@ -651,8 +652,10 @@ func _near_crate(body: Node3D) -> Node3D:
 
 ## Предмет с ящика при смерти мародёра.
 func drop_loot(place: Vector3) -> void:
-	var scene := get_tree().current_scene
-	var bag = null if scene == null else scene.get("loot")
+	var bag = null if SceneContext.current == null else SceneContext.current.loot
+	if bag == null:
+		var scene := get_tree().current_scene
+		bag = null if scene == null else scene.get("loot")
 	if bag != null:
 		bag.spawn_pickup(&"ammo", place, 8, 0.0)
 

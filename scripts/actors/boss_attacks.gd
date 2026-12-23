@@ -10,6 +10,7 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const GrenadeScript := preload("res://scripts/world/grenade.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const Predict := preload("res://scripts/actors/predict.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 
 ## Какой это босс объекта.
@@ -386,8 +387,10 @@ func _die() -> void:
 		return
 	set_meta(&"dead", true)
 	_drop_fx()
-	var scene := get_tree().current_scene
-	var bag = null if scene == null else scene.get("loot")
+	var bag = null if SceneContext.current == null else SceneContext.current.loot
+	if bag == null:
+		var scene := get_tree().current_scene
+		bag = null if scene == null else scene.get("loot")
 	if bag != null:
 		bag.drop_kill_ammo(global_position, self)
 	var waves := get_tree().get_first_node_in_group(&"waves")

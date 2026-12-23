@@ -5,6 +5,7 @@ extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## wave, mid, last.
 var crate_kind: StringName = &"wave"
@@ -50,8 +51,10 @@ func _physics_process(_delta: float) -> void:
 
 ## Содержимое: оружие трети и патроны по таблице. Броски из потока добычи.
 func _dump() -> void:
-	var scene := get_tree().current_scene
-	var bag = null if scene == null else scene.get("loot")
+	var bag = null if SceneContext.current == null else SceneContext.current.loot
+	if bag == null:
+		var scene := get_tree().current_scene
+		bag = null if scene == null else scene.get("loot")
 	if bag == null:
 		return
 	var place := global_position + Vector3(0.0, 0.0, 0.8)

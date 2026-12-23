@@ -220,8 +220,10 @@ func _pack(id: StringName) -> Dictionary:
 func _drop_pack(pack: Dictionary) -> void:
 	if pack.is_empty():
 		return
-	var scene := get_tree().current_scene
-	var bag = null if scene == null else scene.get("loot")
+	var bag = null if SceneContext.current == null else SceneContext.current.loot
+	if bag == null:
+		var scene := get_tree().current_scene
+		bag = null if scene == null else scene.get("loot")
 	if bag == null:
 		return
 	var body := get_parent() as Node3D

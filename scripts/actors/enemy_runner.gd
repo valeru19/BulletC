@@ -9,6 +9,7 @@ const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Вид. Бегун — runner.
 var kind: StringName = &"runner"
@@ -212,8 +213,10 @@ func _die() -> void:
 		return
 	set_meta(&"dead", true)
 	Affix.on_death(self)
-	var scene := get_tree().current_scene
-	var bag = null if scene == null else scene.get("loot")
+	var bag = null if SceneContext.current == null else SceneContext.current.loot
+	if bag == null:
+		var scene := get_tree().current_scene
+		bag = null if scene == null else scene.get("loot")
 	if bag != null:
 		bag.drop_kill_ammo(global_position, self)
 	var waves := get_tree().get_first_node_in_group(&"waves")
