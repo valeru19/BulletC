@@ -190,9 +190,7 @@ static func _place(
 	size: Vector3,
 	position: Vector3,
 ) -> void:
-	var body := host.call(&"_make_static_box", size, Config.WALL_COLOR) as StaticBody3D
-	if body == null:
-		body = make_static_box(size, Config.WALL_COLOR)
+	var body := make_static_box(size, Config.WALL_COLOR)
 	body.position = position
 	body.add_to_group(&"arena_shell")
 	host.add_child(body)

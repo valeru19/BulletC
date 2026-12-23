@@ -34,7 +34,6 @@ const CoverKit := preload("res://scripts/world/cover_kit.gd")
 const RoomFloor := preload("res://scripts/world/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room_shell.gd")
 const RoomPortals := preload("res://scripts/world/room_portals.gd")
-const RoomClamp := preload("res://scripts/world/room_clamp.gd")
 const CameraRig := preload("res://scripts/world/camera_rig.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
@@ -1092,10 +1091,6 @@ func _rebuild_floor(layout: Dictionary) -> void:
 	_floor_material = RoomFloor.rebuild(self, layout)
 
 
-func clamp_inside(at: Vector3, pad: float) -> Vector3:
-	return at if walls == null else walls.clamp_inside(at, pad)
-
-
 ## Четыре стены. За них тела не выходят.
 func _build_walls() -> void:
 	_wall_materials = RoomShell.build(self)
@@ -1104,8 +1099,3 @@ func _build_walls() -> void:
 ## Квадрат арены: в осаде выключается, стены комплекса ставит siege.build_shell.
 func _set_arena_shell(on: bool) -> void:
 	RoomShell.set_enabled(self, on)
-
-
-## Коробка мира: пол или стена, слой WALL.
-func _make_static_box(size: Vector3, color: Color) -> StaticBody3D:
-	return RoomShell.make_static_box(size, color)

@@ -4,6 +4,7 @@
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
+const RoomShell := preload("res://scripts/world/room_shell.gd")
 
 
 ## Квадрат арены без маски.
@@ -103,5 +104,5 @@ static func _remember(body: Node, material: StandardMaterial3D) -> StandardMater
 	return material
 
 
-static func _box(host: Node, size: Vector3, color: Color) -> StaticBody3D:
-	return host.call(&"_make_static_box", size, color) as StaticBody3D
+static func _box(_host: Node, size: Vector3, color: Color) -> StaticBody3D:
+	return RoomShell.make_static_box(size, color)

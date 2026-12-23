@@ -6,6 +6,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 const RoomShape := preload("res://scripts/world/room_shape.gd")
+const RoomShell := preload("res://scripts/world/room_shell.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
 const TacticsScript := preload("res://scripts/world/tactics.gd")
 
@@ -76,6 +77,8 @@ func _process(delta: float) -> bool:
 
 func _data() -> int:
 	var bad := 0
+	bad += _old_clamp_calls()
+	bad += _clamp_outside()
 	var squares := 0
 	var rooms := 0
 	for code: int in 1000:
@@ -280,3 +283,49 @@ func _clear_sim() -> void:
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1
+
+
+func _clamp_outside() -> int:
+	var walls: RefCounted = RoomShell.new()
+	var far := Vector3(80.0, 0.8, 80.0)
+	var inside: Vector3 = walls.clamp_inside(far, 8.0)
+	var cap := Config.ARENA_HALF_EXTENT - 8.0
+	if absf(inside.x) > cap + 0.01 or absf(inside.z) > cap + 0.01:
+		return _fail("тело за контуром не вернулось внутрь")
+	return 0
+
+
+func _old_clamp_calls() -> int:
+	var needles := PackedStringArray([
+		"has_method(&\"clamp_inside\")",
+		"has_method(\"clamp_inside\")",
+	])
+	var hits := 0
+	hits = _scan_dir("res://scripts", needles)
+	if hits > 0:
+		return _fail("старый адрес clamp_inside: %d" % hits)
+	return 0
+
+
+func _scan_dir(path: String, needles: PackedStringArray) -> int:
+	var hits := 0
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return 0
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = dir.get_next()
+			continue
+		var child := path.path_join(name)
+		if dir.current_is_dir():
+			if name != "checks":
+				hits += _scan_dir(child, needles)
+		elif name.ends_with(".gd"):
+			var body := FileAccess.get_file_as_string(child)
+			for needle: String in needles:
+				if body.contains(needle):
+					hits += 1
+		name = dir.get_next()
+	return hits
