@@ -672,5 +672,6 @@ func _evacuate() -> void:
 
 ## Бой идёт: сцена в помещении, не пауза меню.
 func _match_running() -> bool:
-	var scene := get_tree().current_scene
-	return scene != null and bool(scene.call(&"is_running"))
+	if SceneContext.current == null or SceneContext.current.host == null:
+		return false
+	return bool(SceneContext.current.host.is_running())

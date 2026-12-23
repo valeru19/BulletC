@@ -428,8 +428,7 @@ func _shoot(direction: Vector3) -> void:
 	var forward: Vector3 = direction.normalized()
 	var origin: Vector3 = global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT
-	var scene := get_tree().current_scene
-	if scene == null or bullet_pool == null:
+	if SceneContext.current == null or SceneContext.current.host == null or bullet_pool == null:
 		return
 	if not bool(bullet_pool.call(&"try_enemy_slot")):
 		return
