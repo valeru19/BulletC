@@ -325,8 +325,8 @@ func _hear(night: Node, shooter: Node3D) -> int:
 	night.set(&"test_on", true)
 	shooter.global_position = Vector3(0.0, 0.0, -15.0)
 	night.call(&"hear_shot", Vector3.ZERO)
-	if bool(night.call(&"searching", shooter)):
-		return _bad("выстрел дальше 12 м")
+	if not bool(night.call(&"searching", shooter)):
+		return _bad("выстрел не на всё помещение")
 	shooter.global_position = Vector3(0.0, 0.0, -18.0)
 	night.call(&"hear_blast", Vector3.ZERO)
 	if not bool(night.call(&"searching", shooter)):
@@ -346,8 +346,8 @@ func _hear(night: Node, shooter: Node3D) -> int:
 		dummy.free()
 		return _bad("бег не услышан")
 	dummy.free()
-	if Config.HEAR_SHOT != 12.0 or Config.HEAR_BLAST != 20.0 or Config.HEAR_RUN != 6.0:
-		return _bad("радиусы слуха не 12/20/6")
+	if Config.HEAR_SHOT < 40.0 or Config.HEAR_BLAST != 20.0 or Config.HEAR_RUN != 6.0:
+		return _bad("радиусы слуха не помещение/20/6")
 	return 0
 
 
