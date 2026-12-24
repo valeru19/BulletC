@@ -5,6 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
 func hear_shot(n: Node, place: Vector3) -> void:
@@ -31,7 +32,7 @@ func hear(n: Node, place: Vector3, radius: float) -> void:
 			continue
 		if body.global_position.distance_to(place) > radius:
 			continue
-		n._search[body.get_instance_id()] = { "pos": place, "left": Config.SEARCH_TIME }
+		n._search[Steer.nid(body)] = { "pos": place, "left": Config.SEARCH_TIME }
 
 
 func age_search(n: Node, delta: float) -> void:
@@ -50,14 +51,14 @@ func age_search(n: Node, delta: float) -> void:
 func hunt_point(n: Node, body: Node3D, player: Node3D) -> Vector3:
 	if n.sees_player(body, player):
 		return player.global_position
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	if n._search.has(id):
 		return (n._search[id] as Dictionary).get("pos", body.global_position)
 	return body.global_position
 
 
 func searching(n: Node, body: Node3D) -> bool:
-	return n._search.has(body.get_instance_id())
+	return n._search.has(Steer.nid(body))
 
 
 func detect_reason(n: Node, body: Node3D, player: Node3D) -> StringName:

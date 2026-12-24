@@ -1,5 +1,7 @@
 ## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
 ## где луч дальше проходит, и ближе к цели.
+## Стенд fsm_trace задаёт часы, nid и кинематический шаг меткой trace_id.
+## Без метки путь игры тот же: instance_id, кадры движка, move_and_slide.
 ## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
 extends RefCounted
 
@@ -7,6 +9,42 @@ const Config := preload("res://scripts/data/config.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+
+
+## Часы стенда. −1 — Time.get_ticks_msec.
+static var _now_msec: int = -1
+
+
+static func set_now(msec: int) -> void:
+	_now_msec = msec
+
+
+static func reset_stand() -> void:
+	_now_msec = 0
+	_see_until.clear()
+	_apart_frame = -1
+	_apart_grid.clear()
+	Squad.reset_cache()
+
+
+static func _now() -> int:
+	return _now_msec if _now_msec >= 0 else Time.get_ticks_msec()
+
+
+## Идентификатор для шага ИИ и фланга. Стенд может задать trace_id.
+static func nid(body: Object) -> int:
+	if body != null and body.has_meta(&"trace_id"):
+		return int(body.get_meta(&"trace_id"))
+	if body == null:
+		return 0
+	return body.get_instance_id()
+
+
+## Кадр физики. Стенд задаёт trace_frame, иначе Engine.
+static func phys_frame(body: Object) -> int:
+	if body != null and body.has_meta(&"trace_frame"):
+		return int(body.get_meta(&"trace_frame"))
+	return Engine.get_physics_frames()
 
 
 ## Скорость шага. Аура офицера +20% бега у рядовых в 7 м с прямой видимостью.
@@ -43,6 +81,16 @@ static func wake(body: CharacterBody3D) -> void:
 		body.remove_meta(&"post_rest")
 
 
+## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide.
+static func _slide(body: CharacterBody3D) -> void:
+	if body.has_meta(&"trace_id"):
+		var v: Vector3 = body.velocity
+		v.y = 0.0
+		body.global_position += v * (1.0 / 60.0)
+		return
+	body.move_and_slide()
+
+
 ## move_and_slide, либо покой если тело стоит на посту и не сдвигается.
 static func slide(body: CharacterBody3D, moving: bool) -> void:
 	if body == null or not is_instance_valid(body):
@@ -52,13 +100,17 @@ static func slide(body: CharacterBody3D, moving: bool) -> void:
 		stagger = float(body.get(&"_stagger"))
 	if moving or stagger > 0.0:
 		wake(body)
-		body.move_and_slide()
+		_slide(body)
 		return
 	if bool(body.get_meta(&"post_rest", false)):
 		body.velocity = Vector3.ZERO
 		return
-	body.move_and_slide()
-	var real := body.get_real_velocity()
+	_slide(body)
+	var real: Vector3
+	if body.has_meta(&"trace_id"):
+		real = body.velocity
+	else:
+		real = body.get_real_velocity()
 	real.y = 0.0
 	if real.length() < 0.12:
 		body.set_meta(&"post_rest", true)
@@ -72,7 +124,7 @@ static func apart(body: CharacterBody3D) -> void:
 	if weight <= 0.0:
 		return
 	var stride := maxi(1, Config.APART_STRIDE)
-	if (Engine.get_physics_frames() + body.get_instance_id()) % stride != 0:
+	if (phys_frame(body) + nid(body)) % stride != 0:
 		return
 	var kind := StringName(str(body.get(&"kind")))
 	if kind == &"medic" or kind == &"summoner":
@@ -106,7 +158,7 @@ static func apart(body: CharacterBody3D) -> void:
 
 
 static func _fill_apart(body: CharacterBody3D) -> void:
-	var frame := Engine.get_physics_frames()
+	var frame := phys_frame(body)
 	if frame == _apart_frame:
 		return
 	_apart_frame = frame
@@ -136,18 +188,19 @@ static var _see_until: Dictionary = {}
 
 
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
-	var id := body.get_instance_id()
+	var id := nid(body)
 	var qx := int(floor(target.x * 2.0)) + 128
 	var qz := int(floor(target.z * 2.0)) + 128
 	var fx := int(floor(from.x * 2.0)) + 128
 	var fz := int(floor(from.z * 2.0)) + 128
 	var pack := (qx & 255) | ((qz & 255) << 8) | ((fx & 255) << 16) | ((fz & 255) << 24)
-	var now := Time.get_ticks_msec()
-	var bucket: Variant = _see_until.get(id, null)
-	if bucket is Dictionary:
-		var until := int((bucket as Dictionary).get(pack, 0))
-		if until > now:
-			return false
+	var now := _now()
+	if not body.has_meta(&"trace_id"):
+		var bucket: Variant = _see_until.get(id, null)
+		if bucket is Dictionary:
+			var until := int((bucket as Dictionary).get(pack, 0))
+			if until > now:
+				return false
 	var eye := from
 	eye.y = Config.ENEMY_EYE_HEIGHT
 	var to := target
@@ -182,7 +235,7 @@ static func think_now(body: Object, urgent: bool = false) -> bool:
 	body.set_meta(&"ai_clock", n + 1)
 	if n == 0:
 		return true
-	return (n + body.get_instance_id()) % stride == 0
+	return (n + nid(body)) % stride == 0
 
 
 ## Сжимает паузы атаки в кадры без навигации, чтобы AI_STRIDE не растягивал интервалы.
@@ -386,8 +439,10 @@ static func _stay_inside(body: CharacterBody3D) -> void:
 
 ## Выталкивает тело, которое застряло в ящике.
 static func unstick(body: CharacterBody3D) -> void:
+	if body != null and body.has_meta(&"trace_id"):
+		return
 	var stride := maxi(1, Config.APART_STRIDE)
-	if (Engine.get_physics_frames() + body.get_instance_id()) % stride != 0:
+	if (phys_frame(body) + nid(body)) % stride != 0:
 		return
 	_release(body)
 	if float(body.get_meta(&"buried", 0.0)) > 0.0:
@@ -503,6 +558,8 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 	params.transform = Transform3D(Basis.IDENTITY, from)
 	params.motion = motion
 	params.collision_mask = Config.MASK_BODY
+	if body.has_meta(&"trace_id") and body is CollisionObject3D:
+		params.exclude = [(body as CollisionObject3D).get_rid()]
 	var hit := world.direct_space_state.cast_motion(params)
 	if hit.size() < 2 or hit[0] >= 0.98:
 		return -1.0

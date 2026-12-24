@@ -5,6 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
 func nvg_dots(n: Node, body: Node3D) -> void:
@@ -53,7 +54,7 @@ func apply_blind(n: Node, body: Node3D, player: Node3D) -> void:
 	if not n._player_beam_on(player, body.global_position) or not facing_us(body, player):
 		return
 	var extra: float = Config.BLIND_NVG if Catalog.nvg(n._kind(body)) else Config.BLIND_PLAIN
-	n._blind[body.get_instance_id()] = extra
+	n._blind[Steer.nid(body)] = extra
 
 
 func age_blind(n: Node, delta: float) -> void:
@@ -69,7 +70,7 @@ func age_blind(n: Node, delta: float) -> void:
 
 
 func aim_error(n: Node, body: Node3D) -> float:
-	var left: float = float(n._blind.get(body.get_instance_id(), 0.0))
+	var left: float = float(n._blind.get(Steer.nid(body), 0.0))
 	if left <= 0.0:
 		return 0.0
 	if Catalog.nvg(n._kind(body)):

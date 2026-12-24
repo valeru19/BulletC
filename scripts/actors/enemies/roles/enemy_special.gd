@@ -5,6 +5,7 @@
 extends "res://scripts/actors/enemies/core/enemy_body.gd"
 
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 
 
 ## Собирает особого врага и выбирает роль по behavior.
@@ -151,7 +152,7 @@ func _sniper(delta: float, player: Node3D) -> void:
 					Config.SNIPER_BULLET_SPEED,
 					Config.SNIPER_LOCK + 0.55,
 					player,
-					get_instance_id(),
+					Steer.nid(self),
 				)
 			var lock_off := _lock_at - global_position
 			lock_off.y = 0.0
@@ -207,7 +208,7 @@ func _charger(delta: float, player: Node3D) -> void:
 			_hurt_player = true
 			player.call(&"take_damage", maxi(melee_damage, Config.CHARGER_HIT), "рывок")
 		if _dash <= 0.0:
-			_rest = randf_range(Config.CHARGER_REST_MIN, Config.CHARGER_REST_MAX)
+			_rest = RngTap.rr(Config.CHARGER_REST_MIN, Config.CHARGER_REST_MAX)
 			_show_dash_line(Vector3.ZERO, false)
 		return
 	if _wind > 0.0:
@@ -233,7 +234,7 @@ func _charger(delta: float, player: Node3D) -> void:
 			self,
 		) * 0.55 * rest_step.normalized()
 		return
-	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
+	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, Steer.nid(self))
 	var to_pred := predicted - global_position
 	to_pred.y = 0.0
 	_face(to_pred)
@@ -278,9 +279,9 @@ func _charger_flank(player: Node3D) -> Vector3:
 		head = Vector3.FORWARD
 	head = head.normalized()
 	var side := Vector3(-head.z, 0.0, head.x)
-	if get_instance_id() % 2 == 1:
+	if Steer.nid(self) % 2 == 1:
 		side = -side
-	var origin := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
+	var origin := Predict.point(self, player, Config.LEAD_CHARGER, Steer.nid(self))
 	return Steer.inside(origin + side * 6.2 + head * 1.2, Config.body_radius(&"charger") + 0.4)
 
 
@@ -292,7 +293,7 @@ func _swarm(delta: float, player: Node3D) -> void:
 		_bounce -= delta
 		velocity = _bounce_dir * Steer.pace(get_tree(), speed, self)
 		if _bounce <= 0.0:
-			var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
+			var side := 1.0 if (Steer.nid(self) % 2) == 0 else -1.0
 			Squad.shift_slot(self, side * 0.9)
 		return
 	var seen := Steer.sees(self, player.global_position)
@@ -307,17 +308,17 @@ func _swarm(delta: float, player: Node3D) -> void:
 			return
 		var dest := Squad.goal(
 			self,
-			Predict.point(self, player, Config.LEAD_SWARM, get_instance_id()),
+			Predict.point(self, player, Config.LEAD_SWARM, Steer.nid(self)),
 		)
 		_walk_arc(dest)
 		return
 	_search_left -= delta
 	if _search_left <= 0.0:
-		_search_left = randf_range(0.45, 1.05)
+		_search_left = RngTap.rr(0.45, 1.05)
 		var bearing := atan2(offset.x, offset.z)
 		var fan := 1.15 if distance > Config.SWARM_NOTICE else 0.55
-		var self_bias := float(get_instance_id() % 5) - 2.0
-		_search_yaw = bearing + randf_range(-fan, fan) + self_bias * 0.22
+		var self_bias := float(Steer.nid(self) % 5) - 2.0
+		_search_yaw = bearing + RngTap.rr(-fan, fan) + self_bias * 0.22
 	var heading := Vector3(sin(_search_yaw), 0.0, cos(_search_yaw))
 	_face(heading)
 	_walk_arc(global_position + heading * 3.5)
@@ -325,7 +326,7 @@ func _swarm(delta: float, player: Node3D) -> void:
 
 ## Первый укус проходит, дальше шанс. Уклонение уже режет take_damage. Отскок скоростью.
 func _try_bite(player: Node3D, offset: Vector3) -> void:
-	var land := not _bit_once or randf() < Config.SWARM_BITE_CHANCE
+	var land := not _bit_once or RngTap.rf() < Config.SWARM_BITE_CHANCE
 	_bit_once = true
 	if land:
 		player.call(&"take_damage", melee_damage, "рой")
@@ -334,7 +335,7 @@ func _try_bite(player: Node3D, offset: Vector3) -> void:
 	if away.length_squared() < 0.01:
 		away = Vector3.FORWARD
 	_bounce_dir = away.normalized()
-	var span := randf_range(Config.SWARM_BOUNCE_MIN, Config.SWARM_BOUNCE_MAX)
+	var span := RngTap.rr(Config.SWARM_BOUNCE_MIN, Config.SWARM_BOUNCE_MAX)
 	_bounce = span / maxf(speed, 0.4)
 
 
@@ -346,8 +347,8 @@ func _walk_arc(dest: Vector3) -> void:
 	if dist < 0.55:
 		_walk(dest)
 		return
-	var sign := 1.0 if (get_instance_id() % 2) == 0 else -1.0
-	if (get_instance_id() % 5) >= 3:
+	var sign := 1.0 if (Steer.nid(self) % 2) == 0 else -1.0
+	if (Steer.nid(self) % 5) >= 3:
 		sign = -sign
 	var side := Vector3(-to.z, 0.0, to.x).normalized() * sign * minf(2.2, dist * 0.42)
 	_walk(global_position + to * 0.55 + side)

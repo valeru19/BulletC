@@ -1,5 +1,6 @@
 ## Точки патруля (2–3), конус патруля, гашение после обнаружения.
 ## Вызывает владелец из своего тика. Ссылка на ночь — n.
+## Стенд fsm_trace: nid и кинематический шаг по метке; без метки путь игры тот же.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
@@ -42,9 +43,7 @@ func tick_lost(n: Node, body: CharacterBody3D, player: Node3D, pace: float) -> b
 			body.look_at(aim, Vector3.UP)
 	else:
 		body.velocity = Vector3.ZERO
-	body.move_and_slide()
-	Steer.unstick(body)
-	Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+	_step(body)
 	return true
 
 
@@ -95,7 +94,7 @@ func walk_patrol(_n: Node, body: CharacterBody3D) -> void:
 		points = body.get_meta(&"patrol_points")
 	if points.is_empty():
 		body.velocity = Vector3.ZERO
-		body.move_and_slide()
+		_step(body)
 		return
 	var index: int = int(body.get(&"patrol_i")) if body.get(&"patrol_i") != null else 0
 	if body.has_meta(&"patrol_i"):
@@ -120,9 +119,7 @@ func walk_patrol(_n: Node, body: CharacterBody3D) -> void:
 			body.look_at(aim, Vector3.UP)
 	else:
 		body.velocity = Vector3.ZERO
-	body.move_and_slide()
-	Steer.unstick(body)
-	Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+	_step(body)
 
 
 func break_patrol(n: Node, body: Node, player: Node3D) -> void:
@@ -130,7 +127,7 @@ func break_patrol(n: Node, body: Node, player: Node3D) -> void:
 	set_flag(body, &"night_alert", true)
 	if player == null:
 		return
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	if not n._search.has(id):
 		n._search[id] = { "pos": player.global_position, "left": Config.SEARCH_TIME }
 
@@ -171,3 +168,14 @@ func set_flag(body: Node, key: StringName, on: bool) -> void:
 	body.set_meta(key, on)
 	if body.get(key) != null:
 		body.set(key, on)
+
+
+## Стенд: кинематический шаг. Игра: move_and_slide и выталкивание из ящика.
+func _step(body: CharacterBody3D) -> void:
+	if body.has_meta(&"trace_id"):
+		Steer.slide(body, true)
+		Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		return
+	body.move_and_slide()
+	Steer.unstick(body)
+	Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)

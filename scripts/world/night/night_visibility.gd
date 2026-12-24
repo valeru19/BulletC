@@ -1,9 +1,16 @@
 ## Скрытие мешей вне света и вне 2 м, маркеры ПНВ, ИК-подсветка.
 ## Вызывает владелец из своего тика. Ссылка на ночь — n.
+## Вспышка дула: часы Predict стенда, иначе Time.get_ticks_msec.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+
+
+func _now() -> int:
+	return Predict._now_msec if Predict._now_msec >= 0 else Time.get_ticks_msec()
 
 
 func camera_lit(n: Node, place: Vector3, player: Node3D) -> bool:
@@ -46,7 +53,7 @@ func paint_enemies(n: Node) -> void:
 		if n._player != null:
 			n._apply_blind(body, n._player)
 			if n.sees_player(body, n._player):
-				n._search.erase(body.get_instance_id())
+				n._search.erase(Steer.nid(body))
 
 
 func set_meshes(body: Node, show: bool) -> void:
@@ -153,7 +160,7 @@ func body_lit(n: Node, body: Node3D) -> bool:
 
 
 func self_flash(body: Node) -> bool:
-	if body.has_meta(&"night_flash") and Time.get_ticks_msec() < int(body.get_meta(&"night_flash")):
+	if body.has_meta(&"night_flash") and _now() < int(body.get_meta(&"night_flash")):
 		return true
 	for key: StringName in [&"_wind", &"_telegraph", &"_line"]:
 		var value: Variant = body.get(key)
@@ -175,4 +182,4 @@ func self_flash(body: Node) -> bool:
 func mark_flash(body: Node) -> void:
 	if body == null:
 		return
-	body.set_meta(&"night_flash", Time.get_ticks_msec() + int(Config.MUZZLE_FLASH * 1000.0))
+	body.set_meta(&"night_flash", _now() + int(Config.MUZZLE_FLASH * 1000.0))

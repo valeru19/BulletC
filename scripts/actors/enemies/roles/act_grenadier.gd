@@ -8,6 +8,7 @@ const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
+const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 
 
 func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
@@ -60,7 +61,7 @@ func commit_landing(body: CharacterBody3D, player: Node3D) -> void:
 	if body.has_meta(&"cover_shot"):
 		cover_shot = body.get_meta(&"cover_shot") == true
 	else:
-		cover_shot = randf() >= Config.GRENADE_PRED_SHARE
+		cover_shot = RngTap.rf() >= Config.GRENADE_PRED_SHARE
 	if cover_shot:
 		var cover: Node3D = Squad.cover(body)
 		if cover == null:
@@ -68,7 +69,7 @@ func commit_landing(body: CharacterBody3D, player: Node3D) -> void:
 		body._fall_point = cover.global_position if cover != null else player.global_position
 	else:
 		var t: float = maxf(body._grenade_wait, 0.0) + Config.GRENADE_TIME
-		body._fall_point = Predict.point(body, player, t, body.get_instance_id())
+		body._fall_point = Predict.point(body, player, t, Steer.nid(body))
 	body._fall_ready = true
 
 
@@ -127,7 +128,10 @@ func avoid_grenade(body: CharacterBody3D) -> bool:
 	body.velocity = away.normalized() * body._pace()
 	body._face(away.normalized())
 	Steer.apart(body)
-	body.move_and_slide()
+	if body.has_meta(&"trace_id"):
+		Steer.slide(body, true)
+	else:
+		body.move_and_slide()
 	body._lock_y()
 	return true
 

@@ -10,6 +10,7 @@ const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 
 ## Вид. Бегун — runner.
 var kind: StringName = &"runner"
@@ -50,7 +51,7 @@ func _ready() -> void:
 		melee_cooldown = Config.RUNNER_MELEE_COOLDOWN
 	_max_hp = hp
 	if not has_meta(&"intercept_set"):
-		intercept = randf() < Config.RUNNER_INTERCEPT_SHARE
+		intercept = RngTap.rf() < Config.RUNNER_INTERCEPT_SHARE
 	add_to_group(&"enemies")
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_MOVE
@@ -146,7 +147,7 @@ func _physics_process(delta: float) -> void:
 				_emit_hit(&"player", &"runner_melee", player.global_position, melee_damage)
 			_melee_wait = melee_cooldown
 			peel = Config.RUNNER_PEEL_TIME
-			var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
+			var side := 1.0 if (Steer.nid(self) % 2) == 0 else -1.0
 			Squad.shift_slot(self, side * Config.RUNNER_SHIFT_ANGLE)
 	elif not Squad.may_melee(self) or (
 		distance > melee_range and distance > Config.AIM_RAY_EPSILON

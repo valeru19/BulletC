@@ -11,6 +11,7 @@ const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 
 ## Вид. Стрелок — shooter.
 var kind: StringName = &"shooter"
@@ -68,7 +69,7 @@ func _ready() -> void:
 	_fire_wait = fire_interval
 	_mag = Config.SHOOTER_MAG
 	if not has_meta(&"lead_fixed"):
-		lead_aim = randf() < Config.SHOOTER_LEAD_SHARE
+		lead_aim = RngTap.rf() < Config.SHOOTER_LEAD_SHARE
 	add_to_group(&"enemies")
 	collision_layer = Config.LAYER_ENEMY
 	collision_mask = Config.MASK_BODY
@@ -325,7 +326,7 @@ func _lock_aim(player: Node3D) -> void:
 	elif route_mode == 0:
 		_route_now = false
 	else:
-		_route_now = randf() < Config.SHOOTER_ROUTE_CHANCE
+		_route_now = RngTap.rf() < Config.SHOOTER_ROUTE_CHANCE
 	_aim_point = _pick_aim_point(player, Config.attack_warn(&"shooter_burst"))
 
 
@@ -343,7 +344,7 @@ func _pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
 	if cover != null:
 		return cover.global_position
 	if _route_now:
-		return Predict.point(self, player, Config.SHOOTER_ROUTE_TIME + extra_t, get_instance_id())
+		return Predict.point(self, player, Config.SHOOTER_ROUTE_TIME + extra_t, Steer.nid(self))
 	if lead_aim:
 		var muzzle := global_position
 		muzzle.y = Config.BULLET_HEIGHT
@@ -353,7 +354,7 @@ func _pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
 			Config.ENEMY_BULLET_SPEED,
 			Config.LEAD_SHOOTER,
 			player,
-			get_instance_id(),
+			Steer.nid(self),
 			extra_t,
 		)
 	return player.global_position
@@ -420,7 +421,7 @@ func _shoot(direction: Vector3) -> void:
 	if night != null:
 		direction = direction.rotated(
 			Vector3.UP,
-			randf_range(
+			RngTap.rr(
 				-float(night.call(&"aim_error", self)),
 				float(night.call(&"aim_error", self)),
 			),
@@ -459,7 +460,7 @@ func _begin_reload() -> void:
 
 ## Решает, уронить ли коробку спецпатрона в этом окне.
 func _roll_box(chance: float) -> void:
-	if randf() >= chance:
+	if RngTap.rf() >= chance:
 		return
 	var bag = null if SceneContext.current == null else SceneContext.current.loot
 	if bag != null:
