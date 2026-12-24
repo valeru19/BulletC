@@ -262,7 +262,8 @@ const SLOT_COUNT: int = 10
 const SLOT_MIN_ANGLE: float = 0.436332313
 const SLOT_TANGENT: float = 1.15
 const SLOT_CLOSE_RADIUS: float = 1.15
-# 4,0 / 2,25 / 5,5, не 3,0 / 2,0 / 4,0: слоты шире тела+расталкивания, иначе пары режутся на CIRCLE_OVERLAP.
+# 4,0 / 2,25 / 5,5, не 3,0 / 2,0 / 4,0: слоты шире тела+расталкивания, иначе пары режутся на
+# CIRCLE_OVERLAP.
 const SLOT_RADIUS: Dictionary = { &"runner": 4.0, &"swarm": 2.25, &"charger": 5.5 }
 const SLOT_BEARINGS: Array[float] = [
 	0.0,
@@ -367,7 +368,8 @@ const CIRCLE_DAMAGE_MIN: int = 15
 const CIRCLE_CALIBRATE: bool = true
 const CIRCLE_OVERLAP_AFTER: float = 10.0
 const PERF_LIVE: int = 40
-## Замер кадра на потолке двора. Приёмка: худший шаг физики ≤ PERF_FRAME_MS, среднее CPU ≤ PERF_CPU_MS.
+## Замер кадра на потолке двора. Приёмка: худший шаг физики ≤ PERF_FRAME_MS, среднее CPU ≤
+## PERF_CPU_MS.
 const PERF_BODIES: int = 50
 const PERF_FRAME_MS: float = 16.67
 const PERF_CPU_MS: float = 13.0
@@ -945,13 +947,7 @@ const STOCK_PHASE3: PackedStringArray = [
 	"shooter",
 	"runner",
 ]
-const WELD_PHASE2: PackedStringArray = [
-	"shield",
-	"shooter",
-	"shooter",
-	"grenadier",
-	"runner",
-]
+const WELD_PHASE2: PackedStringArray = ["shield", "shooter", "shooter", "grenadier", "runner"]
 const WELD_PHASE3: PackedStringArray = [
 	"shield",
 	"shooter",
@@ -961,12 +957,7 @@ const WELD_PHASE3: PackedStringArray = [
 	"swarm",
 	"swarm",
 ]
-const WATCH_PHASE2: PackedStringArray = [
-	"shield",
-	"shooter",
-	"medic",
-	"elite",
-]
+const WATCH_PHASE2: PackedStringArray = ["shield", "shooter", "medic", "elite"]
 const WATCH_PHASE3: PackedStringArray = [
 	"shield",
 	"sniper",

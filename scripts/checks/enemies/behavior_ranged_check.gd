@@ -587,7 +587,7 @@ func _batch_lead() -> void:
 		Predict.set_now(0)
 		_player.global_position = Vector3(-8.0, 0.9, 0.0)
 		for _warm: int in 18:
-			Predict.set_now(int(Predict._now_msec + 16))
+			Predict.set_now(int(Predict.now_msec + 16))
 			_player.global_position += Vector3(2.8, 0.0, 0.0) * 0.016
 			Predict.note(_player)
 		var vel := Predict.velocity()
@@ -629,7 +629,7 @@ func _stand_intercept() -> void:
 	Predict.set_now(0)
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
 	for _i: int in 16:
-		Predict.set_now(int(Predict._now_msec + 16))
+		Predict.set_now(int(Predict.now_msec + 16))
 		_player.global_position += Vector3(2.8, 0.0, 0.0) * 0.016
 		Predict.note(_player)
 	var muzzle := Vector3(0.0, Config.BULLET_HEIGHT, 10.0)

@@ -23,10 +23,21 @@ const SNAP_EVERY := 60
 const SEED := 42
 const POS_EPS := 0.001
 const KINDS: Array[StringName] = [
-	&"charger", &"sniper", &"grenadier", &"shooter", &"runner", &"swarm",
+	&"charger",
+	&"sniper",
+	&"grenadier",
+	&"shooter",
+	&"runner",
+	&"swarm",
 ]
 const SCENES: Array[StringName] = [
-	&"open", &"cover", &"reload", &"hit_wind", &"die_wind", &"los", &"mag",
+	&"open",
+	&"cover",
+	&"reload",
+	&"hit_wind",
+	&"die_wind",
+	&"los",
+	&"mag",
 ]
 
 var _world: Node3D
@@ -39,13 +50,13 @@ var _cover: Node3D
 var _wall: StaticBody3D
 var _night: Node
 var _jobs: Array = []
-var _job: Dictionary = {}
+var _job: Dictionary = { }
 var _job_i := -1
 var _frame := 0
 var _events: Array = []
 var _snaps: Array = []
 var _runs: Array = []
-var _prev: Dictionary = {}
+var _prev: Dictionary = { }
 var _hit_done := false
 var _ready_go := false
 var _phase := 0
@@ -99,7 +110,7 @@ func _boot() -> void:
 	_tactics.set_script(TacticsScript)
 	_world.add_child(_tactics)
 	_tactics.set_process(false)
-	_tactics.call(&"bind", {"radius": 20})
+	_tactics.call(&"bind", { "radius": 20 })
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
 	_world.add_child(_player)
@@ -137,7 +148,7 @@ func _boot() -> void:
 					continue
 				if _filter_night == 0 and bool(night):
 					continue
-				_jobs.append({"kind": kind, "scene": scene, "night": bool(night)})
+				_jobs.append({ "kind": kind, "scene": scene, "night": bool(night) })
 
 
 func _parse_args(args: PackedStringArray) -> void:
@@ -160,7 +171,9 @@ func _parse_args(args: PackedStringArray) -> void:
 
 func _gold_exists() -> bool:
 	for kind: StringName in KINDS:
-		if not FileAccess.file_exists(ProjectSettings.globalize_path("%s/enemies_%s.json" % [GOLDEN_DIR, kind])):
+		if not FileAccess.file_exists(
+			ProjectSettings.globalize_path("%s/enemies_%s.json" % [GOLDEN_DIR, kind])
+		):
 			return false
 	return true
 
@@ -182,7 +195,7 @@ func _sim_frame() -> void:
 	_pulse_los()
 	if _body != null and is_instance_valid(_body):
 		_body.set_meta(&"trace_frame", _frame)
-		_body._physics_process(dt)
+		_body.call(&"_physics_process", dt)
 	_tick_grenades(dt)
 	if _body != null and is_instance_valid(_body):
 		_sample()
@@ -207,7 +220,7 @@ func _next_job() -> void:
 	_frame = 0
 	_events = []
 	_snaps = []
-	_prev = {}
+	_prev = { }
 	_hit_done = false
 	_ready_go = false
 	seed(SEED)
@@ -222,7 +235,7 @@ func _next_job() -> void:
 	_player.velocity = _path_vel(0.0)
 	if _weapon != null:
 		_weapon.set(&"reload_danger", 1.0 if _job["scene"] == &"reload" else 0.0)
-	_tactics.call(&"bind", {"radius": 20})
+	_tactics.call(&"bind", { "radius": 20 })
 	_tactics.call(&"set_player", _player)
 	_tactics.call(&"set_danger", 1.0 if _job["scene"] == &"reload" else 0.0)
 	_clear_extras()
@@ -240,23 +253,25 @@ func _next_job() -> void:
 
 func _end_job() -> void:
 	_ready_go = false
-	_runs.append({
-		"kind": String(_job["kind"]),
-		"scene": String(_job["scene"]),
-		"night": bool(_job["night"]),
-		"events": _events,
-		"snaps": _snaps,
-		"rng": {
-			"global": RngTap.global_n,
-			"map": 0,
-			"arena": 0,
-			"enemy": 0,
-			"loot": 0,
-			"event": 0,
-			"cosmetic": 0,
-			"seed": SEED,
-		},
-	})
+	_runs.append(
+		{
+			"kind": String(_job["kind"]),
+			"scene": String(_job["scene"]),
+			"night": bool(_job["night"]),
+			"events": _events,
+			"snaps": _snaps,
+			"rng": {
+				"global": RngTap.global_n,
+				"map": 0,
+				"arena": 0,
+				"enemy": 0,
+				"loot": 0,
+				"event": 0,
+				"cosmetic": 0,
+				"seed": SEED,
+			},
+		}
+	)
 	_clear_extras()
 	_next_job()
 
@@ -267,7 +282,7 @@ func _tick_grenades(dt: float) -> void:
 			continue
 		node.set_physics_process(false)
 		if node.has_method(&"_physics_process"):
-			node._physics_process(dt)
+			node.call(&"_physics_process", dt)
 
 
 func _clear_extras() -> void:
@@ -358,7 +373,7 @@ func _spawn_night() -> void:
 func _spawn_body() -> void:
 	var kind: StringName = _job["kind"]
 	var body: CharacterBody3D = Factory.create_body(kind)
-	Factory.init_body(body, kind, {"affixes": [], "bullet_pool": _pool})
+	Factory.init_body(body, kind, { "affixes": [], "bullet_pool": _pool })
 	body.set_meta(&"lead_fixed", true)
 	body.set_meta(&"intercept_set", true)
 	if "lead_aim" in body:
@@ -477,12 +492,7 @@ func _sample() -> void:
 	elif not bool(now["see"]) and bool(_prev.get("see", true)) and not _prev.is_empty():
 		_event("los_off")
 	if _frame % SNAP_EVERY == 0:
-		_snaps.append({
-			"f": _frame,
-			"p": now["p"],
-			"v": now["v"],
-			"hp": now["hp"],
-		})
+		_snaps.append({ "f": _frame, "p": now["p"], "v": now["v"], "hp": now["hp"] })
 	_prev = now
 
 
@@ -503,7 +513,7 @@ func _pack() -> Dictionary:
 		"fall": bool(_body.get("_fall_ready")) if "_fall_ready" in _body else false,
 		"peel": _flag("peel"),
 		"lock": bool(_body.get("_lock_hold")) if "_lock_hold" in _body else false,
-		"laser": _body.get("_laser") != null and bool((_body.get("_laser") as Node).get("visible")) if _body.get("_laser") != null else false,
+		"laser": _laser_on(),
 		"mag": _mag(),
 	}
 
@@ -514,6 +524,14 @@ func _mag() -> int:
 	if "_mag" in _body:
 		return int(_body.get("_mag"))
 	return 0
+
+
+## Лазер снайпера сейчас виден на сцене.
+func _laser_on() -> bool:
+	var laser: Variant = _body.get("_laser")
+	if laser == null:
+		return false
+	return bool((laser as Node).get("visible"))
 
 
 func _flag(name: String) -> bool:
@@ -536,12 +554,7 @@ func _event(name: String) -> void:
 	if _body != null and is_instance_valid(_body):
 		var at: Vector3 = _body.global_position
 		p = [_r(at.x), _r(at.y), _r(at.z)]
-	_events.append({
-		"f": _frame,
-		"e": name,
-		"p": p,
-		"rng": RngTap.global_n,
-	})
+	_events.append({ "f": _frame, "e": name, "p": p, "rng": RngTap.global_n })
 
 
 func _r(v: float) -> float:
@@ -559,14 +572,14 @@ func _make_bullet(pool: Node) -> Node:
 func _finish() -> bool:
 	Engine.time_scale = 1.0
 	if _self:
-		_compare({"jobs": _gold_runs}, {"jobs": _runs})
+		_compare({ "jobs": _gold_runs }, { "jobs": _runs })
 	elif _compare_path != "":
 		var packed := _read_json(_compare_path)
-		_compare(packed, {"jobs": _runs})
+		_compare(packed, { "jobs": _runs })
 	elif _gold_exists() and _filter_kind == "":
-		_compare(_load_gold(), {"jobs": _runs})
+		_compare(_load_gold(), { "jobs": _runs })
 	if _dump_path != "":
-		_write_json(_dump_path, {"jobs": _runs if not _self else _gold_runs})
+		_write_json(_dump_path, { "jobs": _runs if not _self else _gold_runs })
 	if _write and _bad == 0:
 		_write_gold(_gold_runs if _self else _runs)
 	print("FSM_TRACE bad=%d jobs=%d first=%s" % [_bad, _runs.size(), _first_diff])
@@ -582,9 +595,11 @@ func _finish() -> bool:
 func _load_gold() -> Dictionary:
 	var jobs: Array = []
 	for kind: StringName in KINDS:
-		var packed := _read_json(ProjectSettings.globalize_path("%s/enemies_%s.json" % [GOLDEN_DIR, kind]))
+		var packed := _read_json(
+			ProjectSettings.globalize_path("%s/enemies_%s.json" % [GOLDEN_DIR, kind])
+		)
 		jobs.append_array(packed.get("jobs", []))
-	return {"jobs": jobs}
+	return { "jobs": jobs }
 
 
 func _write_gold(runs: Array) -> void:
@@ -598,7 +613,7 @@ func _write_gold(runs: Array) -> void:
 		if slice.is_empty():
 			continue
 		var path := "%s/enemies_%s.json" % [dir, kind]
-		_write_json(path, {"jobs": slice})
+		_write_json(path, { "jobs": slice })
 		print("FSM_TRACE wrote=%s jobs=%d" % [path, slice.size()])
 
 
@@ -618,18 +633,18 @@ func _read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		push_error("нет файла %s" % path)
 		_bad += 1
-		return {}
+		return { }
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		push_error("не открыть %s" % path)
 		_bad += 1
-		return {}
+		return { }
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("json %s" % path)
 		_bad += 1
-		return {}
+		return { }
 	return parsed
 
 
@@ -644,13 +659,16 @@ func _compare(gold: Dictionary, got: Dictionary) -> void:
 		var ga: Dictionary = a[i]
 		var gb: Dictionary = b[i]
 		var tag := "job %d %s/%s night=%s" % [i, ga.get("kind"), ga.get("scene"), ga.get("night")]
-		if String(ga.get("kind")) != String(gb.get("kind")) or String(ga.get("scene")) != String(gb.get("scene")):
+		if (
+			String(ga.get("kind")) != String(gb.get("kind"))
+			or String(ga.get("scene")) != String(gb.get("scene"))
+		):
 			_note("%s метка" % tag)
 			_bad += 1
 			continue
 		if not _same_events(ga.get("events", []), gb.get("events", []), tag):
 			_bad += 1
-		if not _same_rng(ga.get("rng", {}), gb.get("rng", {}), tag):
+		if not _same_rng(ga.get("rng", { }), gb.get("rng", { }), tag):
 			_bad += 1
 		if not _same_snaps(ga.get("snaps", []), gb.get("snaps", []), tag):
 			_bad += 1
@@ -747,10 +765,14 @@ func _same_snaps(a: Variant, b: Variant, tag: String) -> bool:
 			_note("%s снимок hp кадр %s" % [tag, sa.get("f")])
 			return false
 		if not _vec_ok(sa.get("p", []), sb.get("p", []), POS_EPS):
-			_note("%s снимок позиция кадр %s %s vs %s" % [tag, sa.get("f"), sa.get("p"), sb.get("p")])
+			_note(
+				"%s снимок позиция кадр %s %s vs %s" % [tag, sa.get("f"), sa.get("p"), sb.get("p")]
+			)
 			return false
 		if not _vec_ok(sa.get("v", []), sb.get("v", []), POS_EPS):
-			_note("%s снимок скорость кадр %s %s vs %s" % [tag, sa.get("f"), sa.get("v"), sb.get("v")])
+			_note(
+				"%s снимок скорость кадр %s %s vs %s" % [tag, sa.get("f"), sa.get("v"), sb.get("v")]
+			)
 			return false
 	return true
 

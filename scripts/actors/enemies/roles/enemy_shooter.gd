@@ -55,8 +55,98 @@ var patrol_points: Array = []
 var patrol_i: int = 0
 var _act := ActShooter.new()
 
+## Публичные имена для FSM-ролей (act_*.gd).
+## Линтер считает `_` приватным. Проверки и золото читают `_поле`.
+var retreat: float:
+	get:
+		return _retreat
+	set(value):
+		_retreat = value
+var fire_wait: float:
+	get:
+		return _fire_wait
+	set(value):
+		_fire_wait = value
+var line: float:
+	get:
+		return _line
+	set(value):
+		_line = value
+var aim_line: MeshInstance3D:
+	get:
+		return _aim_line
+	set(value):
+		_aim_line = value
+var aim_wait: float:
+	get:
+		return _aim_wait
+	set(value):
+		_aim_wait = value
+var aim_point: Vector3:
+	get:
+		return _aim_point
+	set(value):
+		_aim_point = value
+var stagger: float:
+	get:
+		return _stagger
+	set(value):
+		_stagger = value
+var knock: Vector3:
+	get:
+		return _knock
+	set(value):
+		_knock = value
+var mag: int:
+	get:
+		return _mag
+	set(value):
+		_mag = value
+var own_reload: float:
+	get:
+		return _own_reload
+	set(value):
+		_own_reload = value
+
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func die() -> void:
+	_die()
+var material: StandardMaterial3D:
+	get:
+		return _material
+	set(value):
+		_material = value
+
+func lock_aim(player: Node3D) -> void:
+	_lock_aim(player)
+
+func aim_dir(fallback: Vector3) -> Vector3:
+	return _aim_dir(fallback)
+
+func pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
+	return _pick_aim_point(player, extra_t)
+
+func cover_hiding_player(player: Node3D) -> Node3D:
+	return _cover_hiding_player(player)
+
+func cue(hz: float) -> void:
+	_cue(hz)
+
+func shoot(direction: Vector3) -> void:
+	_shoot(direction)
+
+func face(direction: Vector3) -> void:
+	_face(direction)
+
+func paint(hunting: bool, staggered: bool) -> void:
+	_paint(hunting, staggered)
+
+func reload_danger() -> float:
+	return _reload_danger()
 
 ## Собирает стрелка и регистрирует его в тактике.
+
 func _ready() -> void:
 	if fire_interval < 0.0:
 		hp = Config.SHOOTER_HP
@@ -84,8 +174,8 @@ func _ready() -> void:
 	Affix.dress(self)
 	Squad.attach(self)
 
-
 ## Держит дистанцию, отступает и стреляет. Таймер выстрела идёт и во время отхода.
+
 func _physics_process(delta: float) -> void:
 	if SpawnEntry.locked(self):
 		return
@@ -113,8 +203,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_act.tick(self, delta, player)
 
-
 ## Обычный удар отбрасывает и сбивает прицел.
+
 func apply_raw_hit(from_position: Vector3) -> void:
 	var away: Vector3 = global_position - from_position
 	away.y = 0.0
@@ -126,8 +216,8 @@ func apply_raw_hit(from_position: Vector3) -> void:
 	_stagger = Config.RAW_STAGGER_TIME
 	Steer.wake(self)
 
-
 ## Входящий урон после меток.
+
 func take_damage(amount: int) -> void:
 	if hp <= 0 or SpawnEntry.locked(self):
 		return
@@ -144,13 +234,13 @@ func take_damage(amount: int) -> void:
 	if hp <= 0:
 		_die()
 
-
 ## Снимает стрелка с тактики.
+
 func _exit_tree() -> void:
 	Squad.detach(self)
 
-
 ## Фиксирует точку очереди: перехват, маршрут или текущая.
+
 func _lock_aim(player: Node3D) -> void:
 	if route_mode > 0:
 		_route_now = true
@@ -160,7 +250,6 @@ func _lock_aim(player: Node3D) -> void:
 		_route_now = RngTap.rf() < Config.SHOOTER_ROUTE_CHANCE
 	_aim_point = _pick_aim_point(player, Config.attack_warn(&"shooter_burst"))
 
-
 func _aim_dir(fallback: Vector3) -> Vector3:
 	var aim_offset: Vector3 = _aim_point - global_position
 	aim_offset.y = 0.0
@@ -168,8 +257,8 @@ func _aim_dir(fallback: Vector3) -> Vector3:
 		return aim_offset.normalized()
 	return fallback
 
-
 ## Точка прицела: укрытие, маршрут 0,8 с, перехват или живая цель.
+
 func _pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
 	var cover := _cover_hiding_player(player)
 	if cover != null:
@@ -190,8 +279,8 @@ func _pick_aim_point(player: Node3D, extra_t: float = 0.0) -> Vector3:
 		)
 	return player.global_position
 
-
 ## Игрок за ящиком, прямой выстрел не проходит.
+
 func _cover_hiding_player(player: Node3D) -> Node3D:
 	var segment: Vector3 = player.global_position - global_position
 	segment.y = 0.0
@@ -224,20 +313,20 @@ func _cover_hiding_player(player: Node3D) -> Node3D:
 		best_distance = player_distance
 	return best
 
-
 ## Звук появления.
+
 func _spawn_cue() -> void:
 	_cue(float(Config.SPAWN_HZ.get(kind, 440.0)))
 
-
 ## Короткий звук.
+
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
 
-
 ## Один выстрел, если дистанция и таймер позволяют.
+
 func _shoot(direction: Vector3) -> void:
 	if _own_reload > 0.0 or _mag <= 0:
 		if _mag <= 0 and _own_reload <= 0.0:
@@ -275,21 +364,21 @@ func _shoot(direction: Vector3) -> void:
 	if _mag <= 0:
 		_begin_reload()
 
-
 ## Рядом рванула граната: шанс уронить коробку спецпатронов.
+
 func note_blast() -> void:
 	_roll_box(Config.DROP_BOX_BLAST)
 
-
 ## Начинает перезарядку обоймы стрелка.
+
 func _begin_reload() -> void:
 	if _mag > 0 and _reload_danger() > 0.0:
 		return
 	_own_reload = Config.SHOOTER_RELOAD
 	_roll_box(Config.DROP_BOX_RELOAD)
 
-
 ## Решает, уронить ли коробку спецпатрона в этом окне.
+
 func _roll_box(chance: float) -> void:
 	if RngTap.rf() >= chance:
 		return
@@ -297,8 +386,8 @@ func _roll_box(chance: float) -> void:
 	if bag != null:
 		bag.drop_special_box(global_position)
 
-
 ## Смерть роняет патроны ствола в руках игрока.
+
 func _die() -> void:
 	if bool(get_meta(&"dead", false)):
 		return
@@ -316,8 +405,8 @@ func _die() -> void:
 		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
 	queue_free()
 
-
 ## Поворот к точке прицела.
+
 func _face(direction: Vector3) -> void:
 	var aim := global_position + direction
 	aim.y = global_position.y
@@ -325,8 +414,8 @@ func _face(direction: Vector3) -> void:
 		return
 	look_at(aim, Vector3.UP)
 
-
 ## Собирает тело стрелка и линию прицела.
+
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var ball := SphereShape3D.new()
@@ -371,8 +460,8 @@ func _build_body(color: Color) -> void:
 	_aim_line.visible = false
 	add_child(_aim_line)
 
-
 ## Красит тело по состоянию охоты и оглушения.
+
 func _paint(hunting: bool, staggered: bool) -> void:
 	if _material == null:
 		return
@@ -393,15 +482,15 @@ func _paint(hunting: bool, staggered: bool) -> void:
 	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
 	Affix.apply_flash(self, _material)
 
-
 ## Опасность перезарядки есть, но hunt_interval равен fire_interval — темп тот же.
+
 func _reload_danger() -> float:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:
 		return 0.0
 	return float(weapon.get("reload_danger"))
 
-
 ## Бой идёт.
+
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

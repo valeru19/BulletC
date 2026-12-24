@@ -432,7 +432,7 @@ func _observe() -> void:
 		hide_gap = cover.global_position.distance_to(player.global_position)
 	if cover != null and hide_gap <= Config.HIDE_DISTANCE:
 		hiding = true
-	var now := Predict._now_msec if Predict._now_msec >= 0 else Time.get_ticks_msec()
+	var now := Predict.now_msec if Predict.now_msec >= 0 else Time.get_ticks_msec()
 	_samples.append({ "t": now, "s": speed, "h": hiding })
 	var cutoff := now - int(Config.TACTIC_WINDOW * 1000.0)
 	while _samples.size() > 0 and int(_samples[0]["t"]) < cutoff:

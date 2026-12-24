@@ -52,10 +52,10 @@ func _data() -> int:
 	var usec_max := 0
 	var usec_sum := 0
 	var n := 0
-	var per_arch: Dictionary = {}
+	var per_arch: Dictionary = { }
 	var k_min := 9.0
 	var k_max := 0.0
-	var bodies_row: Dictionary = {}
+	var bodies_row: Dictionary = { }
 	for biome: int in 3:
 		for code: int in 1000:
 			var rng := RandomNumberGenerator.new()
@@ -73,7 +73,7 @@ func _data() -> int:
 			if _sig(built) != _sig(copy):
 				bad += 1
 			var id := StringName(built.get("archetype", &""))
-			var pack: Dictionary = per_arch.get(id, {"n": 0, "z": 0, "w": 0.0, "l": 0.0})
+			var pack: Dictionary = per_arch.get(id, { "n": 0, "z": 0, "w": 0.0, "l": 0.0 })
 			pack["n"] = int(pack["n"]) + 1
 			pack["z"] = int(pack["z"]) + (built.get("zones", []) as Array).size()
 			var b: Rect2i = built.get("shape_bounds", Rect2i())
@@ -97,12 +97,23 @@ func _data() -> int:
 		var boss_rng := RandomNumberGenerator.new()
 		boss_rng.seed = 42 + biome
 		var boss: Dictionary = Layout.make_arena(
-			boss_rng, biome, Config.ARENA_SIZE_SMALL, 2, Layout.ROOM_BOSS, boss_rng
+			boss_rng,
+			biome,
+			Config.ARENA_SIZE_SMALL,
+			2,
+			Layout.ROOM_BOSS,
+			boss_rng,
 		)
 		bad += _boss(boss)
 	print(
 		"ROOM_ZONE gen_ms_max=%.2f gen_ms_avg=%.2f n=%d k=%.2f..%.2f"
-		% [float(usec_max) / 1000.0, (float(usec_sum) / float(maxi(1, n))) / 1000.0, n, k_min, k_max]
+		% [
+			float(usec_max) / 1000.0,
+			(float(usec_sum) / float(maxi(1, n))) / 1000.0,
+			n,
+			k_min,
+			k_max,
+		]
 	)
 	print(
 		"ROOM_ZONE live_cap %d/%d/%d hard=%d/%d/%d"
@@ -117,8 +128,7 @@ func _data() -> int:
 	)
 	for biome: int in 3:
 		print(
-			"ROOM_ZONE bodies_avg_%d=%.1f"
-			% [biome, float(int(bodies_row.get(biome, 0))) / 1000.0]
+			"ROOM_ZONE bodies_avg_%d=%.1f" % [biome, float(int(bodies_row.get(biome, 0))) / 1000.0]
 		)
 	for id: StringName in Archetypes.BY_BIOME[0] + Archetypes.BY_BIOME[1] + Archetypes.BY_BIOME[2]:
 		var pack: Dictionary = per_arch.get(id, { })
@@ -220,7 +230,9 @@ func _inside_door(built: Dictionary, door: Dictionary) -> Vector2i:
 func _sig(built: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for row: Dictionary in built.get("partitions", []):
-		parts.append("%d:%d:%s" % [int(row.get("x", 0)), int(row.get("z", 0)), String(row.get("kind", &""))])
+		parts.append(
+			"%d:%d:%s" % [int(row.get("x", 0)), int(row.get("z", 0)), String(row.get("kind", &""))]
+		)
 	parts.sort()
 	return "%s|%d|%s" % [
 		String(built.get("archetype", &"")),
@@ -268,9 +280,10 @@ func _throw_grenade(blocked: bool) -> void:
 	g.call(&"launch", Vector3(0, 0.9, 0), Vector3(0, 0.2, 6.0), 40, 4.0, 90)
 	_grenade = g
 	_grenade_to = Vector3(0, 0.2, 6.0)
-	g.tree_exiting.connect(func() -> void:
-		if g != null:
-			_grenade_to = g.global_position
+	g.tree_exiting.connect(
+		func() -> void:
+			if g != null:
+				_grenade_to = g.global_position,
 	)
 
 

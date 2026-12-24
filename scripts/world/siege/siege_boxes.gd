@@ -17,12 +17,12 @@ func maybe_crate(s: Node, index: int) -> void:
 
 
 func place_static_crates(s: Node) -> void:
-	if not s._static_mid:
+	if not s.static_mid:
 		spawn_crate(s, s.room_center(1), &"mid", 0)
-		s._static_mid = true
-	if not s._static_last:
+		s.static_mid = true
+	if not s.static_last:
 		spawn_crate(s, s.room_center(2), &"last", 0)
-		s._static_last = true
+		s.static_last = true
 
 
 func spawn_crate(s: Node, place: Vector3, kind: StringName, wave_n: int) -> void:
@@ -41,13 +41,13 @@ func spawn_crate(s: Node, place: Vector3, kind: StringName, wave_n: int) -> void
 
 
 func loot_roll(s: Node) -> float:
-	return s._loot.randf()
+	return s.loot.randf()
 
 
 func loot_index(s: Node, count: int) -> int:
 	if count <= 0:
 		return 0
-	return s._loot.randi() % count
+	return s.loot.randi() % count
 
 
 func near_crate(s: Node, body: Node3D) -> Node3D:
@@ -86,24 +86,24 @@ func tick_actor(s: Node, body: CharacterBody3D, pace: float) -> bool:
 		body.velocity = offset.normalized() * pace
 		body.move_and_slide()
 		return true
-	if s._looter == 0:
-		s._looter = body.get_instance_id()
-		s._loot_left = s._loot.randf_range(Config.SIEGE_LOOT_MIN, Config.SIEGE_LOOT_MAX)
-	if s._looter != body.get_instance_id():
+	if s.looter == 0:
+		s.looter = body.get_instance_id()
+		s.loot_left = s.loot.randf_range(Config.SIEGE_LOOT_MIN, Config.SIEGE_LOOT_MAX)
+	if s.looter != body.get_instance_id():
 		return false
 	body.velocity = Vector3.ZERO
 	body.move_and_slide()
-	if s._loot_left > 0.0:
+	if s.loot_left > 0.0:
 		return true
-	s._looter = 0
+	s.looter = 0
 	body.set_meta(&"siege_loot", true)
 	return false
 
 
 func evacuate(s: Node) -> void:
-	if s._done:
+	if s.done:
 		return
-	s._done = true
+	s.done = true
 	var flow: Node = s.get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
 		return

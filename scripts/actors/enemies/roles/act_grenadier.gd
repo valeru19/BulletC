@@ -22,7 +22,13 @@ const EDGES := {
 var fsm: RefCounted = Fsm.new()
 
 
-func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
+func run(
+	body: CharacterBody3D,
+	delta: float,
+	player: Node3D,
+	direction: Vector3,
+	distance: float,
+) -> void:
 	fsm.tick(body, delta)
 	if Squad.bound(body):
 		var dest: Vector3 = Squad.goal(body, player.global_position)
@@ -35,8 +41,8 @@ func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3
 			step.y = 0.0
 			if step.length() > Config.AIM_RAY_EPSILON:
 				var around: Vector3 = step / step.length()
-				body.velocity = Vector3(around.x, 0.0, around.z) * body._pace()
-				body._face(around)
+				body.velocity = Vector3(around.x, 0.0, around.z) * body.pace()
+				body.face(around)
 			else:
 				body.velocity = Vector3.ZERO
 			return
@@ -47,29 +53,29 @@ func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3
 		step.y = 0.0
 		if step.length() > Config.AIM_RAY_EPSILON:
 			var around: Vector3 = step / step.length()
-			body.velocity = Vector3(around.x, 0.0, around.z) * body._pace()
-			body._face(around)
+			body.velocity = Vector3(around.x, 0.0, around.z) * body.pace()
+			body.face(around)
 		return
 	if step_off_landing(body):
 		_go(body, &"step_off")
 		return
 	body.velocity = Vector3.ZERO
-	body._face(direction)
-	body._grenade_wait -= Steer.cool_delta(body, delta)
-	if body._grenade_wait <= Config.GRENADE_FLOOR_WARN:
+	body.face(direction)
+	body.grenade_wait -= Steer.cool_delta(body, delta)
+	if body.grenade_wait <= Config.GRENADE_FLOOR_WARN:
 		commit_landing(body, player)
 		show_fall(body, true)
-	if body._grenade_wait > Config.attack_warn(&"grenade_lob"):
+	if body.grenade_wait > Config.attack_warn(&"grenade_lob"):
 		_go(body, &"wait")
 		return
-	body._telegraph = body._grenade_wait
-	if body._grenade_wait > 0.0:
+	body.telegraph = body.grenade_wait
+	if body.grenade_wait > 0.0:
 		_go(body, &"telegraph")
 		return
 	_go(body, &"wait")
-	throw_at(body, body._fall_point if body._fall_ready else player.global_position)
+	throw_at(body, body.fall_point if body.fall_ready else player.global_position)
 	clear_landing(body)
-	body._grenade_wait = Config.GRENADE_INTERVAL
+	body.grenade_wait = Config.GRENADE_INTERVAL
 
 
 func _go(body: CharacterBody3D, next: StringName) -> void:
@@ -77,7 +83,7 @@ func _go(body: CharacterBody3D, next: StringName) -> void:
 
 
 func commit_landing(body: CharacterBody3D, player: Node3D) -> void:
-	if body._fall_ready:
+	if body.fall_ready:
 		return
 	var cover_shot: bool = false
 	if body.has_meta(&"cover_shot"):
@@ -88,35 +94,35 @@ func commit_landing(body: CharacterBody3D, player: Node3D) -> void:
 		var cover: Node3D = Squad.cover(body)
 		if cover == null:
 			cover = nearest_cover(body)
-		body._fall_point = cover.global_position if cover != null else player.global_position
+		body.fall_point = cover.global_position if cover != null else player.global_position
 	else:
-		var t: float = maxf(body._grenade_wait, 0.0) + Config.GRENADE_TIME
-		body._fall_point = Predict.point(body, player, t, Steer.nid(body))
-	body._fall_ready = true
+		var t: float = maxf(body.grenade_wait, 0.0) + Config.GRENADE_TIME
+		body.fall_point = Predict.point(body, player, t, Steer.nid(body))
+	body.fall_ready = true
 
 
 func clear_landing(body: CharacterBody3D) -> void:
-	body._fall_ready = false
+	body.fall_ready = false
 	show_fall(body, false)
 
 
 func show_fall(body: CharacterBody3D, show: bool) -> void:
-	if body._fall_mark == null:
+	if body.fall_mark == null:
 		return
-	body._fall_mark.visible = show
+	body.fall_mark.visible = show
 	if show:
-		body._fall_mark.global_position = Vector3(body._fall_point.x, 0.04, body._fall_point.z)
+		body.fall_mark.global_position = Vector3(body.fall_point.x, 0.04, body.fall_point.z)
 
 
 func step_off_landing(body: CharacterBody3D) -> bool:
-	if not body._fall_ready:
+	if not body.fall_ready:
 		return false
-	var offset: Vector3 = body.global_position - body._fall_point
+	var offset: Vector3 = body.global_position - body.fall_point
 	offset.y = 0.0
 	if offset.length() > Config.BLAST_RADIUS or offset.length_squared() < Config.AIM_RAY_EPSILON:
 		return false
-	body.velocity = offset.normalized() * body._pace()
-	body._face(offset.normalized())
+	body.velocity = offset.normalized() * body.pace()
+	body.face(offset.normalized())
 	return true
 
 
@@ -147,14 +153,14 @@ func avoid_grenade(body: CharacterBody3D) -> bool:
 		away += offset.normalized()
 	if away.length_squared() < Config.AIM_RAY_EPSILON:
 		return false
-	body.velocity = away.normalized() * body._pace()
-	body._face(away.normalized())
+	body.velocity = away.normalized() * body.pace()
+	body.face(away.normalized())
 	Steer.apart(body)
 	if body.has_meta(&"trace_id"):
 		Steer.slide(body, true)
 	else:
 		body.move_and_slide()
-	body._lock_y()
+	body.lock_y()
 	return true
 
 
@@ -170,4 +176,3 @@ func nearest_cover(body: CharacterBody3D) -> Node3D:
 			best = cover
 			best_distance = distance
 	return best
-

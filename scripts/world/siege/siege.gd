@@ -39,6 +39,39 @@ var _boxes := SiegeBoxes.new()
 
 
 ## Группа siege.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+var done: bool:
+	get:
+		return _done
+	set(value):
+		_done = value
+var loot:
+	get:
+		return _loot
+	set(value):
+		_loot = value
+var loot_left: float:
+	get:
+		return _loot_left
+	set(value):
+		_loot_left = value
+var looter: int:
+	get:
+		return _looter
+	set(value):
+		_looter = value
+var static_last: bool:
+	get:
+		return _static_last
+	set(value):
+		_static_last = value
+var static_mid: bool:
+	get:
+		return _static_mid
+	set(value):
+		_static_mid = value
+
 func _ready() -> void:
 	add_to_group(&"siege")
 	var bus := get_tree().get_first_node_in_group(&"bus")

@@ -12,7 +12,7 @@ func nvg_dots(n: Node, body: Node3D) -> void:
 	var lamp: Light3D = body.get_node_or_null("IrLight") as Light3D
 	if lamp != null:
 		lamp.visible = false
-	var on: bool = n.active() and not n.room_lit and Catalog.nvg(n._kind(body))
+	var on: bool = n.active() and not n.room_lit and Catalog.nvg(n.kind(body))
 	var hold: Node3D = body.get_node_or_null("NvgDots") as Node3D
 	if not on:
 		if hold != null:
@@ -22,7 +22,7 @@ func nvg_dots(n: Node, body: Node3D) -> void:
 		hold = Node3D.new()
 		hold.name = "NvgDots"
 		body.add_child(hold)
-		var swarm: bool = n._kind(body) == &"swarm"
+		var swarm: bool = n.kind(body) == &"swarm"
 		var y: float = 0.14 if swarm else 0.52
 		var z: float = -0.16 if swarm else -0.22
 		var x: float = 0.05 if swarm else 0.07
@@ -51,29 +51,29 @@ func nvg_dots(n: Node, body: Node3D) -> void:
 func apply_blind(n: Node, body: Node3D, player: Node3D) -> void:
 	if player == null:
 		return
-	if not n._player_beam_on(player, body.global_position) or not facing_us(body, player):
+	if not n.player_beam_on(player, body.global_position) or not facing_us(body, player):
 		return
-	var extra: float = Config.BLIND_NVG if Catalog.nvg(n._kind(body)) else Config.BLIND_PLAIN
-	n._blind[Steer.nid(body)] = extra
+	var extra: float = Config.BLIND_NVG if Catalog.nvg(n.kind(body)) else Config.BLIND_PLAIN
+	n.blind[Steer.nid(body)] = extra
 
 
 func age_blind(n: Node, delta: float) -> void:
 	var drop: Array[int] = []
-	for id: Variant in n._blind.keys():
-		var left: float = float(n._blind[id]) - delta
+	for id: Variant in n.blind.keys():
+		var left: float = float(n.blind[id]) - delta
 		if left <= 0.0:
 			drop.append(int(id))
 		else:
-			n._blind[id] = left
+			n.blind[id] = left
 	for id: int in drop:
-		n._blind.erase(id)
+		n.blind.erase(id)
 
 
 func aim_error(n: Node, body: Node3D) -> float:
-	var left: float = float(n._blind.get(Steer.nid(body), 0.0))
+	var left: float = float(n.blind.get(Steer.nid(body), 0.0))
 	if left <= 0.0:
 		return 0.0
-	if Catalog.nvg(n._kind(body)):
+	if Catalog.nvg(n.kind(body)):
 		return Config.BLIND_SPREAD_NVG
 	return Config.BLIND_SPREAD
 
@@ -88,7 +88,7 @@ func facing_us(body: Node3D, player: Node3D) -> bool:
 	return face.normalized().dot(to_player.normalized()) > 0.35
 
 
-func mark(n: Node, body: Node3D, on: bool) -> void:
+func mark(_n: Node, body: Node3D, on: bool) -> void:
 	var mark_mesh: MeshInstance3D = body.get_node_or_null("DetectMark") as MeshInstance3D
 	if mark_mesh == null:
 		mark_mesh = MeshInstance3D.new()

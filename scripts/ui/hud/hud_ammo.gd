@@ -9,9 +9,9 @@ const Text := preload("res://scripts/data/text_ru.gd")
 
 ## Клик по строке вида патрона.
 func pick_ammo(v: Node, pool: StringName) -> void:
-	if v._weapon != null and is_instance_valid(v._weapon) and v._weapon.has_method(&"select_wheel"):
-		v._weapon.call(&"select_wheel", pool)
-	v._signature = ""
+	if v.weapon != null and is_instance_valid(v.weapon) and v.weapon.has_method(&"select_wheel"):
+		v.weapon.call(&"select_wheel", pool)
+	v.signature = ""
 
 
 ## Панель ствола: имя, обойма, запас, вид патрона, Средства.
@@ -27,55 +27,55 @@ func paint_weapon(
 	scrap: int,
 	active: int,
 ) -> void:
-	if weapon == null or v._ammo == null:
+	if weapon == null or v.ammo == null:
 		return
-	v._weapon_name.text = String(weapon.call(&"hud_name"))
-	v._gun_mark.kind = v._class_of(gun)
-	v._gun_mark.empty = false
-	v._gun_mark.dry = mag == 0
-	v._gun_mark.active = true
-	v._gun_mark.queue_redraw()
-	v._ammo.text = "Патроны: %d/%d" % [mag, stock]
+	v.weapon_name.text = String(weapon.call(&"hud_name"))
+	v.gun_mark.kind = v.class_of(gun)
+	v.gun_mark.empty = false
+	v.gun_mark.dry = mag == 0
+	v.gun_mark.active = true
+	v.gun_mark.queue_redraw()
+	v.ammo.text = "Патроны: %d/%d" % [mag, stock]
 	var rejected: bool = weapon.call(&"reject_active") == true
-	v._ammo.add_theme_color_override(
+	v.ammo.add_theme_color_override(
 		&"font_color",
 		Config.HUD_LOSS_COLOR if rejected or mag == 0 else Config.HUD_TEXT_COLOR,
 	)
 	var picked: StringName = StringName(weapon.get(&"wheel"))
 	var ink: Color = type_ink(gun, picked, ap, fire)
-	v._type_label.visible = false
-	v._special_label.visible = false
-	v._weapon_panel.add_theme_stylebox_override(&"panel", v._flat(ink, 1.0))
+	v.type_label.visible = false
+	v.special_label.visible = false
+	v.weapon_panel.add_theme_stylebox_override(&"panel", v.flat(ink, 1.0))
 	var cap: int = maxi(1, int(weapon.call(&"active_cap")))
 	paint_mag(v, mag, cap, ink)
 	paint_picks(v, gun, picked, stock, ap, fire, shrap)
-	v._wheel_label.visible = true
-	v._wheel_label.text = ammo_hint(gun, picked, ap, fire, shrap)
+	v.wheel_label.visible = true
+	v.wheel_label.text = ammo_hint(gun, picked, ap, fire, shrap)
 	var rifle: bool = gun == &"rifle"
-	v._mode_label.visible = rifle
+	v.mode_label.visible = rifle
 	if rifle:
 		var mode_key: String = Text.key_name(&"fire_mode")
 		var mode: StringName = StringName(String(weapon.get(&"fire_mode")))
-		v._mode_label.text = "%s — %s" % [
+		v.mode_label.text = "%s — %s" % [
 			mode_key if mode_key != "" else "B",
 			Text.rifle_mode_name(mode),
 		]
-	v._scrap_label.text = "Средства: %d" % scrap
-	v._paint_slots(weapon, active)
+	v.scrap_label.text = "Средства: %d" % scrap
+	v.paint_slots(weapon, active)
 
 
 ## Клетки обоймы: светлые — патроны, тёмные — пустые места. Их ровно столько, сколько влезает.
 func paint_mag(v: Node, filled: int, cap: int, ink: Color) -> void:
 	var count: int = maxi(1, cap)
 	var loaded: int = clampi(filled, 0, count)
-	var width: float = v._cells.size.x if v._cells != null else 0.0
-	if width < 24.0 and v._weapon_panel != null:
-		width = maxf(24.0, v._weapon_panel.size.x - 28.0)
+	var width: float = v.cells.size.x if v.cells != null else 0.0
+	if width < 24.0 and v.weapon_panel != null:
+		width = maxf(24.0, v.weapon_panel.size.x - 28.0)
 	var key: String = "%d/%d/%d/%s" % [loaded, count, int(width), ink.to_html()]
-	if v._cells == null or key == v._cell_key:
+	if v.cells == null or key == v.cell_key:
 		return
-	v._cell_key = key
-	for child: Node in v._cells.get_children():
+	v.cell_key = key
+	for child: Node in v.cells.get_children():
 		child.free()
 	var gap: float = 3.0
 	var min_w: float = 6.0
@@ -91,14 +91,14 @@ func paint_mag(v: Node, filled: int, cap: int, ink: Color) -> void:
 			break
 		rows += 1
 		cols = int(ceil(float(count) / float(rows)))
-	v._cells.columns = maxi(1, cols)
-	var cell_h: float = maxf(8.0, float(v._font_px) * 0.55)
+	v.cells.columns = maxi(1, cols)
+	var cell_h: float = maxf(8.0, float(v.font_px) * 0.55)
 	for index: int in count:
 		var cell := ColorRect.new()
 		cell.custom_minimum_size = Vector2(cell_w, cell_h)
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.color = ink if index < loaded else Config.HUD_BAR_BG_COLOR
-		v._cells.add_child(cell)
+		v.cells.add_child(cell)
 
 
 ## Три кнопки видов патрона: обычные, бронебойные, огонь.
@@ -121,8 +121,8 @@ func paint_picks(
 	var counts: Array[int] = [stock, ap, fire, shrap]
 	if id == &"launcher":
 		names[0] = "Фугасная граната (HE)"
-	for index: int in v._ammo_picks.size():
-		var button: Button = v._ammo_picks[index]
+	for index: int in v.ammo_picks.size():
+		var button: Button = v.ammo_picks[index]
 		var pool: StringName = pools[index]
 		var show: bool = (
 			(id == &"launcher" and (pool == &"fmj" or pool == &"shrap"))
@@ -138,7 +138,7 @@ func paint_picks(
 			button.text = "%s%s  нет" % [mark, names[index]]
 		else:
 			button.text = "%s%s  %d" % [mark, names[index], counts[index]]
-		button.add_theme_font_size_override(&"font_size", maxi(12, v._font_px - 2))
+		button.add_theme_font_size_override(&"font_size", maxi(12, v.font_px - 2))
 		var ink: Color = Color(0.62, 0.64, 0.68)
 		if selected:
 			ink = type_ink(id, pool, 1, 1)
@@ -214,12 +214,12 @@ func type_ink(id: StringName, wheel: StringName, ap: int, fire: int) -> Color:
 
 ## Красит клетки обоймы по буквам.
 func paint_cells(v: Node, markup: String) -> void:
-	if v._cells == null or markup == v._cell_key:
+	if v.cells == null or markup == v.cell_key:
 		return
-	v._cell_key = markup
-	for child: Node in v._cells.get_children():
+	v.cell_key = markup
+	for child: Node in v.cells.get_children():
 		child.free()
-	v._cells.visible = markup != ""
+	v.cells.visible = markup != ""
 	for index: int in markup.length():
 		var mark: String = markup.substr(index, 1)
 		var cell := ColorRect.new()
@@ -231,4 +231,4 @@ func paint_cells(v: Node, markup: String) -> void:
 			cell.color = Config.RAW_CELL_COLOR
 		else:
 			cell.color = Config.HUD_BAR_BG_COLOR
-		v._cells.add_child(cell)
+		v.cells.add_child(cell)

@@ -91,7 +91,11 @@ func _no_group_scan() -> void:
 	if _body_has("res://scripts/combat/pool.gd", "func enemy_live", "get_nodes_in_group"):
 		push_error("лимит пуль ищет группу")
 		_bad += 1
-	if _body_has("res://scripts/ui/hud/hud_edge_arrows.gd", "func edge_arrows", "get_nodes_in_group"):
+	if _body_has(
+		"res://scripts/ui/hud/hud_edge_arrows.gd",
+		"func edge_arrows",
+		"get_nodes_in_group",
+	):
 		push_error("стрелки края ищут группу")
 		_bad += 1
 

@@ -8,7 +8,13 @@ const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 
 
-func run(body: CharacterBody3D, delta: float, player: Node3D, _direction: Vector3, distance: float) -> void:
+func run(
+	body: CharacterBody3D,
+	delta: float,
+	player: Node3D,
+	_direction: Vector3,
+	distance: float,
+) -> void:
 	var cover: Node3D = null
 	var goal: Vector3 = player.global_position
 	if Squad.bound(body):
@@ -22,30 +28,30 @@ func run(body: CharacterBody3D, delta: float, player: Node3D, _direction: Vector
 	var to_goal: Vector3 = steered - body.global_position
 	to_goal.y = 0.0
 	if to_goal.length() > Config.SAPPER_BLAST_RANGE:
-		body._armed = false
-		body._telegraph = 0.0
-		body.velocity = to_goal.normalized() * body._pace()
-		body._face(to_goal.normalized())
+		body.armed = false
+		body.telegraph = 0.0
+		body.velocity = to_goal.normalized() * body.pace()
+		body.face(to_goal.normalized())
 		return
 	body.velocity = Vector3.ZERO
-	if not body._armed:
-		body._armed = true
-		body._telegraph = Config.attack_warn(&"sapper_blast")
-		body._cue(float(Config.TELEGRAPHS[&"sapper_blast"]["hz"]))
-	body._telegraph -= delta
-	if body._telegraph > 0.0:
+	if not body.armed:
+		body.armed = true
+		body.telegraph = Config.attack_warn(&"sapper_blast")
+		body.cue(float(Config.TELEGRAPHS[&"sapper_blast"]["hz"]))
+	body.telegraph -= delta
+	if body.telegraph > 0.0:
 		return
 	explode(body)
 
 
 func explode(body: CharacterBody3D) -> void:
-	if body._exploded:
+	if body.exploded:
 		return
-	body._exploded = true
+	body.exploded = true
 	var effects: Node = body.get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
 		effects.call("explode", body.global_position, body)
-	body._die()
+	body.die()
 
 
 func nearest_cover(body: CharacterBody3D) -> Node3D:

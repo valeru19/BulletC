@@ -50,7 +50,7 @@ func tick_lost(n: Node, body: CharacterBody3D, player: Node3D, pace: float) -> b
 func arm_patrol(n: Node, body: Node3D, rng: RandomNumberGenerator = null) -> void:
 	if not n.active() or n.room_lit or body == null:
 		return
-	if n._kind(body) != &"shooter" or Catalog.nvg(n._kind(body)):
+	if n.kind(body) != &"shooter" or Catalog.nvg(n.kind(body)):
 		return
 	if flag(body, &"night_alert"):
 		return
@@ -66,14 +66,16 @@ func arm_patrol(n: Node, body: Node3D, rng: RandomNumberGenerator = null) -> voi
 	var pad: float = Config.ENEMY_RADIUS + 1.4
 	var height: float = body.global_position.y
 	var points: Array = []
-	var mask: Dictionary = {}
+	var mask: Dictionary = { }
 	if SceneContext.current != null and SceneContext.current.room_run != null:
 		mask = SceneContext.current.room_run.room_layout().get("mask", { })
 	for _i: int in count:
 		if not mask.is_empty():
 			var keys: Array = mask.keys()
 			var cell: Vector2i = keys[roll.randi() % keys.size()]
-			points.append(Vector3(float(cell.x) * Config.GRID_STEP, height, float(cell.y) * Config.GRID_STEP))
+			points.append(
+				Vector3(float(cell.x) * Config.GRID_STEP, height, float(cell.y) * Config.GRID_STEP)
+			)
 		else:
 			var limit: float = Config.ARENA_HALF_EXTENT - pad
 			points.append(
@@ -128,20 +130,20 @@ func break_patrol(n: Node, body: Node, player: Node3D) -> void:
 	if player == null:
 		return
 	var id: int = Steer.nid(body)
-	if not n._search.has(id):
-		n._search[id] = { "pos": player.global_position, "left": Config.SEARCH_TIME }
+	if not n.search.has(id):
+		n.search[id] = { "pos": player.global_position, "left": Config.SEARCH_TIME }
 
 
 func is_patrol(n: Node, body: Node) -> bool:
-	if body == null or n._kind(body) != &"shooter":
+	if body == null or n.kind(body) != &"shooter":
 		return false
-	if Catalog.nvg(n._kind(body)):
+	if Catalog.nvg(n.kind(body)):
 		return false
 	return flag(body, &"patrol")
 
 
 func patrol_light(n: Node, body: Node3D) -> void:
-	if n._kind(body) != &"shooter":
+	if n.kind(body) != &"shooter":
 		return
 	var lamp: SpotLight3D = body.get_node_or_null("PatrolLamp") as SpotLight3D
 	if lamp == null:

@@ -26,7 +26,13 @@ const TEMPLATES: Array = [
 const KINDS: Array[StringName] = [&"column", &"box", &"wood"]
 
 
-static func overlay(built: Dictionary, biome: int, radius: int, exits: int, plan: Dictionary) -> void:
+static func overlay(
+	built: Dictionary,
+	biome: int,
+	radius: int,
+	exits: int,
+	plan: Dictionary,
+) -> void:
 	if bool(built.get("cover_plan", false)):
 		built["ok"] = StampValidate.valid(built, radius)
 		return
@@ -79,7 +85,13 @@ static func pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 	return rng.randi() % TEMPLATES.size()
 
 
-static func compose(rng: RandomNumberGenerator, biome: int, radius: int, exits: int, plan: Dictionary) -> Dictionary:
+static func compose(
+	rng: RandomNumberGenerator,
+	biome: int,
+	radius: int,
+	exits: int,
+	plan: Dictionary,
+) -> Dictionary:
 	var blocked: Dictionary = { }
 	var names: PackedStringArray = PackedStringArray()
 	var band: int = [-2, 0, 2][rng.randi() % 3]
@@ -92,7 +104,15 @@ static func compose(rng: RandomNumberGenerator, biome: int, radius: int, exits: 
 	names.append("каркас-%d" % band)
 	var anchor: int = pick_template(rng, biome)
 	var anchored: Dictionary = blocked.duplicate()
-	stamp(anchored, TEMPLATES[anchor], rng.randi() % 4, rng.randf() < 0.5, Vector2i(-4, band), radius, plan)
+	stamp(
+		anchored,
+		TEMPLATES[anchor],
+		rng.randi() % 4,
+		rng.randf() < 0.5,
+		Vector2i(-4, band),
+		radius,
+		plan,
+	)
 	if accepts(anchored, biome, radius, exits, names, plan):
 		blocked = anchored
 		names.append("якорь-%d" % anchor)
@@ -119,7 +139,10 @@ static func compose(rng: RandomNumberGenerator, biome: int, radius: int, exits: 
 			blocked = trial
 			names.append("сбой")
 	var with_barrel: Dictionary = blocked.duplicate()
-	if barrel(with_barrel, radius, rng, plan) and accepts(with_barrel, biome, radius, exits, names, plan):
+	if (
+		barrel(with_barrel, radius, rng, plan)
+		and accepts(with_barrel, biome, radius, exits, names, plan)
+	):
 		blocked = with_barrel
 	return pack(blocked, biome, radius, exits, names)
 
@@ -149,7 +172,14 @@ static func stamp(
 		if do_mirror:
 			point.x = -point.x
 		var placed: Vector2i = Vector2i(origin.x + point.x, origin.y + point.y)
-		put(blocked, placed.x, placed.y, radius, KINDS[absi(placed.x + placed.y) % KINDS.size()], plan)
+		put(
+			blocked,
+			placed.x,
+			placed.y,
+			radius,
+			KINDS[absi(placed.x + placed.y) % KINDS.size()],
+			plan,
+		)
 
 
 static func mirror(blocked: Dictionary, radius: int, plan: Dictionary) -> void:
@@ -169,7 +199,14 @@ static func mirror(blocked: Dictionary, radius: int, plan: Dictionary) -> void:
 		blocked[copies[index]] = kinds[index]
 
 
-static func put(blocked: Dictionary, x: int, z: int, radius: int, kind: StringName, plan: Dictionary) -> void:
+static func put(
+	blocked: Dictionary,
+	x: int,
+	z: int,
+	radius: int,
+	kind: StringName,
+	plan: Dictionary,
+) -> void:
 	if absi(x) > radius or absi(z) > radius:
 		return
 	if reserved(x, z, radius, plan) or spawn_cell(x, z, radius):
@@ -199,7 +236,12 @@ static func accepts(
 	return StampValidate.valid(pack(blocked, biome, radius, exits, names), radius)
 
 
-static func barrel(blocked: Dictionary, radius: int, rng: RandomNumberGenerator, plan: Dictionary) -> bool:
+static func barrel(
+	blocked: Dictionary,
+	radius: int,
+	rng: RandomNumberGenerator,
+	plan: Dictionary,
+) -> bool:
 	var keys: Array = blocked.keys()
 	if keys.is_empty():
 		return false

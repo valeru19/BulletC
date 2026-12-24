@@ -111,11 +111,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _try_bite(player: Node3D, offset: Vector3) -> void:
-	_swarm_act._try_bite(self, player, offset)
+	_swarm_act.try_bite(self, player, offset)
 
 
 func _walk_arc(dest: Vector3) -> void:
-	_swarm_act._walk_arc(self, dest)
+	_swarm_act.walk_arc(self, dest)
 
 
 ## Лечит раненого союзника. Если лечить некого, стреляет из пистолета.

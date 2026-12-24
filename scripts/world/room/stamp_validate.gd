@@ -22,9 +22,12 @@ static func shape_ok(built: Dictionary) -> bool:
 			built["why"] = "укрытие"
 			return false
 	for door: Dictionary in (
-		built.get("player_doors", [])
-		+ built.get("enemy_doors", [])
-		+ ([built.get("entry_door", {})] if not (built.get("entry_door", {}) as Dictionary).is_empty() else [])
+		built.get("player_doors", []) + built.get("enemy_doors", [])
+		+ (
+			[built.get("entry_door", { })] if not (
+				built.get("entry_door", { }) as Dictionary
+			).is_empty() else []
+		)
 	):
 		var cell: Vector2i = Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
 		if not mask.has(cell):
@@ -43,10 +46,7 @@ static func valid(built: Dictionary, radius: int) -> bool:
 			built["why"] = "коридор"
 			return false
 	var planned: bool = bool(built.get("cover_plan", false))
-	if (
-		not planned
-		and (density < Config.COVER_DENSITY_MIN or density > Config.COVER_DENSITY_MAX)
-	):
+	if (not planned and (density < Config.COVER_DENSITY_MIN or density > Config.COVER_DENSITY_MAX)):
 		built["why"] = "плотность %.3f" % density
 		return false
 	var player: Dictionary = built["player"]
@@ -162,7 +162,10 @@ static func clusters(blocked: Dictionary) -> int:
 		while not queue.is_empty():
 			var cell: Vector2i = queue.pop_front()
 			var dirs: Array[Vector2i] = [
-				Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
+				Vector2i(1, 0),
+				Vector2i(-1, 0),
+				Vector2i(0, 1),
+				Vector2i(0, -1),
 			]
 			for step: Vector2i in dirs:
 				var nxt: Vector2i = cell + step

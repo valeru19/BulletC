@@ -9,7 +9,8 @@ const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
 
-## Таблица: chase→wind (коридор и слот), wind→dash (таймер), dash→rest (таймер+RngTap), rest→chase (таймер).
+## Таблица: chase→wind (коридор и слот), wind→dash (таймер),
+## dash→rest (таймер+RngTap), rest→chase (таймер).
 const EDGES := {
 	&"chase": [&"wind"],
 	&"wind": [&"dash"],
@@ -22,16 +23,16 @@ var fsm: RefCounted = Fsm.new()
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
-	var offset: Vector3 = body._flat(player)
-	if body._dash > 0.0:
+	var offset: Vector3 = body.flat(player)
+	if body.dash > 0.0:
 		_go(body, &"dash")
 		_dash(body, delta, player)
 		return
-	if body._wind > 0.0:
+	if body.wind > 0.0:
 		_go(body, &"wind")
 		_wind(body, delta)
 		return
-	if body._rest > 0.0:
+	if body.rest > 0.0:
 		_go(body, &"rest")
 		_rest(body, delta, player)
 		return
@@ -44,31 +45,31 @@ func _go(body: CharacterBody3D, next: StringName) -> void:
 
 
 func _dash(body: CharacterBody3D, delta: float, player: Node3D) -> void:
-	body._dash -= delta
-	body.velocity = body._aim * Config.CHARGER_DASH
-	if not body._hurt_player and body.global_position.distance_to(player.global_position) < 1.15:
-		body._hurt_player = true
+	body.dash -= delta
+	body.velocity = body.aim * Config.CHARGER_DASH
+	if not body.hurt_player and body.global_position.distance_to(player.global_position) < 1.15:
+		body.hurt_player = true
 		player.call(&"take_damage", maxi(body.melee_damage, Config.CHARGER_HIT), "рывок")
-	if body._dash <= 0.0:
-		body._rest = RngTap.rr(Config.CHARGER_REST_MIN, Config.CHARGER_REST_MAX)
-		body._show_dash_line(Vector3.ZERO, false)
+	if body.dash <= 0.0:
+		body.rest = RngTap.rr(Config.CHARGER_REST_MIN, Config.CHARGER_REST_MAX)
+		body.show_dash_line(Vector3.ZERO, false)
 
 
 func _wind(body: CharacterBody3D, delta: float) -> void:
-	body._wind -= delta
-	body._paint(true)
+	body.wind -= delta
+	body.paint(true)
 	body.velocity = Vector3.ZERO
-	body._show_dash_line(body.global_position + body._aim * 8.0, true)
-	if body._wind <= 0.0:
-		body._dash = Config.CHARGER_DASH_TIME
-		body._hurt_player = false
-		body._paint(false)
-		body._show_dash_line(Vector3.ZERO, false)
+	body.show_dash_line(body.global_position + body.aim * 8.0, true)
+	if body.wind <= 0.0:
+		body.dash = Config.CHARGER_DASH_TIME
+		body.hurt_player = false
+		body.paint(false)
+		body.show_dash_line(Vector3.ZERO, false)
 
 
 func _rest(body: CharacterBody3D, delta: float, player: Node3D) -> void:
-	body._rest -= delta
-	body._show_dash_line(Vector3.ZERO, false)
+	body.rest -= delta
+	body.show_dash_line(Vector3.ZERO, false)
 	var rest_dest: Vector3 = Squad.goal(body, player.global_position)
 	var rest_step: Vector3 = Steer.move_target(body, rest_dest) - body.global_position
 	rest_step.y = 0.0
@@ -83,12 +84,12 @@ func _chase(body: CharacterBody3D, player: Node3D, offset: Vector3) -> void:
 	var predicted: Vector3 = Predict.point(body, player, Config.LEAD_CHARGER, Steer.nid(body))
 	var to_pred: Vector3 = predicted - body.global_position
 	to_pred.y = 0.0
-	body._face(to_pred)
+	body.face(to_pred)
 	if Squad.may_melee(body) and _lane(body, player, offset):
-		body._aim = body._dir(to_pred)
-		body._wind = Config.attack_warn(&"charger_dash")
+		body.aim = body.dir(to_pred)
+		body.wind = Config.attack_warn(&"charger_dash")
 		body.velocity = Vector3.ZERO
-		body._show_dash_line(predicted, true)
+		body.show_dash_line(predicted, true)
 		return
 	var dest: Vector3 = Squad.goal(body, predicted)
 	if not _lane(body, player, offset):

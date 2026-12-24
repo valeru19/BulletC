@@ -105,6 +105,264 @@ var _dead_roots := HudDeadRoots.new()
 
 
 ## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+var ammo: Label:
+	get:
+		return _ammo
+	set(value):
+		_ammo = value
+var ammo_picks: Array[Button]:
+	get:
+		return _ammo_picks
+	set(value):
+		_ammo_picks = value
+var ammo_title: Label:
+	get:
+		return _ammo_title
+	set(value):
+		_ammo_title = value
+var armor_bar: PlateBar:
+	get:
+		return _armor_bar
+	set(value):
+		_armor_bar = value
+var arrows: Array[Label]:
+	get:
+		return _arrows
+	set(value):
+		_arrows = value
+var banner_box: VBoxContainer:
+	get:
+		return _banner_box
+	set(value):
+		_banner_box = value
+var banner_host: Panel:
+	get:
+		return _banner_host
+	set(value):
+		_banner_host = value
+var banner_nodes: Array[Label]:
+	get:
+		return _banner_nodes
+	set(value):
+		_banner_nodes = value
+var banners: Array[Dictionary]:
+	get:
+		return _banners
+	set(value):
+		_banners = value
+var bar: ProgressBar:
+	get:
+		return _bar
+	set(value):
+		_bar = value
+var bar_fill: StyleBoxFlat:
+	get:
+		return _bar_fill
+	set(value):
+		_bar_fill = value
+var battery_bar: ProgressBar:
+	get:
+		return _battery_bar
+	set(value):
+		_battery_bar = value
+var battery_label: Label:
+	get:
+		return _battery_label
+	set(value):
+		_battery_label = value
+var boss: Node:
+	get:
+		return _boss
+	set(value):
+		_boss = value
+var boss_bar: ProgressBar:
+	get:
+		return _boss_bar
+	set(value):
+		_boss_bar = value
+var boss_label: Label:
+	get:
+		return _boss_label
+	set(value):
+		_boss_label = value
+var boss_scan: float:
+	get:
+		return _boss_scan
+	set(value):
+		_boss_scan = value
+var cell_key: String:
+	get:
+		return _cell_key
+	set(value):
+		_cell_key = value
+var cells: GridContainer:
+	get:
+		return _cells
+	set(value):
+		_cells = value
+func class_of(id: StringName) -> String:
+	return _class_of(id)
+func column(panel: Control) -> VBoxContainer:
+	return _column(panel)
+var dodge: ProgressBar:
+	get:
+		return _dodge
+	set(value):
+		_dodge = value
+var dodge_fill: StyleBoxFlat:
+	get:
+		return _dodge_fill
+	set(value):
+		_dodge_fill = value
+var end_line: Label:
+	get:
+		return _end_line
+	set(value):
+		_end_line = value
+var end_title: Label:
+	get:
+		return _end_title
+	set(value):
+		_end_title = value
+var fade: float:
+	get:
+		return _fade
+	set(value):
+		_fade = value
+func flat(border: Color, alpha: float = Config.UI_PANEL_ALPHA) -> StyleBoxFlat:
+	return _flat(border, alpha)
+var font_px: int:
+	get:
+		return _font_px
+	set(value):
+		_font_px = value
+var grenade_label: Label:
+	get:
+		return _grenade_label
+	set(value):
+		_grenade_label = value
+var gun_mark: GunMark:
+	get:
+		return _gun_mark
+	set(value):
+		_gun_mark = value
+var hint: Label:
+	get:
+		return _hint
+	set(value):
+		_hint = value
+var hint_body: VBoxContainer:
+	get:
+		return _hint_body
+	set(value):
+		_hint_body = value
+var hint_chip: Label:
+	get:
+		return _hint_chip
+	set(value):
+		_hint_chip = value
+var hint_close: Button:
+	get:
+		return _hint_close
+	set(value):
+		_hint_close = value
+var hint_px: int:
+	get:
+		return _hint_px
+	set(value):
+		_hint_px = value
+var holster: Label:
+	get:
+		return _holster
+	set(value):
+		_holster = value
+var hp_bar: HpBar:
+	get:
+		return _hp_bar
+	set(value):
+		_hp_bar = value
+var hp_label: Label:
+	get:
+		return _hp_label
+	set(value):
+		_hp_label = value
+func make_label(font_size: int) -> Label:
+	return _make_label(font_size)
+var melee_bar: ProgressBar:
+	get:
+		return _melee_bar
+	set(value):
+		_melee_bar = value
+var mode_label: Label:
+	get:
+		return _mode_label
+	set(value):
+		_mode_label = value
+func paint_slots(weapon: Node, active: int) -> void:
+	_paint_slots(weapon, active)
+func place(control: Control, rect: Rect2) -> void:
+	_place(control, rect)
+var player: Node:
+	get:
+		return _player
+	set(value):
+		_player = value
+var scrap_label: Label:
+	get:
+		return _scrap_label
+	set(value):
+		_scrap_label = value
+var signature: String:
+	get:
+		return _signature
+	set(value):
+		_signature = value
+var slot_row: HBoxContainer:
+	get:
+		return _slot_row
+	set(value):
+		_slot_row = value
+var special_label: Label:
+	get:
+		return _special_label
+	set(value):
+		_special_label = value
+func tabular(label: Label) -> void:
+	_tabular(label)
+var tactics: Node:
+	get:
+		return _tactics
+	set(value):
+		_tactics = value
+var type_label: Label:
+	get:
+		return _type_label
+	set(value):
+		_type_label = value
+var weapon: Node:
+	get:
+		return _weapon
+	set(value):
+		_weapon = value
+var weapon_name: Label:
+	get:
+		return _weapon_name
+	set(value):
+		_weapon_name = value
+var weapon_panel: Panel:
+	get:
+		return _weapon_panel
+	set(value):
+		_weapon_panel = value
+var wheel_label: Label:
+	get:
+		return _wheel_label
+	set(value):
+		_wheel_label = value
+
+## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
 func _ready() -> void:
 	add_to_group(&"hud")
 	process_mode = Node.PROCESS_MODE_ALWAYS

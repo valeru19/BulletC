@@ -7,18 +7,18 @@ const Layout := preload("res://scripts/world/room/layout.gd")
 const Config := preload("res://scripts/data/config.gd")
 
 const WANT: Dictionary = {
-	&"wh_dock": {&"wood": 3, &"box": 1, &"column": 0, &"barrel": 2},
-	&"wh_maze": {&"wood": 8, &"box": 1, &"column": 0, &"barrel": 1},
-	&"wh_office": {&"wood": 3, &"box": 1, &"column": 0, &"barrel": 1},
-	&"wh_cold": {&"wood": 3, &"box": 2, &"column": 0, &"barrel": 1},
-	&"sh_line": {&"wood": 2, &"box": 3, &"column": 1, &"barrel": 0},
-	&"sh_hall": {&"wood": 1, &"box": 1, &"column": 1, &"barrel": 1},
-	&"sh_booth": {&"wood": 2, &"box": 3, &"column": 0, &"barrel": 1},
-	&"sh_tools": {&"wood": 3, &"box": 2, &"column": 0, &"barrel": 1},
-	&"yd_load": {&"wood": 1, &"box": 3, &"column": 1, &"barrel": 1},
-	&"yd_park": {&"wood": 1, &"box": 2, &"column": 0, &"barrel": 1},
-	&"yd_fence": {&"wood": 1, &"box": 3, &"column": 1, &"barrel": 1},
-	&"yd_ruin": {&"wood": 4, &"box": 2, &"column": 3, &"barrel": 1},
+	&"wh_dock": { &"wood": 3, &"box": 1, &"column": 0, &"barrel": 2 },
+	&"wh_maze": { &"wood": 8, &"box": 1, &"column": 0, &"barrel": 1 },
+	&"wh_office": { &"wood": 3, &"box": 1, &"column": 0, &"barrel": 1 },
+	&"wh_cold": { &"wood": 3, &"box": 2, &"column": 0, &"barrel": 1 },
+	&"sh_line": { &"wood": 2, &"box": 3, &"column": 1, &"barrel": 0 },
+	&"sh_hall": { &"wood": 1, &"box": 1, &"column": 1, &"barrel": 1 },
+	&"sh_booth": { &"wood": 2, &"box": 3, &"column": 0, &"barrel": 1 },
+	&"sh_tools": { &"wood": 3, &"box": 2, &"column": 0, &"barrel": 1 },
+	&"yd_load": { &"wood": 1, &"box": 3, &"column": 1, &"barrel": 1 },
+	&"yd_park": { &"wood": 1, &"box": 2, &"column": 0, &"barrel": 1 },
+	&"yd_fence": { &"wood": 1, &"box": 3, &"column": 1, &"barrel": 1 },
+	&"yd_ruin": { &"wood": 4, &"box": 2, &"column": 3, &"barrel": 1 },
 }
 
 
@@ -49,7 +49,10 @@ func _row(id: StringName, built: Dictionary) -> int:
 		total += int(got.get(kind, 0))
 		want_total += int(want.get(kind, 0))
 		if int(got.get(kind, 0)) != int(want.get(kind, 0)):
-			return _fail("%s %s %d != %d" % [String(id), String(kind), int(got.get(kind, 0)), int(want[kind])])
+			return _fail(
+				"%s %s %d != %d"
+				% [String(id), String(kind), int(got.get(kind, 0)), int(want[kind])]
+			)
 	if total != want_total:
 		return _fail("%s всего %d" % [String(id), total])
 	var shape := StringName(Archetypes.row(id).get("shape", &"rect"))

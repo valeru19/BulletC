@@ -21,6 +21,7 @@ func open_doors() -> void:
 	var fill: RefCounted = null if SceneContext.current == null else SceneContext.current.fill
 	open(host, layout, fill)
 
+
 const Config := preload("res://scripts/data/config.gd")
 const DoorScript := preload("res://scripts/world/room/door.gd")
 const Layout := preload("res://scripts/world/room/layout.gd")
@@ -109,7 +110,9 @@ static func open(host: Node, layout: Dictionary, fill: RefCounted) -> void:
 		elif index < nxt.size():
 			var target := int(nxt[index])
 			var target_row: Dictionary = flow.call(&"node_at", target)
-			var hidden := bool(target_row.get("hidden", false)) and not bool(flow.call(&"seen", target))
+			var hidden := (
+				bool(target_row.get("hidden", false)) and not bool(flow.call(&"seen", target))
+			)
 			var kind := StringName(target_row.get("type", &"combat"))
 			door.set(&"target_id", target)
 			door.set(&"title", Layout.room_title(kind, hidden))

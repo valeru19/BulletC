@@ -40,8 +40,46 @@ var intercept: bool = true
 var peel: float = 0.0
 var _act := ActRunner.new()
 
+## Публичные имена для FSM-ролей (act_*.gd).
+## Линтер считает `_` приватным. Проверки и золото читают `_поле`.
+var melee_wait: float:
+	get:
+		return _melee_wait
+	set(value):
+		_melee_wait = value
+var wind: float:
+	get:
+		return _wind
+	set(value):
+		_wind = value
+
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func die() -> void:
+	_die()
+var material: StandardMaterial3D:
+	get:
+		return _material
+	set(value):
+		_material = value
+
+func face(direction: Vector3) -> void:
+	_face(direction)
+
+func cue(hz: float) -> void:
+	_cue(hz)
+
+func emit_hit(victim: StringName, source: StringName, place: Vector3, amount: int) -> void:
+	_emit_hit(victim, source, place, amount)
+
+func paint(hunting: bool, staggered: bool) -> void:
+	_paint(hunting, staggered)
+
+func reload_danger() -> float:
+	return _reload_danger()
 
 ## Собирает бегуна и регистрирует его в тактике.
+
 func _ready() -> void:
 	if speed < 0.0:
 		hp = Config.RUNNER_HP
@@ -66,8 +104,8 @@ func _ready() -> void:
 	Affix.dress(self)
 	Squad.attach(self)
 
-
 ## Бежит к игроку. На перезарядке игрока быстрее, в упор бьёт после замаха.
+
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not _match_running() or SpawnEntry.locked(self):
 		return
@@ -103,13 +141,13 @@ func _physics_process(delta: float) -> void:
 		return
 	_act.tick(self, delta, player)
 
-
 ## Снимает бегуна с тактики.
+
 func _exit_tree() -> void:
 	Squad.detach(self)
 
-
 ## Обычный удар отбрасывает и оглушает.
+
 func apply_raw_hit(from_position: Vector3) -> void:
 	var away: Vector3 = global_position - from_position
 	away.y = 0.0
@@ -120,8 +158,8 @@ func apply_raw_hit(from_position: Vector3) -> void:
 	_knock = away * Config.RAW_KNOCKBACK
 	_stagger = Config.RAW_STAGGER_TIME
 
-
 ## Входящий урон после меток.
+
 func take_damage(amount: int) -> void:
 	if hp <= 0 or SpawnEntry.locked(self):
 		return
@@ -132,8 +170,8 @@ func take_damage(amount: int) -> void:
 	if hp <= 0:
 		_die()
 
-
 ## Смерть роняет патроны ствола, который сейчас в руках.
+
 func _die() -> void:
 	if bool(get_meta(&"dead", false)):
 		return
@@ -148,8 +186,8 @@ func _die() -> void:
 	_emit_killed()
 	queue_free()
 
-
 ## Поворот к направлению бега.
+
 func _face(direction: Vector3) -> void:
 	var aim := global_position + direction
 	aim.y = global_position.y
@@ -157,8 +195,8 @@ func _face(direction: Vector3) -> void:
 		return
 	look_at(aim, Vector3.UP)
 
-
 ## Собирает капсулу бегуна.
+
 func _build_body(color: Color) -> void:
 	var shape_node := CollisionShape3D.new()
 	var ball := SphereShape3D.new()
@@ -190,34 +228,34 @@ func _build_body(color: Color) -> void:
 	nose.position = Vector3(0.0, 0.0, -Config.ENEMY_NOSE_OFFSET)
 	add_child(nose)
 
-
 ## Звук появления.
+
 func _spawn_cue() -> void:
 	_cue(float(Config.SPAWN_HZ.get(kind, 180.0)))
 
-
 ## Короткий звук.
+
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
 
-
 ## Сообщает шине, что бегун получил урон.
+
 func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: int) -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.emit_signal(&"entity_hit", victim, source, place, amount)
 
-
 ## Сообщает шине, что бегун умер и чем его убили.
+
 func _emit_killed() -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
 
-
 ## Красит тело: охота на перезарядке, оглушение, обычный бег.
+
 func _paint(hunting: bool, staggered: bool) -> void:
 	if _material == null:
 		return
@@ -238,15 +276,15 @@ func _paint(hunting: bool, staggered: bool) -> void:
 	_material.emission_energy_multiplier = Config.ENEMY_EMISSION_ENERGY
 	Affix.apply_flash(self, _material)
 
-
 ## Игрок сейчас на долгой перезарядке, бегун ускоряется.
+
 func _reload_danger() -> float:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon == null:
 		return 0.0
 	return float(weapon.get("reload_danger"))
 
-
 ## Бой идёт, а не меню и не пауза.
+
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

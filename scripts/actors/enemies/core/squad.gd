@@ -52,7 +52,11 @@ static func living(body: Node) -> Array:
 	var node := _node(body)
 	if node == null:
 		return []
-	var frame := int(body.get_meta(&"trace_frame")) if body.has_meta(&"trace_frame") else Engine.get_physics_frames()
+	var frame := (
+		int(body.get_meta(&"trace_frame"))
+		if body.has_meta(&"trace_frame")
+		else Engine.get_physics_frames()
+	)
 	if frame == _live_frame:
 		return _live_cache
 	_live_frame = frame
@@ -145,7 +149,11 @@ static func nearest_officer(body: Node) -> Node3D:
 	var spatial := body as Node3D
 	if spatial == null or spatial.get_tree() == null:
 		return null
-	var frame := int(body.get_meta(&"trace_frame")) if body.has_meta(&"trace_frame") else Engine.get_physics_frames()
+	var frame := (
+		int(body.get_meta(&"trace_frame"))
+		if body.has_meta(&"trace_frame")
+		else Engine.get_physics_frames()
+	)
 	if frame != _off_frame:
 		_off_frame = frame
 		_off_cache = _scan_officer(body, spatial)

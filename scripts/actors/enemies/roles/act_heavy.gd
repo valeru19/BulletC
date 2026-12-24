@@ -8,65 +8,71 @@ const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 
 
-func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
-	body._note_seen(player, direction)
+func run(
+	body: CharacterBody3D,
+	delta: float,
+	player: Node3D,
+	direction: Vector3,
+	distance: float,
+) -> void:
+	body.note_seen(player, direction)
 	if distance < Config.HEAVY_CLOSE:
-		body._gun_left = 0
-		body._telegraph = 0.0
-		body._walk_post(player)
+		body.gun_left = 0
+		body.telegraph = 0.0
+		body.walk_post(player)
 		return
-	if body._gun_reload > 0.0:
-		body._gun_reload -= Steer.cool_delta(body, delta)
+	if body.gun_reload > 0.0:
+		body.gun_reload -= Steer.cool_delta(body, delta)
 		body.velocity = Vector3.ZERO
-		body._face(body._aim_dir)
+		body.face(body.aim_dir)
 		return
-	if body._gun_left > 0:
-		body._turn_slow(delta)
-		body._gun_gap -= delta
+	if body.gun_left > 0:
+		body.turn_slow(delta)
+		body.gun_gap -= delta
 		body.velocity = Vector3.ZERO
-		if body._gun_gap <= 0.0:
-			body._gun_shot(Config.HEAVY_DAMAGE, Config.HEAVY_SPREAD)
-			body._gun_left -= 1
-			body._gun_gap = Config.HEAVY_GAP
-			if body._gun_left <= 0:
-				body._gun_reload = Config.HEAVY_RELOAD
+		if body.gun_gap <= 0.0:
+			body.gun_shot(Config.HEAVY_DAMAGE, Config.HEAVY_SPREAD)
+			body.gun_left -= 1
+			body.gun_gap = Config.HEAVY_GAP
+			if body.gun_left <= 0:
+				body.gun_reload = Config.HEAVY_RELOAD
 		return
-	if body._telegraph > 0.0:
-		body._telegraph -= delta
+	if body.telegraph > 0.0:
+		body.telegraph -= delta
 		body.velocity = Vector3.ZERO
-		body._face(direction)
-		if body._telegraph <= 0.0:
-			body._gun_left = Config.HEAVY_BURST
-			body._gun_gap = 0.0
+		body.face(direction)
+		if body.telegraph <= 0.0:
+			body.gun_left = Config.HEAVY_BURST
+			body.gun_gap = 0.0
 		return
-	if not body._at_post(player, 2.2) or not Squad.may_shoot(body):
-		body._walk_post(player)
+	if not body.at_post(player, 2.2) or not Squad.may_shoot(body):
+		body.walk_post(player)
 		return
 	body.velocity = Vector3.ZERO
-	body._face(direction)
-	body._aim_dir = direction
+	body.face(direction)
+	body.aim_dir = direction
 	gun_wait_ready(body, delta, &"heavy_burst")
 
 
 func gun_wait_ready(body: CharacterBody3D, _delta: float, attack: StringName) -> void:
-	body._aim_dir = body._aim_dir if body._aim_dir.length_squared() > 0.01 else Vector3.FORWARD
-	body._telegraph = Config.attack_warn(attack)
-	body._cue(float(Config.TELEGRAPHS[attack]["hz"]))
+	body.aim_dir = body.aim_dir if body.aim_dir.length_squared() > 0.01 else Vector3.FORWARD
+	body.telegraph = Config.attack_warn(attack)
+	body.cue(float(Config.TELEGRAPHS[attack]["hz"]))
 
 
 func note_seen(body: CharacterBody3D, player: Node3D, direction: Vector3) -> void:
-	body._saw = Steer.sees(body, player.global_position)
-	if body._saw:
-		body._last_seen = player.global_position
-		body._aim_dir = direction
-	elif body._last_seen.length_squared() < 0.01:
-		body._last_seen = player.global_position
+	body.saw = Steer.sees(body, player.global_position)
+	if body.saw:
+		body.last_seen = player.global_position
+		body.aim_dir = direction
+	elif body.last_seen.length_squared() < 0.01:
+		body.last_seen = player.global_position
 
 
 func turn_slow(body: CharacterBody3D, delta: float) -> void:
-	var want: Vector3 = body._aim_dir
-	if not body._saw:
-		var to_last: Vector3 = body._last_seen - body.global_position
+	var want: Vector3 = body.aim_dir
+	if not body.saw:
+		var to_last: Vector3 = body.last_seen - body.global_position
 		to_last.y = 0.0
 		if to_last.length_squared() > 0.01:
 			want = to_last.normalized()
@@ -78,8 +84,8 @@ func turn_slow(body: CharacterBody3D, delta: float) -> void:
 		now = now.normalized()
 	var yaw: float = now.signed_angle_to(want, Vector3.UP)
 	var step: float = clampf(yaw, -Config.HEAVY_TURN * delta, Config.HEAVY_TURN * delta)
-	body._aim_dir = now.rotated(Vector3.UP, step)
-	body._face(body._aim_dir)
+	body.aim_dir = now.rotated(Vector3.UP, step)
+	body.face(body.aim_dir)
 
 
 func walk_post(body: CharacterBody3D, player: Node3D) -> void:
@@ -89,8 +95,8 @@ func walk_post(body: CharacterBody3D, player: Node3D) -> void:
 	step.y = 0.0
 	if step.length() > Config.AIM_RAY_EPSILON:
 		var around: Vector3 = step / step.length()
-		body.velocity = Vector3(around.x, 0.0, around.z) * body._pace()
-		body._face(around)
+		body.velocity = Vector3(around.x, 0.0, around.z) * body.pace()
+		body.face(around)
 	else:
 		body.velocity = Vector3.ZERO
 
@@ -98,7 +104,7 @@ func walk_post(body: CharacterBody3D, player: Node3D) -> void:
 func sidestep_post(body: CharacterBody3D, player: Node3D) -> void:
 	var dest: Vector3 = Squad.goal(body, player.global_position)
 	var span: float = randf_range(Config.ELITE_REPOST_MIN, Config.ELITE_REPOST_MAX)
-	var right: Vector3 = body._aim_dir.cross(Vector3.UP)
+	var right: Vector3 = body.aim_dir.cross(Vector3.UP)
 	if right.length_squared() < 0.01:
 		right = Vector3.RIGHT
 	else:
@@ -109,7 +115,7 @@ func sidestep_post(body: CharacterBody3D, player: Node3D) -> void:
 	if step.length_squared() < 0.01:
 		body.velocity = Vector3.ZERO
 	else:
-		body.velocity = body._pace() * 1.35 * step.normalized()
+		body.velocity = body.pace() * 1.35 * step.normalized()
 
 
 func at_post(body: CharacterBody3D, player: Node3D, slack: float) -> bool:
@@ -125,9 +131,9 @@ func at_post(body: CharacterBody3D, player: Node3D, slack: float) -> bool:
 
 
 func gun_shot(body: CharacterBody3D, harm: int, spread: float) -> void:
-	var forward: Vector3 = body._aim_dir
-	if not body._saw:
-		var to_last: Vector3 = body._last_seen - body.global_position
+	var forward: Vector3 = body.aim_dir
+	if not body.saw:
+		var to_last: Vector3 = body.last_seen - body.global_position
 		to_last.y = 0.0
 		if to_last.length_squared() > 0.01:
 			forward = to_last.normalized()
@@ -149,4 +155,3 @@ func gun_shot(body: CharacterBody3D, harm: int, spread: float) -> void:
 		night.call(&"mark_flash", body)
 	if body.behavior != &"officer":
 		Squad.told_shot(body)
-

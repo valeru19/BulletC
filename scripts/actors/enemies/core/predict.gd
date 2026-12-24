@@ -9,6 +9,12 @@ static var _stamp: Array = []
 static var _head: Vector3 = Vector3.FORWARD
 ## ≥ 0: часы проверки, чтобы пакет 500 прогонов не жил в одном кадре.
 static var _now_msec: int = -1
+## Для модулей и проверок: линтер считает `_now_msec` приватным.
+static var now_msec: int:
+	get:
+		return _now_msec
+	set(value):
+		_now_msec = value
 
 
 ## Сбрасывает окно. Нужно проверкам между сценами и фазами.

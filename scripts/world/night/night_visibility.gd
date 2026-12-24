@@ -10,7 +10,7 @@ const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
 func _now() -> int:
-	return Predict._now_msec if Predict._now_msec >= 0 else Time.get_ticks_msec()
+	return Predict.now_msec if Predict.now_msec >= 0 else Time.get_ticks_msec()
 
 
 func camera_lit(n: Node, place: Vector3, player: Node3D) -> bool:
@@ -18,24 +18,24 @@ func camera_lit(n: Node, place: Vector3, player: Node3D) -> bool:
 		return true
 	if player == null:
 		return false
-	if n._close(player.global_position, place):
+	if n.close(player.global_position, place):
 		return true
-	if n._muzzle_lit(player.global_position, place):
+	if n.muzzle_lit(player.global_position, place):
 		return true
-	return n._player_beam_on(player, place)
+	return n.player_beam_on(player, place)
 
 
 func paint_world(n: Node) -> void:
 	var dark: bool = not n.room_lit
-	n._night_shade = dark
+	n.night_shade = dark
 	for group: StringName in [&"pickups", &"doors", &"covers", &"goods", &"fixtures", &"hazards"]:
 		for node in n.get_tree().get_nodes_in_group(group):
 			var body: Node3D = node as Node3D
 			if body == null:
 				continue
 			shade_node(body, dark)
-	if n._player != null:
-		shade_node(n._player, dark)
+	if n.player != null:
+		shade_node(n.player, dark)
 		player_shadow(n, dark)
 
 
@@ -47,13 +47,13 @@ func paint_enemies(n: Node) -> void:
 			continue
 		var shown: bool = not dark or body_lit(n, body)
 		shade_node(body, dark, shown)
-		n._mark(body, false)
-		n._nvg_dots(body)
-		n._patrol_light(body)
-		if n._player != null:
-			n._apply_blind(body, n._player)
-			if n.sees_player(body, n._player):
-				n._search.erase(Steer.nid(body))
+		n.mark(body, false)
+		n.nvg_dots(body)
+		n.patrol_light(body)
+		if n.player != null:
+			n.apply_blind(body, n.player)
+			if n.sees_player(body, n.player):
+				n.search.erase(Steer.nid(body))
 
 
 func set_meshes(body: Node, show: bool) -> void:
@@ -103,7 +103,10 @@ func shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void
 		mat.emission_energy_multiplier = 0.0
 		return
 	mesh.visible = true
-	mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED if dark else GeometryInstance3D.GI_MODE_STATIC
+	if dark:
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	else:
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 	mat.emission_enabled = not dark
 	if dark:
 		mat.emission_energy_multiplier = 0.0
@@ -112,40 +115,46 @@ func shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void
 
 
 func player_shadow(n: Node, dark: bool) -> void:
-	if n._player == null:
+	if n.player == null:
 		return
 	var mode: GeometryInstance3D.ShadowCastingSetting = (
 		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if dark
 		else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	)
-	for child in n._player.get_children():
+	for child in n.player.get_children():
 		if child is MeshInstance3D:
 			(child as MeshInstance3D).cast_shadow = mode
 
 
 func restore_shade(n: Node) -> void:
 	for group: StringName in [
-		&"pickups", &"doors", &"covers", &"goods", &"fixtures", &"hazards", &"enemies"
+		&"pickups",
+		&"doors",
+		&"covers",
+		&"goods",
+		&"fixtures",
+		&"hazards",
+		&"enemies",
 	]:
 		for node in n.get_tree().get_nodes_in_group(group):
 			shade_node(node, false)
-	if n._player != null:
-		shade_node(n._player, false)
+	if n.player != null:
+		shade_node(n.player, false)
 		player_shadow(n, false)
 
 
 func body_lit(n: Node, body: Node3D) -> bool:
 	if self_flash(body):
 		return true
-	if n._player != null:
-		if n._player_beam_on(n._player, body.global_position):
+	if n.player != null:
+		if n.player_beam_on(n.player, body.global_position):
 			return true
-		if n._muzzle_lit(n._player.global_position, body.global_position):
+		if n.muzzle_lit(n.player.global_position, body.global_position):
 			return true
 	for node in n.get_tree().get_nodes_in_group(&"enemies"):
 		var other: Node3D = node as Node3D
-		if other == null or other == body or not n._is_patrol(other):
+		if other == null or other == body or not n.is_patrol(other):
 			continue
 		var facing: Vector3 = -other.global_transform.basis.z
 		if n.in_cone(
@@ -153,7 +162,7 @@ func body_lit(n: Node, body: Node3D) -> bool:
 			facing,
 			body.global_position,
 			Config.PATROL_RANGE,
-			Config.PATROL_HALF
+			Config.PATROL_HALF,
 		):
 			return true
 	return false

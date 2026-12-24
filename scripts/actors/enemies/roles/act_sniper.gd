@@ -22,45 +22,45 @@ var fsm: RefCounted = Fsm.new()
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
-	if Squad.bound(body) and body._wind <= 0.0:
+	if Squad.bound(body) and body.wind <= 0.0:
 		_go(body, &"post")
 		if _walk_post(body, player):
 			return
-	var offset: Vector3 = body._flat(player)
+	var offset: Vector3 = body.flat(player)
 	var distance := offset.length()
-	if body._wind > 0.0:
-		if body._wind > Config.SNIPER_LOCK:
+	if body.wind > 0.0:
+		if body.wind > Config.SNIPER_LOCK:
 			_go(body, &"laser")
 		else:
 			_go(body, &"lock")
 		_aim(body, delta, player, offset)
 		return
-	body._face(offset)
+	body.face(offset)
 	if distance > Config.SNIPER_RANGE or not Steer.sees(body, player.global_position):
 		_go(body, &"hunt")
 		_hunt(body, player)
 		return
-	if body._sniper_reload > 0.0:
+	if body.sniper_reload > 0.0:
 		_go(body, &"reload")
-		body._sniper_reload -= delta
-		body._sidestep(player)
+		body.sniper_reload -= delta
+		body.sidestep(player)
 		return
 	_go(body, &"wait")
-	body._wait -= Steer.cool_delta(body, delta)
-	if body._wait > 0.0:
-		body._sidestep(player)
+	body.wait -= Steer.cool_delta(body, delta)
+	if body.wait > 0.0:
+		body.sidestep(player)
 		return
-	if body._sniper_mag <= 0:
-		body._sniper_mag = Config.SNIPER_MAG
-		body._sniper_reload = Config.SNIPER_RELOAD
-		body._sidestep(player)
+	if body.sniper_mag <= 0:
+		body.sniper_mag = Config.SNIPER_MAG
+		body.sniper_reload = Config.SNIPER_RELOAD
+		body.sidestep(player)
 		return
-	body._sniper_mag -= 1
-	body._wait = 2.2
-	body._aim = body._dir(offset)
-	body._lock_hold = false
-	body._wind = Config.attack_warn(&"sniper_laser")
-	body._show_laser(player.global_position, true, false)
+	body.sniper_mag -= 1
+	body.wait = 2.2
+	body.aim = body.dir(offset)
+	body.lock_hold = false
+	body.wind = Config.attack_warn(&"sniper_laser")
+	body.show_laser(player.global_position, true, false)
 	body.velocity = Vector3.ZERO
 
 
@@ -77,7 +77,7 @@ func _walk_post(body: CharacterBody3D, player: Node3D) -> bool:
 		open.y = 0.0
 		if open.length_squared() > 0.01:
 			body.velocity = Steer.pace(body.get_tree(), body.speed, body) * open.normalized()
-			body._face(open)
+			body.face(open)
 		else:
 			body.velocity = Vector3.ZERO
 		return true
@@ -87,7 +87,7 @@ func _walk_post(body: CharacterBody3D, player: Node3D) -> bool:
 			steered.y = 0.0
 			if steered.length_squared() > 0.01:
 				body.velocity = Steer.pace(body.get_tree(), body.speed, body) * steered.normalized()
-				body._face(steered)
+				body.face(steered)
 			else:
 				body.velocity = Vector3.ZERO
 		else:
@@ -97,18 +97,18 @@ func _walk_post(body: CharacterBody3D, player: Node3D) -> bool:
 
 
 func _aim(body: CharacterBody3D, delta: float, player: Node3D, offset: Vector3) -> void:
-	body._wind -= delta
-	if body._wind > Config.SNIPER_LOCK:
-		body._lock_hold = false
-		body._lock_at = player.global_position
-		body._face(offset)
-		body._show_laser(body._lock_at, true, false)
+	body.wind -= delta
+	if body.wind > Config.SNIPER_LOCK:
+		body.lock_hold = false
+		body.lock_at = player.global_position
+		body.face(offset)
+		body.show_laser(body.lock_at, true, false)
 	else:
-		if not body._lock_hold:
-			body._lock_hold = true
+		if not body.lock_hold:
+			body.lock_hold = true
 			var muzzle: Vector3 = body.global_position
 			muzzle.y = Config.BULLET_HEIGHT
-			body._lock_at = Predict.intercept(
+			body.lock_at = Predict.intercept(
 				body,
 				muzzle,
 				Config.SNIPER_BULLET_SPEED,
@@ -116,15 +116,15 @@ func _aim(body: CharacterBody3D, delta: float, player: Node3D, offset: Vector3) 
 				player,
 				Steer.nid(body),
 			)
-		var lock_off: Vector3 = body._lock_at - body.global_position
+		var lock_off: Vector3 = body.lock_at - body.global_position
 		lock_off.y = 0.0
 		if lock_off.length_squared() > 0.01:
-			body._face(lock_off)
-		body._show_laser(body._lock_at, true, true)
-	if body._wind <= 0.0:
-		body._show_laser(body._lock_at, false, false)
-		body._fire(body._dir(body._lock_at - body.global_position))
-		body._lock_hold = false
+			body.face(lock_off)
+		body.show_laser(body.lock_at, true, true)
+	if body.wind <= 0.0:
+		body.show_laser(body.lock_at, false, false)
+		body.fire(body.dir(body.lock_at - body.global_position))
+		body.lock_hold = false
 	body.velocity = Vector3.ZERO
 
 
@@ -134,6 +134,6 @@ func _hunt(body: CharacterBody3D, player: Node3D) -> void:
 	step.y = 0.0
 	if step.length_squared() > 0.01:
 		body.velocity = Steer.pace(body.get_tree(), body.speed, body) * step.normalized()
-		body._face(step)
+		body.face(step)
 	else:
-		body._sidestep(player)
+		body.sidestep(player)

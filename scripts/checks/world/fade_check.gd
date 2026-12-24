@@ -20,9 +20,11 @@ class Probe extends CharacterBody3D:
 	var taken: int = 0
 	var hp: int = 100
 
+
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
+
 
 	func hurt(amount: int, _kind: StringName, _dir: Vector3) -> void:
 		taken += amount
@@ -113,7 +115,7 @@ func _edge() -> int:
 
 
 func _roof() -> int:
-	CoverKit.place(_world, Vector3(0.0, 0.0, 0.0), {"material_id": &"wood"}, &"roof")
+	CoverKit.place(_world, Vector3(0.0, 0.0, 0.0), { "material_id": &"wood" }, &"roof")
 	_player.position = Vector3(0.0, 0.8, 0.0)
 	_aim_cam()
 	_fade.call(&"scan_now")
@@ -139,7 +141,12 @@ func _wall() -> int:
 	if not on:
 		return _fail("стена >85% не прозрачна")
 	wall.free()
-	var slim := _box(_mid() + Vector3(7.0, 0.0, 0.0), Vector3(1.0, 2.0, 0.4), Config.LAYER_WORLD, &"arena_shell")
+	var slim := _box(
+		_mid() + Vector3(7.0, 0.0, 0.0),
+		Vector3(1.0, 2.0, 0.4),
+		Config.LAYER_WORLD,
+		&"arena_shell",
+	)
 	_fade.call(&"scan_now")
 	var slim_on := bool(slim.get_meta(&"fade_on", false))
 	if slim_on:
@@ -177,7 +184,12 @@ func _cap() -> int:
 	var mid := _mid()
 	for i: int in 10:
 		boxes.append(
-			_box(mid + Vector3(0.0, 0.0, float(i) * 0.15), Vector3(4.0, 4.0, 0.25), Config.LAYER_COVER, &"covers")
+			_box(
+				mid + Vector3(0.0, 0.0, float(i) * 0.15),
+				Vector3(4.0, 4.0, 0.25),
+				Config.LAYER_COVER,
+				&"covers",
+			)
 		)
 	_fade.call(&"scan_now")
 	var n: int = (_fade.get("fading") as Array).size()
@@ -203,14 +215,7 @@ func _combat() -> int:
 	probe.add_child(shape)
 	probe.position = Vector3(0.0, 0.7, 4.0)
 	_world.add_child(probe)
-	_fx.call(
-		&"explode_tuned",
-		Vector3(0.0, 0.7, 0.0),
-		_fx,
-		5.0,
-		90,
-		Config.PLAYER_GRENADE_COVER,
-	)
+	_fx.call(&"explode_tuned", Vector3(0.0, 0.7, 0.0), _fx, 5.0, 90, Config.PLAYER_GRENADE_COVER)
 	var hit: int = probe.taken
 	print("FADE blast=%d" % hit)
 	if hit <= 0:

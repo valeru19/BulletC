@@ -9,7 +9,7 @@ const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
 func hear_shot(n: Node, place: Vector3) -> void:
-	n._muzzle = Config.MUZZLE_FLASH
+	n.muzzle = Config.MUZZLE_FLASH
 	hear(n, place, Config.HEAR_SHOT)
 
 
@@ -32,33 +32,33 @@ func hear(n: Node, place: Vector3, radius: float) -> void:
 			continue
 		if body.global_position.distance_to(place) > radius:
 			continue
-		n._search[Steer.nid(body)] = { "pos": place, "left": Config.SEARCH_TIME }
+		n.search[Steer.nid(body)] = { "pos": place, "left": Config.SEARCH_TIME }
 
 
 func age_search(n: Node, delta: float) -> void:
 	var drop: Array[int] = []
-	for id: Variant in n._search.keys():
-		var row: Dictionary = n._search[id]
+	for id: Variant in n.search.keys():
+		var row: Dictionary = n.search[id]
 		row["left"] = float(row.get("left", 0.0)) - delta
 		if float(row["left"]) <= 0.0:
 			drop.append(int(id))
 		else:
-			n._search[id] = row
+			n.search[id] = row
 	for id: int in drop:
-		n._search.erase(id)
+		n.search.erase(id)
 
 
 func hunt_point(n: Node, body: Node3D, player: Node3D) -> Vector3:
 	if n.sees_player(body, player):
 		return player.global_position
 	var id: int = Steer.nid(body)
-	if n._search.has(id):
-		return (n._search[id] as Dictionary).get("pos", body.global_position)
+	if n.search.has(id):
+		return (n.search[id] as Dictionary).get("pos", body.global_position)
 	return body.global_position
 
 
 func searching(n: Node, body: Node3D) -> bool:
-	return n._search.has(Steer.nid(body))
+	return n.search.has(Steer.nid(body))
 
 
 func detect_reason(n: Node, body: Node3D, player: Node3D) -> StringName:
@@ -66,18 +66,20 @@ func detect_reason(n: Node, body: Node3D, player: Node3D) -> StringName:
 		return &""
 	if n.room_lit:
 		return &"light"
-	if Catalog.nvg(n._kind(body)) and n._los(body, player.global_position):
+	if Catalog.nvg(n.kind(body)) and n.los(body, player.global_position):
 		return &"nvg"
-	if n._close(body.global_position, player.global_position) and n._los(body, player.global_position):
+	if n.close(body.global_position, player.global_position) and n.los(body,
+		player.global_position):
 		return &"distance"
-	if n._player_beam_on(player, body.global_position):
+	if n.player_beam_on(player, body.global_position):
 		return &"light"
-	if n._is_patrol(body) and n._patrol_beam_on(body, player.global_position):
+	if n.is_patrol(body) and n.patrol_beam_on(body, player.global_position):
 		return &"ray"
 	if n.searching(body):
 		return &"noise"
-	if n._muzzle_lit(player.global_position, body.global_position) and n._los(
-		body, player.global_position
+	if (
+		n.muzzle_lit(player.global_position, body.global_position)
+		and n.los(body, player.global_position)
 	):
 		return &"flash"
 	if n.sees_player(body, player):
@@ -94,17 +96,17 @@ func sees_player(n: Node, body: Node3D, player: Node3D) -> bool:
 		return true
 	if body == null or player == null:
 		return false
-	if not n._los(body, player.global_position):
+	if not n.los(body, player.global_position):
 		return false
-	if Catalog.nvg(n._kind(body)):
+	if Catalog.nvg(n.kind(body)):
 		return true
-	if n._close(body.global_position, player.global_position):
+	if n.close(body.global_position, player.global_position):
 		return true
-	if n._muzzle_lit(player.global_position, body.global_position):
+	if n.muzzle_lit(player.global_position, body.global_position):
 		return true
-	if n._player_beam_on(player, body.global_position):
+	if n.player_beam_on(player, body.global_position):
 		return true
-	if n._patrol_beam_on(body, player.global_position):
+	if n.patrol_beam_on(body, player.global_position):
 		return true
 	return false
 
