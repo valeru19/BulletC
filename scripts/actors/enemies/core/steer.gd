@@ -89,6 +89,7 @@ static func wake(body: CharacterBody3D) -> void:
 
 ## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide.
 static func _slide(body: CharacterBody3D) -> void:
+	_nav_rules(body)
 	if body.has_meta(&"trace_id"):
 		var v: Vector3 = body.velocity
 		v.y = 0.0
@@ -155,6 +156,8 @@ static func apart(body: CharacterBody3D) -> void:
 				var dist := gap.length()
 				if dist >= need or dist < 0.0001:
 					continue
+				if _yield_narrow(body, mate):
+					return
 				push += gap.normalized() * (need - dist) / need
 	if push.length_squared() < 0.0001:
 		return
@@ -328,6 +331,12 @@ static func _ray(
 
 ## Куда шагнуть в этот кадр: к цели или вдоль стены, не в неё.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
+	if body.has_meta(&"nav_detour"):
+		var detour: Vector3 = body.get_meta(&"nav_detour")
+		if body.global_position.distance_to(detour) < 0.55:
+			body.remove_meta(&"nav_detour")
+		else:
+			goal = detour
 	var from := body.global_position
 	var flat_goal := goal
 	flat_goal.y = from.y
@@ -337,12 +346,15 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 		return flat_goal
 	var dir := wish.normalized()
 	var origin := _eye(body)
-	var ahead := _cast(body, origin, origin + dir * Config.ENEMY_PROBE_DISTANCE)
+	var kind := StringName(str(body.get(&"kind")))
+	var rad := Config.body_radius(kind)
+	var probe := Config.ENEMY_PROBE_DISTANCE + rad
+	var ahead := _cast(body, origin, origin + dir * probe)
 	if ahead < 0.0:
 		var block := _ray(
 			body,
 			origin,
-			origin + dir * (Config.ENEMY_PROBE_DISTANCE + 1.2),
+			origin + dir * (probe + 1.2),
 			[],
 			Config.MASK_BODY,
 		)
@@ -351,12 +363,12 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 	if ahead < 0.0 and _walk_clear(body, from, flat_goal):
 		return flat_goal
 	var left := Vector3(-dir.z, 0.0, dir.x)
-	var left_open := _cast(body, origin, origin + left * Config.ENEMY_PROBE_DISTANCE)
-	var right_open := _cast(body, origin, origin - left * Config.ENEMY_PROBE_DISTANCE)
+	var left_open := _cast(body, origin, origin + left * probe)
+	var right_open := _cast(body, origin, origin - left * probe)
 	if left_open < 0.0:
-		left_open = Config.ENEMY_PROBE_DISTANCE
+		left_open = probe
 	if right_open < 0.0:
-		right_open = Config.ENEMY_PROBE_DISTANCE
+		right_open = probe
 	var left_point := from + left * Config.ENEMY_FLANK_STEP
 	var right_point := from - left * Config.ENEMY_FLANK_STEP
 	var pick_left := left_open > right_open + 0.25
@@ -365,7 +377,7 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 			flat_goal
 		)
 	var side := left if pick_left else -left
-	if ahead >= 0.0 and ahead < Config.ENEMY_PROBE_DISTANCE + 0.4:
+	if ahead >= 0.0 and ahead < probe + 0.4:
 		return from + side * Config.ENEMY_FLANK_STEP
 	var step := minf(wish.length(), 1.6)
 	return from + dir * step + side * 0.9
@@ -583,3 +595,92 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 	if hit.size() < 2 or hit[0] >= 0.98:
 		return -1.0
 	return motion.length() * hit[0]
+
+
+## Узкий проход: протискивание ×0,6. Нет продвижения 1 с — соседняя клетка карты.
+static func _nav_rules(body: CharacterBody3D) -> void:
+	if body.has_meta(&"trace_id"):
+		return
+	var tactics := _tactics_of(body)
+	var kind := StringName(str(body.get(&"kind")))
+	var passage := 8.0
+	if tactics != null and tactics.has_method(&"passage_at"):
+		passage = float(tactics.call(&"passage_at", body.global_position))
+	if Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M:
+		var cap := float(body.get(&"speed")) * Config.NAV_WIDE_SQUEEZE
+		if cap < 0.05:
+			cap = 1.2 * Config.NAV_WIDE_SQUEEZE
+		var xz := Vector3(body.velocity.x, 0.0, body.velocity.z)
+		if xz.length() > cap:
+			xz = xz.normalized() * cap
+			body.velocity.x = xz.x
+			body.velocity.z = xz.z
+	_note_progress(body, tactics)
+
+
+static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
+	var last: Vector3 = body.get_meta(&"nav_at", body.global_position)
+	var moved := body.global_position.distance_to(last)
+	var still := float(body.get_meta(&"nav_still", 0.0))
+	if moved < 0.12:
+		still += 1.0 / 60.0
+	else:
+		still = 0.0
+		body.set_meta(&"nav_at", body.global_position)
+	body.set_meta(&"nav_still", still)
+	if still < Config.NAV_NO_PROGRESS or tactics == null:
+		return
+	body.set_meta(&"nav_still", 0.0)
+	var nav: Variant = tactics.call(&"nav_field") if tactics.has_method(&"nav_field") else null
+	if nav == null:
+		return
+	var nxt: Vector3 = nav.step_toward(body.global_position, false, false)
+	var side := Vector3(-(nxt.z - body.global_position.z), 0.0, nxt.x - body.global_position.x)
+	if side.length_squared() < 0.01:
+		side = Vector3.RIGHT
+	body.set_meta(&"nav_detour", body.global_position + side.normalized() * Config.GRID_STEP)
+
+
+static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
+	var tactics := _tactics_of(body)
+	if tactics == null or not tactics.has_method(&"passage_at"):
+		return false
+	var passage := float(tactics.call(&"passage_at", body.global_position))
+	if passage + 0.001 >= Config.NAV_NARROW_M:
+		return false
+	var waited := float(body.get_meta(&"nav_yield", 0.0))
+	if waited >= Config.NAV_YIELD:
+		body.set_meta(&"nav_yield", 0.0)
+		return false
+	var player := _player_of()
+	var my_d := 0.0
+	var his_d := 0.0
+	if player != null:
+		my_d = body.global_position.distance_to(player.global_position)
+		his_d = mate.global_position.distance_to(player.global_position)
+	var my_token := Squad.may_melee(body) or Squad.may_shoot(body)
+	var his_token := Squad.may_melee(mate) or Squad.may_shoot(mate)
+	var yield_me := false
+	if my_token != his_token:
+		yield_me = not my_token
+	else:
+		yield_me = my_d > his_d
+	if not yield_me:
+		return false
+	body.velocity = Vector3.ZERO
+	body.set_meta(&"nav_yield", waited + 1.0 / 60.0)
+	return true
+
+
+static func _tactics_of(body: Node) -> Node:
+	if SceneContext.current != null and SceneContext.current.tactics != null:
+		return SceneContext.current.tactics
+	if body.has_meta(&"tactics"):
+		return body.get_meta(&"tactics") as Node
+	return null
+
+
+static func _player_of() -> Node3D:
+	if SceneContext.current != null:
+		return SceneContext.current.player
+	return null
