@@ -5,7 +5,7 @@ extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
-const Binds := preload("res://scripts/boot/binds.gd")
+const Binds := preload("res://scripts/runtime/binds.gd")
 
 var _host: Node
 var _wait: StringName = &""

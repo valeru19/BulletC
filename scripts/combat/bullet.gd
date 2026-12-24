@@ -44,6 +44,7 @@ func _ready() -> void:
 
 
 ## Сбрасывает возраст и пробития и пускает эту пулю заново.
+## Полёт и попадание
 func launch(
 	travel_direction: Vector3,
 	origin: Vector3,
@@ -319,6 +320,7 @@ func _face_direction() -> void:
 
 
 ## Собирает капсулу пули.
+## Сетка и след
 func _build_body() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
@@ -407,6 +409,7 @@ func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: i
 ## Укрытие получает урон. Дерево бронебойный проходит, бетон и металл отбивают.
 ## Низкое: стрелок ≤ REACH — поверх; цель ≤ PROTECT — блок; цель > PROTECT — поверх.
 ## Бочка всегда принимает удар. Пустая плита — как раньше.
+## Укрытия и поверхности
 func _hit_cover(body: Object) -> bool:
 	if not body is Node:
 		_spend()
@@ -498,7 +501,10 @@ func _behind_cover(cover: Node3D, target: Node3D) -> bool:
 	t.y = 0.0
 	var to_cover := c - born
 	var past := t - c
-	if to_cover.length_squared() < Config.AIM_RAY_EPSILON or past.length_squared() < Config.AIM_RAY_EPSILON:
+	if (
+		to_cover.length_squared() < Config.AIM_RAY_EPSILON
+		or past.length_squared() < Config.AIM_RAY_EPSILON
+	):
 		return false
 	if to_cover.dot(past) <= 0.0:
 		return false

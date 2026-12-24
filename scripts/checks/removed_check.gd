@@ -5,10 +5,10 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
-const Layout := preload("res://scripts/world/layout.gd")
-const FloorMap := preload("res://scripts/world/floor_map.gd")
-const RoomFill := preload("res://scripts/world/room_fill.gd")
-const WeaponScript := preload("res://scripts/combat/weapon.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const FloorMap := preload("res://scripts/world/room/floor_map.gd")
+const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 const Flow := preload("res://scripts/runtime/flow.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
@@ -303,7 +303,7 @@ func _gadget_grenade() -> int:
 	if loadout_src.contains("GrenadeScript") or loadout_src.contains("explode"):
 		push_error("loadout снова бросает гранату")
 		return 1
-	var fill_src := FileAccess.get_file_as_string("res://scripts/world/room_fill.gd")
+	var fill_src := FileAccess.get_file_as_string("res://scripts/world/room/room_fill.gd")
 	if fill_src.contains("&\"grenade\"") or fill_src.contains("\"grenade\""):
 		push_error("выдача расходника всё ещё даёт гранату")
 		return 1

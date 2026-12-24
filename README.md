@@ -57,10 +57,10 @@ godot --headless --path . --quit
 
 ## Проверка
 
-Каждый файл `scripts/checks/*_check.gd` — отдельный прогон. Он печатает `ИМЯ bad=N` и `ИМЯ_EXIT 0`, затем сам завершается. Флаг `--quit-after` таким скриптам не передают: он обрывает многокадровые проверки раньше времени. Что стережёт каждый файл — в `scripts/checks/README.md`.
+Каждый файл `scripts/checks/**/*_check.gd` — отдельный прогон. Он печатает `ИМЯ bad=N` и `ИМЯ_EXIT 0`, затем сам завершается. Флаг `--quit-after` таким скриптам не передают: он обрывает многокадровые проверки раньше времени. Что стережёт каждый файл — в `scripts/checks/README.md`.
 
 ```
-godot --headless --path . --script res://scripts/checks/ammo_check.gd
+godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 ```
 
 Полный список имён — `scripts/checks/README.md` (`ui_check`, `zoom_check`, `input_check`, `cover_check`, `seed_check`, `siege_interval_check` и остальные `*_check.gd`).
@@ -68,7 +68,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 `peak_check` гоняют отдельно, не вместе с остальными: он мерит кадр и рядом с другими процессами Godot врёт.
 
 ```
-godot --headless --path . --script res://scripts/checks/peak_check.gd
+godot --headless --path . --script res://scripts/checks/world/peak_check.gd
 ```
 
 `calc_sheet.gd` печатает бумажное время убийства. Расхождение с полосами баланса ожидаемо, пока здоровье врагов не сведено.

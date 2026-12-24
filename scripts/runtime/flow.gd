@@ -5,6 +5,7 @@
 extends "res://scripts/runtime/flow_store.gd"
 
 const Text := preload("res://scripts/data/text_ru.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 static var pending_seed: int = -1
 static var pending_snapshot: Dictionary = { }
@@ -44,6 +45,7 @@ static func accepts(current: int, next: int) -> bool:
 
 
 ## Единственная запись состояния. Никто больше state не пишет.
+## Переходы состояний
 func change(next: int) -> bool:
 	var allowed: Array = _edges.get(state, [])
 	if not allowed.has(next):
@@ -281,6 +283,7 @@ func _nodes() -> Array:
 
 
 ## Пишет сейв и перезагружает сцену в меню.
+## Сейв и снимок
 func save_and_leave() -> void:
 	_write_run()
 	pending_seed = -1
@@ -304,11 +307,12 @@ func _restore_place(place: String) -> void:
 
 
 func _rebuild_cleared() -> void:
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"enter_room"):
-		scene.call(&"enter_room")
-	if scene != null and scene.has_method(&"open_doors"):
-		scene.call(&"open_doors")
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
+	if run != null:
+		run.enter_room()
+	var doors = null if SceneContext.current == null else SceneContext.current.portals
+	if doors != null:
+		doors.open_doors()
 
 
 func _room_in(book: Dictionary, room: int) -> bool:
@@ -335,10 +339,10 @@ func continue_run() -> bool:
 
 ## После смены состояния: пауза дерева, вход в помещение, карта, конец.
 func _apply(previous: int) -> void:
-	var scene := get_tree().current_scene
+	var host = null if SceneContext.current == null else SceneContext.current.host
 	var playing := state == State.ROOM or state == State.CLEARED
-	if scene != null and scene.has_method(&"set_playing"):
-		scene.call("set_playing", playing)
+	if host != null:
+		host.set_playing(playing)
 	get_tree().paused = state == State.PAUSED or state == State.RUN_END
 	if state == State.ROOM and previous != State.PAUSED:
 		if started_msec == 0:
@@ -346,14 +350,16 @@ func _apply(previous: int) -> void:
 			kills = 0
 			shots = 0
 			hits = 0
-		if scene != null:
-			scene.call(&"enter_room")
+		var run = null if SceneContext.current == null else SceneContext.current.room_run
+		if run != null:
+			run.enter_room()
 	elif state == State.CLEARED and previous == State.ROOM:
-		if scene != null:
-			scene.call(&"open_doors")
+		var doors = null if SceneContext.current == null else SceneContext.current.portals
+		if doors != null:
+			doors.open_doors()
 	elif state == State.MAP and previous != State.PAUSED:
-		if scene != null:
-			scene.call(&"present_map")
+		if host != null:
+			host.present_map()
 	elif state == State.RUN_END:
 		Engine.time_scale = 1.0
 		UserFiles.erase("run.cfg")
@@ -479,6 +485,7 @@ func arm_rules(data: Dictionary) -> void:
 
 
 ## Множитель здоровья рядовых по объекту.
+## Множители сложности
 func hp_mult() -> float:
 	return _floor_factor(Config.FLOOR_HP) * hard_hp_mult()
 

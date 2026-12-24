@@ -96,7 +96,7 @@
 
 Тактика пересчитывается каждые 0,4 с. За один тик прокладывают не больше 4 путей. Командир в общую сетку ролей не встаёт: у него свой набор атак.
 
-**Упреждение** (`scripts/actors/predict.gd`). Скорость игрока сглаживается за 0,25 с (`PREDICT_WINDOW`), не берётся мгновенная. Точка через t секунд режется лучом по миру и укрытиям (`MASK_SOLID`): если на пути стена или ящик, берётся последняя свободная. К точке добавляется ошибка `LEAD_ERROR`, чтобы враг не целился идеально. Времена по виду: боевик 0,6 с, собаки 0,4 с, таран 0,93 с, стрелок до 0,8 с плюс замах очереди, граната круг на полу плюс полёт 1,7 с. Перехват снаряда — `Predict.intercept`: ищется t, где путь пули равен пути цели, не больше заданного потолка.
+**Упреждение** (`scripts/actors/enemies/core/predict.gd`). Скорость игрока сглаживается за 0,25 с (`PREDICT_WINDOW`), не берётся мгновенная. Точка через t секунд режется лучом по миру и укрытиям (`MASK_SOLID`): если на пути стена или ящик, берётся последняя свободная. К точке добавляется ошибка `LEAD_ERROR`, чтобы враг не целился идеально. Времена по виду: боевик 0,6 с, собаки 0,4 с, таран 0,93 с, стрелок до 0,8 с плюс замах очереди, граната круг на полу плюс полёт 1,7 с. Перехват снаряда — `Predict.intercept`: ищется t, где путь пули равен пути цели, не больше заданного потолка.
 
 **Окружение, слоты** (`tactics.gd`). У давления (боевик, собаки, таран) не «все в текущую точку игрока», а 10 угловых слотов (`SLOT_COUNT`) на кольце радиуса `SLOT_RADIUS` (боевик 4 м, собаки 2,25 м, таран 5,5 м). Слоты привязаны к направлению хода: перед ±30°, фланги, сзади. Назначение раз в 0,4 с, соседние углы не ближе `SLOT_MIN_ANGLE` (25°). Цель слота считается от **предсказанной** точки. С жетоном ближнего кольцо сжимается до 1,15 м. Без жетона враг не стоит вплотную: занимает слот и смещается по касательной (`SLOT_TANGENT`).
 
@@ -104,7 +104,7 @@
 
 **Тела.** Рядовые сталкиваются друг с другом: `MASK_MOVE` включает слой врагов. Игрок и командир ходят по `MASK_SOLID` (мир и ящики), сквозь толпу. Радиус тела `BODY_RADIUS`: собаки 0,25; боевик, стрелок, снайпер, гранатомётчик 0,35; таран 0,45. Слабое расталкивание `SEPARATION_WEIGHT` в `Steer.apart` по реестру тактики, не через `get_nodes_in_group` в кадре. Спавн разносит точки минимум на диаметр.
 
-Метрика «беготня по кругу»: `scripts/checks/anti_circle_check.gd`. (б) и (в) калибруются (`CIRCLE_CALIBRATE`); приёмочные — (а) разброс углов, (г) наложения, (д) урон. Кадр живых — изолированный `peak_check.gd` на потолке двора, индикатор (физика печатается, порог не валит выход). «50 замороженных тел» в старой проверке — искусственная нагрузка (`PERF_LIVE` + болванки без физики), в игре таких тел нет.
+Метрика «беготня по кругу»: `scripts/checks/enemies/anti_circle_check.gd`. (б) и (в) калибруются (`CIRCLE_CALIBRATE`); приёмочные — (а) разброс углов, (г) наложения, (д) урон. Кадр живых — изолированный `peak_check.gd` на потолке двора, индикатор (физика печатается, порог не валит выход). «50 замороженных тел» в старой проверке — искусственная нагрузка (`PERF_LIVE` + болванки без физики), в игре таких тел нет.
 
 Грубо роли такие (`TACTIC_ROLES`):
 
@@ -441,21 +441,45 @@
 | Какой скрипт и цвет у вида | `scripts/data/catalog.gd` |
 | Имя на экране | `scripts/data/text_ru.gd` |
 | Кто живёт на складе, в цехе, во дворе | `scripts/data/biomes.gd` |
-| Состав пачки | `scripts/world/director.gd` |
-| Боевик | `scripts/actors/enemy_runner.gd` |
-| Стрелок | `scripts/actors/enemy_shooter.gd` |
-| Тяжёлый, щит, граната, подрыв, элита | `scripts/actors/enemy_profile.gd` |
-| Собаки, таран, снайпер, медик, радист, диверсант | `scripts/actors/enemy_special.gd` и `enemy_body.gd` |
+| Состав пачки | `scripts/world/tactics/director.gd` |
+| Боевик | `scripts/actors/enemies/roles/enemy_runner.gd` |
+| Стрелок | `scripts/actors/enemies/roles/enemy_shooter.gd` |
+| Тяжёлый, щит, граната, подрыв, элита | `scripts/actors/enemies/roles/enemy_profile.gd` |
+| Собаки, таран, снайпер, медик, радист, диверсант | `scripts/actors/enemies/roles/enemy_special.gd` и `enemy_body.gd` |
 | Командир | `scripts/actors/boss.gd`, `boss_attacks.gd` |
-| Метки | `scripts/actors/affix.gd` |
-| Кто держит строй и жетоны | `scripts/world/tactics.gd` |
-| Упреждение | `scripts/actors/predict.gd`, числа в `config.gd` |
+| Метки | `scripts/actors/enemies/core/affix.gd` |
+| Кто держит строй и жетоны | `scripts/world/tactics/tactics.gd` |
+| Упреждение | `scripts/actors/enemies/core/predict.gd`, числа в `config.gd` |
 | Слоты окружения | `tactics.gd` `_assign_slots`, `SLOT_*` в `config.gd` |
 | Посты огня | `tactics.gd` `_assign_fire`, `FIRE_MIN_ANGLE`, `SHOOTER_POST_*` |
 | Радиус тела, расталкивание | `BODY_RADIUS`, `SEPARATION_WEIGHT`, `Steer.apart` |
-| Беготня по кругу | `scripts/checks/anti_circle_check.gd` |
-| Ближний партии 1 | `scripts/checks/behavior_close_check.gd` |
-| Дальний партии 1 | `scripts/checks/behavior_ranged_check.gd` |
-| Видит ли сквозь один ящик | `scripts/actors/steer.gd` |
-| Ночь | `scripts/world/night.gd` |
-| Заряд диверсанта | `scripts/world/charge.gd` |
+| Беготня по кругу | `scripts/checks/enemies/anti_circle_check.gd` |
+| Ближний партии 1 | `scripts/checks/enemies/behavior_close_check.gd` |
+| Дальний партии 1 | `scripts/checks/enemies/behavior_ranged_check.gd` |
+| Видит ли сквозь один ящик | `scripts/actors/enemies/core/steer.gd` |
+| Ночь | `scripts/world/night/night.gd` |
+| Заряд диверсанта | `scripts/world/hazards/charge.gd` |
+| Эталон шести классов | `scripts/checks/enemies/fsm_trace_check.gd`, золото `scripts/checks/golden/enemies_*.json` |
+
+---
+
+## Эталон поведения (стенд, не бой)
+
+`fsm_trace_check.gd` пишет и сверяет события, позиции (допуск 0,001) и счётчики `RngTap` для тарана, снайпера, гранатомётчика, стрелка, боевика и собак. Сид 42, шаг 1/60, игрок по фиксированной дуге. Сцены: open, cover, reload игрока, удар/смерть на замахе, потеря и возврат линии, обойма стрелка и снайпера. Столкновения эталон не проверяет: их держат `behavior_close_check`, `anti_circle_check`, `brute_check`. Кинематический шаг и `trace_id` только в стенде: без метки игра ходит через `move_and_slide`, `instance_id` и кадры движка. Золото перезаписывают только на непеределанном коде (`--write` с холодного процесса, два прогона совпали). После FSM эталон не трогают: чинят код.
+
+---
+
+## Состояния
+
+Шесть классов ходят по явным состояниям. Помощник `fsm.gd` (preload, без `_process`, без autoload): тело зовёт `tick`/`change`. `enter` и `exit` по одному разу. Имя в мете `state_name` для стенда.
+
+| Класс | Состояния | Переходы | Сцены эталона |
+|---|---|---|---|
+| Таран | chase, wind, dash, rest | chase→wind (коридор и жетон); wind→dash (таймер); dash→rest (`RngTap`); rest→chase | open/cover/reload: цикл рывка; hit_wind/die_wind: удар и смерть на замахе; los: линия |
+| Снайпер | post, hunt, wait, reload, laser, lock | post/hunt→laser; laser→lock; lock→wait (выстрел); wait→reload при пустой обойме | laser/lock/shot; mag: reload; die_wind: смерть на лазере (событие shot — минус патрон в начале замаха, не пуля после смерти); los |
+| Гранатомётчик | post, chase, step_off, wait, telegraph | post/chase→wait; wait→telegraph (круг); telegraph→wait (бросок); step_off от своей точки падения | fall_on/off; hit/die на круге |
+| Стрелок | reload, post, line, retreat, hunt, aim | post→line→два выстрела; mag: reload; долгая перезарядка игрока — hunt_interval | line/shot; mag reload; hit/die на линии; los |
+| Боевик | chase, wind, peel | chase→wind; wind→peel после удара; peel→chase | wind/peel; hit/die на замахе; reload игрока — быстрее |
+| Собаки | search, chase, bite, bounce | search→chase при внимании; chase→bite в упор; bite→bounce | bounce; hit/die на отскоке; los |
+
+Оглушение, отброс, дальняя LOD и смена помещения режут тик роли до `fsm.tick`. После смерти (`hp<=0`) боевого кода нет.

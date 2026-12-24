@@ -13,15 +13,9 @@ const Relics := preload("res://scripts/data/relics.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
-const Binds := preload("res://scripts/boot/binds.gd")
-const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
-const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
-const MapScreen := preload("res://scripts/ui/screens/map.gd")
-const PauseScreen := preload("res://scripts/ui/screens/pause.gd")
-const SettingsScreen := preload("res://scripts/ui/screens/settings.gd")
-const CodexScreen := preload("res://scripts/ui/screens/codex.gd")
-const RecordsScreen := preload("res://scripts/ui/screens/records.gd")
-const EndScreen := preload("res://scripts/ui/screens/run_end.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const Binds := preload("res://scripts/runtime/binds.gd")
+const UiPages := preload("res://scripts/ui/ui_pages.gd")
 
 var page: StringName = &"menu"
 var step: int = 0
@@ -55,9 +49,82 @@ var _force: StringName = &""
 var _fade: Tween
 var last_copied: String = ""
 var _copy_left: float = 0.0
+var _pages := UiPages.new()
 
 
+## --- Жизненный цикл ---
 ## Оболочка меню: слой поверх боя, живёт на паузе, группа shell.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+var backdrop: Control:
+	get:
+		return _backdrop
+	set(value):
+		_backdrop = value
+func click() -> void:
+	_click()
+func copy_rules(flow: Node) -> void:
+	_copy_rules(flow)
+var crumb: Label:
+	get:
+		return _crumb
+	set(value):
+		_crumb = value
+var crumb_box: Control:
+	get:
+		return _crumb_box
+	set(value):
+		_crumb_box = value
+var dim: ColorRect:
+	get:
+		return _dim
+	set(value):
+		_dim = value
+var fade: Tween:
+	get:
+		return _fade
+	set(value):
+		_fade = value
+var force: StringName:
+	get:
+		return _force
+	set(value):
+		_force = value
+var hint_box: Control:
+	get:
+		return _hint_box
+	set(value):
+		_hint_box = value
+var hints: Label:
+	get:
+		return _hints
+	set(value):
+		_hints = value
+func pick_kit(index: int) -> void:
+	_pick_kit(index)
+func place() -> void:
+	_place()
+var queued:
+	get:
+		return _queued
+	set(value):
+		_queued = value
+var root: Control:
+	get:
+		return _root
+	set(value):
+		_root = value
+var stage: Control:
+	get:
+		return _stage
+	set(value):
+		_stage = value
+var view:
+	get:
+		return _view
+	set(value):
+		_view = value
+
 func _ready() -> void:
 	add_to_group(&"shell")
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -147,6 +214,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## --- Раскладка ---
 ## Размер окна.
 func view_size() -> Vector2:
 	return _view
@@ -164,43 +232,28 @@ func layout_view(view: Vector2) -> void:
 	_place()
 
 
+## --- Страницы ---
 ## Открывает страницу и ставит фокус.
 func open_page(next: StringName) -> void:
-	page = next
-	_force = next
-	_rebuild()
+	_pages.open_page(self, next)
 
 
 ## Перерисовывает текущую страницу. Не вызывать из сигнала кнопки напрямую.
 func refresh() -> void:
-	if _queued:
-		return
-	_queued = true
-	call_deferred(&"_apply_refresh")
+	_pages.refresh(self)
 
 
 ## Переход на страницу.
 func go(next: StringName) -> void:
-	_click()
-	page = next
-	_force = &""
-	refresh()
+	_pages.go(self, next)
 
 
 ## Два шага новой операции.
 func open_new_run() -> void:
-	_click()
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	page = &"new_run"
-	step = 0
-	_force = &""
-	if flow != null and int(flow.get(&"state")) == Nav.END:
-		_copy_rules(flow)
-		flow.call(&"change", flow.State.MAIN_MENU)
-		return
-	refresh()
+	_pages.open_new_run(self)
 
 
+## --- Команды операции ---
 ## Стартует операцию по выбранным правилам.
 func launch() -> void:
 	_click()
@@ -349,6 +402,7 @@ func _find_copy_flash(node: Node) -> Label:
 	return null
 
 
+## --- Esc, пауза, настройки ---
 ## Из настроек: в паузу продолжает бой, из меню — на список.
 func back_from_settings() -> void:
 	_click()
@@ -440,118 +494,32 @@ func _pick_kit(index: int) -> void:
 
 ## Отложенная перерисовка: кнопка уже не внутри своего сигнала.
 func _apply_refresh() -> void:
-	_queued = false
-	if not is_inside_tree():
-		return
-	if _force != &"":
-		_rebuild()
-		return
-	var flow := get_tree().get_first_node_in_group(&"flow")
-	if flow == null:
-		return
-	var state := int(flow.get(&"state"))
-	if state == Nav.ROOM or state == Nav.CLEARED:
-		page = &"menu"
-		_hide()
-		return
-	if state == Nav.END:
-		page = &"end"
-	elif state == Nav.PAUSED:
-		if page != &"settings" and page != &"confirm":
-			page = &"pause"
-	elif state == Nav.MAP:
-		var board := get_tree().get_first_node_in_group(&"loadout")
-		var chosen := board != null and bool(board.get(&"kit_chosen"))
-		if pending_kit >= 0:
-			var index := pending_kit
-			pending_kit = -1
-			_pick_kit(index)
-			return
-		page = &"map"
-	elif state == Nav.MENU:
-		var allowed: Array[StringName] = [&"menu", &"new_run", &"settings", &"codex", &"records"]
-		if not allowed.has(page):
-			page = &"menu"
-	_rebuild()
+	_pages.apply_refresh(self)
 
 
 ## Собирает текущий экран заново.
 func _rebuild() -> void:
-	if _stage == null:
-		return
-	UiTheme.bind(_view.y, user_scale())
-	_show()
-	_place()
-	_crumb.text = Nav.crumbs(page, step)
-	_hints.text = Nav.hints(page)
-	for child in _stage.get_children():
-		_stage.remove_child(child)
-		child.free()
-	var script := _script_for(page)
-	var screen := Control.new()
-	screen.set_script(script)
-	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_stage.add_child(screen)
-	screen.call(&"open", self)
-	UiTheme.chain(_stage)
-	_play_fade()
-	call_deferred(&"_focus")
+	_pages.rebuild(self)
 
 
 ## Скрипт страницы по имени.
 func _script_for(id: StringName) -> GDScript:
-	if id == &"new_run":
-		return NewRunScreen
-	if id == &"settings":
-		return SettingsScreen
-	if id == &"codex":
-		return CodexScreen
-	if id == &"records":
-		return RecordsScreen
-	if id == &"map" or id == &"kit":
-		return MapScreen
-	if id == &"pause" or id == &"confirm":
-		return PauseScreen
-	if id == &"end":
-		return EndScreen
-	return MenuScreen
+	return _pages.script_for(id)
 
 
 ## Ставит фокус на нужную кнопку.
 func _focus() -> void:
-	if not is_inside_tree():
-		return
-	var want := Nav.focus_id(page)
-	var found := _find_focus(_stage, want)
-	if found == null:
-		found = _first_button(_stage)
-	if found != null:
-		found.grab_focus()
+	_pages.focus_now(self)
 
 
 ## Ищет кнопку с этим именем.
 func _find_focus(node: Node, want: StringName) -> Control:
-	for child in node.get_children():
-		if (
-			child is Control and child.has_meta(&"nav_focus")
-			and StringName(child.get_meta(&"nav_focus")) == want
-		):
-			return child as Control
-		var nested := _find_focus(child, want)
-		if nested != null:
-			return nested
-	return null
+	return _pages.find_focus(node, want)
 
 
 ## Первая кнопка на странице.
 func _first_button(node: Node) -> Control:
-	for child in node.get_children():
-		if child is Button and (child as Button).visible and not (child as Button).disabled:
-			return child as Control
-		var nested := _first_button(child)
-		if nested != null:
-			return nested
-	return null
+	return _pages.first_button(node)
 
 
 ## Раскладывает крошку, экран и подсказки.
@@ -581,6 +549,7 @@ func _place() -> void:
 	_place_fps()
 
 
+## --- FPS и подпись копирования ---
 ## Счётчик FPS в правом верхнем углу. Не входит в раскладку страниц.
 func _make_fps() -> Control:
 	var box := PanelContainer.new()
@@ -644,33 +613,17 @@ func _place_fps() -> void:
 
 ## Показывает оболочку.
 func _show() -> void:
-	_root.mouse_filter = Control.MOUSE_FILTER_STOP
-	_dim.visible = true
-	_backdrop.visible = true
-	_stage.visible = true
-	_crumb_box.visible = true
-	_hint_box.visible = true
+	_pages.show_shell(self)
 
 
 ## Прячет оболочку в бою.
 func _hide() -> void:
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dim.visible = false
-	_backdrop.visible = false
-	_stage.visible = false
-	_crumb_box.visible = false
-	_hint_box.visible = false
-	if is_inside_tree():
-		get_viewport().gui_release_focus()
+	_pages.hide_shell(self)
 
 
 ## Короткое затемнение при смене страницы.
 func _play_fade() -> void:
-	_stage.modulate.a = 0.0
-	if _fade != null:
-		_fade.kill()
-	_fade = create_tween()
-	_fade.tween_property(_stage, "modulate:a", 1.0, 0.15)
+	_pages.play_fade(self)
 
 
 ## Щелчок кнопки.
@@ -688,9 +641,8 @@ func _push_settings() -> void:
 	if flow != null and flow.has_method(&"store_settings"):
 		flow.call(&"store_settings", settings)
 	_write_extra()
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"apply_video"):
-		scene.call(&"apply_video", settings)
+	if SceneContext.current != null and SceneContext.current.host != null:
+		SceneContext.current.host.apply_video(settings)
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null and hud.has_method(&"apply_ui"):
 		hud.call(&"apply_ui", settings)

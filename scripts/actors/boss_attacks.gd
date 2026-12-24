@@ -4,12 +4,13 @@
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
-const Affix := preload("res://scripts/actors/affix.gd")
+const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
-const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
-const Predict := preload("res://scripts/actors/predict.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 
 ## Какой это босс объекта.
@@ -364,17 +365,21 @@ func _summon_at() -> Vector3:
 			found = true
 	if found:
 		return best
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"_spawn_points"):
-		var points: Array = scene.call(&"_spawn_points")
-		for raw: Variant in points:
-			if not (raw is Vector3):
-				continue
-			var dist := global_position.distance_to(raw)
-			if dist < score:
-				score = dist
-				best = raw
-				found = true
+	var points: Array = []
+	if SceneContext.current != null and SceneContext.current.room_run != null:
+		points = SceneContext.current.room_run.spawn_points()
+	else:
+		var scene := get_tree().current_scene
+		if scene != null and scene.has_method(&"_spawn_points"):
+			points = scene.call(&"_spawn_points")
+	for raw: Variant in points:
+		if not (raw is Vector3):
+			continue
+		var dist := global_position.distance_to(raw)
+		if dist < score:
+			score = dist
+			best = raw
+			found = true
 	if found:
 		return best
 	return global_position + _aim * 2.4
@@ -386,9 +391,9 @@ func _die() -> void:
 		return
 	set_meta(&"dead", true)
 	_drop_fx()
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"drop_kill_ammo"):
-		scene.call(&"drop_kill_ammo", global_position, self)
+	var bag = null if SceneContext.current == null else SceneContext.current.loot
+	if bag != null:
+		bag.drop_kill_ammo(global_position, self)
 	var waves := get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		waves.call(&"enemy_died")

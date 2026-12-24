@@ -3,7 +3,8 @@
 В игру не входят. Редактор их не сканирует (`.gdignore`), иначе F5 компилирует проверки и сыплет `Could not find script`. Каждый файл запускается отдельно:
 
 ```
-godot --headless --path . --script res://scripts/checks/ammo_check.gd
+godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
+# остальные: checks/enemies, checks/world, checks/ui, checks/runtime, корень checks/
 ```
 
 Флаг `--quit-after` не ставить: он обрывает проверку раньше времени. Успех — строка `ИМЯ bad=0` и `ИМЯ_EXIT 0`. Предупреждения ObjectDB на выходе на этот счёт не влияют. `peak_check` гоняют один, рядом с другими процессами Godot он врёт.
@@ -12,6 +13,7 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 |---|---|
 | `ammo_check.gd` | Колесо патрона и буквы магазина |
 | `anti_circle_check.gd` | Круг 40 с: углы, наложения, урон; кадр — peak_check |
+| `fsm_trace_check.gd` | Эталон шести классов: события, позиции, счётчики RNG. Столкновения не входят |
 | `arena_check.gd` | Тысячи сидов: карта доходит до босса, комната собирается |
 | `archetypes_check.gd` | Четыре архетипа на объект, 1000 кодов, чужой элемент 25% |
 | `blast_cover_check.gd` | Взрыв за ящиком, за двумя, за стеной, самоурон 20 |
@@ -34,11 +36,12 @@ godot --headless --path . --script res://scripts/checks/ammo_check.gd
 | `door_spawn_check.gd` | Двери в стенах, верёвка, экранирование |
 | `entry_door_check.gd` | Входная дверь: спавн внутри, барьер, нет автоперехода |
 | `room_shape_check.gd` | Маска формы, контур, двери, укрытия на полу |
-| `room_zone_check.gd` | Зоны 3–6, перегородки, окна, граната о стену |
+| `room_zone_check.gd` | Зоны по архетипу, капитальные перегородки, граната о стену |
+| `obstacle_nav_check.gd` | Дальние обходят стену, застревание < 1% |
 | `cover_layout_check.gd` | Таблица укрытий §3 |
 | `cover_assembled_check.gd` | Сборные плиты 20–30%, крыша, обломки |
 | `low_cover_check.gd` | Пуля поверх низкого укрытия, защита ≤1,5 м, fade, кэш постов |
-| `fade_check.gd` | Прозрачность камеры 70%/85%, alpha 0,1 |
+| `fade_check.gd` | Прозрачность камеры 70%/85%, капитальная перегородка alpha 0,1 |
 | `horde_check.gd` | Следующая пачка выходит, даже если прошлая жива |
 | `start_check.gd` | Восемь стартов, четыре слота, множитель счёта |
 | `mode_check.gd` | Три сценария, миграция сейва, карта из трёх объектов |

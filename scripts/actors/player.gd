@@ -6,11 +6,12 @@
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
-const WeaponScript := preload("res://scripts/combat/weapon.gd")
-const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Текущее здоровье.
 var hp: int = 0
@@ -236,15 +237,13 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 	var weapon := get_node_or_null("Weapon")
 	if weapon != null:
 		weapon.call(&"abort_arm")
-	var scene := get_tree().current_scene
-	if scene != null:
+	if SceneContext.current != null and SceneContext.current.host != null:
 		var object_n := 1
 		var room_n := 1
 		if rules != null:
 			object_n = int(rules.get("floor_index")) + 1
 			room_n = int(rules.get("node_id")) + 1
-		scene.call(
-			"end_game",
+		SceneContext.current.host.end_game(
 			false,
 			Text.fail_reason(object_n, room_n, Text.source_label(source_name)),
 		)

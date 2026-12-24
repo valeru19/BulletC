@@ -10,6 +10,7 @@ const Relics := preload("res://scripts/data/relics.gd")
 const FxScript := preload("res://scripts/fx/fx.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var _quality: int = 1
 var _spark_spawns: int = 0
@@ -73,6 +74,7 @@ func _process(delta: float) -> void:
 
 
 ## Взрыв с заданным радиусом и уроном. Самоурон — 40 без множителей.
+## Взрыв
 func explode_tuned(
 	place: Vector3,
 	source: Node,
@@ -129,6 +131,7 @@ func _make_fx(pool: Node) -> Node:
 
 
 ## Вспышка дула на выстреле.
+## Выстрел и попадания
 func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 	var color: Color = Config.BULLET_COLOR if is_ap else Config.RAW_BULLET_COLOR
 	_muzzle.global_position = place
@@ -151,11 +154,10 @@ func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 		gun = StringName(weapon.call(&"active_gun"))
 	var row := Relics.feel(gun)
 	var shake := float(row.get("shake", Config.SHAKE_SHOT))
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", shake)
-	if scene != null and scene.has_method(&"add_kick"):
-		scene.call("add_kick", -direction, float(row.get("cam", shake)))
+	var cam = _rig()
+	if cam != null:
+		cam.add_shake(shake)
+		cam.add_kick(-direction, float(row.get("cam", shake)))
 	_speak(&"shot", gun)
 
 
@@ -181,9 +183,9 @@ func _on_hit(victim: StringName, source: StringName, place: Vector3, _damage: in
 		)
 		var label := String(victim)
 		if label == "elite" or label.begins_with("boss_") or label.begins_with("mini_"):
-			var scene := get_tree().current_scene
-			if scene != null and scene.has_method(&"micro_slow"):
-				scene.call(&"micro_slow")
+			var cam = _rig()
+			if cam != null:
+				cam.micro_slow()
 	if victim == &"player":
 		var hud := get_tree().get_first_node_in_group(&"hud")
 		if hud != null:
@@ -199,14 +201,7 @@ func _on_kill(kind: StringName, place: Vector3, _by_ap: bool) -> void:
 	if kind == &"shooter" or kind == &"grenadier":
 		color = Config.SHOOTER_COLOR
 	_burst(_debris_pool, &"chunk", place, color, 3, Config.DEBRIS_LIFETIME)
-	_play(
-		_blood_pool,
-		&"blood",
-		place,
-		Config.BLOOD_COLOR,
-		Vector3.ZERO,
-		0.0,
-	)
+	_play(_blood_pool, &"blood", place, Config.BLOOD_COLOR, Vector3.ZERO, 0.0)
 	var stop := 0.04
 	var gun := &"rifle"
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -224,9 +219,9 @@ func _on_kill(kind: StringName, place: Vector3, _by_ap: bool) -> void:
 		stop += 0.02
 	elif label.begins_with("mini_") or label == "elite":
 		stop += 0.012
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"hit_stop"):
-		scene.call("hit_stop", stop)
+	var cam = _rig()
+	if cam != null:
+		cam.hit_stop(stop)
 	_speak(&"kill")
 
 
@@ -241,9 +236,9 @@ func _on_cover(place: Vector3) -> void:
 		Vector3.ZERO,
 		Config.DECAL_LIFETIME,
 	)
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", Config.SHAKE_BREAK)
+	var cam = _rig()
+	if cam != null:
+		cam.add_shake(Config.SHAKE_BREAK)
 
 
 ## След на стене от пули.
@@ -325,6 +320,7 @@ func _pool_live(pool: Node) -> int:
 
 
 ## Искра попадания.
+## Искры и кровь
 func impact(place: Vector3, kind: StringName) -> void:
 	var color := Color(0.72, 0.7, 0.64)
 	match kind:
@@ -392,9 +388,9 @@ func _detonate(
 	hit_stop: bool,
 ) -> void:
 	_burst(_debris_pool, &"chunk", place, Config.COVER_COLOR_BROKEN, 3, Config.DEBRIS_LIFETIME)
-	var scene := get_tree().current_scene
-	if scene != null and scene.has_method(&"add_shake"):
-		scene.call("add_shake", Config.SHAKE_BLAST)
+	var cam = _rig()
+	if cam != null:
+		cam.add_shake(Config.SHAKE_BLAST)
 	_blast_depth += 1
 	blast_ray_capped = false
 	var world := get_viewport().get_world_3d()
@@ -453,10 +449,10 @@ func _detonate(
 		hazard.call(&"take_damage", enemy_damage)
 	_blast_depth -= 1
 	_speak(&"explode")
-	if scene != null and scene.has_method(&"bump_glow"):
-		scene.call(&"bump_glow")
-	if hit_stop and scene != null and scene.has_method(&"hit_stop"):
-		scene.call(&"hit_stop")
+	if cam != null:
+		cam.bump_glow()
+		if hit_stop:
+			cam.hit_stop()
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null and hud.has_method(&"flash_chroma"):
 		hud.call(&"flash_chroma")
@@ -492,8 +488,11 @@ func _blast_query(
 			continue
 		seen[body.get_rid()] = true
 		found.append(body)
-	found.sort_custom(func(a: CollisionObject3D, b: CollisionObject3D) -> bool:
-		return a.global_position.distance_squared_to(place) < b.global_position.distance_squared_to(place)
+	found.sort_custom(
+		func(a: CollisionObject3D, b: CollisionObject3D) -> bool:
+			return a.global_position.distance_squared_to(place) < b \
+					.global_position \
+					.distance_squared_to(place),
 	)
 	return found
 
@@ -537,7 +536,7 @@ func _blast_factor(
 			break
 		exclude.append(blocker.get_rid())
 		factor *= 0.5
-	var CoverKit := preload("res://scripts/world/cover_kit.gd")
+	var CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
 	var roof_from: Node = CoverKit.roof_over(get_tree(), from)
 	var roof_to: Node = CoverKit.roof_over(get_tree(), to)
 	if roof_to != null and roof_to != roof_from:
@@ -546,7 +545,13 @@ func _blast_factor(
 
 
 ## Снимает здоровье врагу от взрыва. Спад к краю, затем укрытия на линии.
-func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int, factor: float = 1.0) -> void:
+func _hurt_enemy(
+	enemy: Node3D,
+	place: Vector3,
+	radius: float,
+	damage: int,
+	factor: float = 1.0,
+) -> void:
 	if factor <= 0.0:
 		return
 	var span := 0.0
@@ -581,3 +586,9 @@ func _ignite_blast(enemy: Node, source: Node) -> void:
 ## Тела в радиусе точки.
 func _near(body: Node3D, place: Vector3, radius: float) -> bool:
 	return body.global_position.distance_to(place) <= radius
+
+
+func _rig() -> Variant:
+	if SceneContext.current == null:
+		return null
+	return SceneContext.current.rig

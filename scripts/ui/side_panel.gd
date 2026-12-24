@@ -4,13 +4,14 @@
 extends CanvasLayer
 
 const Config := preload("res://scripts/data/config.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var source: Node = null
 var _title: Label
 var _list: VBoxContainer
 var _rows: Array = []
 var _panel: PanelContainer
-const HudView := preload("res://scripts/ui/hud_view.gd")
+const HudView := preload("res://scripts/ui/hud/hud_view.gd")
 
 
 ## Боковая панель рядов тумбы и снабженца.
@@ -81,8 +82,9 @@ func hide_offers() -> void:
 func _pick(index: int) -> void:
 	if index < 0 or index >= _rows.size():
 		return
-	var scene := get_tree().current_scene
-	if scene == null or not bool(scene.call(&"apply_offer", _rows[index])):
+	if SceneContext.current == null or SceneContext.current.fill == null:
+		return
+	if not bool(SceneContext.current.fill.apply_offer(_rows[index])):
 		return
 	call_deferred(&"_after_pick")
 

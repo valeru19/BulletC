@@ -4,7 +4,7 @@
 class_name Config
 extends Object
 
-# Игрок
+## Игрок
 const PLAYER_MAX_HP: int = 100
 const PLAYER_SPEED: float = 6.0
 const RELOAD_HOLD_THRESHOLD: float = 0.22
@@ -29,7 +29,7 @@ const RIFLE_BURST_INTERVAL: float = 0.08
 const RIFLE_BURST_TAIL: float = 0.35
 const SMG_YAW: float = 0.05
 
-# Оружие
+## Оружие
 const MAG_SIZE: int = 30
 const START_RESERVE: int = 120
 const RELOAD_TIME: float = 2.2
@@ -50,7 +50,7 @@ const SPECIAL_PER_SCRAP: int = 4
 const AP_MAX_RICOCHETS: int = 2
 const BULLET_SPEED: float = 30.0
 
-# Враги
+## Враги
 const RUNNER_HP: int = 30
 const RUNNER_SPEED: float = 3.5
 const RUNNER_MELEE_DAMAGE: int = 12
@@ -143,6 +143,7 @@ const COVER_BOX_POSITIONS: Array[Vector3] = [
 # Волны
 const SPAWN_INTERVAL: float = 0.5
 
+## Слои
 # Слои столкновений. Бит 1 — мир, поэтому тело без своего слоя всё равно встречает пол.
 const LAYER_WORLD: int = 1
 const LAYER_PLAYER: int = 2
@@ -154,18 +155,24 @@ const LAYER_WINDOW: int = 64
 
 # Мир и ящики. Ходы игрока и командира, лучи взгляда, пробы застревания.
 const MASK_SOLID: int = LAYER_WORLD | LAYER_COVER
-# Тела: окна держат корпус, пули и взгляд проходят.
-const MASK_BODY: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW
-# Рядовые: мир, ящики, окна и другие враги. Игрок в маску не входит.
-const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW | LAYER_ENEMY
+# Тела: мир и укрытия. Окна как тип тела сняты.
+const MASK_BODY: int = LAYER_WORLD | LAYER_COVER
+# Рядовые: мир, ящики и другие враги. Игрок в маску не входит.
+const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_ENEMY
 const MASK_PLAYER_BULLET: int = LAYER_WORLD | LAYER_ENEMY | LAYER_COVER
 const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 
+## Форма комнаты
 # Геометрия арены.
 ## Запас для осады, меню и систем без маски. Помещение считает границы по маске клеток.
 const ARENA_HALF_EXTENT: float = 20.0
 const LANE_CELLS: int = 3
+## Проход на сетке 2 м: 2 клетки. Светлый проём 3,0 м (техкоридор 2,5 м) — наличники в stamp.
 const LANE_CELLS_CORRIDOR: int = 2
+const CORRIDOR_CLEAR_M: float = 3.0
+const HALL_CLEAR_M: float = 2.5
+const FLANK_SHARE: float = 0.33
+const NAV_FAR: float = 10.0
 const WALL_HEIGHT: float = 3.0
 const PARTITION_HEIGHT: float = 1.15
 const PARTITION_THICK: float = 0.28
@@ -255,7 +262,8 @@ const SLOT_COUNT: int = 10
 const SLOT_MIN_ANGLE: float = 0.436332313
 const SLOT_TANGENT: float = 1.15
 const SLOT_CLOSE_RADIUS: float = 1.15
-# 4,0 / 2,25 / 5,5, не 3,0 / 2,0 / 4,0: слоты шире тела+расталкивания, иначе пары режутся на CIRCLE_OVERLAP.
+# 4,0 / 2,25 / 5,5, не 3,0 / 2,0 / 4,0: слоты шире тела+расталкивания, иначе пары режутся на
+# CIRCLE_OVERLAP.
 const SLOT_RADIUS: Dictionary = { &"runner": 4.0, &"swarm": 2.25, &"charger": 5.5 }
 const SLOT_BEARINGS: Array[float] = [
 	0.0,
@@ -360,7 +368,8 @@ const CIRCLE_DAMAGE_MIN: int = 15
 const CIRCLE_CALIBRATE: bool = true
 const CIRCLE_OVERLAP_AFTER: float = 10.0
 const PERF_LIVE: int = 40
-## Замер кадра на потолке двора. Приёмка: худший шаг физики ≤ PERF_FRAME_MS, среднее CPU ≤ PERF_CPU_MS.
+## Замер кадра на потолке двора. Приёмка: худший шаг физики ≤ PERF_FRAME_MS, среднее CPU ≤
+## PERF_CPU_MS.
 const PERF_BODIES: int = 50
 const PERF_FRAME_MS: float = 16.67
 const PERF_CPU_MS: float = 13.0
@@ -443,6 +452,7 @@ const SHOP_BUTTON_HEIGHT: float = 40.0
 const SHOP_PANEL_COLOR: Color = Color(0.08, 0.09, 0.12, 0.94)
 const HUD_END_FONT_SIZE: int = 48
 
+## HUD
 # Интерфейс.
 const HUD_CANVAS_LAYER: int = 20
 const HUD_PANEL_WIDTH: float = 320.0
@@ -533,6 +543,7 @@ const FOG_DENSITY: float = 0.018
 const METAL_HP: int = 180
 const WOOD_HP: int = 90
 const BARREL_HP: int = 1
+## Взрыв
 const BLAST_RADIUS: float = 3.2
 const BLAST_DAMAGE: int = 40
 ## Вражеский взрыв по игроку. Бочка и свой взрыв — BARREL_PLAYER_DAMAGE / self_damage.
@@ -936,13 +947,7 @@ const STOCK_PHASE3: PackedStringArray = [
 	"shooter",
 	"runner",
 ]
-const WELD_PHASE2: PackedStringArray = [
-	"shield",
-	"shooter",
-	"shooter",
-	"grenadier",
-	"runner",
-]
+const WELD_PHASE2: PackedStringArray = ["shield", "shooter", "shooter", "grenadier", "runner"]
 const WELD_PHASE3: PackedStringArray = [
 	"shield",
 	"shooter",
@@ -952,12 +957,7 @@ const WELD_PHASE3: PackedStringArray = [
 	"swarm",
 	"swarm",
 ]
-const WATCH_PHASE2: PackedStringArray = [
-	"shield",
-	"shooter",
-	"medic",
-	"elite",
-]
+const WATCH_PHASE2: PackedStringArray = ["shield", "shooter", "medic", "elite"]
 const WATCH_PHASE3: PackedStringArray = [
 	"shield",
 	"sniper",
@@ -1027,6 +1027,7 @@ const DOOR_REACH: float = 3.2
 const DOOR_AUTO: float = 2.0
 const DOOR_PLAYER_COLOR: Color = Color(0.82, 0.68, 0.32)
 const DOOR_ENEMY_COLOR: Color = Color(0.55, 0.18, 0.16)
+## Ночь
 const NIGHT_LIGHT_DIM: float = 0.42
 const NIGHT_DARK_ENERGY: float = 0.0
 const FLASHLIGHT_BATTERY: float = 240.0
@@ -1067,6 +1068,7 @@ const PATROL_SPEED: float = 1.2
 const PATROL_POINTS_MIN: int = 2
 const PATROL_POINTS_MAX: int = 3
 const SEARCH_TIME: float = 6.0
+## Сценарии
 # Осада: таймеры волн, комплекс из трёх помещений, вилка Средств — заглушка G/H.
 const SIEGE_FIRST_DELAY: float = 20.0
 const SIEGE_WAVE_MIN: float = 40.0

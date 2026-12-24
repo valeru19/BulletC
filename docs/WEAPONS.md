@@ -2,7 +2,7 @@
 
 Рабочий справочник. Дальше правим этот файл, а не библию. Рядом лежит `docs/ENEMIES.md` про противников.
 
-Снимок кода 21.12.2026. Источники: `scripts/data/relics.gd`, `scripts/data/config.gd`, `scripts/combat/harm.gd`, `scripts/combat/weapon.gd`, `scripts/combat/weapon_fire.gd`, `scripts/combat/bullet.gd`, `scripts/world/grenade.gd`, `scripts/fx/effects.gd`, `scripts/actors/player.gd`, `scripts/runtime/loadout.gd`, `scripts/world/cover.gd`.
+Снимок кода 21.12.2026. Источники: `scripts/data/relics.gd`, `scripts/data/config.gd`, `scripts/combat/harm.gd`, `scripts/combat/weapons/weapon.gd`, `scripts/combat/weapons/weapon_fire.gd`, `scripts/combat/bullet.gd`, `scripts/combat/grenade.gd`, `scripts/fx/effects.gd`, `scripts/actors/player.gd`, `scripts/runtime/loadout.gd`, `scripts/world/cover/cover.gd`.
 
 Живой код важнее `docs/DESIGN_BIBLE.md` и `docs/BALANCE.md`. Где бумага расходится с боем — помечено отдельно в конце.
 
@@ -387,8 +387,8 @@ R 2,0 / 4,5 с. Урон 10 / 8 / 7. Пробитие 2. Коробка 50 / 50.
 | Отдача и ход | `scripts/data/relics.gd`, словарь `FEEL` |
 | Броня, пластина, горение, потолок командира | `config.gd` и `scripts/combat/harm.gd` |
 | Пробитие, рикошет, голова, дробь | `scripts/combat/bullet.gd` |
-| Перезарядка, колесо, дуга гранатомёта | `scripts/combat/weapon_fire.gd` |
-| Слоты, старт, дроп ствола | `scripts/combat/weapon.gd` |
+| Перезарядка, колесо, дуга гранатомёта | `scripts/combat/weapons/weapon_fire.gd` |
+| Слоты, старт, дроп ствола | `scripts/combat/weapons/weapon.gd` |
 | Радиус и урон взрыва бочки и врага | `scripts/fx/effects.gd` |
 | Ручная G и удар V | `scripts/actors/player.gd` |
 | Прочность укрытий | `config.gd` (`WOOD_HP`, `METAL_HP`, `COVER_HP`) и `catalog.gd` |

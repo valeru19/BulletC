@@ -2,6 +2,8 @@
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; DECISIONS.md › Папки скриптов
 extends Object
 
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+
 ## Единственная проверка «операция ещё принимает игру».
 ## Подключать через preload. class_name не ставить: на холодном запуске
 ## глобальные классы ещё не в кэше, как и у Config.
@@ -10,7 +12,6 @@ extends Object
 static func is_running(tree: SceneTree) -> bool:
 	if tree == null:
 		return true
-	var scene := tree.current_scene
-	if scene == null or not scene.has_method(&"is_running"):
+	if SceneContext.current == null or SceneContext.current.host == null:
 		return true
-	return bool(scene.call(&"is_running"))
+	return bool(SceneContext.current.host.is_running())
