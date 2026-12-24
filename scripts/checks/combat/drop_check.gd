@@ -4,7 +4,7 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const WeaponScript := preload("res://scripts/combat/weapon.gd")
+const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 const Binds := preload("res://scripts/runtime/binds.gd")
 const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
 

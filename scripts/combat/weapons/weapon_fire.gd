@@ -7,10 +7,10 @@ const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
-const WeaponReload := preload("res://scripts/combat/weapon_reload.gd")
-const WeaponBurst := preload("res://scripts/combat/weapon_burst.gd")
-const WeaponSave := preload("res://scripts/combat/weapon_save.gd")
-const WeaponShot := preload("res://scripts/combat/weapon_shot.gd")
+const WeaponReload := preload("res://scripts/combat/weapons/weapon_reload.gd")
+const WeaponBurst := preload("res://scripts/combat/weapons/weapon_burst.gd")
+const WeaponSave := preload("res://scripts/combat/weapons/weapon_save.gd")
+const WeaponShot := preload("res://scripts/combat/weapons/weapon_shot.gd")
 
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State {

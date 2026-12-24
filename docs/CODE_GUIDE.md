@@ -35,7 +35,7 @@
 3. `scripts/runtime/flow_store.gd` — сейв `run.cfg`, результаты, счёт B1.
 4. `scripts/ui/shell.gd` — какие экраны рисуются поверх боя.
 5. `scripts/actors/player.gd` — ход, здоровье, удар V, граната G.
-6. `scripts/combat/weapon.gd` и `weapon_fire.gd` — слоты, обойма, выстрел.
+6. `scripts/combat/weapons/weapon.gd` и `weapon_fire.gd` — слоты, обойма, выстрел.
 7. `scripts/data/config.gd` — все числа (здоровье, таймеры, счёт).
 8. `scripts/data/catalog.gd` — кто какой враг и какой скрипт у него.
 9. `scripts/world/wave_manager.gd` и `director.gd` — состав групп.

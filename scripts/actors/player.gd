@@ -8,8 +8,8 @@ extends CharacterBody3D
 const Config := preload("res://scripts/data/config.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
-const WeaponScript := preload("res://scripts/combat/weapon.gd")
-const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 

@@ -5,7 +5,7 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
-const WeaponScript := preload("res://scripts/combat/weapon.gd")
+const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 const FlowStore := preload("res://scripts/runtime/flow_store.gd")
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 

@@ -6,7 +6,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Layout := preload("res://scripts/world/layout.gd")
 const RoomZones := preload("res://scripts/world/room_zones.gd")
-const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const Director := preload("res://scripts/world/director.gd")
 

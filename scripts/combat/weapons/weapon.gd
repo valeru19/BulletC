@@ -4,7 +4,7 @@
 ## Обойма — строка букв: слева дно, справа следующий выстрел (r обычный, a бронебой, f огонь).
 ## Четыре слота без классов. Новая операция начинается с револьвера в слоте 1.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
-extends "res://scripts/combat/weapon_fire.gd"
+extends "res://scripts/combat/weapons/weapon_fire.gd"
 
 const Text := preload("res://scripts/data/text_ru.gd")
 

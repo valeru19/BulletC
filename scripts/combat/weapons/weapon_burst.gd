@@ -5,7 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
-const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 
 
 ## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.

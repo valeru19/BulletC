@@ -7,7 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
 const Predict := preload("res://scripts/actors/predict.gd")
-const GrenadeScript := preload("res://scripts/world/grenade.gd")
+const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 
 
 func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
