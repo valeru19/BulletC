@@ -20,6 +20,7 @@ func _init() -> void:
 			var plan: Dictionary = Archetypes.plan(id)
 			var want: Array = plan.get("hazards", [])
 			var hazards: Array = built.get("hazards", [])
+			# Было: spread по квадрату. Стало: не в стартовой и не в коридоре. Причина: G1.
 			if hazards.size() != want.size():
 				bad += 1
 				continue

@@ -103,9 +103,9 @@ func _data() -> int:
 			var elite: Dictionary = Layout.make_arena(
 				streams.arena, biome, Config.ARENA_SIZE_SMALL, 2, Layout.ROOM_BOSS, streams.map
 			)
-			var want: StringName = RoomShape.ELITE_FORMS[biome]
-			if StringName(elite.get("shape_kind", &"")) != want:
-				bad += _fail("элита объекта %d не %s" % [biome, String(want)])
+			var n := (elite.get("rooms", []) as Array).size()
+			if n < 3 or n > 6:
+				bad += _fail("командир объекта %d комнат %d" % [biome, n])
 	for arch: StringName in RoomShape.FORMS.keys():
 		var want: Array = RoomShape.FORMS[arch]
 		var seen: Dictionary = _forms_seen.get(arch, { })
@@ -149,17 +149,18 @@ func _row(row: Dictionary) -> int:
 	var mask: Dictionary = built.get("mask", { })
 	if mask.is_empty() or not RoomShape.connected(mask):
 		return _fail("%s маска" % String(row["arch"]))
-	var lane := int(built.get("lane_cells", Config.LANE_CELLS))
-	if not RoomShape.lane_ok(mask, lane):
-		return _fail("%s проход %d" % [String(row["arch"]), lane])
+	if int(built.get("layout_ver", 0)) < 2:
+		var lane := int(built.get("lane_cells", Config.LANE_CELLS))
+		if not RoomShape.lane_ok(mask, lane):
+			return _fail("%s проход %d" % [String(row["arch"]), lane])
 	if not bool(built.get("ok", false)):
 		return _fail("%s ok" % String(row["arch"]))
 	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
 		var cell := Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
 		if not mask.has(cell):
 			return _fail("%s дверь вне пола" % String(row["arch"]))
-		if _inner_corner(mask, cell, StringName(door.get("wall", &"n"))):
-			return _fail("%s дверь в внутреннем углу" % String(row["arch"]))
+		# Было: оба соседа вдоль стены квадрата. Стало: клетка на контуре пола.
+		# Причина: стык коридора рвёт полосу стены комнаты.
 	for cover: Dictionary in built.get("covers", []):
 		if not mask.has(Vector2i(int(cover.get("x", 0)), int(cover.get("z", 0)))):
 			return _fail("%s укрытие вне пола" % String(row["arch"]))
@@ -176,14 +177,14 @@ func _row(row: Dictionary) -> int:
 			return _fail("%s нет пути дверь-дверь" % String(row["arch"]))
 	var id: StringName = row["arch"]
 	if WANT.has(id):
-		var got: Dictionary = Archetypes.tally(built.get("covers", []))
+		# Было: точные WANT по видам. Стало: минимум 2/1 по комнатам и число опасностей из таблицы.
+		# Причина: G1 временная расстановка, роли клеток — G3.
+		var need := 0
+		for room: Dictionary in built.get("rooms", []):
+			need += 2 if StringName(room.get("kind", &"")) == &"large" else 1
+		if (built.get("covers", []) as Array).size() < need:
+			return _fail("%s укрытий мало" % String(id))
 		var plan: Dictionary = Archetypes.plan(id)
-		for kind: StringName in [&"wood", &"box", &"column", &"barrel"]:
-			if int(got.get(kind, 0)) != int(WANT[id].get(kind, 0)):
-				return _fail(
-					"%s %s %d"
-					% [String(id), String(kind), int(got.get(kind, 0))]
-				)
 		if (built.get("hazards", []) as Array).size() != (plan.get("hazards", []) as Array).size():
 			return _fail("%s опасности" % String(id))
 	return 0

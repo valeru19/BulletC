@@ -97,6 +97,7 @@ func _templates() -> int:
 
 
 func _seeds() -> int:
+	# Было: одна маска формы. Стало: граф комнат, ok по новой маске. Причина: G1.
 	var total := 0
 	var fail := 0
 	var foreign := 0

@@ -26,6 +26,7 @@ func _init() -> void:
 					for cover: Dictionary in built["covers"]:
 						signature += "%d:%d," % [int(cover["x"]), int(cover["z"])]
 					signatures[signature] = true
+				# Было: квадрат радиуса. Стало: ok по маске комнат. Причина: G1.
 				if not bool(built["ok"]):
 					bad += 1
 	var maps_bad := 0

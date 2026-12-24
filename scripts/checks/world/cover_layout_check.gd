@@ -41,6 +41,7 @@ func _init() -> void:
 
 
 func _row(id: StringName, built: Dictionary) -> int:
+	# Было: штамп сетки. Стало: install_plan на маске комнат. Причина: G1 не трогает таблицу §3.
 	var got: Dictionary = Archetypes.tally(built.get("covers", []))
 	var want: Dictionary = WANT[id]
 	var total := 0

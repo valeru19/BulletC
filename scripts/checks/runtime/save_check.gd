@@ -53,6 +53,7 @@ func _process(_delta: float) -> bool:
 		push_error("сейв с карты читает fight как словарь")
 		bad += 1
 	bad += _fight_roundtrip()
+	bad += _old_layout()
 	print("SAVE bad=%d" % bad)
 	if bad > 0:
 		push_error("сейв помещения разошёлся")
@@ -61,6 +62,19 @@ func _process(_delta: float) -> bool:
 	print("SAVE_EXIT 0")
 	quit(0)
 	return true
+
+
+func _old_layout() -> int:
+	# Было: любой fight поднимает тела. Стало: lv≠LAYOUT_VER даёт пустой pack — помещение с входа.
+	# Причина: G1 новая геометрия, старый сейв не восстанавливает клетки.
+	var flow := Flow.new()
+	root.add_child(flow)
+	flow.set("_fight_restore", { "w": 1, "lv": 1, "e": [{"k": "runner"}] })
+	var pack: Dictionary = flow.call(&"take_fight")
+	flow.queue_free()
+	if not pack.is_empty():
+		return _bad("старый layout_ver поднял геометрию")
+	return 0
 
 
 func _fight_roundtrip() -> int:

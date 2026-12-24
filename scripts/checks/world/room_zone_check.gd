@@ -156,17 +156,15 @@ func _data() -> int:
 
 
 func _row(built: Dictionary, biome: int, code: int) -> int:
+	# Было: капитальные перегородки режут маску. Стало: зоны = комнаты графа, перегородок нет.
+	# Причина: G1 внутренние стены убраны.
 	var zones: Array = built.get("zones", [])
-	var want := int(Archetypes.row(StringName(built.get("archetype", &""))).get("zones", 4))
-	if zones.size() != want:
-		return _fail("%d/%d зон %d ждали %d" % [biome, code, zones.size(), want])
+	var spec: Dictionary = Archetypes.room_spec(StringName(built.get("archetype", &"")))
+	if zones.size() < int(spec["rooms_min"]) or zones.size() > int(spec["rooms_max"]):
+		return _fail("%d/%d комнат %d" % [biome, code, zones.size()])
 	var parts: Array = built.get("partitions", [])
-	if parts.is_empty() and zones.size() >= 3:
-		return _fail("%d/%d нет перегородок" % [biome, code])
-	for row: Dictionary in parts:
-		var kind := StringName(row.get("kind", &""))
-		if kind == &"thin" or kind == &"window":
-			return _fail("%d/%d остался тип %s" % [biome, code, String(kind)])
+	if not parts.is_empty():
+		return _fail("%d/%d внутренние перегородки" % [biome, code])
 	if int(built.get("entry_zone", -1)) == int(built.get("exit_zone", -2)):
 		if int(built.get("entry_zone", -1)) >= 0:
 			return _fail("%d/%d вход и выход в одной зоне" % [biome, code])
@@ -197,17 +195,13 @@ func _row(built: Dictionary, biome: int, code: int) -> int:
 func _boss(built: Dictionary) -> int:
 	var zones: Array = built.get("zones", [])
 	if zones.size() < 3 or zones.size() > 6:
-		return _fail("командир зон %d" % zones.size())
+		return _fail("командир комнат %d" % zones.size())
 	var ok := false
-	for z: Dictionary in zones:
-		var w := int(z.get("w", 0))
-		var h := int(z.get("h", 0))
-		if mini(w, h) >= 12:
+	for room: Dictionary in built.get("rooms", []):
+		if StringName(room.get("kind", &"")) == &"large":
 			ok = true
 	if not ok:
-		var cells := (built.get("mask", { }) as Dictionary).size()
-		if cells < 144:
-			return _fail("командир без арены 24×24, cells=%d" % cells)
+		return _fail("командир без большой комнаты")
 	return 0
 
 
@@ -229,11 +223,8 @@ func _inside_door(built: Dictionary, door: Dictionary) -> Vector2i:
 
 func _sig(built: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for row: Dictionary in built.get("partitions", []):
-		parts.append(
-			"%d:%d:%s" % [int(row.get("x", 0)), int(row.get("z", 0)), String(row.get("kind", &""))]
-		)
-	parts.sort()
+	parts.append(String(built.get("scheme", &"")))
+	parts.append(str((built.get("mask", { }) as Dictionary).size()))
 	return "%s|%d|%s" % [
 		String(built.get("archetype", &"")),
 		(built.get("zones", []) as Array).size(),

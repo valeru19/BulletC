@@ -5,6 +5,7 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 
 const SEEDS := 10
 const FRAMES := 150
@@ -32,7 +33,10 @@ func _process(_delta: float) -> bool:
 		_phase = 2
 		return false
 	if _phase == 2:
+		# Было: RoomShape.make старых форм. Стало: Layout.make_arena G1 + широкие роли в коридоре.
+		# Причина: геометрия комнат и просвет стен, не клеток.
 		_bad += _rooms()
+		_bad += _wide_kinds()
 		print("OBSTACLE_NAV stuck=rooms bad=%d far=%s" % [_bad, str(Config.NAV_FAR)])
 		print("OBSTACLE_NAV bad=%d" % _bad)
 		if _bad != 0:
@@ -96,24 +100,41 @@ func _boot_wall() -> void:
 
 func _rooms() -> int:
 	var bad := 0
-	var ids: Array = RoomShape.FORMS.keys()
-	for arch: Variant in ids:
-		var forms: Array = RoomShape.variants(StringName(arch), &"normal", 0)
-		for form: Variant in forms:
-			for seed: int in SEEDS:
-				if _one_room(StringName(form), 11 + seed * 17 + str(arch).hash()):
-					bad += 1
-					push_error("застревание %s %s seed=%d" % [str(arch), str(form), seed])
+	for biome: int in 3:
+		for seed: int in SEEDS:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 11 + seed * 17 + biome * 1009
+			var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
+			if _one_built(built, &"runner"):
+				bad += 1
+				push_error(
+					"застревание %s seed=%d" % [String(built.get("archetype", &"")), seed]
+				)
 	print("OBSTACLE_NAV rooms_fail=%d" % bad)
 	return bad
 
 
-func _one_room(kind: StringName, seed: int) -> bool:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var pack: Dictionary = RoomShape.make(kind, Vector2(22, 26), Vector2(18, 24), rng)
-	var mask: Dictionary = pack["mask"]
-	var cores: Dictionary = pack.get("cores", { })
+func _wide_kinds() -> int:
+	var bad := 0
+	for kind: StringName in [&"brute", &"shield", &"ram", &"commander"]:
+		for biome: int in [0, 1]:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 90 + biome * 13 + str(kind).hash()
+			var built: Dictionary = Layout.make_arena(
+				rng, biome, Config.ARENA_SIZE_SMALL, 2, Layout.ROOM_COMBAT, rng
+			)
+			if biome == 1:
+				rng.seed = 91
+				built = Layout.make_arena(rng, 1, Config.ARENA_SIZE_SMALL, 2)
+			if _one_built(built, kind):
+				bad += 1
+				push_error("коридор %s biome=%d" % [String(kind), biome])
+	return bad
+
+
+func _one_built(built: Dictionary, kind: StringName) -> bool:
+	var mask: Dictionary = built.get("mask", { })
+	var cores: Dictionary = built.get("cores", { })
 	if mask.is_empty():
 		return false
 	var world := Node3D.new()
@@ -122,32 +143,49 @@ func _one_room(kind: StringName, seed: int) -> bool:
 	tactics.set_script(TacticsScript)
 	world.add_child(tactics)
 	tactics.set_process(false)
-	tactics.call(&"bind", { "radius": 14, "span": 14, "mask": mask, "cores": cores })
+	var span := maxi(14, int(built.get("span", 14)))
+	tactics.call(
+		&"bind",
+		{
+			"radius": span,
+			"span": span,
+			"mask": mask,
+			"cores": cores,
+			"corridor_walls": built.get("corridor_walls", []),
+		}
+	)
 	var player := Node3D.new()
 	world.add_child(player)
-	var keys: Array = mask.keys()
-	player.global_position = RoomShape.world_cell(keys[0], 0.9)
+	var p: Dictionary = built.get("player", { "x": 0, "z": 0 })
+	var pcell := Vector2i(int(p.get("x", 0)), int(p.get("z", 0)))
+	if not mask.has(pcell):
+		pcell = mask.keys()[0]
+	player.global_position = RoomShape.world_cell(pcell, 0.9)
 	tactics.call(&"set_player", player)
 	var bodies: Array[Node3D] = []
 	var still: PackedFloat32Array = PackedFloat32Array()
-	var doors: Array = RoomShape.contour_runs(mask)
-	var n := 0
-	for i: int in mini(6, doors.size()):
-		var run: Dictionary = doors[i]
-		var cells: Array = run.get("cells", [])
-		if cells.is_empty():
+	for door: Dictionary in built.get("enemy_doors", []):
+		var cell := Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
+		match StringName(door.get("wall", &"n")):
+			&"s":
+				cell += Vector2i(0, -1)
+			&"e":
+				cell += Vector2i(-1, 0)
+			&"w":
+				cell += Vector2i(1, 0)
+			_:
+				cell += Vector2i(0, 1)
+		if not mask.has(cell):
 			continue
-		var cell: Vector2i = cells[cells.size() / 2]
 		var body := Node3D.new()
 		body.set_meta(&"hp", 10)
-		body.set_meta(&"kind", &"runner")
+		body.set_meta(&"kind", kind)
 		world.add_child(body)
 		body.global_position = RoomShape.world_cell(cell, 0.9)
 		tactics.call(&"register_body", body)
 		bodies.append(body)
 		still.append(0.0)
-		n += 1
-	if n == 0:
+	if bodies.is_empty():
 		world.free()
 		return false
 	var origin := player.global_position
@@ -167,7 +205,10 @@ func _one_room(kind: StringName, seed: int) -> bool:
 				body.global_position += step.limit_length(0.55)
 			var moved := body.global_position.distance_to(before)
 			var far := body.global_position.distance_to(origin) > 3.0
-			if moved < 0.08 and far:
+			var at_post := dest.distance_to(before) < 0.75
+			if at_post or not far:
+				still[i] = 0.0
+			elif moved < 0.08:
 				still[i] += 1.0 / 60.0
 			else:
 				still[i] = 0.0

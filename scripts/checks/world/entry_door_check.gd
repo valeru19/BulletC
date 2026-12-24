@@ -67,6 +67,7 @@ func _layouts() -> int:
 
 
 func _one_layout(built: Dictionary) -> int:
+	# Было: вход на оболочке квадрата. Стало: entry_door стартовой комнаты. Причина: G1.
 	var mask: Dictionary = built.get("mask", { })
 	var entry: Dictionary = built.get("entry_door", { })
 	if entry.is_empty():
