@@ -13,6 +13,7 @@ godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 |---|---|
 | `ammo_check.gd` | Колесо патрона и буквы магазина |
 | `anti_circle_check.gd` | Круг 40 с: углы, наложения, урон; кадр — peak_check |
+| `fsm_trace_check.gd` | Эталон шести классов: события, позиции, счётчики RNG. Столкновения не входят |
 | `arena_check.gd` | Тысячи сидов: карта доходит до босса, комната собирается |
 | `archetypes_check.gd` | Четыре архетипа на объект, 1000 кодов, чужой элемент 25% |
 | `blast_cover_check.gd` | Взрыв за ящиком, за двумя, за стеной, самоурон 20 |
