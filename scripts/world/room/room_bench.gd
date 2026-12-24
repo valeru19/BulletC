@@ -1,5 +1,4 @@
-## Стенд помещения для peak/profile: маска, стены, сборки, опасности.
-## Проверки, в игру не входит.
+## Стенд комнаты для peak_check (замер кадра). В игру не входит.
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
@@ -36,7 +35,13 @@ static func make(form: StringName) -> Dictionary:
 
 
 static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Dictionary:
-	var stats := { "walls": 0, "covers": 0, "kits": 0, "hazards": 0, "form": String(built.get("shape_kind", &"")) }
+	var stats := {
+		"walls": 0,
+		"covers": 0,
+		"kits": 0,
+		"hazards": 0,
+		"form": String(built.get("shape_kind", &"")),
+	}
 	if built.is_empty():
 		return stats
 	var mask: Dictionary = built.get("mask", { })
@@ -54,13 +59,15 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 	floor_shape.position = Vector3(0.0, -0.5, 0.0)
 	floor_body.add_child(floor_shape)
 	host.add_child(floor_body)
-	var doors: Dictionary = {}
+	var doors: Dictionary = { }
 	var door_rows: Array = built.get("player_doors", []) + built.get("enemy_doors", [])
 	var entry: Dictionary = built.get("entry_door", { })
 	if not entry.is_empty():
 		door_rows.append(entry)
 	for row: Dictionary in door_rows:
-		doors["%s:%d:%d" % [String(row.get("wall", &"n")), int(row.get("x", 0)), int(row.get("z", 0))]] = true
+		doors[
+			"%s:%d:%d" % [String(row.get("wall", &"n")), int(row.get("x", 0)), int(row.get("z", 0))]
+		] = true
 		var portal := Node3D.new()
 		portal.set_script(DoorScript)
 		portal.set(&"role", StringName(row.get("role", &"enemy")))
@@ -74,7 +81,11 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 		var wall := StringName(run.get("wall", &"n"))
 		var a: Vector2i = cells[0]
 		var b: Vector2i = cells[cells.size() - 1]
-		var mid := Vector3((float(a.x) + float(b.x)) * 0.5 * step, lift, (float(a.y) + float(b.y)) * 0.5 * step)
+		var mid := Vector3(
+			(float(a.x) + float(b.x)) * 0.5 * step,
+			lift,
+			(float(a.y) + float(b.y)) * 0.5 * step,
+		)
 		var size := Vector3.ZERO
 		match wall:
 			&"s":
@@ -92,7 +103,11 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 		_wall(host, size, mid)
 		stats["walls"] = int(stats["walls"]) + 1
 	for key: Vector2i in cores.keys():
-		_wall(host, Vector3(step, height, step), Vector3(float(key.x) * step, lift, float(key.y) * step))
+		_wall(
+			host,
+			Vector3(step, height, step),
+			Vector3(float(key.x) * step, lift, float(key.y) * step),
+		)
 		stats["walls"] = int(stats["walls"]) + 1
 	RoomZones.stamp(host, built)
 	for cover: Dictionary in built.get("covers", []):
@@ -127,7 +142,11 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 		var body := StaticBody3D.new()
 		body.set_script(HazardScript)
 		body.set(&"kind", StringName(hazard.get("kind", &"plate")))
-		body.position = Vector3(float(hazard.get("x", 0)) * step, 0.0, float(hazard.get("z", 0)) * step)
+		body.position = Vector3(
+			float(hazard.get("x", 0)) * step,
+			0.0,
+			float(hazard.get("z", 0)) * step,
+		)
 		host.add_child(body)
 		stats["hazards"] = int(stats["hazards"]) + 1
 	for mode: StringName in [&"turret", &"switch"]:
@@ -136,7 +155,11 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 			var fix := StaticBody3D.new()
 			fix.set_script(FixtureScript)
 			fix.set(&"mode", mode)
-			fix.position = Vector3(float(cell.get("x", 0)) * step, 0.0, float(cell.get("z", 0)) * step)
+			fix.position = Vector3(
+				float(cell.get("x", 0)) * step,
+				0.0,
+				float(cell.get("z", 0)) * step,
+			)
 			host.add_child(fix)
 	var fade := Node.new()
 	fade.set_script(FadeScript)

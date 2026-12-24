@@ -1,4 +1,6 @@
-## Опасность биома. Сначала предупреждает, потом бьёт и игрока, и врагов.
+## Опасность помещения: плита, лужа, баллон, обломок. Сначала предупреждает, потом бьёт героя,
+## противника и ящики одинаково.
+## Турель и рубильник — fixture.gd. В осаде опасностей нет.
 ## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
 extends StaticBody3D
 
@@ -98,7 +100,8 @@ func _debris() -> void:
 			_mesh.position.y = lerpf(3.2, 0.1, t)
 	if (
 		falling
-		and at - get_physics_process_delta_time() < Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN
+		and at - get_physics_process_delta_time()
+		< Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN
 		and at >= Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN - 0.05
 	):
 		_hurt(Config.HAZARD_DEBRIS_DAMAGE, "обломок")

@@ -1,7 +1,8 @@
-## Осада: три помещения в ряд, волны по таймеру, эвакуация.
-## Фонарь не активен. Командиров объекта нет. Гарнизонов нет.
-## Раскладка укрытий и дверей 3/3/2 — поток арены кода операции. Раздел B: пауза групп 40–60 с.
-## Связан с: director.gd (состав), siege_crate.gd, main.gd (сборка оболочки).
+## Сущность: осада (узел Siege). Сценарий «Осада»: три помещения в ряд, волны на HUD, эвакуация.
+## Не наследует помещение: прячет квадрат арены и строит свой каркас. Фонарь и командир объекта
+## выключены.
+## siege_door / siege_crate / siege_boxes — атрибуты осады (дверь спавна, ящик снабжения, коробки).
+## Состав волны — director, выпуск тел — wave_manager.
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Мир и состояния
 extends Node
 
@@ -39,6 +40,40 @@ var _boxes := SiegeBoxes.new()
 
 
 ## Группа siege.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+var done: bool:
+	get:
+		return _done
+	set(value):
+		_done = value
+var loot:
+	get:
+		return _loot
+	set(value):
+		_loot = value
+var loot_left: float:
+	get:
+		return _loot_left
+	set(value):
+		_loot_left = value
+var looter: int:
+	get:
+		return _looter
+	set(value):
+		_looter = value
+var static_last: bool:
+	get:
+		return _static_last
+	set(value):
+		_static_last = value
+var static_mid: bool:
+	get:
+		return _static_mid
+	set(value):
+		_static_mid = value
+
+
 func _ready() -> void:
 	add_to_group(&"siege")
 	var bus := get_tree().get_first_node_in_group(&"bus")
@@ -497,12 +532,24 @@ func _pay_scrap(body: Node) -> void:
 
 
 ## Ящики
-func _maybe_crate(index: int) -> void: _boxes.maybe_crate(self, index)
-func _place_static_crates() -> void: _boxes.place_static_crates(self)
+func _maybe_crate(index: int) -> void:
+	_boxes.maybe_crate(self, index)
+
+
+func _place_static_crates() -> void:
+	_boxes.place_static_crates(self)
+
+
 func _spawn_crate(place: Vector3, kind: StringName, wave_n: int) -> void:
 	_boxes.spawn_crate(self, place, kind, wave_n)
-func loot_roll() -> float: return _boxes.loot_roll(self)
-func loot_index(count: int) -> int: return _boxes.loot_index(self, count)
+
+
+func loot_roll() -> float:
+	return _boxes.loot_roll(self)
+
+
+func loot_index(count: int) -> int:
+	return _boxes.loot_index(self, count)
 
 
 ## Группа уничтожена, в том числе тела в очереди потолка.
@@ -569,9 +616,18 @@ func build_shell(host: Node) -> void:
 
 func tick_actor(body: CharacterBody3D, _player: Node3D, pace: float) -> bool:
 	return _boxes.tick_actor(self, body, pace)
-func _near_crate(body: Node3D) -> Node3D: return _boxes.near_crate(self, body)
-func drop_loot(place: Vector3) -> void: _boxes.drop_loot(place)
-func _evacuate() -> void: _boxes.evacuate(self)
+
+
+func _near_crate(body: Node3D) -> Node3D:
+	return _boxes.near_crate(self, body)
+
+
+func drop_loot(place: Vector3) -> void:
+	_boxes.drop_loot(place)
+
+
+func _evacuate() -> void:
+	_boxes.evacuate(self)
 
 
 ## Бой идёт: сцена в помещении, не пауза меню.

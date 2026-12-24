@@ -1,6 +1,7 @@
-## Шесть поздних врагов. Форма и цвет задаёт поведение, опасный удар сначала показывает цель.
-## Медик, радист, диверсант, марксман, снайпер-враг, сварщик. Тело — enemy_body.gd.
-## Связан с: catalog.gd (карточка), telegraph_check.gd (замах).
+## Сущность: особое тело (снайпер, таран, рой, медик, призыватель, диверсант — поле kind).
+## Наследует enemy_body.gd (капсула, смерть, выстрел). Опасный удар сначала показывает цель
+## (телеграф).
+## Не командир и не профиль с act_*. Карточка — catalog.gd.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends "res://scripts/actors/enemies/core/enemy_body.gd"
 
@@ -227,11 +228,11 @@ func _charger(delta: float, player: Node3D) -> void:
 		var rest_dest := Squad.goal(self, player.global_position)
 		var rest_step := Steer.move_target(self, rest_dest) - global_position
 		rest_step.y = 0.0
-		velocity = Vector3.ZERO if rest_step.length_squared() < 0.01 else Steer.pace(
-			get_tree(),
-			speed,
-			self,
-		) * 0.55 * rest_step.normalized()
+		velocity = (
+			Vector3.ZERO
+			if rest_step.length_squared() < 0.01
+			else Steer.pace(get_tree(), speed, self) * 0.55 * rest_step.normalized()
+		)
 		return
 	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
 	var to_pred := predicted - global_position

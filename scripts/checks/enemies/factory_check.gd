@@ -17,7 +17,6 @@ const ENEMY_SCRIPTS: PackedStringArray = [
 	"res://scripts/actors/boss.gd",
 ]
 
-
 var _ran := false
 
 
@@ -61,7 +60,7 @@ func _catalog_bodies() -> int:
 		if body.get_node_or_null("Weapon") != null:
 			push_error("%s create_body выдал ствол" % String(kind))
 			bad += 1
-		Factory.init_body(body, kind, {"hp_scale": 1.0, "affixes": []})
+		Factory.init_body(body, kind, { "hp_scale": 1.0, "affixes": [] })
 		if int(body.get(&"hp")) != int(row["hp"]):
 			push_error("%s hp не из карточки" % String(kind))
 			bad += 1
@@ -142,7 +141,10 @@ func _file(path: String) -> int:
 	var text := FileAccess.get_file_as_string(path)
 	if text.is_empty():
 		return 0
-	if path.contains("/actors/enemy_") or path.ends_with("boss.gd") or path.ends_with("boss_attacks.gd"):
+	if (
+		path.contains("/actors/enemy_") or path.ends_with("boss.gd")
+		or path.ends_with("boss_attacks.gd")
+	):
 		return 0
 	var hits := 0
 	if text.contains("CharacterBody3D.new()") and _mentions_enemy_script(text):

@@ -1,5 +1,4 @@
-## Стрелки края к врагам за экраном.
-## Вызывает владелец из своего тика. Ссылка на HUD — аргумент v.
+## Стрелки у края экрана на противника, который сейчас за кадром. Кусок HUD.
 ## Док: docs/DESIGN_BIBLE.md › 8. Боссы
 extends RefCounted
 
@@ -8,7 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 
 ## Стрелки к врагам за краем экрана.
 func edge_arrows(v: Node) -> void:
-	if v._arrows.is_empty():
+	if v.arrows.is_empty():
 		var root: Control = v.get_child(0) as Control
 		if root == null:
 			return
@@ -20,24 +19,24 @@ func edge_arrows(v: Node) -> void:
 			arrow.visible = false
 			arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			root.add_child(arrow)
-			v._arrows.append(arrow)
-	if v._tactics == null or not is_instance_valid(v._tactics):
-		v._tactics = v.get_tree().get_first_node_in_group(&"tactics")
-	if v._tactics == null:
-		for arrow: Label in v._arrows:
+			v.arrows.append(arrow)
+	if v.tactics == null or not is_instance_valid(v.tactics):
+		v.tactics = v.get_tree().get_first_node_in_group(&"tactics")
+	if v.tactics == null:
+		for arrow: Label in v.arrows:
 			arrow.visible = false
 		return
 	var marks: Array = []
-	marks.append_array(v._tactics.call(&"marked", &"sniper"))
-	marks.append_array(v._tactics.call(&"marked", &"grenadier"))
-	var boss: Variant = v._tactics.call(&"boss_body")
+	marks.append_array(v.tactics.call(&"marked", &"sniper"))
+	marks.append_array(v.tactics.call(&"marked", &"grenadier"))
+	var boss: Variant = v.tactics.call(&"boss_body")
 	if boss is Node3D:
 		marks.append(boss)
 	var camera: Camera3D = v.get_viewport().get_camera_3d()
 	var size: Vector2 = v.get_viewport().get_visible_rect().size
 	var used: int = 0
 	for body: Variant in marks:
-		if used >= v._arrows.size() or camera == null or not (body is Node3D):
+		if used >= v.arrows.size() or camera == null or not (body is Node3D):
 			break
 		var node: Node3D = body as Node3D
 		var screen: Vector2 = camera.unproject_position(node.global_position)
@@ -46,7 +45,7 @@ func edge_arrows(v: Node) -> void:
 			not behind and screen.x >= 0.0 and screen.y >= 0.0
 			and screen.x <= size.x and screen.y <= size.y
 		)
-		var arrow: Label = v._arrows[used]
+		var arrow: Label = v.arrows[used]
 		used += 1
 		if inside:
 			arrow.visible = false
@@ -59,5 +58,5 @@ func edge_arrows(v: Node) -> void:
 		point.y = clampf(point.y, margin, size.y - margin)
 		arrow.position = point
 		arrow.visible = true
-	for index: int in range(used, v._arrows.size()):
-		v._arrows[index].visible = false
+	for index: int in range(used, v.arrows.size()):
+		v.arrows[index].visible = false

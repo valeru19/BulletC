@@ -1,5 +1,5 @@
-## Выстрел, перезарядка и буквы обоймы. Слоты — в weapon.gd.
-## Числа стволов берёт из relics.gd / config.gd. Гранататомёт без бронебойных.
+## Стрельба и перезарядка ствола в руках. Не отдельный узел: weapon.gd (слоты) наследует этот файл.
+## Обойма — строка букв. Числа стволов — relics.gd / config.gd. У гранатомёта нет бронебойных.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
 extends Node
 
@@ -99,6 +99,172 @@ var _shot_mod := WeaponShot.new()
 
 
 ## Идёт перезарядка, не пауза между выстрелами.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func announce_reserve(delta: int, reason: StringName) -> void:
+	_announce_reserve(delta, reason)
+func apply_feel(id: StringName) -> void:
+	_apply_feel(id)
+func arm_cooldown(interval: float) -> void:
+	_arm_cooldown(interval)
+var arm_time: float:
+	get:
+		return _arm_time
+	set(value):
+		_arm_time = value
+var arming: bool:
+	get:
+		return _arming
+	set(value):
+		_arming = value
+var burst_left: int:
+	get:
+		return _burst_left
+	set(value):
+		_burst_left = value
+var burst_reset: bool:
+	get:
+		return _burst_reset
+	set(value):
+		_burst_reset = value
+func cap(id: StringName) -> int:
+	return _cap(id)
+func deny() -> void:
+	_deny()
+var draw_left: float:
+	get:
+		return _draw_left
+	set(value):
+		_draw_left = value
+func drop_special_slots() -> void:
+	_drop_special_slots()
+var fire_edge: bool:
+	get:
+		return _fire_edge
+	set(value):
+		_fire_edge = value
+var fire_was: bool:
+	get:
+		return _fire_was
+	set(value):
+		_fire_was = value
+var frozen_letter: String:
+	get:
+		return _frozen_letter
+	set(value):
+		_frozen_letter = value
+var frozen_pool: StringName:
+	get:
+		return _frozen_pool
+	set(value):
+		_frozen_pool = value
+var frozen_step: float:
+	get:
+		return _frozen_step
+	set(value):
+		_frozen_step = value
+var guns: Dictionary:
+	get:
+		return _guns
+	set(value):
+		_guns = value
+func launch(
+	damage: int,
+	armor_piercing: bool,
+	yaw_bias: float,
+	bullet_speed: float,
+	announce: bool,
+) -> bool:
+	return _launch(damage, armor_piercing, yaw_bias, bullet_speed, announce)
+var low_sent: bool:
+	get:
+		return _low_sent
+	set(value):
+		_low_sent = value
+func mark(pool: StringName) -> String:
+	return _mark(pool)
+func mirror() -> void:
+	_mirror()
+var move_mult: float:
+	get:
+		return _move_mult
+	set(value):
+		_move_mult = value
+var need_ready: bool:
+	get:
+		return _need_ready
+	set(value):
+		_need_ready = value
+func paced(duration: float) -> float:
+	return _paced(duration)
+var pending: int:
+	get:
+		return _pending
+	set(value):
+		_pending = value
+func punch(id: StringName, direction: Vector3) -> void:
+	_punch(id, direction)
+var queued_shot: bool:
+	get:
+		return _queued_shot
+	set(value):
+		_queued_shot = value
+var ready_left: float:
+	get:
+		return _ready_left
+	set(value):
+		_ready_left = value
+var reload_elapsed: float:
+	get:
+		return _reload_elapsed
+	set(value):
+		_reload_elapsed = value
+var reload_was: bool:
+	get:
+		return _reload_was
+	set(value):
+		_reload_was = value
+func rounds(id: StringName) -> String:
+	return _rounds(id)
+func set_rounds(id: StringName, text: String) -> void:
+	_set_rounds(id, text)
+func set_side(id: StringName, pool: StringName, amount: int) -> void:
+	_set_side(id, pool, amount)
+func set_stock(id: StringName, amount: int) -> void:
+	_set_stock(id, amount)
+func shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
+	return _shot_damage(id, letter, prof)
+func side(id: StringName, pool: StringName) -> int:
+	return _side(id, pool)
+func spawn_bullet(
+	is_ap: bool,
+	damage: int,
+	yaw_bias: float = 0.0,
+	announce: bool = true,
+	pellet: bool = false,
+) -> bool:
+	return _spawn_bullet(is_ap, damage, yaw_bias, announce, pellet)
+var spool: float:
+	get:
+		return _spool
+	set(value):
+		_spool = value
+var state: State:
+	get:
+		return _state
+	set(value):
+		_state = value
+func stock(id: StringName) -> int:
+	return _stock(id)
+func stop_burst() -> void:
+	_stop_burst()
+func sync_wheel() -> void:
+	_sync_wheel()
+func transition(next: State) -> void:
+	_transition(next)
+func warn_low() -> void:
+	_warn_low()
+
 func is_reloading() -> bool:
 	return _reload_mod.is_reloading(self)
 

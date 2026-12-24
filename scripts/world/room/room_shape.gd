@@ -1,4 +1,5 @@
-## Маска клеток помещения и контур стен. Форма не квадрат оболочки.
+## Маска пола клетками 2 м и контур стен. Помещение не обязано быть квадратом арены.
+## Не ставит меш — это room_floor / room_shell. Архетип задаёт вилку размера.
 ## Док: docs/IMPLEMENTED.md › Арены; docs/ARCHETYPES.md
 extends Object
 
@@ -32,11 +33,7 @@ const CORRIDOR_FORMS: Dictionary = {
 
 ## Варианты формы архетипа. Элита и командир — форма объекта.
 static func variants(arch_id: StringName, room_type: StringName, biome: int) -> Array:
-	var elite := (
-		room_type == &"elite"
-		or room_type == &"boss"
-		or room_type == &"miniboss"
-	)
+	var elite := (room_type == &"elite" or room_type == &"boss" or room_type == &"miniboss")
 	if elite:
 		return [ELITE_FORMS[clampi(biome, 0, ELITE_FORMS.size() - 1)]]
 	return FORMS.get(arch_id, [&"rect_long"])
@@ -63,15 +60,15 @@ static func make(
 			var hold := w
 			w = l
 			l = hold
-	var mask: Dictionary = {}
-	var cores: Dictionary = {}
+	var mask: Dictionary = { }
+	var cores: Dictionary = { }
 	match kind:
 		&"L", &"maze_L":
-			_fill_L(mask, w, l, lane)
+			_fill_l_form(mask, w, l, lane)
 		&"T":
-			_fill_T(mask, w, l, lane)
+			_fill_t_form(mask, w, l, lane)
 		&"U":
-			_fill_U(mask, w, l, lane)
+			_fill_u_form(mask, w, l, lane)
 		&"cross":
 			_fill_cross(mask, w, l, lane)
 		&"octagon":
@@ -144,7 +141,7 @@ static func _fill_rect(mask: Dictionary, w: int, l: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
-static func _fill_L(mask: Dictionary, w: int, l: int, lane: int) -> void:
+static func _fill_l_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
 	var arm := maxi(lane, int(round(float(w) * 0.45)))
@@ -156,7 +153,7 @@ static func _fill_L(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
-static func _fill_T(mask: Dictionary, w: int, l: int, lane: int) -> void:
+static func _fill_t_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
 	var bar := maxi(lane, int(round(float(l) * 0.38)))
@@ -170,7 +167,7 @@ static func _fill_T(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
-static func _fill_U(mask: Dictionary, w: int, l: int, lane: int) -> void:
+static func _fill_u_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
 	var arm := maxi(lane, int(round(float(w) * 0.32)))
@@ -367,7 +364,7 @@ static func _run(mask: Dictionary, cell: Vector2i, dir: Vector2i) -> int:
 
 
 static func _rotate(src: Dictionary, turns: int) -> Dictionary:
-	var out: Dictionary = {}
+	var out: Dictionary = { }
 	for key: Vector2i in src.keys():
 		var x := key.x
 		var z := key.y
@@ -461,16 +458,21 @@ static func path_exists(mask: Dictionary, a: Vector2i, b: Vector2i) -> bool:
 
 ## Клетки контура: пол, сосед — не пол. Не внутренний угол проёма.
 static func contour_runs(mask: Dictionary) -> Array:
-	var cells: Dictionary = {}
+	var cells: Dictionary = { }
 	for key: Vector2i in mask.keys():
-		for pair: Array in [[&"n", Vector2i(0, -1)], [&"s", Vector2i(0, 1)], [&"e", Vector2i(1, 0)], [&"w", Vector2i(-1, 0)]]:
+		for pair: Array in [
+			[&"n", Vector2i(0, -1)],
+			[&"s", Vector2i(0, 1)],
+			[&"e", Vector2i(1, 0)],
+			[&"w", Vector2i(-1, 0)],
+		]:
 			var wall := StringName(pair[0])
 			var step: Vector2i = pair[1]
 			if mask.has(key + step):
 				continue
 			var id := "%s:%d:%d" % [String(wall), key.x, key.y]
 			cells[id] = { "cell": key, "wall": wall }
-	var used: Dictionary = {}
+	var used: Dictionary = { }
 	var runs: Array = []
 	for id: String in cells.keys():
 		if used.has(id):
@@ -512,7 +514,7 @@ static func merged_walls(mask: Dictionary, doors: Dictionary) -> Array:
 				outward = Vector2i(1, 0)
 			&"w":
 				outward = Vector2i(-1, 0)
-		var seen: Dictionary = {}
+		var seen: Dictionary = { }
 		for key: Vector2i in mask.keys():
 			var mark := "%s:%d:%d" % [String(wall), key.x, key.y]
 			if seen.has(mark) or not _edge_of(mask, key, outward) or doors.has(mark):
@@ -548,9 +550,9 @@ static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: in
 	if runs.is_empty():
 		built["player_doors"] = []
 		built["enemy_doors"] = []
-		built["entry_door"] = {}
+		built["entry_door"] = { }
 		return
-	var by_wall: Dictionary = {}
+	var by_wall: Dictionary = { }
 	for run: Dictionary in runs:
 		var wall: StringName = run["wall"]
 		var list: Array = by_wall.get(wall, [])
@@ -566,7 +568,7 @@ static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: in
 	var enemy_n := 2 if exits > 1 else 1
 	var player: Array = []
 	var enemy: Array = []
-	var taken: Dictionary = {}
+	var taken: Dictionary = { }
 	var entry := _pick_door(by_wall, walls, 0, rng, taken, &"entry", 0)
 	var wi := 1
 	for slot: int in player_n:
@@ -599,16 +601,20 @@ static func _pick_door(
 	slot: int,
 ) -> Dictionary:
 	if walls.is_empty():
-		return {}
+		return { }
 	var wall: StringName = walls[index % walls.size()]
 	var list: Array = by_wall.get(wall, [])
 	if list.is_empty():
-		return {}
+		return { }
 	var run: Dictionary = list[rng.randi() % list.size()]
 	var door := _door_from_run(run, role, slot, rng)
-	var mark := "%s:%d:%d" % [String(door.get("wall", &"")), int(door.get("x", 0)), int(door.get("z", 0))]
+	var mark := "%s:%d:%d" % [
+		String(door.get("wall", &"")),
+		int(door.get("x", 0)),
+		int(door.get("z", 0)),
+	]
 	if taken.has(mark):
-		return {}
+		return { }
 	taken[mark] = true
 	return door
 
@@ -623,13 +629,7 @@ static func _door_from_run(
 	var inner := cells.slice(1, cells.size() - 1)
 	var cell: Vector2i = inner[rng.randi() % inner.size()]
 	var wall: StringName = run["wall"]
-	return {
-		"x": cell.x,
-		"z": cell.y,
-		"wall": wall,
-		"role": role,
-		"slot": slot,
-	}
+	return { "x": cell.x, "z": cell.y, "wall": wall, "role": role, "slot": slot }
 
 
 static func snap_covers(built: Dictionary) -> void:
@@ -638,14 +638,14 @@ static func snap_covers(built: Dictionary) -> void:
 	if mask.is_empty():
 		return
 	var b := bounds_of(mask)
-	var occupied: Dictionary = {}
+	var occupied: Dictionary = { }
 	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
 		occupied[Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))] = true
 	var entry: Dictionary = built.get("entry_door", { })
 	if not entry.is_empty():
 		occupied[Vector2i(int(entry.get("x", 0)), int(entry.get("z", 0)))] = true
 	var out: Array = []
-	var blocked: Dictionary = {}
+	var blocked: Dictionary = { }
 	for cover: Dictionary in built.get("covers", []):
 		var raw := Vector2i(int(cover.get("x", 0)), int(cover.get("z", 0)))
 		var mapped := _map_into(raw, b)

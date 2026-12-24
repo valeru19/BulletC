@@ -1,51 +1,58 @@
-## Офицер: аура, слабые очереди, отход от ближнего, без удара в упор.
-## Отдельно от элиты: нет приклада, нет сдвига, другие урон/очередь/пауза.
-## Вызывает владелец из своего тика. Ссылка на тело — body.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Поведение офицера, не отдельное тело и не командир объекта. Капсула — enemy_profile.gd.
+## Аура усиливает своих в радиусе; сам стреляет слабо и не бьёт в упор. Не путать с ветераном
+## (act_elite).
+## Хозяин — body. Вызывает профиль каждый кадр.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/ENEMIES.md
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
-func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
-	body._note_seen(player, direction)
-	if body._aura_mark != null:
-		body._aura_mark.visible = true
+func run(
+	body: CharacterBody3D,
+	delta: float,
+	player: Node3D,
+	direction: Vector3,
+	distance: float,
+) -> void:
+	body.note_seen(player, direction)
+	if body.aura_mark != null:
+		body.aura_mark.visible = true
 	if distance < Config.OFFICER_CLOSE:
-		body._gun_left = 0
-		body._telegraph = 0.0
-		body._walk_post(player)
+		body.gun_left = 0
+		body.telegraph = 0.0
+		body.walk_post(player)
 		return
-	if body._gun_reload > 0.0:
-		body._gun_reload -= Steer.cool_delta(body, delta)
+	if body.gun_reload > 0.0:
+		body.gun_reload -= Steer.cool_delta(body, delta)
 		body.velocity = Vector3.ZERO
 		return
-	if body._gun_left > 0:
-		body._gun_gap -= delta
+	if body.gun_left > 0:
+		body.gun_gap -= delta
 		body.velocity = Vector3.ZERO
-		body._face(direction)
-		if body._gun_gap <= 0.0:
-			body._gun_shot(Config.OFFICER_DAMAGE, 0.05)
-			body._gun_left -= 1
-			body._gun_gap = 0.2
-			if body._gun_left <= 0:
-				body._gun_reload = Config.OFFICER_WAIT
+		body.face(direction)
+		if body.gun_gap <= 0.0:
+			body.gun_shot(Config.OFFICER_DAMAGE, 0.05)
+			body.gun_left -= 1
+			body.gun_gap = 0.2
+			if body.gun_left <= 0:
+				body.gun_reload = Config.OFFICER_WAIT
 		return
-	if body._telegraph > 0.0:
-		body._telegraph -= delta
+	if body.telegraph > 0.0:
+		body.telegraph -= delta
 		body.velocity = Vector3.ZERO
-		body._face(direction)
-		if body._telegraph <= 0.0:
-			body._gun_left = Config.OFFICER_BURST
-			body._gun_gap = 0.0
+		body.face(direction)
+		if body.telegraph <= 0.0:
+			body.gun_left = Config.OFFICER_BURST
+			body.gun_gap = 0.0
 		return
-	if not body._at_post(player, 2.0) or not Steer.sees(body, player.global_position):
-		body._walk_post(player)
+	if not body.at_post(player, 2.0) or not Steer.sees(body, player.global_position):
+		body.walk_post(player)
 		return
 	body.velocity = Vector3.ZERO
-	body._face(direction)
-	body._gun_wait_ready(delta, &"officer_burst")
+	body.face(direction)
+	body.gun_wait_ready(delta, &"officer_burst")
 
 
 func build_body(body: CharacterBody3D) -> void:
@@ -56,7 +63,7 @@ func build_body(body: CharacterBody3D) -> void:
 	shape_node.shape = shape
 	body.add_child(shape_node)
 	var material: StandardMaterial3D = StandardMaterial3D.new()
-	body._material = material
+	body.material = material
 	material.albedo_color = body.color
 	material.emission_enabled = true
 	material.emission = body.color
@@ -78,55 +85,55 @@ func build_body(body: CharacterBody3D) -> void:
 	mesh_node.material_override = material
 	body.add_child(mesh_node)
 	dress_shape(body, mesh_node)
-	body._mark = MeshInstance3D.new()
+	body.mark = MeshInstance3D.new()
 	var disc: CylinderMesh = CylinderMesh.new()
 	disc.top_radius = 1.1
 	disc.bottom_radius = 1.1
 	disc.height = 0.04
-	body._mark.mesh = disc
+	body.mark.mesh = disc
 	var disc_mat: StandardMaterial3D = StandardMaterial3D.new()
 	disc_mat.albedo_color = Config.TELEGRAPH_FLOOR
 	disc_mat.emission_enabled = true
 	disc_mat.emission = Config.TELEGRAPH_FLOOR
 	disc_mat.emission_energy_multiplier = 3.2
-	body._mark.material_override = disc_mat
-	body._mark.position = Vector3(0.0, -0.55, 0.0)
-	body._mark.visible = false
-	body.add_child(body._mark)
-	body._fall_mark = MeshInstance3D.new()
+	body.mark.material_override = disc_mat
+	body.mark.position = Vector3(0.0, -0.55, 0.0)
+	body.mark.visible = false
+	body.add_child(body.mark)
+	body.fall_mark = MeshInstance3D.new()
 	var fall_disc: CylinderMesh = CylinderMesh.new()
 	fall_disc.top_radius = 1.1
 	fall_disc.bottom_radius = 1.1
 	fall_disc.height = 0.04
-	body._fall_mark.mesh = fall_disc
+	body.fall_mark.mesh = fall_disc
 	var fall_mat: StandardMaterial3D = StandardMaterial3D.new()
 	fall_mat.albedo_color = Config.TELEGRAPH_FLOOR
 	fall_mat.emission_enabled = true
 	fall_mat.emission = Config.TELEGRAPH_FLOOR
 	fall_mat.emission_energy_multiplier = 3.6
-	body._fall_mark.material_override = fall_mat
-	body._fall_mark.visible = false
-	body._fall_mark.top_level = true
-	body.add_child(body._fall_mark)
+	body.fall_mark.material_override = fall_mat
+	body.fall_mark.visible = false
+	body.fall_mark.top_level = true
+	body.add_child(body.fall_mark)
 	if body.behavior == &"officer":
-		body._aura_mark = MeshInstance3D.new()
+		body.aura_mark = MeshInstance3D.new()
 		var ring: CylinderMesh = CylinderMesh.new()
 		ring.top_radius = Config.OFFICER_AURA
 		ring.bottom_radius = Config.OFFICER_AURA
 		ring.height = 0.04
-		body._aura_mark.mesh = ring
+		body.aura_mark.mesh = ring
 		var ring_mat: StandardMaterial3D = StandardMaterial3D.new()
 		ring_mat.albedo_color = Color(0.95, 0.82, 0.25, 0.35)
 		ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		ring_mat.emission_enabled = true
 		ring_mat.emission = Color(0.95, 0.75, 0.2)
-		body._aura_mark.material_override = ring_mat
-		body._aura_mark.position = Vector3(0.0, -0.62, 0.0)
-		body.add_child(body._aura_mark)
+		body.aura_mark.material_override = ring_mat
+		body.aura_mark.position = Vector3(0.0, -0.62, 0.0)
+		body.add_child(body.aura_mark)
 
 
 func dress_shape(body: CharacterBody3D, body_mesh: MeshInstance3D) -> void:
-	var material: StandardMaterial3D = body._material
+	var material: StandardMaterial3D = body.material
 	if body.behavior == &"elite":
 		var cap: MeshInstance3D = MeshInstance3D.new()
 		var ball: SphereMesh = SphereMesh.new()

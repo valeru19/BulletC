@@ -1,7 +1,7 @@
-## Формула удара: броня, пластины, щит, падение на дистанции, потолки снаряжения.
-## Числа — config.gd. Связан с: weapon_fire.gd, enemy_body.gd, player.gd.
+## Формула удара, не узел сцены. Сюда приходят пуля, кулак, взрыв, ловушка.
+## Снимает пластину, щит, броню, затем HP. Числа — config.gd. Кто вызвал — герой, рядовой,
+## командир, опасность.
 ## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь
-## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
@@ -228,8 +228,6 @@ static func _guarded(body: Node) -> bool:
 		return true
 	var behavior := String(body.get(&"behavior"))
 	return (
-		behavior == "elite"
-		or behavior == "officer"
-		or behavior == "heavy"
-		or behavior == "commander"
+		behavior == "elite" or behavior == "officer"
+		or behavior == "heavy" or behavior == "commander"
 	)

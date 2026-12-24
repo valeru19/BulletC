@@ -1,5 +1,5 @@
-## Три режима штурмовой, дробь, дуга гранатомёта.
-## Вызывает владелец из своего тика. Ссылка на оружие — аргумент w.
+## Очередь штурмовой (одиночный / по 4 / автомат клавишей B), дробины дробовика, дуга гранатомёта.
+## Не узел и не отдельный ствол. Аргумент w — Weapon.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие
 extends RefCounted
 
@@ -10,8 +10,8 @@ const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 
 ## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.
 func stop_burst(w: Node) -> void:
-	w._burst_left = 0
-	w._burst_reset = false
+	w.burst_left = 0
+	w.burst_reset = false
 
 
 ## У штурмовой крутит три режима. Не сбрасывает паузу следующего выстрела.
@@ -25,7 +25,7 @@ func toggle_fire_mode(w: Node) -> void:
 	else:
 		w.fire_mode = &"auto"
 	w.fire_single = w.fire_mode == &"single"
-	w._burst_left = 0
+	w.burst_left = 0
 
 
 ## Пауза до следующего выстрела этого ствола.
@@ -36,13 +36,13 @@ func shot_gap(w: Node) -> float:
 		if w.fire_mode == &"single" or w.fire_single:
 			return float(prof.get("single", Config.RIFLE_SINGLE_INTERVAL))
 		if w.fire_mode == &"burst":
-			if w._burst_left > 0:
+			if w.burst_left > 0:
 				return float(prof.get("burst_interval", Config.RIFLE_BURST_INTERVAL))
 			return float(prof.get("burst_tail", Config.RIFLE_BURST_TAIL))
 		return float(prof.get("interval", Config.FIRE_INTERVAL))
 	if id == &"machine_gun":
 		var warm: float = float(prof.get("spool", 0.4))
-		if w._spool < warm:
+		if w.spool < warm:
 			return float(prof.get("spool_interval", 0.14))
 		return float(prof.get("interval", 0.09))
 	return float(prof.get("interval", Config.FIRE_INTERVAL))
@@ -51,23 +51,23 @@ func shot_gap(w: Node) -> float:
 ## Выстрел из ствола в руках: одна пуля, очередь или дробь.
 func fire_active(w: Node) -> void:
 	var id: StringName = w.active_gun()
-	if w._draw_left > 0.0:
+	if w.draw_left > 0.0:
 		return
-	if w._need_ready:
+	if w.need_ready:
 		var wait: float = float(Relics.feel(id).get("ready", 0.0))
-		w._need_ready = false
+		w.need_ready = false
 		if wait > 0.0:
-			w._ready_left = wait
-			w._queued_shot = true
+			w.ready_left = wait
+			w.queued_shot = true
 			return
-	if w._ready_left > 0.0:
-		w._queued_shot = true
+	if w.ready_left > 0.0:
+		w.queued_shot = true
 		return
-	w._queued_shot = false
-	var text: String = w._rounds(id)
+	w.queued_shot = false
+	var text: String = w.rounds(id)
 	if text.is_empty():
-		if w._fire_edge:
-			w._deny()
+		if w.fire_edge:
+			w.deny()
 		return
 	var letter: String = text.substr(text.length() - 1, 1)
 	w.set_meta(&"round_letter", letter)
@@ -85,29 +85,37 @@ func fire_active(w: Node) -> void:
 			yaw = randf_range(-Config.SMG_YAW, Config.SMG_YAW)
 		yaw += randf_range(-w.spread, w.spread)
 		var prof: Dictionary = Relics.slot(id)
-		var damage: int = w._shot_damage(id, letter, prof)
-		fired = w._launch(damage, ap, yaw, float(prof.get("bullet_speed", Config.BULLET_SPEED)), true)
+		var damage: int = w.shot_damage(id, letter, prof)
+		fired = w.launch(
+			damage,
+			ap,
+			yaw,
+			float(prof.get("bullet_speed", Config.BULLET_SPEED)),
+			true,
+		)
 	if not fired:
 		return
-	w._set_rounds(id, text.substr(0, text.length() - 1))
+	w.set_rounds(id, text.substr(0, text.length() - 1))
 	if id != &"launcher":
-		w._apply_feel(id)
+		w.apply_feel(id)
 	if text.length() <= 2:
-		w._warn_low()
+		w.warn_low()
 	if id == &"rifle" and w.fire_mode == &"burst":
-		if w._burst_left <= 0:
-			w._burst_left = mini(Config.RIFLE_BURST_COUNT, text.length())
-		w._burst_left -= 1
-		if w._burst_left > 0:
-			w._arm_cooldown(float(Relics.slot(id).get("burst_interval", Config.RIFLE_BURST_INTERVAL)))
+		if w.burst_left <= 0:
+			w.burst_left = mini(Config.RIFLE_BURST_COUNT, text.length())
+		w.burst_left -= 1
+		if w.burst_left > 0:
+			w.arm_cooldown(
+				float(Relics.slot(id).get("burst_interval", Config.RIFLE_BURST_INTERVAL))
+			)
 		else:
-			w._burst_reset = true
-			w._arm_cooldown(float(Relics.slot(id).get("burst_tail", Config.RIFLE_BURST_TAIL)))
+			w.burst_reset = true
+			w.arm_cooldown(float(Relics.slot(id).get("burst_tail", Config.RIFLE_BURST_TAIL)))
 		return
 	var gap: float = shot_gap(w)
 	if id == &"machine_gun":
-		w._spool += gap
-	w._arm_cooldown(gap)
+		w.spool += gap
+	w.arm_cooldown(gap)
 
 
 ## Веер дроби одним спуском.
@@ -119,7 +127,7 @@ func fire_pellets(w: Node, letter: String) -> bool:
 	for index: int in count:
 		var along: float = 0.5 if count <= 1 else float(index) / float(count - 1)
 		var yaw: float = lerpf(-Config.SHOTGUN_SPREAD, Config.SHOTGUN_SPREAD, along)
-		if w._spawn_bullet(letter == "a", pellet_damage, yaw, not fired, true):
+		if w.spawn_bullet(letter == "a", pellet_damage, yaw, not fired, true):
 			fired = true
 	return fired
 
@@ -149,9 +157,11 @@ func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 	var prof: Dictionary = Relics.gun(&"launcher")
 	var aim: Vector3 = from
 	if not at_feet:
-		aim = lob_aim(shooter, from, float(prof.get("range", 12.0))) if tuned else from + (
-			-shooter.global_transform.basis.z
-		) * 11.0
+		aim = (
+			lob_aim(shooter, from, float(prof.get("range", 12.0)))
+			if tuned
+			else from + (-shooter.global_transform.basis.z) * 11.0
+		)
 	var shell := Node3D.new()
 	shell.set_script(GrenadeScript)
 	w.get_tree().current_scene.add_child(shell)
@@ -176,7 +186,7 @@ func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 		speaker.call(&"shot", &"launcher")
 	var lob_dir: Vector3 = aim - from
 	lob_dir.y = 0.0
-	w._punch(&"launcher", lob_dir)
+	w.punch(&"launcher", lob_dir)
 
 
 ## Куда гранатомёт кладёт снаряд.

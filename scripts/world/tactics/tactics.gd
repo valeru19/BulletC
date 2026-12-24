@@ -1,6 +1,9 @@
-## Жетоны ближнего и дальнего удара, путь по сетке в обход ящиков.
-## Пересчёт хода не чаще чем раз в 0,4 с, одновременно не больше четырёх путей.
-## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
+## Сущность: тактика пачки (узел Tactics). Решает, кому сейчас бить и куда идти, чтобы толпа не
+## била вся сразу.
+## Жетоны ближнего и дальнего удара. Наследует tactics_grid.gd (клетки помещения и обход ящиков) —
+## один узел.
+## Командир в сетку не встаёт. Выстрел всё равно требует чистую линию до героя.
+## Состав пачки считает director, спавн — wave_manager. Это файл не создаёт тела.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics/tactics_grid.gd"
 
@@ -8,7 +11,7 @@ const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 
 var _low_covers: Array = []
 var _low_posts: Array = []
-var _flank: Dictionary = {}
+var _flank: Dictionary = { }
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -187,7 +190,7 @@ func unregister_cover(cover: Node) -> void:
 
 var last_tick_ms: float = 0.0
 var last_paths: int = 0
-var last_parts: Dictionary = {}
+var last_parts: Dictionary = { }
 
 
 ## Пересчитывает, кто давит, кто стреляет и куда кому идти.

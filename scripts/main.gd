@@ -1,6 +1,8 @@
-## Собирает окружение и ведёт игровой контекст.
-## Пол, стены, проёмы, зажим камеры — модули в scripts/world/.
-## Связан с: flow.gd (состояния), shell.gd (меню), night.gd, siege.gd.
+## Сущность: главная сцена (узел Main, единственный игровой мир).
+## Собирает узлы и отдаёт ход операции. Сама не считает урон, не рисует меню, не выпускает пачки.
+## Атрибуты: ctx — контекст сцены (ссылки на модули); player_body — герой; pool — склад пуль;
+## layout — план текущего помещения; lights_on — горит ли свет комнаты.
+## Модули (камера, стены, двери, лут…) — не наследование, а поля ctx. Карта: scripts/README.md.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; README.md › Запуск; docs/CODE_GUIDE.md
 extends Node3D
 
@@ -34,10 +36,14 @@ const RoomRun := preload("res://scripts/world/room/room_run.gd")
 const DebugF7 := preload("res://scripts/world/debug_f7.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Контекст сцены: сумка ссылок на камеру, волны, HUD, flow и остальные модули.
 var ctx: RefCounted
 var _camera: Camera3D
+## Герой (CharacterBody3D со скриптом player.gd).
 var _player: Node3D
+## true, пока идёт стычка или зачистка (камера следует за героем, враги ходят).
 var _running: bool = false
+## Склад пуль (pool.gd): выдаёт снаряд на выстрел, не создаёт узел каждый раз.
 var _pool: Node = null
 var _environment: Environment
 var _light: DirectionalLight3D
@@ -48,7 +54,8 @@ var _lights_on: bool = false
 var _layout: Dictionary = { }
 var _arena_seed: int = 0
 var _preview_salt: int = 0
-## Тот же словарь, что `_layout`. Для модулей сцены, без копии.
+## План помещения (где пол, двери, точки спавна). Тот же словарь, что `_layout`, без копии — модули
+## читают это поле.
 var layout: Dictionary:
 	get:
 		return _layout
@@ -110,7 +117,8 @@ func get_layout() -> Dictionary:
 	return _layout
 
 
-## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
+## Старт сцены: создаёт модули мира, героя, выпуск групп, HUD, ход операции (flow) и оболочку меню
+## (shell).
 func _ready() -> void:
 	ctx = SceneContext.new()
 	ctx.host = self
@@ -179,7 +187,7 @@ func _ready() -> void:
 		present_map()
 
 
-## Глушит звук и выходит.
+## Закрытие окна: глушит звук (shutdown у sound) и завершает процесс.
 func _on_close() -> void:
 	var sound := get_node_or_null("Sound")
 	if sound != null and sound.has_method(&"shutdown"):
@@ -192,13 +200,13 @@ func _exit_tree() -> void:
 		SceneContext.current = null
 
 
-## Забег в помещении или на зачистке, камера следует за игроком.
+## Идёт ли сейчас стычка или зачистка (герой управляется, камера за ним).
 func is_running() -> bool:
 	return _running
 
 
-## Включает или выключает бой по команде flow.
-## Зум не сбрасывается: ROOM→CLEARED снова зовёт set_playing(true).
+## Включает или выключает стычку по команде flow (ход операции).
+## Зум камеры не сбрасывается: из помещения в зачистку flow снова зовёт set_playing(true).
 func set_playing(playing: bool) -> void:
 	var was_running := _running
 	_running = playing
@@ -211,7 +219,7 @@ func set_playing(playing: bool) -> void:
 		sound.call(&"hush_game")
 
 
-## Конец операции: победа или смерть. Состояние пишет flow.
+## Победа или гибель героя: просит flow (ход операции) перейти в экран итога.
 func end_game(victory: bool, why: String = "") -> void:
 	if not _running:
 		return
@@ -228,7 +236,7 @@ func end_game(victory: bool, why: String = "") -> void:
 	flow.call("change", flow.State.RUN_END)
 
 
-## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут в rig.
+## Каждый кадр: отладка F7 и камера (rig: слежение, зум, тряска). Сама сцена не двигает героя.
 func _process(delta: float) -> void:
 	if ctx != null and ctx.debug != null:
 		ctx.debug.tick(delta)
@@ -236,7 +244,8 @@ func _process(delta: float) -> void:
 		ctx.rig.tick(delta, _running)
 
 
-## H прячет подсказки, M открывает карту после зачистки. F3/F4/F6 — отладка.
+## Клавиши сцены: зум −/+, H прячет подсказки HUD, M — карта после зачистки. F3/F4/F6/F7 — только
+## debug.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"zoom_in"):
 		ctx.rig.nudge_zoom(-1, _running)
@@ -263,11 +272,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_F3 or key.keycode == KEY_F4 or key.keycode == KEY_F6 or key.keycode == KEY_F7:
+	if (
+		key.keycode == KEY_F3 or key.keycode == KEY_F4
+		or key.keycode == KEY_F6 or key.keycode == KEY_F7
+	):
 		ctx.debug.handle_key(key)
 
 
-## Полный экран, vsync, тряска и качество эффектов.
+## Применяет настройки картинки: полный экран, V-Sync, сила тряски камеры, качество вспышек.
 func apply_video(data: Dictionary) -> void:
 	if ctx != null and ctx.rig != null:
 		ctx.rig.shake_scale = float(data.get("shake", Config.SHAKE_SCALE_DEFAULT))
@@ -297,7 +309,7 @@ func apply_video(data: Dictionary) -> void:
 		_light.shadow_enabled = quality > 0
 
 
-## Показывает карту объекта, помещения ещё нет.
+## Пока нет ящиков на сцене — показывает макет карты объекта (ещё не вошли в помещение).
 func present_map() -> void:
 	if not get_tree().get_nodes_in_group(&"covers").is_empty():
 		return
@@ -308,7 +320,8 @@ func present_map() -> void:
 	ctx.room_run.apply_layout(_layout)
 
 
-## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
+## Текст подсказки после зачистки помещения (магнит, уклонение, взаимодействие; у последнего
+## снабженца — пометка).
 func cleared_hint() -> String:
 	return _cleared_hint()
 
@@ -328,13 +341,13 @@ func _cleared_hint() -> String:
 	return text
 
 
-## Удаляет все узлы группы.
+## Снимает со сцены все узлы группы Godot (ящики, враги, двери) — уборка при смене помещения.
 func free_group(group_name: StringName) -> void:
 	for node in get_tree().get_nodes_in_group(group_name):
 		node.queue_free()
 
 
-## Шина убийств и попаданий.
+## Создаёт event_bus (шина: «убит», «выстрел», «попадание»). Подписчики сами решают, что делать.
 func _build_bus() -> void:
 	var bus := Node.new()
 	bus.name = "EventBus"
@@ -343,7 +356,7 @@ func _build_bus() -> void:
 	ctx.bus = bus
 
 
-## Узлы вспышек и звука.
+## Создаёт effects (вспышки, кровь) и sound (выстрелы, UI). На урон не влияют.
 func _build_effects() -> void:
 	var effects := Node.new()
 	effects.name = "Effects"
@@ -356,7 +369,7 @@ func _build_effects() -> void:
 	add_child(sound)
 
 
-## Собирает свет, камеру, пол и стены.
+## Собирает пустую арену: небо, направленный свет, камера, пол и стены. Ящики ставит room_run позже.
 func _build_arena() -> void:
 	_build_environment()
 	_build_light()
@@ -365,7 +378,7 @@ func _build_arena() -> void:
 	ctx.room_run.build_walls()
 
 
-## Небо, туман и свечение.
+## Небо и свечение кадра (Environment). Туман выключен: мешает читать помещение.
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	var environment := Environment.new()
@@ -383,7 +396,7 @@ func _build_environment() -> void:
 	add_child(world)
 
 
-## Направленный свет объекта.
+## Солнце объекта (DirectionalLight3D): энергия и тени из настроек качества.
 func _build_light() -> void:
 	var light := DirectionalLight3D.new()
 	_light = light
@@ -399,7 +412,7 @@ func _build_light() -> void:
 	light.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 
 
-## Камера сверху под углом.
+## Камера сверху под углом. Смещение и зум дальше крутит camera_rig (слежение за героем).
 func _build_camera() -> void:
 	var camera := Camera3D.new()
 	camera.current = true
@@ -413,7 +426,7 @@ func _build_camera() -> void:
 	ctx.camera = camera
 
 
-## Герой и ствол в руках.
+## Ставит героя (player.gd) в точку спавна. Ствол в руках создаёт сам герой узлом Weapon.
 func _build_player() -> void:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -424,7 +437,8 @@ func _build_player() -> void:
 	ctx.player = player
 
 
-## Укрытия с карты помещения.
+## Ставит ящики и колонны по точкам каталога. Обычный вход в комнату идёт через room_run, не через
+## эту функцию.
 func _build_covers() -> void:
 	for kind: String in ["column", "box", "wood", "barrel"]:
 		var row: Dictionary = Catalog.covers()[StringName(kind)]
@@ -433,7 +447,8 @@ func _build_covers() -> void:
 			ctx.room_run.add_cover(spot, row)
 
 
-## Менеджер пачек.
+## Создаёт wave_manager (выпуск групп противника по таймеру). Следующая пачка не ждёт, пока умрёт
+## предыдущая.
 func _build_waves() -> void:
 	var waves := Node.new()
 	waves.set_script(WaveScript)
@@ -441,7 +456,7 @@ func _build_waves() -> void:
 	ctx.waves = waves
 
 
-## Интерфейс боя.
+## Создаёт HUD (панели боя: патроны, жизнь, подсказки). Меню рисует shell, не этот слой.
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(HudScript)
@@ -449,6 +464,7 @@ func _build_hud() -> void:
 	ctx.hud = hud
 
 
+## Создаёт боковую панель выбора (тумба награды и снабженец). Не HUD и не экран меню.
 func _build_side() -> void:
 	var panel := CanvasLayer.new()
 	panel.name = "Offers"
@@ -456,7 +472,9 @@ func _build_side() -> void:
 	add_child(panel)
 
 
-## Склад пуль. Создаётся после волн.
+## Создаёт pool (склад повторно используемых пуль) и отдаёт его стволу героя и выпуску групп
+## (вражеские выстрелы).
+## Склад после волн: волнам нужна ссылка, чтобы стрелок брал снаряд из того же пула.
 func _build_pool() -> void:
 	var pool := Node.new()
 	pool.name = "BulletPool"
@@ -473,7 +491,8 @@ func _build_pool() -> void:
 		waves.call("set_pool", pool)
 
 
-## Одна пуля для склада.
+## Фабрика одного тела пули (bullet.gd) для склада. Не выстрел: только создаёт узел, чтобы pool мог
+## копить свободные снаряды.
 func _make_bullet() -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)

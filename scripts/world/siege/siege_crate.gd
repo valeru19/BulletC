@@ -1,6 +1,7 @@
-## Ящик осады. Открывается [E]. Волновой, промежуточный или последний.
+## Ящик снабжения осады, открывается E. Появляется после полной зачистки группы (волны 4/8, на
+## повышенной ещё 12).
+## Броски лута — поток streams.loot, не randf. Атрибут осады, не pickup.gd.
 ## Док: docs/GLOSSARY.md
-## Мир помещения. Ставит main.gd при входе.
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")
@@ -22,10 +23,10 @@ func _ready() -> void:
 	mesh.size = Vector3(0.9, 0.55, 0.7)
 	mesh_node.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.72, 0.55, 0.22) if crate_kind == &"last" else Color(
-		0.55,
-		0.4,
-		0.18,
+	material.albedo_color = (
+		Color(0.72, 0.55, 0.22)
+		if crate_kind == &"last"
+		else Color(0.55, 0.4, 0.18)
 	)
 	material.emission_enabled = true
 	material.emission = material.albedo_color

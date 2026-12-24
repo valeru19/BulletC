@@ -1,7 +1,5 @@
-## Слушает шину сцены. Одна общая вспышка у дула и одна гильза на выстрел.
-## Искры и обломки — сетки из пула со своей скоростью, без твёрдых тел.
-## Этап 26, 1.3: кровь/расчленение (blood/gore) — тот же пул, но без таймера жизни,
-## живут до вытеснения самым новым следом при переполнении лимита (см. fx.gd).
+## Вспышки выстрела, попадание, кровь, обломки. На урон не влияют. Узел Effects на главной сцене.
+## Кровь и куски живут в пуле картинок (fx.gd), пока новые следы не вытеснят старые.
 ## Док: docs/DESIGN_BIBLE.md › 9. Кровь; docs/IMPLEMENTED.md › Эффекты
 extends Node
 
@@ -201,14 +199,7 @@ func _on_kill(kind: StringName, place: Vector3, _by_ap: bool) -> void:
 	if kind == &"shooter" or kind == &"grenadier":
 		color = Config.SHOOTER_COLOR
 	_burst(_debris_pool, &"chunk", place, color, 3, Config.DEBRIS_LIFETIME)
-	_play(
-		_blood_pool,
-		&"blood",
-		place,
-		Config.BLOOD_COLOR,
-		Vector3.ZERO,
-		0.0,
-	)
+	_play(_blood_pool, &"blood", place, Config.BLOOD_COLOR, Vector3.ZERO, 0.0)
 	var stop := 0.04
 	var gun := &"rifle"
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -495,8 +486,11 @@ func _blast_query(
 			continue
 		seen[body.get_rid()] = true
 		found.append(body)
-	found.sort_custom(func(a: CollisionObject3D, b: CollisionObject3D) -> bool:
-		return a.global_position.distance_squared_to(place) < b.global_position.distance_squared_to(place)
+	found.sort_custom(
+		func(a: CollisionObject3D, b: CollisionObject3D) -> bool:
+			return a.global_position.distance_squared_to(place) < b \
+					.global_position \
+					.distance_squared_to(place),
 	)
 	return found
 
@@ -549,7 +543,13 @@ func _blast_factor(
 
 
 ## Снимает здоровье врагу от взрыва. Спад к краю, затем укрытия на линии.
-func _hurt_enemy(enemy: Node3D, place: Vector3, radius: float, damage: int, factor: float = 1.0) -> void:
+func _hurt_enemy(
+	enemy: Node3D,
+	place: Vector3,
+	radius: float,
+	damage: int,
+	factor: float = 1.0,
+) -> void:
 	if factor <= 0.0:
 		return
 	var span := 0.0

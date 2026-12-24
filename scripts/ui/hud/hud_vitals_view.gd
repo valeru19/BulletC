@@ -1,5 +1,4 @@
-## Здоровье, пластины, рывок, гранаты, батарея — через ui/widgets, без дублей.
-## Вызывает владелец. Ссылка на HUD — аргумент v.
+## Сборка полосок жизни, пластин, рывка, гранат. Картинки — ui/widgets/. Кусок HUD, не считает HP.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends RefCounted
 
@@ -11,62 +10,62 @@ const PlateBar := preload("res://scripts/ui/widgets/plate_bar.gd")
 ## Собирает жизнь, пластины, полоску рывка и гранаты.
 func build(v: Node, panel: Panel) -> void:
 	panel.set_meta(&"hud_zone", &"vitals")
-	var box: VBoxContainer = v._column(panel)
-	v._hp_label = v._make_label(Config.UI_TEXT_PX)
-	v._hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(v._hp_label)
-	v._hp_bar = HpBar.new()
-	v._hp_bar.custom_minimum_size = Vector2(0, 14)
-	v._hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(v._hp_bar)
-	v._armor_bar = PlateBar.new()
-	v._armor_bar.custom_minimum_size = Vector2(0, 8)
-	v._armor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(v._armor_bar)
-	var dodge_name: Label = v._make_label(Config.UI_TEXT_PX)
+	var box: VBoxContainer = v.column(panel)
+	v.hp_label = v.make_label(Config.UI_TEXT_PX)
+	v.hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(v.hp_label)
+	v.hp_bar = HpBar.new()
+	v.hp_bar.custom_minimum_size = Vector2(0, 14)
+	v.hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v.hp_bar)
+	v.armor_bar = PlateBar.new()
+	v.armor_bar.custom_minimum_size = Vector2(0, 8)
+	v.armor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v.armor_bar)
+	var dodge_name: Label = v.make_label(Config.UI_TEXT_PX)
 	dodge_name.text = "Рывок"
 	dodge_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(dodge_name)
-	v._dodge = ProgressBar.new()
-	v._dodge.min_value = 0.0
-	v._dodge.max_value = 1.0
-	v._dodge.show_percentage = false
-	v._dodge.custom_minimum_size = Vector2(0, 8)
-	v._dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v._dodge.value = 1.0
+	v.dodge = ProgressBar.new()
+	v.dodge.min_value = 0.0
+	v.dodge.max_value = 1.0
+	v.dodge.show_percentage = false
+	v.dodge.custom_minimum_size = Vector2(0, 8)
+	v.dodge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.dodge.value = 1.0
 	var dodge_bg := StyleBoxFlat.new()
 	dodge_bg.bg_color = Config.HUD_BAR_BG_COLOR
-	v._dodge_fill = StyleBoxFlat.new()
-	v._dodge_fill.bg_color = Config.UI_AMBER
-	v._dodge.add_theme_stylebox_override(&"background", dodge_bg)
-	v._dodge.add_theme_stylebox_override(&"fill", v._dodge_fill)
-	box.add_child(v._dodge)
-	v._grenade_label = v._make_label(Config.UI_TEXT_PX)
-	v._grenade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(v._grenade_label)
-	v._scrap_label = v._make_label(Config.UI_TEXT_PX)
-	v._scrap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(v._scrap_label)
-	v._battery_label = v._make_label(Config.UI_TEXT_PX)
-	v._battery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v._battery_label.visible = false
-	box.add_child(v._battery_label)
-	v._battery_bar = ProgressBar.new()
-	v._battery_bar.min_value = 0.0
-	v._battery_bar.max_value = 1.0
-	v._battery_bar.show_percentage = false
-	v._battery_bar.custom_minimum_size = Vector2(0, 8)
-	v._battery_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v._battery_bar.visible = false
-	box.add_child(v._battery_bar)
-	var melee_name: Label = v._make_label(Config.UI_TEXT_PX)
+	v.dodge_fill = StyleBoxFlat.new()
+	v.dodge_fill.bg_color = Config.UI_AMBER
+	v.dodge.add_theme_stylebox_override(&"background", dodge_bg)
+	v.dodge.add_theme_stylebox_override(&"fill", v.dodge_fill)
+	box.add_child(v.dodge)
+	v.grenade_label = v.make_label(Config.UI_TEXT_PX)
+	v.grenade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(v.grenade_label)
+	v.scrap_label = v.make_label(Config.UI_TEXT_PX)
+	v.scrap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(v.scrap_label)
+	v.battery_label = v.make_label(Config.UI_TEXT_PX)
+	v.battery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.battery_label.visible = false
+	box.add_child(v.battery_label)
+	v.battery_bar = ProgressBar.new()
+	v.battery_bar.min_value = 0.0
+	v.battery_bar.max_value = 1.0
+	v.battery_bar.show_percentage = false
+	v.battery_bar.custom_minimum_size = Vector2(0, 8)
+	v.battery_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.battery_bar.visible = false
+	box.add_child(v.battery_bar)
+	var melee_name: Label = v.make_label(Config.UI_TEXT_PX)
 	melee_name.text = "Рукопашный удар"
 	melee_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(melee_name)
-	v._melee_bar = ProgressBar.new()
-	v._melee_bar.min_value = 0.0
-	v._melee_bar.max_value = 1.0
-	v._melee_bar.show_percentage = false
-	v._melee_bar.custom_minimum_size = Vector2(0, 8)
-	v._melee_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(v._melee_bar)
+	v.melee_bar = ProgressBar.new()
+	v.melee_bar.min_value = 0.0
+	v.melee_bar.max_value = 1.0
+	v.melee_bar.show_percentage = false
+	v.melee_bar.custom_minimum_size = Vector2(0, 8)
+	v.melee_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v.melee_bar)

@@ -1,5 +1,5 @@
-## Панель стволов и патронов: имя, клетки обоймы, виды, слоты.
-## Вызывает владелец. Ссылка на HUD — аргумент v.
+## Сборка панели ствола: имя, слоты 1–4, три строки патронов. Кусок HUD. Смена ствола — weapon.gd,
+## не здесь.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends RefCounted
 
@@ -11,34 +11,34 @@ const GunMark := preload("res://scripts/ui/widgets/gun_mark.gd")
 ## Собирает панель ствола: имя, клетки обоймы, три вида патрона, слоты.
 func build(v: Node, panel: Panel) -> void:
 	panel.set_meta(&"hud_zone", &"weapon")
-	var box: VBoxContainer = v._column(panel)
+	var box: VBoxContainer = v.column(panel)
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(head)
-	v._gun_mark = GunMark.new()
-	v._gun_mark.custom_minimum_size = Vector2(72, 28)
-	v._gun_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(v._gun_mark)
-	v._weapon_name = v._make_label(Config.UI_TEXT_PX)
-	v._weapon_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v._weapon_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(v._weapon_name)
-	v._ammo = v._make_label(Config.UI_AMMO_PX)
-	v._ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v._tabular(v._ammo)
-	box.add_child(v._ammo)
-	v._cells = GridContainer.new()
-	v._cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v._cells.add_theme_constant_override(&"h_separation", 3)
-	v._cells.add_theme_constant_override(&"v_separation", 3)
-	v._cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(v._cells)
-	v._ammo_title = v._make_label(Config.UI_TEXT_PX)
-	v._ammo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v._ammo_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v._ammo_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v._ammo_title.text = Text.action_line(&"wheel_ammo", "Тип патрона")
-	box.add_child(v._ammo_title)
+	v.gun_mark = GunMark.new()
+	v.gun_mark.custom_minimum_size = Vector2(72, 28)
+	v.gun_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(v.gun_mark)
+	v.weapon_name = v.make_label(Config.UI_TEXT_PX)
+	v.weapon_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.weapon_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(v.weapon_name)
+	v.ammo = v.make_label(Config.UI_AMMO_PX)
+	v.ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.tabular(v.ammo)
+	box.add_child(v.ammo)
+	v.cells = GridContainer.new()
+	v.cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.cells.add_theme_constant_override(&"h_separation", 3)
+	v.cells.add_theme_constant_override(&"v_separation", 3)
+	v.cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(v.cells)
+	v.ammo_title = v.make_label(Config.UI_TEXT_PX)
+	v.ammo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.ammo_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.ammo_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.ammo_title.text = Text.action_line(&"wheel_ammo", "Тип патрона")
+	box.add_child(v.ammo_title)
 	for pool: String in ["fmj", "ap", "fire", "shrap"]:
 		var pick := Button.new()
 		pick.focus_mode = Control.FOCUS_NONE
@@ -48,39 +48,39 @@ func build(v: Node, panel: Panel) -> void:
 		pick.set_meta(&"hud_press", true)
 		pick.pressed.connect(Callable(v, &"_pick_ammo").bind(StringName(pool)))
 		box.add_child(pick)
-		v._ammo_picks.append(pick)
+		v.ammo_picks.append(pick)
 	var types := HBoxContainer.new()
 	types.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(types)
-	v._type_label = v._make_label(Config.UI_TEXT_PX)
-	v._type_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	types.add_child(v._type_label)
-	v._special_label = v._make_label(Config.UI_TEXT_PX)
-	v._special_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	v._special_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	types.add_child(v._special_label)
-	v._wheel_label = v._make_label(Config.UI_TEXT_PX)
-	v._wheel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v._wheel_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v._wheel_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(v._wheel_label)
-	v._mode_label = v._make_label(Config.UI_TEXT_PX)
-	v._mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(v._mode_label)
-	v._holster = v._mode_label
-	v._bar = ProgressBar.new()
-	v._bar.min_value = 0.0
-	v._bar.max_value = 1.0
-	v._bar.show_percentage = false
-	v._bar.custom_minimum_size = Vector2(0, 10)
-	v._bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v._bar.visible = false
-	box.add_child(v._bar)
+	v.type_label = v.make_label(Config.UI_TEXT_PX)
+	v.type_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	types.add_child(v.type_label)
+	v.special_label = v.make_label(Config.UI_TEXT_PX)
+	v.special_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.special_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	types.add_child(v.special_label)
+	v.wheel_label = v.make_label(Config.UI_TEXT_PX)
+	v.wheel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.wheel_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.wheel_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(v.wheel_label)
+	v.mode_label = v.make_label(Config.UI_TEXT_PX)
+	v.mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(v.mode_label)
+	v.holster = v.mode_label
+	v.bar = ProgressBar.new()
+	v.bar.min_value = 0.0
+	v.bar.max_value = 1.0
+	v.bar.show_percentage = false
+	v.bar.custom_minimum_size = Vector2(0, 10)
+	v.bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.bar.visible = false
+	box.add_child(v.bar)
 	style_bar(v)
-	v._slot_row = HBoxContainer.new()
-	v._slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v._slot_row.add_theme_constant_override(&"separation", 6)
-	box.add_child(v._slot_row)
+	v.slot_row = HBoxContainer.new()
+	v.slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.slot_row.add_theme_constant_override(&"separation", 6)
+	box.add_child(v.slot_row)
 	for index: int in 4:
 		var slot := VBoxContainer.new()
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,27 +88,27 @@ func build(v: Node, panel: Panel) -> void:
 		mark.custom_minimum_size = Vector2(52, 18)
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(mark)
-		var count: Label = v._make_label(14)
+		var count: Label = v.make_label(14)
 		slot.add_child(count)
-		v._slot_row.add_child(slot)
+		v.slot_row.add_child(slot)
 
 
 ## Стиль полоски.
 func style_bar(v: Node) -> void:
 	var background := StyleBoxFlat.new()
 	background.bg_color = Config.HUD_BAR_BG_COLOR
-	v._bar_fill = StyleBoxFlat.new()
-	v._bar_fill.bg_color = Config.UI_NEON
-	v._bar.add_theme_stylebox_override(&"background", background)
-	v._bar.add_theme_stylebox_override(&"fill", v._bar_fill)
+	v.bar_fill = StyleBoxFlat.new()
+	v.bar_fill.bg_color = Config.UI_NEON
+	v.bar.add_theme_stylebox_override(&"background", background)
+	v.bar.add_theme_stylebox_override(&"fill", v.bar_fill)
 
 
 ## Четыре слота: силуэт и патроны в стволе и в запасе.
 func paint_slots(v: Node, weapon: Node, active: int) -> void:
-	if v._slot_row == null:
+	if v.slot_row == null:
 		return
-	for index: int in v._slot_row.get_child_count():
-		var slot: VBoxContainer = v._slot_row.get_child(index) as VBoxContainer
+	for index: int in v.slot_row.get_child_count():
+		var slot: VBoxContainer = v.slot_row.get_child(index) as VBoxContainer
 		if slot == null or slot.get_child_count() < 2:
 			continue
 		var mark: Node = slot.get_child(0)
@@ -117,12 +117,12 @@ func paint_slots(v: Node, weapon: Node, active: int) -> void:
 		var pack := Vector2i(-1, -1)
 		if id != &"":
 			pack = weapon.call(&"slot_rounds", index)
-		mark.kind = v._class_of(id)
+		mark.kind = v.class_of(id)
 		mark.empty = id == &""
 		mark.dry = id != &"" and pack.x <= 0
 		mark.active = index == active
 		mark.queue_redraw()
-		count.add_theme_font_size_override(&"font_size", maxi(12, v._font_px - 4))
+		count.add_theme_font_size_override(&"font_size", maxi(12, v.font_px - 4))
 		if id == &"":
 			count.text = "—"
 			count.add_theme_color_override(&"font_color", Color(0.45, 0.45, 0.48))

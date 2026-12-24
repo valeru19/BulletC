@@ -1,5 +1,9 @@
-## Спавнит группу из каталога. В операции по карте одна стычка на боевое помещение,
-## точки берёт у генератора.
+## Сущность: выпуск групп противника (узел Waves на главной сцене).
+## По таймеру ставит пачки из плана директора. Следующая группа выходит, даже если предыдущая жива.
+## Не составляет состав (это director) и не является телом врага. В осаде тот же узел, другой план
+## волн.
+## Атрибуты: wave — номер текущей пачки; _queue — кто ещё не вышел; _alive — сколько живых из этой
+## стычки.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и помещения
 extends Node
 
@@ -12,7 +16,7 @@ const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
-## Номер пачки.
+## Номер текущей группы в помещении (не «Волна N из 12» на HUD осады — то поле у siege).
 var wave: int = 1
 
 var _queue: Array[String] = []
@@ -32,13 +36,12 @@ var _siege: bool = false
 var _allow_rope: bool = false
 
 
-## Готовит генератор волн.
+## Регистрирует узел в группе waves, чтобы герой, сейв и командир (свита) находили выпуск групп.
 func _ready() -> void:
 	add_to_group(&"waves")
 
 
-## Принимает план пачек и точки спавна на этот бой.
-## Старт стычки
+## Старт стычки в помещении: план пачек (кого выпускать) и точки входа (двери / из‑за ящика).
 func fight_waves(plan: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
@@ -188,11 +191,12 @@ func restore_fight(data: Dictionary, points: Array) -> void:
 		if not (row is Dictionary):
 			continue
 		var pack: Dictionary = row
-		var body := _spawn(String(pack.get("k", "")), Vector3(
-			float(pack.get("x", 0.0)),
-			float(pack.get("y", 0.9)),
-			float(pack.get("z", 0.0)),
-		), true)
+		var body := _spawn(
+			String(pack.get("k", "")),
+			Vector3(float(pack.get("x", 0.0)), float(pack.get("y", 0.9)), float(pack.get("z",
+				0.0))),
+			true,
+		)
 		if body == null:
 			continue
 		body.global_position = Vector3(
@@ -348,7 +352,7 @@ func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
 	EnemyFactory.init_body(
 		body,
 		base,
-		{"hp_scale": hp_scale, "affixes": spec["affixes"], "bullet_pool": _pool},
+		{ "hp_scale": hp_scale, "affixes": spec["affixes"], "bullet_pool": _pool },
 	)
 	var pad := Config.body_radius(base) + 1.1
 	var spot := _edge_position()
@@ -496,17 +500,15 @@ func _edge_position() -> Vector3:
 func _begin_entry(body: Node3D, base: String, spot: Vector3) -> void:
 	var via := &"door"
 	if (
-		not _siege
-		and _allow_rope
-		and SpawnEntry.can_rope(base)
+		not _siege and _allow_rope and SpawnEntry.can_rope(base)
 		and _rng.randf() < Config.ROPE_SPAWN_SHARE
 	):
 		var span := _rng.randf_range(Config.ROPE_TIME_MIN, Config.ROPE_TIME_MAX)
-		EnemyFactory.apply_entry(body, {"entry": &"rope", "rope_span": span, "spawn_to": spot})
+		EnemyFactory.apply_entry(body, { "entry": &"rope", "rope_span": span, "spawn_to": spot })
 		return
 	var hid := _hide_behind(spot)
 	via = &"cover" if hid.distance_to(spot) > 0.4 else via
-	EnemyFactory.apply_entry(body, {"entry": via, "hide_at": hid})
+	EnemyFactory.apply_entry(body, { "entry": via, "hide_at": hid })
 
 
 ## Ставит тело сбоку ближайшего ящика, не на открытом месте.

@@ -38,7 +38,7 @@ func _init() -> void:
 					waves += 1
 					if not _ok(wave, floor_index):
 						bad += 1
-	var lonely: Array = Director._repair(["sniper", "heavy"], 0)
+	var lonely: Array = Director.repair(["sniper", "heavy"], 0)
 	var contact := false
 	for raw: Variant in lonely:
 		if String(raw).split("@")[0] in Config.CONTACT_KINDS:

@@ -1,10 +1,13 @@
-## Командир объекта и командир группы. Две или три фазы, крупный удар только после замаха.
+## Сущность: командир объекта или командир группы (крупная цель в конце объекта / в середине карты).
+## Наследует boss_attacks.gd (приёмы: луч, таран, очередь, миномёт) — на арене один узел, фазы
+## здесь, удары у родителя.
+## Крупный удар только после замаха (_wind): пока идёт телеграф, урона нет.
+## Атрибуты: hp, phase (фаза 1–3), armor / shield_hp / plate_front, _attack (имя текущего приёма).
 ## Док: docs/DESIGN_BIBLE.md › 8. Боссы; docs/BALANCE.md › Чем какая цель берётся
-## Связан с: catalog.gd и wave_manager.gd.
 extends "res://scripts/actors/boss_attacks.gd"
 
 
-## Ставит босса в группы, собирает тело и привязывает его к тактике.
+## Появление командира: группы enemies/bosses, капсула, учёт в тактике (кто давит вокруг него).
 func _ready() -> void:
 	add_to_group(&"enemies")
 	add_to_group(&"bosses")
@@ -202,9 +205,7 @@ func _begin(player: Node3D) -> void:
 			_attack = &"rubble"
 			_wind = Config.attack_warn(&"boss_slam")
 		elif (
-			phases >= 3
-			and _burst_cool <= 0.0
-			and reach >= Config.BOSS_BURST_MIN
+			phases >= 3 and _burst_cool <= 0.0 and reach >= Config.BOSS_BURST_MIN
 			and reach <= Config.BOSS_BURST_MAX
 		):
 			_attack = &"burst"
@@ -252,7 +253,11 @@ func _begin(player: Node3D) -> void:
 	_paint(true)
 
 
-## Наносит удар, если игрок ещё в зоне после замаха.
+## Конец замаха: исполняет выбранный приём (_attack).
+## Удар по герою проходит только если он всё ещё в зоне (дуга кулака, радиус обломка и т.д.) —
+## иначе командир бьёт в молоко.
+## Некоторые приёмы здесь только запускаются (таран, очередь): сам урон тикает в следующих кадрах у
+## родителя boss_attacks.
 func _resolve(player: Node3D) -> void:
 	_paint(false)
 	_cool = 0.85 if phase < 3 else 0.55
@@ -351,7 +356,7 @@ func _fill_escort(rank: int) -> void:
 	if waves == null:
 		return
 	var pack := Config.escort_pack(behavior, rank)
-	var want: Dictionary = {}
+	var want: Dictionary = { }
 	for kind: String in pack:
 		want[kind] = int(want.get(kind, 0)) + 1
 	var index := 0

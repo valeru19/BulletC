@@ -1,5 +1,5 @@
-## Мёртвые корни паузы и конца операции. Рисует оболочка, эти корни скрыты.
-## Вызывает владелец. Ссылка на HUD — аргумент v.
+## Скрытые корни старых панелей паузы/итога на HUD, чтобы оболочка меню рисовала их сама. Кусок
+## HUD, не экраны.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
@@ -21,9 +21,9 @@ func build_pause(v: Node, parent: Node) -> Control:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override(&"separation", int(Config.SHOP_ROW_GAP))
 	overlay.add_child(box)
-	var title: Label = v._make_label(Config.HUD_PAUSE_FONT_SIZE)
+	var title: Label = v.make_label(Config.HUD_PAUSE_FONT_SIZE)
 	title.text = "Пауза"
-	var hint: Label = v._make_label(Config.HUD_INFO_FONT_SIZE)
+	var hint: Label = v.make_label(Config.HUD_INFO_FONT_SIZE)
 	hint.text = "Esc — продолжить"
 	box.add_child(title)
 	box.add_child(hint)
@@ -57,10 +57,10 @@ func build_end(v: Node, parent: Node) -> Control:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override(&"separation", int(Config.SHOP_ROW_GAP))
 	panel.add_child(box)
-	v._end_title = v._make_label(Config.HUD_END_FONT_SIZE)
-	v._end_line = v._make_label(Config.HUD_INFO_FONT_SIZE)
-	box.add_child(v._end_title)
-	box.add_child(v._end_line)
+	v.end_title = v.make_label(Config.HUD_END_FONT_SIZE)
+	v.end_line = v.make_label(Config.HUD_INFO_FONT_SIZE)
+	box.add_child(v.end_title)
+	box.add_child(v.end_line)
 	var restart := Button.new()
 	restart.text = "Новая операция"
 	restart.custom_minimum_size = Vector2(

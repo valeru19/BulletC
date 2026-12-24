@@ -1,4 +1,6 @@
-## Сборка тел врагов из каталога. Точку и способ входа задаёт спавнер.
+## Фабрика рядового: по карточке catalog.gd ставит скрипт тела и числа (HP, скорость, цвет).
+## Не узел сцены и не выпускает пачки — это wave_manager. Точку входа (дверь, верёвка) задаёт
+## spawn_entry.
 ## Док: docs/IMPLEMENTED.md › Враги и помещения
 extends Object
 
@@ -15,7 +17,7 @@ static func parse_spec(kind: String) -> Dictionary:
 		base = parts[0]
 		for piece: String in parts[1].split("+"):
 			marks.append(StringName(piece))
-	return {"id": StringName(base), "affixes": marks}
+	return { "id": StringName(base), "affixes": marks }
 
 
 ## Тело нужного скрипта. Коллайдер, меш и группы собирает `_ready` после add_child.

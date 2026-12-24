@@ -1,4 +1,5 @@
-## Карта объекта слева направо и выбор стартового набора.
+## Экран карты объекта (атрибут shell): помещения слева направо, вход в незачищенное. Бой не
+## считает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
@@ -153,9 +154,10 @@ class Graph extends Control:
 			button.set_meta(&"room_layer", int(node.get("layer", 0)))
 			UiTheme.tag(button)
 			var hidden := bool(node.get("hidden", false)) and not bool(flow.call(&"seen", index))
-			var title := "?" if hidden else Layout.room_title(
-				StringName(node.get("type", &"combat")),
-				false,
+			var title := (
+				"?"
+				if hidden
+				else Layout.room_title(StringName(node.get("type", &"combat")), false)
 			)
 			button.text = title
 			button.clip_text = true

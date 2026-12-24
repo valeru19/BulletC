@@ -1,6 +1,7 @@
-## Ночная операция: оркестратор батареи, луча, слуха, патруля, скрытия, ПНВ.
-## T включает луч, C заряжает 8 с. Батарея 240 с в темноте (FLASHLIGHT_BATTERY).
-## Связан с: player.gd, enemy_shooter.gd (патруль), beam_check.gd.
+## Сущность: ночь (узел Night). Нужна только сценарию «Ночная операция».
+## Фонарь T, зарядка C, батарея в темноте, слух, патруль стрелка без ПНВ.
+## Файлы night_battery / night_beam / night_patrol — части этой сущности, не отдельные системы.
+## В «Операции» и «Осаде» узел есть, но фонарь не активен.
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Мир и состояния
 extends Node
 
@@ -49,6 +50,131 @@ var _nvg_mod := NightNvg.new()
 
 
 ## Встаёт в группу night и слушает выстрелы.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func apply_blind(body: Node3D, player: Node3D) -> void:
+	_apply_blind(body, player)
+
+
+var blind: Dictionary:
+	get:
+		return _blind
+	set(value):
+		_blind = value
+var blink: float:
+	get:
+		return _blink
+	set(value):
+		_blink = value
+var charge_need_release: bool:
+	get:
+		return _charge_need_release
+	set(value):
+		_charge_need_release = value
+
+
+func close(a: Vector3, b: Vector3) -> bool:
+	return _close(a, b)
+
+
+var flash: OmniLight3D:
+	get:
+		return _flash
+	set(value):
+		_flash = value
+var glow: OmniLight3D:
+	get:
+		return _glow
+	set(value):
+		_glow = value
+var hot: SpotLight3D:
+	get:
+		return _hot
+	set(value):
+		_hot = value
+
+
+func is_patrol(body: Node) -> bool:
+	return _is_patrol(body)
+
+
+func kind(body: Node) -> StringName:
+	return _kind(body)
+
+
+var lamp_mesh: Node3D:
+	get:
+		return _lamp_mesh
+	set(value):
+		_lamp_mesh = value
+var lens: MeshInstance3D:
+	get:
+		return _lens
+	set(value):
+		_lens = value
+
+
+func los(body: Node3D, target: Vector3) -> bool:
+	return _los(body, target)
+
+
+func mark(body: Node3D, on: bool) -> void:
+	_mark(body, on)
+
+
+var muzzle: float:
+	get:
+		return _muzzle
+	set(value):
+		_muzzle = value
+
+
+func muzzle_lit(from: Vector3, to: Vector3) -> bool:
+	return _muzzle_lit(from, to)
+
+
+var night_shade: bool:
+	get:
+		return _night_shade
+	set(value):
+		_night_shade = value
+
+
+func nvg_dots(body: Node3D) -> void:
+	_nvg_dots(body)
+
+
+func patrol_beam_on(body: Node3D, place: Vector3) -> bool:
+	return _patrol_beam_on(body, place)
+
+
+func patrol_light(body: Node3D) -> void:
+	_patrol_light(body)
+
+
+var player: Node3D:
+	get:
+		return _player
+	set(value):
+		_player = value
+
+
+func player_beam_on(player: Node3D, place: Vector3) -> bool:
+	return _player_beam_on(player, place)
+
+
+var search: Dictionary:
+	get:
+		return _search
+	set(value):
+		_search = value
+var spot: SpotLight3D:
+	get:
+		return _spot
+	set(value):
+		_spot = value
+
+
 func _ready() -> void:
 	add_to_group(&"night")
 	process_priority = -80
@@ -128,25 +254,82 @@ static func pick_lit(nodes: Array, rng: RandomNumberGenerator) -> PackedInt32Arr
 	return picked
 
 
-func can_shoot() -> bool: return _battery_mod.can_shoot(self)
-func move_mult() -> float: return _battery_mod.move_mult(self)
-func battery_ratio() -> float: return _battery_mod.battery_ratio(self)
-func interrupt_charge() -> void: _battery_mod.interrupt_charge(self)
-func hear_shot(place: Vector3) -> void: _sense_mod.hear_shot(self, place)
-func hear_blast(place: Vector3) -> void: _sense_mod.hear_blast(self, place)
-func hear_run(player: Node3D, running: bool) -> void: _sense_mod.hear_run(self, player, running)
-func sees_player(body: Node3D, player: Node3D) -> bool: return _sense_mod.sees_player(self, body, player)
-func hunt_point(body: Node3D, player: Node3D) -> Vector3: return _sense_mod.hunt_point(self, body, player)
-func searching(body: Node3D) -> bool: return _sense_mod.searching(self, body)
-func may_attack(body: Node3D, player: Node3D) -> bool: return _sense_mod.may_attack(self, body, player)
-func on_patrol(body: Node) -> bool: return _patrol_mod.on_patrol(self, body)
-func tick_night(body: CharacterBody3D, player: Node3D, pace: float) -> bool: return _patrol_mod.tick_night(self, body, player, pace)
-func tick_lost(body: CharacterBody3D, player: Node3D, pace: float) -> bool: return _patrol_mod.tick_lost(self, body, player, pace)
-func aim_error(body: Node3D) -> float: return _nvg_mod.aim_error(self, body)
-func detect_reason(body: Node3D, player: Node3D) -> StringName: return _sense_mod.detect_reason(self, body, player)
-func detected(body: Node3D, player: Node3D) -> bool: return _sense_mod.detected(self, body, player)
-func camera_lit(place: Vector3, player: Node3D) -> bool: return _vis_mod.camera_lit(self, place, player)
-func in_player_beam(player: Node3D, place: Vector3) -> bool: return _beam_mod.in_player_beam(self, player, place)
+func can_shoot() -> bool:
+	return _battery_mod.can_shoot(self)
+
+
+func move_mult() -> float:
+	return _battery_mod.move_mult(self)
+
+
+func battery_ratio() -> float:
+	return _battery_mod.battery_ratio(self)
+
+
+func interrupt_charge() -> void:
+	_battery_mod.interrupt_charge(self)
+
+
+func hear_shot(place: Vector3) -> void:
+	_sense_mod.hear_shot(self, place)
+
+
+func hear_blast(place: Vector3) -> void:
+	_sense_mod.hear_blast(self, place)
+
+
+func hear_run(player: Node3D, running: bool) -> void:
+	_sense_mod.hear_run(self, player, running)
+
+
+func sees_player(body: Node3D, player: Node3D) -> bool:
+	return _sense_mod.sees_player(self, body, player)
+
+
+func hunt_point(body: Node3D, player: Node3D) -> Vector3:
+	return _sense_mod.hunt_point(self, body, player)
+
+
+func searching(body: Node3D) -> bool:
+	return _sense_mod.searching(self, body)
+
+
+func may_attack(body: Node3D, player: Node3D) -> bool:
+	return _sense_mod.may_attack(self, body, player)
+
+
+func on_patrol(body: Node) -> bool:
+	return _patrol_mod.on_patrol(self, body)
+
+
+func tick_night(body: CharacterBody3D, player: Node3D, pace: float) -> bool:
+	return _patrol_mod.tick_night(self, body, player, pace)
+
+
+func tick_lost(body: CharacterBody3D, player: Node3D, pace: float) -> bool:
+	return _patrol_mod.tick_lost(self, body, player, pace)
+
+
+func aim_error(body: Node3D) -> float:
+	return _nvg_mod.aim_error(self, body)
+
+
+func detect_reason(body: Node3D, player: Node3D) -> StringName:
+	return _sense_mod.detect_reason(self, body, player)
+
+
+func detected(body: Node3D, player: Node3D) -> bool:
+	return _sense_mod.detected(self, body, player)
+
+
+func camera_lit(place: Vector3, player: Node3D) -> bool:
+	return _vis_mod.camera_lit(self, place, player)
+
+
+func in_player_beam(player: Node3D, place: Vector3) -> bool:
+	return _beam_mod.in_player_beam(self, player, place)
+
+
 static func in_cone(from: Vector3, facing: Vector3, to: Vector3, reach: float, half: float) -> bool:
 	return NightBeam.in_cone(from, facing, to, reach, half)
 
@@ -179,7 +362,8 @@ func _physics_process(_delta: float) -> void:
 	_paint_enemies()
 
 
-func toggle_lamp() -> void: _battery_mod.toggle_lamp(self)
+func toggle_lamp() -> void:
+	_battery_mod.toggle_lamp(self)
 
 
 func try_switch_lights(rng: RandomNumberGenerator = null) -> bool:
@@ -202,21 +386,57 @@ func try_switch_lights(rng: RandomNumberGenerator = null) -> bool:
 	return false
 
 
-func _tick_charge(delta: float) -> void: _battery_mod.tick_charge(self, delta)
-func _charge_held() -> bool: return _battery_mod.charge_held(self)
-func _tick_battery(delta: float) -> void: _battery_mod.tick_battery(self, delta)
+func _tick_charge(delta: float) -> void:
+	_battery_mod.tick_charge(self, delta)
+
+
+func _charge_held() -> bool:
+	return _battery_mod.charge_held(self)
+
+
+func _tick_battery(delta: float) -> void:
+	_battery_mod.tick_battery(self, delta)
+
+
 func _on_shot(_is_ap: bool, place: Vector3, _direction: Vector3) -> void:
 	if active():
 		hear_shot(place)
-func _hear(place: Vector3, radius: float) -> void: _sense_mod.hear(self, place, radius)
-func _age_search(delta: float) -> void: _sense_mod.age_search(self, delta)
-func _age_blind(delta: float) -> void: _nvg_mod.age_blind(self, delta)
-func _player_beam_on(player: Node3D, place: Vector3) -> bool: return _beam_mod.player_beam_on(self, player, place)
-func _patrol_beam_on(body: Node3D, place: Vector3) -> bool: return _beam_mod.patrol_beam_on(self, body, place)
-func _close(a: Vector3, b: Vector3) -> bool: return _beam_mod.close_to(a, b)
-func _muzzle_lit(from: Vector3, to: Vector3) -> bool: return _beam_mod.muzzle_lit(self, from, to)
-func _los(body: Node3D, target: Vector3) -> bool: return _beam_mod.los(body, target)
-func _beam_clear(from_body: Node3D, from: Vector3, to: Vector3) -> bool: return _beam_mod.beam_clear(from_body, from, to)
+
+
+func _hear(place: Vector3, radius: float) -> void:
+	_sense_mod.hear(self, place, radius)
+
+
+func _age_search(delta: float) -> void:
+	_sense_mod.age_search(self, delta)
+
+
+func _age_blind(delta: float) -> void:
+	_nvg_mod.age_blind(self, delta)
+
+
+func _player_beam_on(player: Node3D, place: Vector3) -> bool:
+	return _beam_mod.player_beam_on(self, player, place)
+
+
+func _patrol_beam_on(body: Node3D, place: Vector3) -> bool:
+	return _beam_mod.patrol_beam_on(self, body, place)
+
+
+func _close(a: Vector3, b: Vector3) -> bool:
+	return _beam_mod.close_to(a, b)
+
+
+func _muzzle_lit(from: Vector3, to: Vector3) -> bool:
+	return _beam_mod.muzzle_lit(self, from, to)
+
+
+func _los(body: Node3D, target: Vector3) -> bool:
+	return _beam_mod.los(body, target)
+
+
+func _beam_clear(from_body: Node3D, from: Vector3, to: Vector3) -> bool:
+	return _beam_mod.beam_clear(from_body, from, to)
 
 
 func _kind(body: Node) -> StringName:
@@ -230,28 +450,101 @@ func _kind(body: Node) -> StringName:
 	return StringName(str(value))
 
 
-func _apply_player_light() -> void: _beam_mod.apply_player_light(self)
-func _ensure_lamp(player: Node3D) -> void: _beam_mod.ensure_lamp(self, player)
-func _make_lamp_mesh() -> Node3D: return _beam_mod.make_lamp_mesh(self)
-func _paint_world() -> void: _vis_mod.paint_world(self)
-func _paint_enemies() -> void: _vis_mod.paint_enemies(self)
-func _facing_us(body: Node3D, player: Node3D) -> bool: return _nvg_mod.facing_us(body, player)
-func _set_meshes(body: Node, show: bool) -> void: _vis_mod.set_meshes(body, show)
-func _shade_node(body: Node, dark: bool, revealed: bool = true) -> void: _vis_mod.shade_node(body, dark, revealed)
-func _shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void: _vis_mod.shade_mesh(mesh, dark, revealed)
-func _player_shadow(dark: bool) -> void: _vis_mod.player_shadow(self, dark)
-func _restore_shade() -> void: _vis_mod.restore_shade(self)
-func _mark(body: Node3D, on: bool) -> void: _nvg_mod.mark(self, body, on)
-func _body_lit(body: Node3D) -> bool: return _vis_mod.body_lit(self, body)
-func _self_flash(body: Node) -> bool: return _vis_mod.self_flash(body)
-func mark_flash(body: Node) -> void: _vis_mod.mark_flash(body)
-func _nvg_dots(body: Node3D) -> void: _nvg_mod.nvg_dots(self, body)
-func _apply_blind(body: Node3D, player: Node3D) -> void: _nvg_mod.apply_blind(self, body, player)
-func _is_patrol(body: Node) -> bool: return _patrol_mod.is_patrol(self, body)
-func arm_patrol(body: Node3D, rng: RandomNumberGenerator = null) -> void: _patrol_mod.arm_patrol(self, body, rng)
-func _break_patrol(body: Node, player: Node3D) -> void: _patrol_mod.break_patrol(self, body, player)
-func _flag(body: Node, key: StringName) -> bool: return _patrol_mod.flag(body, key)
-func _set_flag(body: Node, key: StringName, on: bool) -> void: _patrol_mod.set_flag(body, key, on)
-func _walk_patrol(body: CharacterBody3D) -> void: _patrol_mod.walk_patrol(self, body)
-func _patrol_light(body: Node3D) -> void: _patrol_mod.patrol_light(self, body)
-func _hide_gear(force: bool) -> void: _beam_mod.hide_gear(self, force)
+func _apply_player_light() -> void:
+	_beam_mod.apply_player_light(self)
+
+
+func _ensure_lamp(player: Node3D) -> void:
+	_beam_mod.ensure_lamp(self, player)
+
+
+func _make_lamp_mesh() -> Node3D:
+	return _beam_mod.make_lamp_mesh(self)
+
+
+func _paint_world() -> void:
+	_vis_mod.paint_world(self)
+
+
+func _paint_enemies() -> void:
+	_vis_mod.paint_enemies(self)
+
+
+func _facing_us(body: Node3D, player: Node3D) -> bool:
+	return _nvg_mod.facing_us(body, player)
+
+
+func _set_meshes(body: Node, show: bool) -> void:
+	_vis_mod.set_meshes(body, show)
+
+
+func _shade_node(body: Node, dark: bool, revealed: bool = true) -> void:
+	_vis_mod.shade_node(body, dark, revealed)
+
+
+func _shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void:
+	_vis_mod.shade_mesh(mesh, dark, revealed)
+
+
+func _player_shadow(dark: bool) -> void:
+	_vis_mod.player_shadow(self, dark)
+
+
+func _restore_shade() -> void:
+	_vis_mod.restore_shade(self)
+
+
+func _mark(body: Node3D, on: bool) -> void:
+	_nvg_mod.mark(self, body, on)
+
+
+func _body_lit(body: Node3D) -> bool:
+	return _vis_mod.body_lit(self, body)
+
+
+func _self_flash(body: Node) -> bool:
+	return _vis_mod.self_flash(body)
+
+
+func mark_flash(body: Node) -> void:
+	_vis_mod.mark_flash(body)
+
+
+func _nvg_dots(body: Node3D) -> void:
+	_nvg_mod.nvg_dots(self, body)
+
+
+func _apply_blind(body: Node3D, player: Node3D) -> void:
+	_nvg_mod.apply_blind(self, body, player)
+
+
+func _is_patrol(body: Node) -> bool:
+	return _patrol_mod.is_patrol(self, body)
+
+
+func arm_patrol(body: Node3D, rng: RandomNumberGenerator = null) -> void:
+	_patrol_mod.arm_patrol(self, body, rng)
+
+
+func _break_patrol(body: Node, player: Node3D) -> void:
+	_patrol_mod.break_patrol(self, body, player)
+
+
+func _flag(body: Node, key: StringName) -> bool:
+	return _patrol_mod.flag(body, key)
+
+
+func _set_flag(body: Node, key: StringName, on: bool) -> void:
+	_patrol_mod.set_flag(body, key, on)
+
+
+func _walk_patrol(body: CharacterBody3D) -> void:
+	_patrol_mod.walk_patrol(self, body)
+
+
+func _patrol_light(body: Node3D) -> void:
+	_patrol_mod.patrol_light(self, body)
+
+
+func _hide_gear(force: bool) -> void:
+	_beam_mod.hide_gear(self, force)

@@ -1,5 +1,5 @@
-## Двери контура, entry_door, точки игрока и спавна.
-## Вызывает штамп арены. План дверей передаётся аргументом.
+## Где на контуре штампа вход героя, выход и двери противника, точки спавна. Часть arena_stamp, не
+## узел door.gd.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
@@ -37,7 +37,7 @@ static func place_on_mask(built: Dictionary) -> void:
 		if not player_doors.is_empty():
 			entry = player_doors[0]
 	if not entry.is_empty():
-		var blocked: Dictionary = {}
+		var blocked: Dictionary = { }
 		for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
 			blocked[Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))] = true
 		var placed: bool = false
@@ -75,7 +75,7 @@ static func plan_doors(rng: RandomNumberGenerator, radius: int, exits: int) -> D
 		enemy_walls[swap] = hold
 	var player_n: int = maxi(1, exits)
 	var enemy_n: int = 2 if exits > 1 else 1
-	var taken: Dictionary = {}
+	var taken: Dictionary = { }
 	var player_doors: Array = []
 	var enemy: Array = []
 	for slot: int in player_n:

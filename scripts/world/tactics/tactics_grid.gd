@@ -1,5 +1,6 @@
-## Сетка помещения и путь врага в обход ящиков.
-## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
+## Сетка клеток помещения и путь рядового в обход ящика. Не раздаёт жетоны удара.
+## tactics.gd (тактика пачки) наследует этот файл — один узел Tactics.
+## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одном помещении
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
@@ -44,7 +45,8 @@ func _refresh_paths() -> void:
 			continue
 		var wish: Vector3 = _wish[id]
 		if _player != null:
-			var far := (body as Node3D).global_position.distance_to(_player.global_position) > Config.NAV_FAR
+			var dist := (body as Node3D).global_position.distance_to(_player.global_position)
+			var far := dist > Config.NAV_FAR
 			if not far:
 				continue
 		if _line_open((body as Node3D).global_position, wish):

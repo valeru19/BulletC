@@ -1,5 +1,7 @@
-## Архетипы помещений: укрытия §3, опасности §2.3, верёвка.
-## Док: docs/IMPLEMENTED.md › Арены; docs/BALANCE.md
+## Планы помещений объекта (Приёмная, Ряды стеллажей…): где ящики, зоны, опасности. Не меш комнаты.
+## Форму клеток считает room_shape, расстановку — arena_stamp. Чужой элемент 25% — чужое укрытие в
+## плане.
+## Док: docs/IMPLEMENTED.md › Арены; docs/ARCHETYPES.md
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
@@ -25,11 +27,21 @@ const ROWS: Dictionary = {
 		"shape": &"rect",
 		"zones": 3,
 		"covers": [
-			{"kind": &"wood", "size": &"box", "zone": &"center", "cells": [[-4, 0], [4, 0], [-4, 2], [4, 2]]},
-			{"kind": &"barrel", "size": &"barrel", "zone": &"perimeter", "cells": [[-6, 4], [6, 4]]},
+			{
+				"kind": &"wood",
+				"size": &"box",
+				"zone": &"center",
+				"cells": [[-4, 0], [4, 0], [-4, 2], [4, 2]],
+			},
+			{
+				"kind": &"barrel",
+				"size": &"barrel",
+				"zone": &"perimeter",
+				"cells": [[-6, 4], [6, 4]],
+			},
 		],
 		"fixtures": [&"gate"],
-		"enemies": {&"runner": 3, &"shooter": 2, &"swarm": 2},
+		"enemies": { &"runner": 3, &"shooter": 2, &"swarm": 2 },
 		"floor_color": Color(0.14, 0.13, 0.11),
 		"wall_color": Color(0.22, 0.24, 0.28),
 		"border": &"dock",
@@ -46,12 +58,27 @@ const ROWS: Dictionary = {
 		"shape": &"maze",
 		"zones": 5,
 		"covers": [
-			{"kind": &"wood", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-5, -1], [-5, 1], [-5, 3]]},
-			{"kind": &"wood", "size": &"column", "zone": &"center", "cells": [[5, -3], [5, -1], [5, 1], [5, 3]]},
-			{"kind": &"barrel", "size": &"barrel", "zone": &"corner", "cells": [[-6, -4], [6, -4]]},
+			{
+				"kind": &"wood",
+				"size": &"column",
+				"zone": &"center",
+				"cells": [[-5, -3], [-5, -1], [-5, 1], [-5, 3]],
+			},
+			{
+				"kind": &"wood",
+				"size": &"column",
+				"zone": &"center",
+				"cells": [[5, -3], [5, -1], [5, 1], [5, 3]],
+			},
+			{
+				"kind": &"barrel",
+				"size": &"barrel",
+				"zone": &"corner",
+				"cells": [[-6, -4], [6, -4]],
+			},
 		],
 		"fixtures": [&"aisle"],
-		"enemies": {&"runner": 2, &"swarm": 3, &"charger": 1},
+		"enemies": { &"runner": 2, &"swarm": 3, &"charger": 1 },
 		"floor_color": Color(0.10, 0.11, 0.13),
 		"wall_color": Color(0.16, 0.20, 0.26),
 		"border": &"racks",
@@ -68,11 +95,16 @@ const ROWS: Dictionary = {
 		"shape": &"L",
 		"zones": 3,
 		"covers": [
-			{"kind": &"wood", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
-			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[4, 2], [4, 4]]},
+			{
+				"kind": &"wood",
+				"size": &"box",
+				"zone": &"corner",
+				"cells": [[-4, -4], [-4, -2], [-2, -4]],
+			},
+			{ "kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[4, 2], [4, 4]] },
 		],
 		"fixtures": [&"desk"],
-		"enemies": {&"shooter": 3, &"runner": 1},
+		"enemies": { &"shooter": 3, &"runner": 1 },
 		"floor_color": Color(0.16, 0.14, 0.12),
 		"wall_color": Color(0.28, 0.22, 0.18),
 		"border": &"office",
@@ -89,11 +121,16 @@ const ROWS: Dictionary = {
 		"shape": &"rect",
 		"zones": 3,
 		"covers": [
-			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -2], [-6, 2], [6, -2], [6, 2]]},
-			{"kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 3], [3, 3]]},
+			{
+				"kind": &"wood",
+				"size": &"box",
+				"zone": &"perimeter",
+				"cells": [[-6, -2], [-6, 2], [6, -2], [6, 2]],
+			},
+			{ "kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 3], [3, 3]] },
 		],
 		"fixtures": [&"rack"],
-		"enemies": {&"swarm": 2, &"charger": 2, &"shooter": 1},
+		"enemies": { &"swarm": 2, &"charger": 2, &"shooter": 1 },
 		"floor_color": Color(0.12, 0.16, 0.18),
 		"wall_color": Color(0.20, 0.28, 0.32),
 		"border": &"cold",
@@ -110,11 +147,16 @@ const ROWS: Dictionary = {
 		"shape": &"passage",
 		"zones": 5,
 		"covers": [
-			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-6, 0], [-4, 0], [4, 0], [6, 0]]},
-			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, 2], [6, 2]]},
+			{
+				"kind": &"box",
+				"size": &"box",
+				"zone": &"center",
+				"cells": [[-6, 0], [-4, 0], [4, 0], [6, 0]],
+			},
+			{ "kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, 2], [6, 2]] },
 		],
 		"fixtures": [&"line"],
-		"enemies": {&"shooter": 2, &"heavy": 1, &"shield": 1, &"runner": 2},
+		"enemies": { &"shooter": 2, &"heavy": 1, &"shield": 1, &"runner": 2 },
 		"floor_color": Color(0.16, 0.12, 0.09),
 		"wall_color": Color(0.32, 0.20, 0.12),
 		"border": &"line",
@@ -131,10 +173,15 @@ const ROWS: Dictionary = {
 		"shape": &"passage",
 		"zones": 4,
 		"covers": [
-			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -3], [-5, 3], [5, -3], [5, 3]]},
+			{
+				"kind": &"box",
+				"size": &"box",
+				"zone": &"perimeter",
+				"cells": [[-5, -3], [-5, 3], [5, -3], [5, 3]],
+			},
 		],
 		"fixtures": [&"pipe"],
-		"enemies": {&"runner": 2, &"medic": 1, &"saboteur": 1},
+		"enemies": { &"runner": 2, &"medic": 1, &"saboteur": 1 },
 		"floor_color": Color(0.12, 0.10, 0.09),
 		"wall_color": Color(0.24, 0.16, 0.12),
 		"border": &"hall",
@@ -151,11 +198,17 @@ const ROWS: Dictionary = {
 		"shape": &"L",
 		"zones": 3,
 		"covers": [
-			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [-4, -2], [-2, -4]]},
-			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[4, 4], [4, 2], [2, 4]]},
+			{
+				"kind": &"box",
+				"size": &"box",
+				"zone": &"corner",
+				"cells": [[-4, -4], [-4, -2], [-2, -4]],
+			},
+			{ "kind": &"box", "size": &"box", "zone": &"corner", "cells": [[4, 4], [4, 2], [2,
+				4]] },
 		],
 		"fixtures": [&"niche"],
-		"enemies": {&"shooter": 2, &"grenadier": 1, &"shield": 1},
+		"enemies": { &"shooter": 2, &"grenadier": 1, &"shield": 1 },
 		"floor_color": Color(0.18, 0.11, 0.10),
 		"wall_color": Color(0.36, 0.18, 0.14),
 		"border": &"booth",
@@ -172,11 +225,21 @@ const ROWS: Dictionary = {
 		"shape": &"rect",
 		"zones": 4,
 		"covers": [
-			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-4, -1], [-4, 1], [4, -1], [4, 1]]},
-			{"kind": &"barrel", "size": &"barrel", "zone": &"perimeter", "cells": [[-6, -4], [6, -4]]},
+			{
+				"kind": &"box",
+				"size": &"box",
+				"zone": &"center",
+				"cells": [[-4, -1], [-4, 1], [4, -1], [4, 1]],
+			},
+			{
+				"kind": &"barrel",
+				"size": &"barrel",
+				"zone": &"perimeter",
+				"cells": [[-6, -4], [6, -4]],
+			},
 		],
 		"fixtures": [&"rack"],
-		"enemies": {&"runner": 2, &"saboteur": 1, &"heavy": 1},
+		"enemies": { &"runner": 2, &"saboteur": 1, &"heavy": 1 },
 		"floor_color": Color(0.13, 0.13, 0.10),
 		"wall_color": Color(0.26, 0.22, 0.14),
 		"border": &"tools",
@@ -193,11 +256,16 @@ const ROWS: Dictionary = {
 		"shape": &"rect",
 		"zones": 4,
 		"covers": [
-			{"kind": &"wood", "size": &"box", "zone": &"perimeter", "cells": [[-6, -4], [6, -4], [-6, 4], [6, 4]]},
-			{"kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 0], [3, 0]]},
+			{
+				"kind": &"wood",
+				"size": &"box",
+				"zone": &"perimeter",
+				"cells": [[-6, -4], [6, -4], [-6, 4], [6, 4]],
+			},
+			{ "kind": &"barrel", "size": &"barrel", "zone": &"center", "cells": [[-3, 0], [3, 0]] },
 		],
 		"fixtures": [&"gate"],
-		"enemies": {&"shooter": 2, &"sniper": 1, &"runner": 2},
+		"enemies": { &"shooter": 2, &"sniper": 1, &"runner": 2 },
 		"floor_color": Color(0.10, 0.11, 0.12),
 		"wall_color": Color(0.14, 0.16, 0.18),
 		"border": &"open",
@@ -214,10 +282,15 @@ const ROWS: Dictionary = {
 		"shape": &"rect",
 		"zones": 4,
 		"covers": [
-			{"kind": &"box", "size": &"box", "zone": &"perimeter", "cells": [[-5, -5], [5, -5], [-5, 5], [5, 5]]},
+			{
+				"kind": &"box",
+				"size": &"box",
+				"zone": &"perimeter",
+				"cells": [[-5, -5], [5, -5], [-5, 5], [5, 5]],
+			},
 		],
 		"fixtures": [&"pillar"],
-		"enemies": {&"runner": 2, &"swarm": 1, &"shooter": 2},
+		"enemies": { &"runner": 2, &"swarm": 1, &"shooter": 2 },
 		"floor_color": Color(0.08, 0.09, 0.11),
 		"wall_color": Color(0.12, 0.14, 0.20),
 		"border": &"park",
@@ -234,11 +307,21 @@ const ROWS: Dictionary = {
 		"shape": &"rect",
 		"zones": 3,
 		"covers": [
-			{"kind": &"box", "size": &"box", "zone": &"corner", "cells": [[-4, -4], [4, -4], [-4, 4], [4, 4]]},
-			{"kind": &"column", "size": &"column", "zone": &"perimeter", "cells": [[-6, 0], [6, 0]]},
+			{
+				"kind": &"box",
+				"size": &"box",
+				"zone": &"corner",
+				"cells": [[-4, -4], [4, -4], [-4, 4], [4, 4]],
+			},
+			{
+				"kind": &"column",
+				"size": &"column",
+				"zone": &"perimeter",
+				"cells": [[-6, 0], [6, 0]],
+			},
 		],
 		"fixtures": [&"fence"],
-		"enemies": {&"shield": 1, &"sapper": 1, &"shooter": 2},
+		"enemies": { &"shield": 1, &"sapper": 1, &"shooter": 2 },
 		"floor_color": Color(0.09, 0.12, 0.10),
 		"wall_color": Color(0.18, 0.22, 0.16),
 		"border": &"fence",
@@ -255,12 +338,23 @@ const ROWS: Dictionary = {
 		"shape": &"maze",
 		"zones": 6,
 		"covers": [
-			{"kind": &"column", "size": &"column", "zone": &"center", "cells": [[-5, -3], [-3, -5], [5, 3], [3, 5]]},
-			{"kind": &"box", "size": &"box", "zone": &"center", "cells": [[-4, 2], [4, -2], [-2, 4], [2, -4]]},
-			{"kind": &"barrel", "size": &"barrel", "zone": &"corner", "cells": [[-6, -4], [6, 4]]},
+			{
+				"kind": &"column",
+				"size": &"column",
+				"zone": &"center",
+				"cells": [[-5, -3], [-3, -5], [5, 3], [3, 5]],
+			},
+			{
+				"kind": &"box",
+				"size": &"box",
+				"zone": &"center",
+				"cells": [[-4, 2], [4, -2], [-2, 4], [2, -4]],
+			},
+			{ "kind": &"barrel", "size": &"barrel", "zone": &"corner", "cells": [[-6, -4], [6,
+				4]] },
 		],
 		"fixtures": [&"rubble"],
-		"enemies": {&"summoner": 1, &"grenadier": 1, &"runner": 2, &"sapper": 1},
+		"enemies": { &"summoner": 1, &"grenadier": 1, &"runner": 2, &"sapper": 1 },
 		"floor_color": Color(0.11, 0.09, 0.08),
 		"wall_color": Color(0.20, 0.16, 0.12),
 		"border": &"ruin",
@@ -278,12 +372,12 @@ const BY_BIOME: Array = [
 const PLANS: Dictionary = {
 	&"wh_dock": {
 		"cells": [
-			{"kind": &"wood", "x": -4, "z": 0},
-			{"kind": &"wood", "x": 4, "z": 0},
-			{"kind": &"wood", "x": -4, "z": 2},
-			{"kind": &"box", "x": 4, "z": 2},
-			{"kind": &"barrel", "x": -6, "z": 4},
-			{"kind": &"barrel", "x": 6, "z": 4},
+			{ "kind": &"wood", "x": -4, "z": 0 },
+			{ "kind": &"wood", "x": 4, "z": 0 },
+			{ "kind": &"wood", "x": -4, "z": 2 },
+			{ "kind": &"box", "x": 4, "z": 2 },
+			{ "kind": &"barrel", "x": -6, "z": 4 },
+			{ "kind": &"barrel", "x": 6, "z": 4 },
 		],
 		"hazards": [],
 		"rope": false,
@@ -291,16 +385,16 @@ const PLANS: Dictionary = {
 	},
 	&"wh_maze": {
 		"cells": [
-			{"kind": &"wood", "x": -4, "z": -3},
-			{"kind": &"wood", "x": -4, "z": -1},
-			{"kind": &"wood", "x": -4, "z": 1},
-			{"kind": &"wood", "x": -4, "z": 3},
-			{"kind": &"wood", "x": 4, "z": -3},
-			{"kind": &"wood", "x": 4, "z": -1},
-			{"kind": &"wood", "x": 4, "z": 1},
-			{"kind": &"wood", "x": 4, "z": 3},
-			{"kind": &"box", "x": 4, "z": 4},
-			{"kind": &"barrel", "x": -4, "z": 4},
+			{ "kind": &"wood", "x": -4, "z": -3 },
+			{ "kind": &"wood", "x": -4, "z": -1 },
+			{ "kind": &"wood", "x": -4, "z": 1 },
+			{ "kind": &"wood", "x": -4, "z": 3 },
+			{ "kind": &"wood", "x": 4, "z": -3 },
+			{ "kind": &"wood", "x": 4, "z": -1 },
+			{ "kind": &"wood", "x": 4, "z": 1 },
+			{ "kind": &"wood", "x": 4, "z": 3 },
+			{ "kind": &"box", "x": 4, "z": 4 },
+			{ "kind": &"barrel", "x": -4, "z": 4 },
 		],
 		"hazards": [],
 		"rope": true,
@@ -308,11 +402,11 @@ const PLANS: Dictionary = {
 	},
 	&"wh_office": {
 		"cells": [
-			{"kind": &"wood", "x": -4, "z": -4},
-			{"kind": &"wood", "x": -4, "z": -2},
-			{"kind": &"wood", "x": -2, "z": -4},
-			{"kind": &"box", "x": 4, "z": 4},
-			{"kind": &"barrel", "x": 6, "z": 4},
+			{ "kind": &"wood", "x": -4, "z": -4 },
+			{ "kind": &"wood", "x": -4, "z": -2 },
+			{ "kind": &"wood", "x": -2, "z": -4 },
+			{ "kind": &"box", "x": 4, "z": 4 },
+			{ "kind": &"barrel", "x": 6, "z": 4 },
 		],
 		"hazards": [],
 		"rope": false,
@@ -320,12 +414,12 @@ const PLANS: Dictionary = {
 	},
 	&"wh_cold": {
 		"cells": [
-			{"kind": &"wood", "x": -6, "z": 4},
-			{"kind": &"wood", "x": -4, "z": -4},
-			{"kind": &"wood", "x": 4, "z": -4},
-			{"kind": &"box", "x": 6, "z": 4},
-			{"kind": &"box", "x": -4, "z": 4},
-			{"kind": &"barrel", "x": 6, "z": -4},
+			{ "kind": &"wood", "x": -6, "z": 4 },
+			{ "kind": &"wood", "x": -4, "z": -4 },
+			{ "kind": &"wood", "x": 4, "z": -4 },
+			{ "kind": &"box", "x": 6, "z": 4 },
+			{ "kind": &"box", "x": -4, "z": 4 },
+			{ "kind": &"barrel", "x": 6, "z": -4 },
 		],
 		"hazards": [],
 		"rope": false,
@@ -333,12 +427,12 @@ const PLANS: Dictionary = {
 	},
 	&"sh_line": {
 		"cells": [
-			{"kind": &"wood", "x": -6, "z": 4},
-			{"kind": &"wood", "x": 6, "z": 4},
-			{"kind": &"box", "x": -5, "z": 4},
-			{"kind": &"box", "x": 3, "z": 4},
-			{"kind": &"box", "x": 5, "z": 4},
-			{"kind": &"column", "x": -4, "z": 4},
+			{ "kind": &"wood", "x": -6, "z": 4 },
+			{ "kind": &"wood", "x": 6, "z": 4 },
+			{ "kind": &"box", "x": -5, "z": 4 },
+			{ "kind": &"box", "x": 3, "z": 4 },
+			{ "kind": &"box", "x": 5, "z": 4 },
+			{ "kind": &"column", "x": -4, "z": 4 },
 		],
 		"hazards": [&"plate", &"fire"],
 		"rope": false,
@@ -346,10 +440,10 @@ const PLANS: Dictionary = {
 	},
 	&"sh_hall": {
 		"cells": [
-			{"kind": &"wood", "x": -5, "z": -4},
-			{"kind": &"box", "x": -5, "z": -3},
-			{"kind": &"column", "x": -5, "z": 3},
-			{"kind": &"barrel", "x": -5, "z": 4},
+			{ "kind": &"wood", "x": -5, "z": -4 },
+			{ "kind": &"box", "x": -5, "z": -3 },
+			{ "kind": &"column", "x": -5, "z": 3 },
+			{ "kind": &"barrel", "x": -5, "z": 4 },
 		],
 		"hazards": [&"gas", &"gas"],
 		"rope": false,
@@ -357,12 +451,12 @@ const PLANS: Dictionary = {
 	},
 	&"sh_booth": {
 		"cells": [
-			{"kind": &"wood", "x": -4, "z": -4},
-			{"kind": &"wood", "x": -2, "z": -4},
-			{"kind": &"box", "x": -4, "z": -2},
-			{"kind": &"box", "x": 4, "z": 4},
-			{"kind": &"box", "x": 2, "z": 4},
-			{"kind": &"barrel", "x": 6, "z": 4},
+			{ "kind": &"wood", "x": -4, "z": -4 },
+			{ "kind": &"wood", "x": -2, "z": -4 },
+			{ "kind": &"box", "x": -4, "z": -2 },
+			{ "kind": &"box", "x": 4, "z": 4 },
+			{ "kind": &"box", "x": 2, "z": 4 },
+			{ "kind": &"barrel", "x": 6, "z": 4 },
 		],
 		"hazards": [],
 		"rope": false,
@@ -370,12 +464,12 @@ const PLANS: Dictionary = {
 	},
 	&"sh_tools": {
 		"cells": [
-			{"kind": &"wood", "x": -4, "z": -1},
-			{"kind": &"wood", "x": 4, "z": -1},
-			{"kind": &"wood", "x": -6, "z": 4},
-			{"kind": &"box", "x": 4, "z": 1},
-			{"kind": &"box", "x": -4, "z": 1},
-			{"kind": &"barrel", "x": 6, "z": -4},
+			{ "kind": &"wood", "x": -4, "z": -1 },
+			{ "kind": &"wood", "x": 4, "z": -1 },
+			{ "kind": &"wood", "x": -6, "z": 4 },
+			{ "kind": &"box", "x": 4, "z": 1 },
+			{ "kind": &"box", "x": -4, "z": 1 },
+			{ "kind": &"barrel", "x": 6, "z": -4 },
 		],
 		"hazards": [&"fire"],
 		"rope": false,
@@ -383,12 +477,12 @@ const PLANS: Dictionary = {
 	},
 	&"yd_load": {
 		"cells": [
-			{"kind": &"wood", "x": -6, "z": 4},
-			{"kind": &"box", "x": 6, "z": 4},
-			{"kind": &"box", "x": -6, "z": -4},
-			{"kind": &"box", "x": 6, "z": -4},
-			{"kind": &"column", "x": 4, "z": 0},
-			{"kind": &"barrel", "x": -6, "z": 3},
+			{ "kind": &"wood", "x": -6, "z": 4 },
+			{ "kind": &"box", "x": 6, "z": 4 },
+			{ "kind": &"box", "x": -6, "z": -4 },
+			{ "kind": &"box", "x": 6, "z": -4 },
+			{ "kind": &"column", "x": 4, "z": 0 },
+			{ "kind": &"barrel", "x": -6, "z": 3 },
 		],
 		"hazards": [],
 		"rope": true,
@@ -396,10 +490,10 @@ const PLANS: Dictionary = {
 	},
 	&"yd_park": {
 		"cells": [
-			{"kind": &"wood", "x": -5, "z": 5},
-			{"kind": &"box", "x": 5, "z": 5},
-			{"kind": &"box", "x": -5, "z": -5},
-			{"kind": &"barrel", "x": 5, "z": -5},
+			{ "kind": &"wood", "x": -5, "z": 5 },
+			{ "kind": &"box", "x": 5, "z": 5 },
+			{ "kind": &"box", "x": -5, "z": -5 },
+			{ "kind": &"barrel", "x": 5, "z": -5 },
 		],
 		"hazards": [],
 		"rope": true,
@@ -407,12 +501,12 @@ const PLANS: Dictionary = {
 	},
 	&"yd_fence": {
 		"cells": [
-			{"kind": &"wood", "x": -4, "z": -4},
-			{"kind": &"box", "x": 4, "z": -4},
-			{"kind": &"box", "x": -4, "z": 4},
-			{"kind": &"box", "x": 4, "z": 4},
-			{"kind": &"column", "x": 4, "z": 3},
-			{"kind": &"barrel", "x": -6, "z": 4},
+			{ "kind": &"wood", "x": -4, "z": -4 },
+			{ "kind": &"box", "x": 4, "z": -4 },
+			{ "kind": &"box", "x": -4, "z": 4 },
+			{ "kind": &"box", "x": 4, "z": 4 },
+			{ "kind": &"column", "x": 4, "z": 3 },
+			{ "kind": &"barrel", "x": -6, "z": 4 },
 		],
 		"hazards": [],
 		"rope": false,
@@ -420,16 +514,16 @@ const PLANS: Dictionary = {
 	},
 	&"yd_ruin": {
 		"cells": [
-			{"kind": &"wood", "x": -4, "z": -3},
-			{"kind": &"wood", "x": -4, "z": 3},
-			{"kind": &"wood", "x": 4, "z": -3},
-			{"kind": &"wood", "x": 4, "z": 3},
-			{"kind": &"box", "x": -4, "z": -1},
-			{"kind": &"box", "x": 4, "z": 1},
-			{"kind": &"column", "x": -4, "z": 1},
-			{"kind": &"column", "x": 4, "z": -1},
-			{"kind": &"column", "x": 4, "z": 4},
-			{"kind": &"barrel", "x": -6, "z": 4},
+			{ "kind": &"wood", "x": -4, "z": -3 },
+			{ "kind": &"wood", "x": -4, "z": 3 },
+			{ "kind": &"wood", "x": 4, "z": -3 },
+			{ "kind": &"wood", "x": 4, "z": 3 },
+			{ "kind": &"box", "x": -4, "z": -1 },
+			{ "kind": &"box", "x": 4, "z": 1 },
+			{ "kind": &"column", "x": -4, "z": 1 },
+			{ "kind": &"column", "x": 4, "z": -1 },
+			{ "kind": &"column", "x": 4, "z": 4 },
+			{ "kind": &"barrel", "x": -6, "z": 4 },
 		],
 		"hazards": [&"gas", &"debris", &"debris", &"debris"],
 		"rope": true,
@@ -451,11 +545,7 @@ static func ids_for(biome: int) -> Array:
 ## Выбор по потоку карты. Элита и командир — из трёх сложных объекта.
 static func pick(biome: int, rng: RandomNumberGenerator, room_type: StringName) -> Dictionary:
 	var ids: Array = ids_for(biome)
-	var elite := (
-		room_type == &"elite"
-		or room_type == &"boss"
-		or room_type == &"miniboss"
-	)
+	var elite := (room_type == &"elite" or room_type == &"boss" or room_type == &"miniboss")
 	var pool: Array = []
 	for id: StringName in ids:
 		var item: Dictionary = ROWS[id]
@@ -594,7 +684,10 @@ static func apply(
 	built["shape_turns"] = pack["turns"]
 	built["shape_bounds"] = pack["bounds"]
 	var b: Rect2i = pack["bounds"]
-	built["span"] = maxi(maxi(absi(b.position.x), absi(b.end.x - 1)), maxi(absi(b.position.y), absi(b.end.y - 1)))
+	built["span"] = maxi(
+		maxi(absi(b.position.x), absi(b.end.x - 1)),
+		maxi(absi(b.position.y), absi(b.end.y - 1)),
+	)
 	built["radius"] = int(built["span"])
 	built["rope"] = allows_rope(arch["id"])
 	built["cover_plan"] = true

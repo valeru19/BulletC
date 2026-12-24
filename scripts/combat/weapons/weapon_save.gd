@@ -1,5 +1,5 @@
-## Сериализация и миграция слотов. Формат, старые ключи, правило bool(null) не менять.
-## Вызывает владелец. Ссылка на оружие — аргумент w.
+## Запись и чтение четырёх слотов ствола в сейв. Старые сейвы на 3 и 5 полей читаются как раньше.
+## Не узел. Формат не менять без решения заказчика. Аргумент w — Weapon.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие
 extends RefCounted
 
@@ -26,7 +26,7 @@ func apply_run(w: Node, data: Dictionary) -> void:
 	w.has_shotgun = bool(data.get("has_shotgun", false))
 	w.tube = int(data.get("tube", 0))
 	w.shotgun_reserve = int(data.get("shotgun_reserve", 0))
-	w._guns.clear()
+	w.guns.clear()
 	var guns_text: String = migrate_blob(String(data.get("guns", "")))
 	w.slot_a = &""
 	w.slot_b = &""
@@ -43,24 +43,24 @@ func apply_run(w: Node, data: Dictionary) -> void:
 		w.slot_a = &"revolver"
 		w.slot_b = &"shotgun"
 		w.active_slot = 1
-	if w.has_shotgun and not w._guns.has(&"shotgun"):
-		w._guns[&"shotgun"] = {
+	if w.has_shotgun and not w.guns.has(&"shotgun"):
+		w.guns[&"shotgun"] = {
 			"rounds": "a".repeat(maxi(0, w.tube)),
 			"reserve": w.shotgun_reserve,
 			"ap": 0,
 			"fire": 0,
 			"shrap": 0,
 		}
-	w._drop_special_slots()
-	w._mirror()
-	w._sync_wheel()
+	w.drop_special_slots()
+	w.mirror()
+	w.sync_wheel()
 	read_fire_mode(w, data)
-	w._stop_burst()
-	w._transition(w.State.READY)
-	w._draw_left = 0.0
-	w._ready_left = 0.0
-	w._need_ready = false
-	w._queued_shot = false
+	w.stop_burst()
+	w.transition(w.State.READY)
+	w.draw_left = 0.0
+	w.ready_left = 0.0
+	w.need_ready = false
+	w.queued_shot = false
 
 
 ## Старый сейв: веер вычёркивается. `sniper:` — снайперская игрока, не штурмовая.
@@ -111,7 +111,7 @@ func read_blob(w: Node, blob: String) -> void:
 		if bits.size() >= 7:
 			chosen = wheel_id(StringName(bits[6]))
 		if bits.size() == 3 and digits(bits[2]) and digits(bits[1]):
-			w._guns[id] = {
+			w.guns[id] = {
 				"rounds": "a".repeat(maxi(0, int(bits[1]))),
 				"reserve": int(bits[2]),
 				"ap": 0,
@@ -122,7 +122,7 @@ func read_blob(w: Node, blob: String) -> void:
 			continue
 		var letters: String = letters_only(bits[2])
 		if letters.is_empty() and bits[2] != "." and digits(bits[1]) and digits(bits[2]):
-			w._guns[id] = {
+			w.guns[id] = {
 				"rounds": "a".repeat(maxi(0, int(bits[1]))),
 				"reserve": int(bits[2]),
 				"ap": ap,
@@ -131,7 +131,7 @@ func read_blob(w: Node, blob: String) -> void:
 				"wheel": String(chosen),
 			}
 			continue
-		w._guns[id] = {
+		w.guns[id] = {
 			"rounds": letters,
 			"reserve": int(bits[1]) if digits(bits[1]) else 0,
 			"ap": ap,
@@ -174,10 +174,10 @@ func letters_only(text: String) -> String:
 ## Строка сейва: каждый ствол, его запас и буквы обоймы.
 func guns_blob(w: Node) -> String:
 	var parts: PackedStringArray = PackedStringArray()
-	for id: Variant in w._guns.keys():
+	for id: Variant in w.guns.keys():
 		var key: StringName = StringName(String(id))
-		var state: Dictionary = w._guns[key]
-		var extra: int = w._pending if w._state == w.State.RELOADING and key == w.active_gun() else 0
+		var state: Dictionary = w.guns[key]
+		var extra: int = w.pending if w.state == w.State.RELOADING and key == w.active_gun() else 0
 		var rounds: String = String(state.get("rounds", ""))
 		var shown: String = "." if rounds.is_empty() else rounds
 		parts.append(

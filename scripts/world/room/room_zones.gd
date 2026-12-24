@@ -1,4 +1,6 @@
-## Зоны помещения и капитальные перегородки. Детерминировано rng операции.
+## Зоны внутри помещения (3–6 по архетипу) и капитальные перегородки между ними. От кода операции,
+## не случайно каждый кадр.
+## Тонких стен и окон нет. Не узел сцены.
 ## Док: docs/ARCHETYPES.md
 extends Object
 
@@ -19,15 +21,15 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 	if mask.is_empty() or rng == null:
 		built["zones"] = []
 		built["partitions"] = []
-		built["zone_of"] = {}
+		built["zone_of"] = { }
 		return
 	var cores: Dictionary = built.get("cores", { })
 	var reserved := _reserved(built)
 	var boss := room_type == &"boss" or room_type == &"miniboss"
 	var arena := _boss_arena(mask, boss)
 	var segs: Array[Vector2i] = []
-	var along: Dictionary = {}
-	var gaps: Dictionary = {}
+	var along: Dictionary = { }
+	var gaps: Dictionary = { }
 	var lines: Array = []
 	var want := _zone_want(built)
 	var gap_len := 2
@@ -86,10 +88,11 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 	_tag_doors(built, zone_of)
 	if (
 		int(built.get("entry_zone", -1)) == int(built.get("exit_zone", -1))
-		and int(built.get("entry_zone", -1)) >= 0
-		and (built.get("zones", []) as Array).size() >= 2
+		and int(built.get("entry_zone", -1)) >= 0 and (built.get("zones", []) as Array).size() >= 2
 	):
-		built["exit_zone"] = (int(built["entry_zone"]) + 1) % (built.get("zones", []) as Array).size()
+		built["exit_zone"] = (int(built["entry_zone"]) + 1) % (
+			built.get("zones", []) as Array
+		).size()
 
 
 ## Длина пути по клеткам пола, метры. −1 если хода нет.
@@ -109,7 +112,7 @@ static func path_cells(built: Dictionary, from: Vector2i, to: Vector2i) -> int:
 	if from == to:
 		return 0
 	var q: Array[Vector2i] = [from]
-	var dist: Dictionary = {from: 0}
+	var dist: Dictionary = { from: 0 }
 	var i := 0
 	while i < q.size():
 		var cur: Vector2i = q[i]
@@ -183,10 +186,9 @@ static func stamp(host: Node3D, layout: Dictionary) -> void:
 
 
 static func _reserved(built: Dictionary) -> Dictionary:
-	var out: Dictionary = {}
+	var out: Dictionary = { }
 	var rows: Array = (
-		(built.get("player_doors", []) as Array)
-		+ (built.get("enemy_doors", []) as Array)
+		(built.get("player_doors", []) as Array) + (built.get("enemy_doors", []) as Array)
 	)
 	var entry: Dictionary = built.get("entry_door", { })
 	if not entry.is_empty():
@@ -199,7 +201,7 @@ static func _reserved(built: Dictionary) -> Dictionary:
 
 
 static func _boss_arena(mask: Dictionary, boss: bool) -> Dictionary:
-	var out: Dictionary = {}
+	var out: Dictionary = { }
 	if not boss:
 		return out
 	var half := BOSS_ARENA_CELLS / 2
@@ -270,7 +272,9 @@ static func _can_cut(
 static func _commit_wall(line: Array[Vector2i], segs: Array[Vector2i], along: Dictionary) -> void:
 	if line.is_empty():
 		return
-	var horiz := absi(line[0].x - line[line.size() - 1].x) >= absi(line[0].y - line[line.size() - 1].y)
+	var horiz := absi(line[0].x - line[line.size() - 1].x) >= absi(
+		line[0].y - line[line.size() - 1].y
+	)
 	for cell: Vector2i in line:
 		if segs.has(cell):
 			continue
@@ -313,7 +317,7 @@ static func _clear_gaps_back(gaps: Dictionary, segs: Array[Vector2i], along: Dic
 
 
 static func _walk_one(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]) -> bool:
-	var wall: Dictionary = {}
+	var wall: Dictionary = { }
 	for cell: Vector2i in segs:
 		wall[cell] = true
 	var start := Vector2i.ZERO
@@ -326,7 +330,7 @@ static func _walk_one(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]
 		break
 	if not found:
 		return false
-	var seen: Dictionary = {start: true}
+	var seen: Dictionary = { start: true }
 	var q: Array[Vector2i] = [start]
 	var i := 0
 	var walk := 0
@@ -361,9 +365,9 @@ static func _revert_cut(
 
 
 static func _flood(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]) -> Array:
-	var used: Dictionary = {}
+	var used: Dictionary = { }
 	var zones: Array = []
-	var wall: Dictionary = {}
+	var wall: Dictionary = { }
 	for cell: Vector2i in segs:
 		wall[cell] = true
 	for key: Vector2i in mask.keys():
@@ -392,13 +396,18 @@ static func _connected(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i
 	return zones.size() == 1 or _graph_linked(zones, segs, mask, cores)
 
 
-static func _graph_linked(zones: Array, segs: Array[Vector2i], mask: Dictionary, cores: Dictionary) -> bool:
+static func _graph_linked(
+	zones: Array,
+	segs: Array[Vector2i],
+	mask: Dictionary,
+	cores: Dictionary,
+) -> bool:
 	if zones.is_empty():
 		return false
 	var zone_of := _zone_map(zones)
-	var adj: Dictionary = {}
+	var adj: Dictionary = { }
 	for i: int in zones.size():
-		adj[i] = {}
+		adj[i] = { }
 	for cell: Vector2i in mask.keys():
 		if cores.has(cell) or segs.has(cell):
 			continue
@@ -410,13 +419,13 @@ static func _graph_linked(zones: Array, segs: Array[Vector2i], mask: Dictionary,
 			if b >= 0 and b != a:
 				(adj[a] as Dictionary)[b] = true
 				(adj[b] as Dictionary)[a] = true
-	var seen: Dictionary = {0: true}
+	var seen: Dictionary = { 0: true }
 	var q: Array[int] = [0]
 	var i := 0
 	while i < q.size():
 		var cur: int = q[i]
 		i += 1
-		for nxt: Variant in (adj.get(cur, {}) as Dictionary).keys():
+		for nxt: Variant in (adj.get(cur, { }) as Dictionary).keys():
 			var id := int(nxt)
 			if seen.has(id):
 				continue
@@ -425,8 +434,13 @@ static func _graph_linked(zones: Array, segs: Array[Vector2i], mask: Dictionary,
 	return seen.size() == zones.size()
 
 
-static func _merge_small(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i], zones: Array) -> Array:
-	var wall: Dictionary = {}
+static func _merge_small(
+	mask: Dictionary,
+	cores: Dictionary,
+	segs: Array[Vector2i],
+	zones: Array,
+) -> Array:
+	var wall: Dictionary = { }
 	for cell: Vector2i in segs:
 		wall[cell] = true
 	var changed := true
@@ -487,8 +501,9 @@ static func _split_large(zones: Array, want: int, rng: RandomNumberGenerator) ->
 		var cells: Array = (zones[big] as Array).duplicate()
 		if cells.size() < CELL_MIN * 2:
 			break
-		cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-			return a.x + a.y * 1000 < b.x + b.y * 1000
+		cells.sort_custom(
+			func(a: Vector2i, b: Vector2i) -> bool:
+				return a.x + a.y * 1000 < b.x + b.y * 1000,
 		)
 		var mid := cells.size() / 2
 		var left: Array = cells.slice(0, mid)
@@ -567,7 +582,7 @@ static func _neighbor_zone(
 	cores: Dictionary,
 	wall: Dictionary,
 ) -> int:
-	var counts: Dictionary = {}
+	var counts: Dictionary = { }
 	for cell: Vector2i in cells:
 		for n: Vector2i in _neigh(cell):
 			if not mask.has(n) or cores.has(n) or wall.has(n):
@@ -586,7 +601,7 @@ static func _neighbor_zone(
 
 
 static func _zone_map(zones: Array) -> Dictionary:
-	var out: Dictionary = {}
+	var out: Dictionary = { }
 	for i: int in zones.size():
 		for cell: Vector2i in zones[i]:
 			out[cell] = i
@@ -608,13 +623,15 @@ static func _kind_rows(
 	var _rng := rng
 	for i: int in n:
 		var cell: Vector2i = segs[i]
-		rows.append({
-			"x": cell.x,
-			"z": cell.y,
-			"kind": &"capital",
-			"material": &"concrete",
-			"along": along.get(cell, &"z"),
-		})
+		rows.append(
+			{
+				"x": cell.x,
+				"z": cell.y,
+				"kind": &"capital",
+				"material": &"concrete",
+				"along": along.get(cell, &"z"),
+			}
+		)
 	var _z := zone_of
 	var _m := mask
 	var _c := cores
@@ -627,7 +644,7 @@ static func _ensure_capital(
 	mask: Dictionary,
 	cores: Dictionary,
 ) -> void:
-	var need: Dictionary = {}
+	var need: Dictionary = { }
 	for id: Variant in zone_of.values():
 		need[int(id)] = true
 	for cell: Vector2i in mask.keys():
@@ -661,9 +678,10 @@ static func _ensure_capital(
 static func _zone_rows(zones: Array, rng: RandomNumberGenerator) -> Array:
 	var ranked: Array = []
 	for i: int in zones.size():
-		ranked.append({"id": i, "n": (zones[i] as Array).size(), "cells": zones[i]})
-	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(a["n"]) > int(b["n"])
+		ranked.append({ "id": i, "n": (zones[i] as Array).size(), "cells": zones[i] })
+	ranked.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a["n"]) > int(b["n"]),
 	)
 	var types: Array[StringName] = []
 	for i: int in ranked.size():
@@ -678,13 +696,15 @@ static func _zone_rows(zones: Array, rng: RandomNumberGenerator) -> Array:
 	for i: int in ranked.size():
 		var cells: Array = ranked[i]["cells"]
 		var b := _cells_bounds(cells)
-		out.append({
-			"id": int(ranked[i]["id"]),
-			"type": types[i],
-			"cells": cells.size(),
-			"w": b.size.x,
-			"h": b.size.y,
-		})
+		out.append(
+			{
+				"id": int(ranked[i]["id"]),
+				"type": types[i],
+				"cells": cells.size(),
+				"w": b.size.x,
+				"h": b.size.y,
+			}
+		)
 	var _r := rng
 	return out
 
@@ -696,7 +716,11 @@ static func _block_from_cells(built: Dictionary, segs: Array[Vector2i]) -> void:
 	built["blocked"] = blocked
 
 
-static func _trim_segs_for_paths(built: Dictionary, segs: Array[Vector2i], along: Dictionary) -> void:
+static func _trim_segs_for_paths(
+	built: Dictionary,
+	segs: Array[Vector2i],
+	along: Dictionary,
+) -> void:
 	var entry: Dictionary = built.get("entry_door", { })
 	var player_doors: Array = built.get("player_doors", [])
 	if entry.is_empty() or player_doors.is_empty():
@@ -732,7 +756,7 @@ static func _place_covers(built: Dictionary, rng: RandomNumberGenerator) -> void
 		return
 	var zones: Array = built.get("zones", [])
 	var zone_of: Dictionary = built.get("zone_of", { })
-	var open: Dictionary = {}
+	var open: Dictionary = { }
 	for z: Dictionary in zones:
 		open[int(z["id"])] = []
 	var mask: Dictionary = built.get("mask", { })
@@ -745,7 +769,7 @@ static func _place_covers(built: Dictionary, rng: RandomNumberGenerator) -> void
 		if id < 0 or not open.has(id):
 			continue
 		(open[id] as Array).append(cell)
-	var want: Dictionary = {}
+	var want: Dictionary = { }
 	for z: Dictionary in zones:
 		var t := StringName(z.get("type", &"sparse"))
 		var id := int(z["id"])
@@ -755,8 +779,8 @@ static func _place_covers(built: Dictionary, rng: RandomNumberGenerator) -> void
 			want[id] = rng.randi() % 2
 		else:
 			want[id] = 1 + rng.randi() % 3
-	var placed: Dictionary = {}
-	var used: Dictionary = {}
+	var placed: Dictionary = { }
+	var used: Dictionary = { }
 	var next := 0
 	for cover: Dictionary in covers:
 		var pick := _next_zone(want, placed, open, rng)
@@ -783,7 +807,12 @@ static func _place_covers(built: Dictionary, rng: RandomNumberGenerator) -> void
 	built["covers"] = covers
 
 
-static func _next_zone(want: Dictionary, placed: Dictionary, open: Dictionary, rng: RandomNumberGenerator) -> int:
+static func _next_zone(
+	want: Dictionary,
+	placed: Dictionary,
+	open: Dictionary,
+	rng: RandomNumberGenerator,
+) -> int:
 	var pool: Array[int] = []
 	for id: Variant in want.keys():
 		var z := int(id)
@@ -835,7 +864,7 @@ static func _separate_entry_exit(built: Dictionary, zones: Array) -> Array:
 	var entry: Dictionary = built.get("entry_door", { })
 	var player_doors: Array = built.get("player_doors", [])
 	var e := _door_zone(entry, zone_of)
-	var x := _door_zone(player_doors[0] if not player_doors.is_empty() else {}, zone_of)
+	var x := _door_zone(player_doors[0] if not player_doors.is_empty() else { }, zone_of)
 	if e < 0 or x < 0:
 		return zones
 	if e != x:
@@ -854,8 +883,9 @@ static func _separate_entry_exit(built: Dictionary, zones: Array) -> Array:
 		else:
 			right.append(cell)
 	if left.size() < 3 or right.size() < 3:
-		cells.sort_custom(func(p: Vector2i, q: Vector2i) -> bool:
-			return (p.x if by_x else p.y) < (q.x if by_x else q.y)
+		cells.sort_custom(
+			func(p: Vector2i, q: Vector2i) -> bool:
+				return (p.x if by_x else p.y) < (q.x if by_x else q.y),
 		)
 		var mid := cells.size() / 2
 		left = cells.slice(0, mid)
@@ -865,7 +895,7 @@ static func _separate_entry_exit(built: Dictionary, zones: Array) -> Array:
 	zones[e] = left
 	zones.append(right)
 	while zones.size() > ZONE_MAX:
-		var skip: Dictionary = {e: true, (zones.size() - 1): true}
+		var skip: Dictionary = { e: true, (zones.size() - 1): true }
 		var small := -1
 		var best := 999999
 		for i: int in zones.size():
@@ -906,8 +936,11 @@ static func _tag_doors(built: Dictionary, zone_of: Dictionary) -> void:
 	var player_doors: Array = built.get("player_doors", [])
 	var enemy: Array = built.get("enemy_doors", [])
 	built["entry_zone"] = _door_zone(entry, zone_of)
-	built["exit_zone"] = _door_zone(player_doors[0] if not player_doors.is_empty() else {}, zone_of)
-	var ez: Dictionary = {}
+	built["exit_zone"] = _door_zone(
+		player_doors[0] if not player_doors.is_empty() else { },
+		zone_of,
+	)
+	var ez: Dictionary = { }
 	for row: Dictionary in enemy:
 		ez[_door_zone(row, zone_of)] = true
 	built["enemy_door_zones"] = ez.size()
@@ -936,7 +969,7 @@ static func _entry_exit_split(built: Dictionary, zones: Array) -> bool:
 	var zone_of := _zone_map(zones)
 	var e := _door_zone(built.get("entry_door", { }), zone_of)
 	var player_doors: Array = built.get("player_doors", [])
-	var x := _door_zone(player_doors[0] if not player_doors.is_empty() else {}, zone_of)
+	var x := _door_zone(player_doors[0] if not player_doors.is_empty() else { }, zone_of)
 	if e < 0 or x < 0:
 		return true
 	return e != x

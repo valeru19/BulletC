@@ -1,5 +1,5 @@
-## Короткая и долгая R, выбор типа, возврат недоложенного, порог удержания, reload_danger.
-## Вызывает владелец из своего тика. Ссылка на оружие — аргумент w.
+## Перезарядка ствола: короткое R — треть обоймы выбранным типом, удержание — вся.
+## Не узел. Аргумент w — Weapon. Пока идёт долгая перезарядка, бегуны ускоряются (reload_danger).
 ## Док: docs/DESIGN_BIBLE.md › 4. Патроны; docs/DESIGN_BIBLE.md › 5. Оружие
 extends RefCounted
 
@@ -9,82 +9,82 @@ const Relics := preload("res://scripts/data/relics.gd")
 
 ## Идёт перезарядка, не пауза между выстрелами.
 func is_reloading(w: Node) -> bool:
-	return w._state == w.State.RELOADING
+	return w.state == w.State.RELOADING
 
 
 ## Насколько долго уже держат R. От этого зависит короткая или полная зарядка.
 func hold_ratio(w: Node) -> float:
-	if not w._arming or Config.RELOAD_HOLD_THRESHOLD <= 0.0:
+	if not w.arming or Config.RELOAD_HOLD_THRESHOLD <= 0.0:
 		return 0.0
-	return clampf(w._arm_time / Config.RELOAD_HOLD_THRESHOLD, 0.0, 1.0)
+	return clampf(w.arm_time / Config.RELOAD_HOLD_THRESHOLD, 0.0, 1.0)
 
 
 ## Доля уже прошедшей перезарядки.
 func reload_ratio(w: Node) -> float:
-	if w._state != w.State.RELOADING or w._frozen_step <= 0.0:
+	if w.state != w.State.RELOADING or w.frozen_step <= 0.0:
 		return 0.0
-	return clampf(w._reload_elapsed / w._frozen_step, 0.0, 1.0)
+	return clampf(w.reload_elapsed / w.frozen_step, 0.0, 1.0)
 
 
 ## Магазин не полон и запас есть: панель может просить R.
 func wants_reload_hint(w: Node) -> bool:
 	var id: StringName = w.active_gun()
 	return (
-		w._state == w.State.READY
-		and not w._arming
-		and w._rounds(id).length() < w._cap(id)
-		and w._stock(id) > 0
+		w.state == w.State.READY
+		and not w.arming
+		and w.rounds(id).length() < w.cap(id)
+		and w.stock(id) > 0
 	)
 
 
 ## Множитель шага на перезарядке.
 func move_scale(w: Node) -> float:
-	if w._state != w.State.RELOADING:
+	if w.state != w.State.RELOADING:
 		return 1.0
-	return minf(w._move_mult, 1.0)
+	return minf(w.move_mult, 1.0)
 
 
 ## Бросает начатую перезарядку и возвращает снятый патрон.
 func abort_arm(w: Node) -> void:
-	w._arming = false
-	w._arm_time = 0.0
-	w._stop_burst()
-	w._reload_was = Input.is_action_pressed(&"reload")
-	w._fire_was = Input.is_action_pressed(&"fire")
+	w.arming = false
+	w.arm_time = 0.0
+	w.stop_burst()
+	w.reload_was = Input.is_action_pressed(&"reload")
+	w.fire_was = Input.is_action_pressed(&"fire")
 
 
 ## Возвращает патрон, уже снятый в незаконченную перезарядку.
 func refund_pending(w: Node) -> void:
-	if w._pending <= 0:
+	if w.pending <= 0:
 		return
 	var id: StringName = w.active_gun()
-	if w._frozen_pool == &"ap" or w._frozen_pool == &"fire":
-		w._set_side(id, w._frozen_pool, w._side(id, w._frozen_pool) + w._pending)
+	if w.frozen_pool == &"ap" or w.frozen_pool == &"fire":
+		w.set_side(id, w.frozen_pool, w.side(id, w.frozen_pool) + w.pending)
 	else:
-		w._set_stock(id, w._stock(id) + w._pending)
+		w.set_stock(id, w.stock(id) + w.pending)
 		if id == &"rifle":
-			w._announce_reserve(w._pending, &"reload_hold")
-	w._pending = 0
+			w.announce_reserve(w.pending, &"reload_hold")
+	w.pending = 0
 
 
 ## Следит за удержанием R и решает, короткая это зарядка или полная.
 func tick_arm(w: Node, delta: float, allow_press: bool = true) -> void:
 	var down: bool = Input.is_action_pressed(&"reload")
-	var pressed: bool = down and not w._reload_was
-	var released: bool = not down and w._reload_was
-	w._reload_was = down
-	if allow_press and not w._arming and pressed:
+	var pressed: bool = down and not w.reload_was
+	var released: bool = not down and w.reload_was
+	w.reload_was = down
+	if allow_press and not w.arming and pressed:
 		if take_count(w, w.active_gun(), false) <= 0:
-			w._deny()
+			w.deny()
 		var id: StringName = w.active_gun()
 		if take_count(w, id, false) <= 0 and take_count(w, id, true) <= 0:
 			return
-		w._arming = true
-		w._arm_time = 0.0
-	if not w._arming:
+		w.arming = true
+		w.arm_time = 0.0
+	if not w.arming:
 		return
-	w._arm_time += delta
-	if w._arm_time >= Config.RELOAD_HOLD_THRESHOLD:
+	w.arm_time += delta
+	if w.arm_time >= Config.RELOAD_HOLD_THRESHOLD:
 		commit(w, true)
 	elif released:
 		commit(w, false)
@@ -93,28 +93,28 @@ func tick_arm(w: Node, delta: float, allow_press: bool = true) -> void:
 ## Начинает перезарядку выбранным видом. Пустой спецзапас берёт обычные.
 func commit(w: Node, held_long: bool) -> void:
 	var id: StringName = w.active_gun()
-	var long_mode: bool = held_long or w._cap(id) <= 1
+	var long_mode: bool = held_long or w.cap(id) <= 1
 	var pool: StringName = feed_pool(w, id, long_mode)
 	var count: int = take_count(w, id, long_mode)
-	w._arming = false
-	w._arm_time = 0.0
+	w.arming = false
+	w.arm_time = 0.0
 	if count <= 0:
-		w._deny()
+		w.deny()
 		return
-	w._stop_burst()
+	w.stop_burst()
 	if pool == &"fmj":
-		w._set_stock(id, w._stock(id) - count)
+		w.set_stock(id, w.stock(id) - count)
 		if id == &"rifle":
-			w._announce_reserve(-count, &"reload_hold")
+			w.announce_reserve(-count, &"reload_hold")
 	else:
-		w._set_side(id, pool, w._side(id, pool) - count)
-	w._pending = count
-	w._frozen_pool = pool
-	w._frozen_letter = mark(pool)
-	w._frozen_step = step_time(w, id, long_mode)
+		w.set_side(id, pool, w.side(id, pool) - count)
+	w.pending = count
+	w.frozen_pool = pool
+	w.frozen_letter = mark(pool)
+	w.frozen_step = step_time(w, id, long_mode)
 	w.reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
-	w._move_mult = Config.RELOAD_LONG_MOVE_MULT if long_mode else Config.RELOAD_FAST_MOVE_MULT
-	w._transition(w.State.RELOADING)
+	w.move_mult = Config.RELOAD_LONG_MOVE_MULT if long_mode else Config.RELOAD_FAST_MOVE_MULT
+	w.transition(w.State.RELOADING)
 	w.reload_danger = Config.RELOAD_LONG_DANGER if long_mode else Config.RELOAD_FAST_DANGER
 
 
@@ -123,42 +123,42 @@ func feed_step(w: Node) -> void:
 	var id: StringName = w.active_gun()
 	var prof := Relics.slot(id)
 	if StringName(prof.get("feed", &"batch")) == &"shell":
-		w._set_rounds(id, w._rounds(id) + w._frozen_letter)
-		w._low_sent = false
-		w._pending -= 1
-		w._reload_elapsed = 0.0
-		if w._pending <= 0:
-			w._transition(w.State.READY)
+		w.set_rounds(id, w.rounds(id) + w.frozen_letter)
+		w.low_sent = false
+		w.pending -= 1
+		w.reload_elapsed = 0.0
+		if w.pending <= 0:
+			w.transition(w.State.READY)
 		return
-	w._set_rounds(id, w._rounds(id) + w._frozen_letter.repeat(w._pending))
-	w._low_sent = false
-	w._pending = 0
-	w._transition(w.State.READY)
+	w.set_rounds(id, w.rounds(id) + w.frozen_letter.repeat(w.pending))
+	w.low_sent = false
+	w.pending = 0
+	w.transition(w.State.READY)
 
 
 ## Сколько патронов забрать из запаса: треть на коротком R, весь обойма на длинном.
 func take_count(w: Node, id: StringName, long_mode: bool) -> int:
-	var room: int = w._cap(id) - w._rounds(id).length()
+	var room: int = w.cap(id) - w.rounds(id).length()
 	var pool: StringName = feed_pool(w, id, long_mode)
-	var stock: int = w._stock(id) if pool == &"fmj" else w._side(id, pool)
+	var stock: int = w.stock(id) if pool == &"fmj" else w.side(id, pool)
 	if room <= 0 or stock <= 0:
 		return 0
-	if long_mode or w._cap(id) <= 1:
+	if long_mode or w.cap(id) <= 1:
 		return mini(room, stock)
 	var listed: int = int(Relics.slot(id).get("fast_count", 0))
-	var ceiling: int = listed if listed > 0 else Config.fast_rounds(w._cap(id))
+	var ceiling: int = listed if listed > 0 else Config.fast_rounds(w.cap(id))
 	return mini(ceiling, mini(room, stock))
 
 
 ## Из какого запаса кормить обойма. Пустой спецзапас падает на обычные.
 func feed_pool(w: Node, id: StringName, _long_mode: bool) -> StringName:
 	if id == &"launcher":
-		if w.wheel == &"shrap" and w._side(id, &"shrap") > 0:
+		if w.wheel == &"shrap" and w.side(id, &"shrap") > 0:
 			return &"shrap"
 		return &"fmj"
-	if w.wheel == &"fire" and w._side(id, &"fire") > 0:
+	if w.wheel == &"fire" and w.side(id, &"fire") > 0:
 		return &"fire"
-	if w.wheel == &"ap" and w._side(id, &"ap") > 0:
+	if w.wheel == &"ap" and w.side(id, &"ap") > 0:
 		return &"ap"
 	return &"fmj"
 
@@ -182,7 +182,7 @@ func letter(w: Node, id: StringName, long_mode: bool) -> String:
 ## Длительность одного шага перезарядки.
 func step_time(w: Node, id: StringName, long_mode: bool) -> float:
 	var prof := Relics.slot(id)
-	var duration: float = float(prof.get("long", 1.0)) if long_mode or w._cap(id) <= 1 else float(
+	var duration: float = float(prof.get("long", 1.0)) if long_mode or w.cap(id) <= 1 else float(
 		prof.get("fast", 1.0)
 	)
-	return w._paced(duration)
+	return w.paced(duration)

@@ -1,5 +1,6 @@
-## Пол помещения по маске клеток. Пустая маска — квадрат арены.
-## Полоса маршрута — отдельный меш в группе floor_lane.
+## Меш пола по маске клеток. Пустая маска — квадрат арены (меню, осада до каркаса). Полоса маршрута
+## — отдельный меш.
+## Не стены (room_shell).
 ## Док: docs/IMPLEMENTED.md › Арены
 extends Object
 
@@ -30,7 +31,7 @@ static func rebuild(host: Node3D, layout: Dictionary) -> StandardMaterial3D:
 		body.add_to_group(&"arena_floor")
 		host.add_child(body)
 		return _remember(body, material)
-	var rows: Dictionary = {}
+	var rows: Dictionary = { }
 	for key: Vector2i in mask.keys():
 		var list: Array = rows.get(key.y, [])
 		list.append(key.x)

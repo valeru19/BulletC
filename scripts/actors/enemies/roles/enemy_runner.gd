@@ -1,5 +1,5 @@
-## Бегун в ближний бой. Пока игрок перезаряжается, бежит быстрее его шага.
-## Сырой удар отбрасывает и оглушает. Смерть роняет патроны оружия, которое в руках.
+## Сущность: бегун (ближний рядовой). Отдельное тело, не act_*.
+## Давит в упор. Пока герой перезаряжается — быстрее. Смерть роняет патроны ствола в руках героя.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
 
@@ -39,6 +39,25 @@ var peel: float = 0.0
 
 
 ## Собирает бегуна и регистрирует его в тактике.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func cue(hz: float) -> void:
+	_cue(hz)
+func die() -> void:
+	_die()
+func face(direction: Vector3) -> void:
+	_face(direction)
+var material: StandardMaterial3D:
+	get:
+		return _material
+	set(value):
+		_material = value
+var melee_wait: float:
+	get:
+		return _melee_wait
+	set(value):
+		_melee_wait = value
+
 func _ready() -> void:
 	if speed < 0.0:
 		hp = Config.RUNNER_HP

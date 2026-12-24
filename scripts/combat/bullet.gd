@@ -1,7 +1,8 @@
-## Пуля из пула. Бронебойная пробивает и рикошетит. Сырая останавливается на первом враге.
-## launch() сбрасывает возраст, исключения и пробития, потому что тело используется снова.
-## Док: docs/DESIGN_BIBLE.md › 4. Патроны
-## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь
+## Сущность: пуля в полёте. Тело берётся из pool (склад), не создаётся на каждый выстрел.
+## Обычный патрон останавливается на первом враге. Бронебойный может пробить дерево и рикошетить.
+## launch() (запуск снаряда) сбрасывает возраст и пробития, потому что узел используется снова.
+## Урон по броне считает harm.gd, не этот файл.
+## Док: docs/DESIGN_BIBLE.md › 4. Патроны; docs/DESIGN_BIBLE.md › 2. Броня
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
@@ -501,7 +502,10 @@ func _behind_cover(cover: Node3D, target: Node3D) -> bool:
 	t.y = 0.0
 	var to_cover := c - born
 	var past := t - c
-	if to_cover.length_squared() < Config.AIM_RAY_EPSILON or past.length_squared() < Config.AIM_RAY_EPSILON:
+	if (
+		to_cover.length_squared() < Config.AIM_RAY_EPSILON
+		or past.length_squared() < Config.AIM_RAY_EPSILON
+	):
 		return false
 	if to_cover.dot(past) <= 0.0:
 		return false

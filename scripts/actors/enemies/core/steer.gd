@@ -1,6 +1,7 @@
-## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
-## где луч дальше проходит, и ближе к цели.
-## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
+## Шаг тела по полу: не выйти за стену, обойти ящик, расталкивание рядом стоящих.
+## Не узел сцены и не ИИ: бегун, стрелок, командир вызывают Steer из своего тика.
+## Прямой шаг, если до цели пусто; иначе шаг в сторону, где луч дальше проходит.
+## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одном помещении
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
@@ -34,7 +35,7 @@ static func _officer_aura(body: Node) -> bool:
 
 
 static var _apart_frame: int = -1
-static var _apart_grid: Dictionary = {}
+static var _apart_grid: Dictionary = { }
 
 
 ## Снимает покой поста: смена точки, замах или удар.
@@ -132,7 +133,7 @@ static func sees(body: Node3D, target: Vector3) -> bool:
 
 
 ## Тот же взгляд, но из заданной точки, не из глаз тела.
-static var _see_until: Dictionary = {}
+static var _see_until: Dictionary = { }
 
 
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
@@ -208,7 +209,8 @@ static func coast_combat(body: Object, delta: float) -> void:
 static func is_far(body: Node3D, player: Node3D) -> bool:
 	if player == null:
 		return false
-	return body.global_position.distance_squared_to(player.global_position) > Config.LOD_FAR * Config.LOD_FAR
+	var far_sq := Config.LOD_FAR * Config.LOD_FAR
+	return body.global_position.distance_squared_to(player.global_position) > far_sq
 
 
 ## Маска и слайды: дальние без враг–враг.
@@ -220,7 +222,13 @@ static func apply_lod(body: CharacterBody3D, far: bool) -> void:
 
 
 ## Расталкивание и слайд. Дальние и покой без жетона вне TOKEN_REST не считают соседей.
-static func finish_move(body: CharacterBody3D, moving: bool, far: bool, dist: float, token: bool) -> void:
+static func finish_move(
+	body: CharacterBody3D,
+	moving: bool,
+	far: bool,
+	dist: float,
+	token: bool,
+) -> void:
 	if body == null or not is_instance_valid(body):
 		return
 	apply_lod(body, far)
@@ -236,7 +244,13 @@ static func finish_move(body: CharacterBody3D, moving: bool, far: bool, dist: fl
 
 
 ## Луч взгляда и что он встретил первым.
-static func _ray(body: Node3D, from: Vector3, to: Vector3, skip: Array, mask: int = 0) -> Dictionary:
+static func _ray(
+	body: Node3D,
+	from: Vector3,
+	to: Vector3,
+	skip: Array,
+	mask: int = 0,
+) -> Dictionary:
 	var world := body.get_world_3d()
 	if world == null:
 		return { }

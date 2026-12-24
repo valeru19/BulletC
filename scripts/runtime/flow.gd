@@ -1,6 +1,8 @@
-## Состояния операции: меню, карта, помещение, зачистка, пауза, конец.
-## Единственное место, которое меняет state. Сейв и счёт — в flow_store.gd.
-## После save_and_leave сцена перезагружается; снимок живёт в pending_snapshot.
+## Сущность: ход операции (узел Flow). Куда пускает игрока: меню, карта, помещение, зачистка,
+## пауза, итог.
+## Единственное место, которое меняет state. Наследует flow_store.gd (сейв, настройки, счёт B1) —
+## один узел, диск у родителя.
+## После «Сохранить и выйти» сцена перезагружается; снимок боя лежит в pending_snapshot.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends "res://scripts/runtime/flow_store.gd"
 
@@ -433,9 +435,8 @@ static func take_run() -> Dictionary:
 		"gadget": String(cfg.get_value("run", "gadget", "")),
 		"kit": bool(cfg.get_value("run", "kit", true)),
 		"plates": int(cfg.get_value("run", "plates", 0)),
-		"mode": String(
-			Modes.migrate(StringName(String(cfg.get_value("run", "mode", "operation"))))
-		),
+		"mode": String(Modes.migrate(StringName(String(cfg.get_value("run", "mode",
+			"operation"))))),
 		"difficulty": String(cfg.get_value("run", "difficulty", "normal")),
 		"node": int(cfg.get_value("run", "node", -1)),
 		"place": String(cfg.get_value("run", "place", "")),

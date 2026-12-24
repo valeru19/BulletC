@@ -1,5 +1,5 @@
-## F3 карта арены, F4 превью, F6 окно, F7 стресс-пачка. Поле main.debug.
-## Тик зовёт main, своего _process нет.
+## Отладка только debug-сборки: F3 карта арены, F4 превью, F6 окно, F7 цикл 20/30/40/50 живых.
+## Поле ctx.debug. В релизе клавиши не работают. Тик зовёт main.gd.
 ## Док: docs/IMPLEMENTED.md › Отладка
 extends RefCounted
 
@@ -135,7 +135,11 @@ func drain_stress() -> void:
 	for index: int in burst:
 		var kind: StringName = stress_kinds[(stress_left + index) % stress_kinds.size()]
 		var yaw := TAU * float(stress_left) / 12.0
-		var at: Vector3 = host.player_body.global_position + Vector3(cos(yaw) * 10.0, 0.0, sin(yaw) * 10.0)
+		var at: Vector3 = host.player_body.global_position + Vector3(
+			cos(yaw) * 10.0,
+			0.0,
+			sin(yaw) * 10.0,
+		)
 		waves.call(&"debug_force_spawn", String(kind), at)
 		stress_left -= 1
 	if overlay != null:

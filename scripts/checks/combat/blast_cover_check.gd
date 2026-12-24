@@ -16,9 +16,11 @@ class Probe extends CharacterBody3D:
 	var taken: int = 0
 	var hp: int = 100
 
+
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
+
 
 	func hurt(amount: int, _kind: StringName, _dir: Vector3) -> void:
 		taken += amount
@@ -107,7 +109,9 @@ func _broken_still_shields() -> int:
 		Config.PLAYER_GRENADE_COVER,
 	)
 	var hit: int = probe.taken
-	var gone := not is_instance_valid(cover) or cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
+	var gone := (
+		not is_instance_valid(cover) or cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
+	)
 	print("BLAST_COVER broken_shield=%d gone=%s" % [hit, str(gone)])
 	probe.free()
 	if is_instance_valid(cover):

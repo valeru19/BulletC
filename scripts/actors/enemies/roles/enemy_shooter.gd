@@ -1,5 +1,6 @@
-## Стрелок. Половина бьёт перехватом, половина в текущую точку. После очереди меняет пост.
-## Темп от вашей перезарядки не меняется: hunt_interval равен fire_interval.
+## Сущность: стрелок (дальний рядовой). Отдельное тело, не act_*.
+## Держит пост, очередь, отход. Часть бьёт с упреждением, часть в текущую точку героя. После
+## очереди меняет пост.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
 
@@ -54,6 +55,31 @@ var patrol_i: int = 0
 
 
 ## Собирает стрелка и регистрирует его в тактике.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func aim_dir(fallback: Vector3) -> Vector3:
+	return _aim_dir(fallback)
+
+
+func cue(hz: float) -> void:
+	_cue(hz)
+
+
+func die() -> void:
+	_die()
+
+
+func face(direction: Vector3) -> void:
+	_face(direction)
+
+
+var material: StandardMaterial3D:
+	get:
+		return _material
+	set(value):
+		_material = value
+
+
 func _ready() -> void:
 	if fire_interval < 0.0:
 		hp = Config.SHOOTER_HP
@@ -178,7 +204,11 @@ func _physics_process(delta: float) -> void:
 		if _retreat > 0.0:
 			_retreat -= delta
 			_fire_wait = maxf(0.0, _fire_wait - delta)
-			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed, self)
+			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(
+				get_tree(),
+				speed,
+				self,
+			)
 			_face(direction)
 		else:
 			var dest := Squad.goal(self, player.global_position)
@@ -187,7 +217,11 @@ func _physics_process(delta: float) -> void:
 			step.y = 0.0
 			if step.length() > Config.AIM_RAY_EPSILON:
 				var step_dir := step / step.length()
-				velocity = Vector3(step_dir.x, 0.0, step_dir.z) * Steer.pace(get_tree(), speed, self)
+				velocity = Vector3(step_dir.x, 0.0, step_dir.z) * Steer.pace(
+					get_tree(),
+					speed,
+					self,
+				)
 				_face(step_dir)
 			else:
 				velocity = Vector3.ZERO

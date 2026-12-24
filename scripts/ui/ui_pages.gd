@@ -1,6 +1,6 @@
-## Экранные переходы оболочки: открыть, перерисовать, скрипт страницы, фокус.
-## Команды операции остаются в shell.gd. Вызывает владелец. Ссылка на оболочку — s.
-## nav.gd — таблица Esc/крошек, не владелец перерисовки сцены.
+## Смена экрана оболочки: открыть страницу, перерисовать, поставить фокус. Часть shell.gd, аргумент
+## s.
+## Куда ведёт Esc — nav.gd. Состояние операции — flow.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
@@ -19,35 +19,35 @@ const EndScreen := preload("res://scripts/ui/screens/run_end.gd")
 ## Открывает страницу и ставит фокус.
 func open_page(s: Node, next: StringName) -> void:
 	s.page = next
-	s._force = next
+	s.force = next
 	rebuild(s)
 
 
 ## Перерисовывает текущую страницу. Не вызывать из сигнала кнопки напрямую.
 func refresh(s: Node) -> void:
-	if s._queued:
+	if s.queued:
 		return
-	s._queued = true
+	s.queued = true
 	s.call_deferred(&"_apply_refresh")
 
 
 ## Переход на страницу.
 func go(s: Node, next: StringName) -> void:
-	s._click()
+	s.click()
 	s.page = next
-	s._force = &""
+	s.force = &""
 	refresh(s)
 
 
 ## Два шага новой операции.
 func open_new_run(s: Node) -> void:
-	s._click()
+	s.click()
 	var flow: Node = s.get_tree().get_first_node_in_group(&"flow")
 	s.page = &"new_run"
 	s.step = 0
-	s._force = &""
+	s.force = &""
 	if flow != null and int(flow.get(&"state")) == Nav.END:
-		s._copy_rules(flow)
+		s.copy_rules(flow)
 		flow.call(&"change", flow.State.MAIN_MENU)
 		return
 	refresh(s)
@@ -55,10 +55,10 @@ func open_new_run(s: Node) -> void:
 
 ## Отложенная перерисовка: кнопка уже не внутри своего сигнала.
 func apply_refresh(s: Node) -> void:
-	s._queued = false
+	s.queued = false
 	if not s.is_inside_tree():
 		return
-	if s._force != &"":
+	if s.force != &"":
 		rebuild(s)
 		return
 	var flow: Node = s.get_tree().get_first_node_in_group(&"flow")
@@ -80,7 +80,7 @@ func apply_refresh(s: Node) -> void:
 		if s.pending_kit >= 0:
 			var index: int = s.pending_kit
 			s.pending_kit = -1
-			s._pick_kit(index)
+			s.pick_kit(index)
 			return
 		s.page = &"map"
 	elif state == Nav.MENU:
@@ -92,23 +92,23 @@ func apply_refresh(s: Node) -> void:
 
 ## Собирает текущий экран заново.
 func rebuild(s: Node) -> void:
-	if s._stage == null:
+	if s.stage == null:
 		return
-	UiTheme.bind(s._view.y, s.user_scale())
+	UiTheme.bind(s.view.y, s.user_scale())
 	show_shell(s)
-	s._place()
-	s._crumb.text = Nav.crumbs(s.page, s.step)
-	s._hints.text = Nav.hints(s.page)
-	for child: Node in s._stage.get_children():
-		s._stage.remove_child(child)
+	s.place()
+	s.crumb.text = Nav.crumbs(s.page, s.step)
+	s.hints.text = Nav.hints(s.page)
+	for child: Node in s.stage.get_children():
+		s.stage.remove_child(child)
 		child.free()
 	var script: GDScript = script_for(s.page)
 	var screen := Control.new()
 	screen.set_script(script)
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	s._stage.add_child(screen)
+	s.stage.add_child(screen)
 	screen.call(&"open", s)
-	UiTheme.chain(s._stage)
+	UiTheme.chain(s.stage)
 	play_fade(s)
 	s.call_deferred(&"_focus")
 
@@ -137,9 +137,9 @@ func focus_now(s: Node) -> void:
 	if not s.is_inside_tree():
 		return
 	var want: StringName = Nav.focus_id(s.page)
-	var found: Control = find_focus(s._stage, want)
+	var found: Control = find_focus(s.stage, want)
 	if found == null:
-		found = first_button(s._stage)
+		found = first_button(s.stage)
 	if found != null:
 		found.grab_focus()
 
@@ -171,30 +171,30 @@ func first_button(node: Node) -> Control:
 
 ## Показывает оболочку.
 func show_shell(s: Node) -> void:
-	s._root.mouse_filter = Control.MOUSE_FILTER_STOP
-	s._dim.visible = true
-	s._backdrop.visible = true
-	s._stage.visible = true
-	s._crumb_box.visible = true
-	s._hint_box.visible = true
+	s.root.mouse_filter = Control.MOUSE_FILTER_STOP
+	s.dim.visible = true
+	s.backdrop.visible = true
+	s.stage.visible = true
+	s.crumb_box.visible = true
+	s.hint_box.visible = true
 
 
 ## Прячет оболочку в бою.
 func hide_shell(s: Node) -> void:
-	s._root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	s._dim.visible = false
-	s._backdrop.visible = false
-	s._stage.visible = false
-	s._crumb_box.visible = false
-	s._hint_box.visible = false
+	s.root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.dim.visible = false
+	s.backdrop.visible = false
+	s.stage.visible = false
+	s.crumb_box.visible = false
+	s.hint_box.visible = false
 	if s.is_inside_tree():
 		s.get_viewport().gui_release_focus()
 
 
 ## Короткое затемнение при смене страницы.
 func play_fade(s: Node) -> void:
-	s._stage.modulate.a = 0.0
-	if s._fade != null:
-		s._fade.kill()
-	s._fade = s.create_tween()
-	s._fade.tween_property(s._stage, "modulate:a", 1.0, 0.15)
+	s.stage.modulate.a = 0.0
+	if s.fade != null:
+		s.fade.kill()
+	s.fade = s.create_tween()
+	s.fade.tween_property(s.stage, "modulate:a", 1.0, 0.15)

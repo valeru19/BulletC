@@ -1,4 +1,6 @@
-## Вход в помещение, раскладка, зачистка, рубильник. Поле main.room_run.
+## Ход одной комнаты: войти, расставить ящики, зачистить, рубильник. Не узел дерева — поле
+## ctx.room_run у главной сцены.
+## Не выпускает пачки (wave_manager) и не рисует меню.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
@@ -272,8 +274,12 @@ func apply_look(biome: int, layout: Dictionary = { }) -> void:
 		floor_color = layout["floor_color"]
 	for node in host.get_tree().get_nodes_in_group(&"arena_floor"):
 		for child in node.get_children():
-			if child is MeshInstance3D and (child as MeshInstance3D).material_override is StandardMaterial3D:
-				((child as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = floor_color
+			if (
+				child is MeshInstance3D
+				and (child as MeshInstance3D).material_override is StandardMaterial3D
+			):
+				var mesh := child as MeshInstance3D
+				(mesh.material_override as StandardMaterial3D).albedo_color = floor_color
 	if host.floor_material != null:
 		host.floor_material.albedo_color = floor_color
 	RoomFloor.paint_lanes(host, layout, floor_color)

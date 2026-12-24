@@ -1,5 +1,5 @@
-## Бюджет угрозы. Ранние волны не шире трёх типов, у каждого вида свой потолок.
-## Снайпер не остаётся без ближнего боя, медик не выходит один.
+## Состав группы: сколько каких ролей в пачке. Сам тела не ставит (это wave_manager).
+## Ранние пачки не шире трёх видов; снайпер не без ближних; медик не один. Потолки — config.gd.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб
 extends RefCounted
 
@@ -66,7 +66,9 @@ static func plan(
 	## Stage 26, 1.4: many short waves until the floor's body target. Each wave stays
 	## on THREAT_BASE so the live count stays one small pack, not the whole room.
 	var k := clampf(body_k, 1.0, 2.0)
-	var target := int(round(float(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)]) * k))
+	var target := int(
+		round(float(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)]) * k)
+	)
 	var waves: Array = []
 	var bodies := 0
 	var guard := 0
@@ -326,3 +328,9 @@ static func _with_face(kinds: Array, face: String) -> Array:
 		wave.append(raw)
 		types[id] = true
 	return wave
+
+
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+static func repair(kinds: Array, floor_index: int) -> Array:
+	return _repair(kinds, floor_index)

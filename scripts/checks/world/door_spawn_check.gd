@@ -42,7 +42,7 @@ func _process(_delta: float) -> bool:
 
 func _data() -> int:
 	var bad := 0
-	var marks: Dictionary = {}
+	var marks: Dictionary = { }
 	for biome: int in 3:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7 + biome
@@ -67,8 +67,8 @@ func _data() -> int:
 		elif not _on_edge(entry, radius, mask):
 			bad += _fail("вход не в стене")
 		else:
-			var px := int(built.get("player", {}).get("x", 0))
-			var pz := int(built.get("player", {}).get("z", 0))
+			var px := int(built.get("player", { }).get("x", 0))
+			var pz := int(built.get("player", { }).get("z", 0))
 			var ex := int(entry.get("x", 0))
 			var ez := int(entry.get("z", 0))
 			if absi(px - ex) + absi(pz - ez) > 8:
@@ -87,14 +87,18 @@ func _data() -> int:
 			bad += _fail("нет двери игрока на сиде")
 			continue
 		var row: Dictionary = doors[0]
-		var mark := "%s:%d:%d" % [String(row.get("wall", &"")), int(row.get("x", 0)), int(row.get("z", 0))]
+		var mark := "%s:%d:%d" % [
+			String(row.get("wall", &"")),
+			int(row.get("x", 0)),
+			int(row.get("z", 0)),
+		]
 		marks[mark] = true
 	if marks.size() < 3:
 		bad += _fail("двери не меняют место")
 	return bad
 
 
-func _on_edge(door: Dictionary, radius: int, mask: Dictionary = {}) -> bool:
+func _on_edge(door: Dictionary, radius: int, mask: Dictionary = { }) -> bool:
 	var x := int(door.get("x", 0))
 	var z := int(door.get("z", 0))
 	if not mask.is_empty():

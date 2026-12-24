@@ -1,5 +1,7 @@
-## Интерфейс, который считается даже на паузе. Показывает ствол в руках, его патроны и второй ствол.
-## Esc ставит дерево на паузу. Этот слой остаётся живым, чтобы поймать повторный Esc.
+## Сущность: HUD (панели боя). Считается даже на паузе, чтобы поймать повторный Esc.
+## Наследует hud_view.gd (сборка панелей один раз). Файлы hud_ammo / hud_status — куски тех же
+## панелей, не отдельные системы.
+## Виджеты (полоска жизни, прицел) — атрибуты HUD в ui/widgets/. Меню рисует shell, не этот слой.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends "res://scripts/ui/hud/hud_view.gd"
 
@@ -425,14 +427,7 @@ func _paint_status(
 		var wait := maxi(0, int(siege.get(&"next_in")))
 		_status_label.text = (
 			"Волна %d из %d\nСледующая группа: %s\nПротивник: %d\nСредства: %d\n%s"
-		) % [
-			wave,
-			cap,
-			Text.clock(wait),
-			enemies,
-			scrap,
-			place,
-		]
+		) % [wave, cap, Text.clock(wait), enemies, scrap, place]
 	else:
 		var room := kind if kind != "" else "Помещение"
 		_status_label.text = "Объект %d из 3\nПомещение %d\n%s\nПротивник: %d\nГруппа %d\n%s" % [

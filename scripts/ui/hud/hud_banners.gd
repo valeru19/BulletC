@@ -1,5 +1,4 @@
-## Верхние баннеры событий помещения.
-## Вызывает владелец из своего тика. Ссылка на HUD — аргумент v.
+## Верхняя строка HUD: «зачищено», «волна N из 12», краткие события. Кусок HUD, не меню.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
@@ -9,25 +8,25 @@ const Config := preload("res://scripts/data/config.gd")
 ## Баннер события помещения.
 func show_event(v: Node, text: String) -> void:
 	if text == "":
-		v._banners.clear()
+		v.banners.clear()
 		sync(v)
 		return
-	if not v._banners.is_empty() and String(v._banners.back()["text"]) == text:
+	if not v.banners.is_empty() and String(v.banners.back()["text"]) == text:
 		return
-	if v._banners.size() >= 2:
-		v._banners.pop_front()
-	v._banners.append({ "text": text, "age": 0.0 })
+	if v.banners.size() >= 2:
+		v.banners.pop_front()
+	v.banners.append({ "text": text, "age": 0.0 })
 	sync(v)
 
 
 ## Доигрывает верхние баннеры.
 func tick(v: Node, delta: float) -> void:
-	if v._banners.is_empty():
+	if v.banners.is_empty():
 		return
 	var keep: Array[Dictionary] = []
 	var changed: bool = false
-	for index: int in v._banners.size():
-		var row: Dictionary = v._banners[index]
+	for index: int in v.banners.size():
+		var row: Dictionary = v.banners[index]
 		var age: float = float(row["age"]) + delta
 		row["age"] = age
 		var alpha: float = 1.0
@@ -38,27 +37,27 @@ func tick(v: Node, delta: float) -> void:
 		if alpha <= 0.0 and age > Config.UI_BANNER_HOLD:
 			changed = true
 			continue
-		if index < v._banner_nodes.size() and is_instance_valid(v._banner_nodes[index]):
-			v._banner_nodes[index].modulate.a = clampf(alpha, 0.0, 1.0)
+		if index < v.banner_nodes.size() and is_instance_valid(v.banner_nodes[index]):
+			v.banner_nodes[index].modulate.a = clampf(alpha, 0.0, 1.0)
 		keep.append(row)
-	v._banners = keep
+	v.banners = keep
 	if changed:
 		sync(v)
 
 
 ## Согласует текст баннеров с помещением.
 func sync(v: Node) -> void:
-	for label: Label in v._banner_nodes:
+	for label: Label in v.banner_nodes:
 		if is_instance_valid(label):
 			label.queue_free()
-	v._banner_nodes.clear()
-	v._banner_host.visible = not v._banners.is_empty()
-	for row: Dictionary in v._banners:
-		var label: Label = v._make_label(v._font_px)
+	v.banner_nodes.clear()
+	v.banner_host.visible = not v.banners.is_empty()
+	for row: Dictionary in v.banners:
+		var label: Label = v.make_label(v.font_px)
 		label.text = String(row["text"])
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v._banner_box.add_child(label)
-		v._banner_nodes.append(label)
+		v.banner_box.add_child(label)
+		v.banner_nodes.append(label)

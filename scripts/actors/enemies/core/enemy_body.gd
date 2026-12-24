@@ -1,5 +1,7 @@
-## Общее тело особого врага: урон, выстрел, смерть, сетка.
-## Роли поверх этого файла — enemy_special.gd. Рядовые бегун и стрелок — свои скрипты.
+## Общее тело особого противника (капсула, сетка, выстрел, смерть, лазер, портал).
+## Не живёт само: enemy_special.gd (снайпер, таран, рой, медик, призыватель, диверсант) наследует
+## этот файл.
+## Бегун и стрелок — свои скрипты, не этот.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
 
@@ -57,6 +59,35 @@ var _lock_at: Vector3 = Vector3.ZERO
 
 
 ## Снимает здоровье особого врага. Пластина и броня решаются до тела.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func cue(hz: float) -> void:
+	_cue(hz)
+
+
+func die() -> void:
+	_die()
+
+
+func face(direction: Vector3) -> void:
+	_face(direction)
+
+
+func flat(player: Node3D) -> Vector3:
+	return _flat(player)
+
+
+func lock_y() -> void:
+	_lock_y()
+
+
+var material: StandardMaterial3D:
+	get:
+		return _material
+	set(value):
+		_material = value
+
+
 func take_damage(amount: int) -> void:
 	if hp <= 0 or SpawnEntry.locked(self):
 		return
@@ -299,10 +330,7 @@ func _drop_portal() -> void:
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		if String(node.get(&"kind")) == "runner" and int(node.get(&"hp")) > 0:
 			room += 1
-	var slots := mini(
-		Config.SUMMON_COUNT,
-		maxi(0, int(Config.ENEMY_CAP[&"runner"]) - room),
-	)
+	var slots := mini(Config.SUMMON_COUNT, maxi(0, int(Config.ENEMY_CAP[&"runner"]) - room))
 	at.y = 0.35
 	for index: int in slots:
 		var spot := Steer.muster(

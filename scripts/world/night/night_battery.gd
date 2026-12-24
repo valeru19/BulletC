@@ -1,5 +1,6 @@
-## Батарея, зарядка удержанием, пороги 20% / 0%, прерывание уроном.
-## Вызывает владелец из своего тика. Ссылка на ночь — n.
+## Батарея фонаря: расход в темноте, зарядка удержанием C, прерывание уроном. Часть узла Night, не
+## отдельная система.
+## Аргумент n — ночь. Пороги мигания 20% и 0% — в config.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
@@ -28,7 +29,7 @@ func battery_ratio(n: Node) -> float:
 ## Урон сбивает зарядку, прогресс батареи остаётся. Повтор — только новое нажатие.
 func interrupt_charge(n: Node) -> void:
 	n.charging = false
-	n._charge_need_release = true
+	n.charge_need_release = true
 
 
 ## T включает или гасит луч.
@@ -40,9 +41,9 @@ func toggle_lamp(n: Node) -> void:
 
 func tick_charge(n: Node, delta: float) -> void:
 	var held: bool = charge_held(n)
-	if n._charge_need_release:
+	if n.charge_need_release:
 		if not held:
-			n._charge_need_release = false
+			n.charge_need_release = false
 		n.charging = false
 		return
 	n.charging = held
