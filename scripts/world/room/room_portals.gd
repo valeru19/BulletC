@@ -65,20 +65,23 @@ static func inside(row: Dictionary) -> Vector3:
 static func place(host: Node, layout: Dictionary) -> void:
 	host.call(&"free_group", &"doors")
 	for row: Dictionary in layout.get("player_doors", layout.get("doors", [])):
-		add(host, row, &"player")
+		add(host, row, &"player", layout)
 	for row: Dictionary in layout.get("enemy_doors", []):
-		add(host, row, &"enemy")
+		add(host, row, &"enemy", layout)
 	var entry: Dictionary = layout.get("entry_door", { })
 	if not entry.is_empty():
-		add(host, entry, &"entry")
+		add(host, entry, &"entry", layout)
 
 
 ## Один проём: скрипт door.gd, роль и стена из штампа.
-static func add(host: Node3D, row: Dictionary, role: StringName) -> void:
+static func add(host: Node3D, row: Dictionary, role: StringName, layout: Dictionary = { }) -> void:
 	var door := Node3D.new()
 	door.set_script(DoorScript)
 	door.set(&"role", role)
 	door.set(&"wall", StringName(row.get("wall", &"n")))
+	var cell := Vector2i(int(row.get("x", 0)), int(row.get("z", 0)))
+	var zone_of: Dictionary = layout.get("zone_of", { })
+	door.set(&"zone", int(row.get("room", zone_of.get(cell, -1))))
 	door.position = world(row)
 	host.add_child(door)
 

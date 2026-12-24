@@ -19,6 +19,12 @@ var _handle: MeshInstance3D
 var _barrier: StaticBody3D
 var _pulse: float = 0.0
 var _busy: bool = false
+## Номер комнаты штампа. Выбор двух дверей группы.
+var zone: int = -1
+var _warn_left: float = 0.0
+var _lamp: MeshInstance3D
+var _lamp_light: OmniLight3D
+var _warn_mat: StandardMaterial3D
 
 
 ## Собирает проём в стене: рамка, полотно, ручка, зона перехода.
@@ -30,6 +36,7 @@ func _ready() -> void:
 	_build_visual()
 	_build_barrier()
 	_build_trigger()
+	_build_lamp()
 	_paint()
 
 
@@ -47,6 +54,8 @@ func light_up() -> void:
 
 
 func _process(delta: float) -> void:
+	if _warn_left > 0.0:
+		tick_warn(delta)
 	if not lit or _frame_mat == null:
 		return
 	_pulse += delta * 3.0
@@ -54,6 +63,47 @@ func _process(delta: float) -> void:
 	_frame_mat.emission_energy_multiplier = glow
 	if _panel_mat != null:
 		_panel_mat.emission_energy_multiplier = glow * 0.35
+
+
+## Лампа над дверью: 1,5 с мигает, видна в темноте (night_keep).
+func begin_warn(seconds: float) -> void:
+	_warn_left = seconds
+	if _lamp != null:
+		_lamp.visible = true
+	if _lamp_light != null:
+		_lamp_light.visible = true
+
+
+## Шаг мигания. Зовут wave_manager и собственный _process.
+func tick_warn(delta: float) -> void:
+	_warn_left = maxf(0.0, _warn_left - delta)
+	var on := _warn_left > 0.0 and int(floor(_warn_left * 8.0)) % 2 == 0
+	if _lamp != null:
+		_lamp.visible = _warn_left > 0.0
+		if _warn_mat != null:
+			_warn_mat.emission_energy_multiplier = 12.0 if on else 1.2
+	if _lamp_light != null:
+		_lamp_light.visible = _warn_left > 0.0
+		_lamp_light.light_energy = 6.0 if on else 0.4
+	if _warn_left <= 0.0:
+		if _lamp != null:
+			_lamp.visible = false
+		if _lamp_light != null:
+			_lamp_light.visible = false
+
+
+## Короткий звук со стороны двери.
+func warn_sound() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var player := AudioStreamPlayer3D.new()
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	player.max_distance = 28.0
+	add_child(player)
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound != null and sound.has_method(&"ping"):
+		sound.call(&"ping")
+	player.queue_free()
 
 
 func _paint() -> void:
@@ -217,3 +267,36 @@ func _build_trigger() -> void:
 func _planar(at: Vector3) -> float:
 	var here := global_position
 	return Vector2(at.x - here.x, at.z - here.z).length()
+
+
+## Лампа предупреждения: unshaded + OmniLight, ночь её не гасит.
+func _build_lamp() -> void:
+	if role != &"enemy":
+		return
+	_warn_mat = StandardMaterial3D.new()
+	_warn_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_warn_mat.albedo_color = Color(1.0, 0.85, 0.35)
+	_warn_mat.emission_enabled = true
+	_warn_mat.emission = Color(1.0, 0.9, 0.4)
+	_warn_mat.emission_energy_multiplier = 8.0
+	_lamp = MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.12
+	ball.height = 0.24
+	_lamp.mesh = ball
+	_lamp.material_override = _warn_mat
+	_lamp.position = Vector3(0.0, 2.7, 0.0)
+	_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lamp.set_meta(&"night_keep", true)
+	_lamp.set_meta(&"night_signal", true)
+	_lamp.set_meta(&"warn_lamp", true)
+	_lamp.visible = false
+	add_child(_lamp)
+	_lamp_light = OmniLight3D.new()
+	_lamp_light.light_color = Color(1.0, 0.88, 0.4)
+	_lamp_light.light_energy = 5.0
+	_lamp_light.omni_range = 6.0
+	_lamp_light.position = Vector3(0.0, 2.7, 0.0)
+	_lamp_light.visible = false
+	_lamp_light.set_meta(&"night_keep", true)
+	add_child(_lamp_light)

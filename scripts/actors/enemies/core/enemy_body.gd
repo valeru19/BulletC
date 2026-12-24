@@ -379,38 +379,11 @@ func _open_portal(at: Vector3) -> void:
 	_portal_left = Config.attack_warn(&"summon_portal")
 
 
-## Точка призыва: ближайшая дверь, иначе ближайший спавн.
+## Точка призыва: те же правила двери, что у группы (8 м, проём).
 func _summon_at() -> Vector3:
-	var best := Vector3.ZERO
-	var score := 999.0
-	var found := false
-	for node in get_tree().get_nodes_in_group(&"doors"):
-		var door := node as Node3D
-		if door == null:
-			continue
-		var dist := global_position.distance_to(door.global_position)
-		if dist < score:
-			score = dist
-			best = door.global_position
-			found = true
-	if not found:
-		var points: Array = []
-		if SceneContext.current != null and SceneContext.current.room_run != null:
-			points = SceneContext.current.room_run.spawn_points()
-		else:
-			var scene := get_tree().current_scene
-			if scene != null and scene.has_method(&"_spawn_points"):
-				points = scene.call(&"_spawn_points")
-		for raw: Variant in points:
-			if not (raw is Vector3):
-				continue
-			var dist := global_position.distance_to(raw)
-			if dist < score:
-				score = dist
-				best = raw
-				found = true
-	if not found:
-		best = global_position
+	var SpawnDoors := load("res://scripts/world/spawn_doors.gd")
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	var best: Vector3 = SpawnDoors.pick_one(get_tree(), player, global_position)
 	return Steer.inside(best, Config.ENEMY_RADIUS + 1.1)
 
 

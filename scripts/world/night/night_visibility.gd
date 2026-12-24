@@ -79,6 +79,8 @@ func shade_node(body: Node, dark: bool, revealed: bool = true) -> void:
 
 func shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void:
 	if mesh.has_meta(&"night_keep"):
+		if mesh.has_meta(&"warn_lamp"):
+			return
 		mesh.visible = true
 		return
 	var mat: StandardMaterial3D = mesh.material_override as StandardMaterial3D

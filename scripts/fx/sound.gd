@@ -229,6 +229,11 @@ func _mix(extra: PackedVector2Array) -> void:
 	_sfx_at -= drop
 
 
+## Короткий сигнал двери сзади.
+func ping() -> void:
+	_mix(_wave(660.0, 0.07, 0.2, 0.3 * master * sfx))
+
+
 ## Щелчок кнопки меню.
 func ui() -> void:
 	_ui_queue = _wave(880.0, 0.04, 0.05, 0.22 * master * ui_gain)

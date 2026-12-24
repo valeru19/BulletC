@@ -9,6 +9,7 @@ const Catalog := preload("res://scripts/data/catalog.gd")
 const EnemyFactory := preload("res://scripts/actors/enemies/core/enemy_factory.gd")
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+const SpawnDoors := preload("res://scripts/world/spawn_doors.gd")
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
@@ -30,6 +31,7 @@ var _couriers: int = 0
 var _leash: float = 0.0
 var _siege: bool = false
 var _allow_rope: bool = false
+var _door_pick := SpawnDoors.new()
 
 
 ## Готовит генератор волн.
@@ -58,6 +60,7 @@ func fight_waves(plan: Array, points: Array) -> void:
 	_alive = 0
 	_wave_gap = 0.0
 	_allow_rope = _layout_allows_rope()
+	_door_pick.reset_wave()
 	_begin_room_wave()
 
 
@@ -74,6 +77,7 @@ func _begin_room_wave() -> void:
 	if _spawn_wait <= 0.0:
 		_spawn_wait = 0.35
 	_wave_gap = 0.0
+	_door_pick.reset_wave()
 
 
 ## Осада: пачки выпускает узел siege, помещение само не закрывается.
@@ -221,8 +225,26 @@ func _physics_process(delta: float) -> void:
 	if not _queue.is_empty():
 		_spawn_wait -= delta
 		if _spawn_wait <= 0.0 and can_spawn_live():
-			_spawn(_queue.pop_front())
-			_spawn_wait = Config.SPAWN_INTERVAL
+			var kind := _queue[0]
+			var via_rope := (
+				not _siege
+				and _allow_rope
+				and SpawnEntry.can_rope(kind)
+				and _rng.randf() < Config.ROPE_SPAWN_SHARE
+			)
+			var spot: Variant = null
+			var ready := true
+			if not via_rope:
+				var player := get_tree().get_first_node_in_group(&"player") as Node3D
+				var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
+				var pick: Dictionary = _door_pick.try_spawn(delta, get_tree(), player, camera)
+				ready = bool(pick.get("ok", false))
+				if ready and not bool(pick.get("no_doors", false)) and pick.get("pos") is Vector3:
+					spot = pick.get("pos")
+			if ready:
+				_queue.pop_front()
+				_spawn(kind, spot)
+				_spawn_wait = Config.SPAWN_INTERVAL
 	if _alive > 0 and get_tree().get_nodes_in_group(&"enemies").is_empty():
 		_alive = 0
 	if _siege:
@@ -358,6 +380,16 @@ func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
 		spot = _pick_spawn_point()
 	if not pin:
 		spot = _spread_spawn(spot, Config.body_radius(base))
+		var hero := get_tree().get_first_node_in_group(&"player") as Node3D
+		if hero != null:
+			var need := Config.body_radius(base) + Config.PLAYER_RADIUS + 0.15
+			var dx := spot.x - hero.global_position.x
+			var dz := spot.z - hero.global_position.z
+			if Vector2(dx, dz).length() < need:
+				var yaw := atan2(dz, dx)
+				spot.x = hero.global_position.x + cos(yaw) * need
+				spot.z = hero.global_position.z + sin(yaw) * need
+				spot = Steer.inside(spot, pad)
 	var parent := get_parent()
 	if parent == null:
 		body.free()
