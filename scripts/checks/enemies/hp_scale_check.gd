@@ -17,6 +17,9 @@ func _init() -> void:
 	if not is_equal_approx(Config.HARD_HP, 1.2):
 		push_error("HARD_HP не 1.2")
 		bad += 1
+	if Config.SWARM_HP != 10:
+		push_error("собаки не 10 HP")
+		bad += 1
 	var src := FileAccess.get_file_as_string("res://scripts/data/config.gd")
 	if src.contains("1.35") and src.contains("HARD_HP"):
 		var hard_line := src.substr(src.find("const HARD_HP"), 40)

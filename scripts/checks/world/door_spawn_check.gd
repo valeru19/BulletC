@@ -8,6 +8,7 @@ const Config := preload("res://scripts/data/config.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const WaveScript := preload("res://scripts/world/wave_manager.gd")
 const DoorScript := preload("res://scripts/world/room/door.gd")
+const SpawnDoors := preload("res://scripts/world/spawn_doors.gd")
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
 
 var _phase := 0
@@ -30,6 +31,7 @@ func _process(_delta: float) -> bool:
 	if _phase == 1:
 		_bad += _data()
 		_bad += _live()
+		_bad += _pick()
 		print("DOOR_SPAWN rope=%d door=%d bad=%d" % [_rope_n, _door_n, _bad])
 		if _bad != 0:
 			quit(1)
@@ -174,6 +176,62 @@ func _live() -> int:
 	if not SpawnEntry.can_rope("runner"):
 		return _fail("боевик без верёвки")
 	body.free()
+	return 0
+
+
+func _pick() -> int:
+	var a := { "id": 1, "pos": Vector3(0, 0, 20), "zone": 1, "occupied": false }
+	var b := { "id": 2, "pos": Vector3(16, 0, 20), "zone": 2, "occupied": false }
+	var near := { "id": 3, "pos": Vector3(0, 0, 2), "zone": 3, "occupied": false }
+	var player := Vector3.ZERO
+	var look := Vector3(0, 0, 1)
+	var two: Dictionary = SpawnDoors.paper_pick([a, b], player, look, 0.0)
+	if not bool(two.get("ok", false)) or int(two.get("zones", 0)) < 2:
+		return _fail("группа не берёт две комнаты")
+	var close: Dictionary = SpawnDoors.paper_pick([near, a], player, look, 0.0)
+	if int(close.get("id", -1)) == 3:
+		return _fail("дверь ближе 8 м взяли")
+	var back := Vector3(0, 0, -1)
+	var warn: Dictionary = SpawnDoors.paper_pick([a], player, back, 0.0)
+	if not bool(warn.get("warn", false)):
+		return _fail("дверь сзади без предупреждения")
+	var front: Dictionary = SpawnDoors.paper_pick([a], player, look, 0.0)
+	if bool(front.get("warn", false)):
+		return _fail("дверь спереди с предупреждением")
+	var busy := { "id": 5, "pos": Vector3(4, 0, 16), "zone": 2, "occupied": true }
+	var free := SpawnDoors.paper_pick([busy, a], player, look, 0.0)
+	if int(free.get("id", -1)) != 1:
+		return _fail("очередь не взяла свободный проём")
+	var stuck := SpawnDoors.paper_pick([busy], player, look, 1.0)
+	if bool(stuck.get("ok", false)):
+		return _fail("занятый проём выпустил тело")
+	var mouth := { "id": 4, "pos": Vector3(0, 0, 12), "zone": 1, "player_in": true }
+	var skip: Dictionary = SpawnDoors.paper_pick([mouth, a], player, look, 0.0)
+	if int(skip.get("id", -1)) == 4:
+		return _fail("игрок в проёме не отсек дверь")
+	var none: Dictionary = SpawnDoors.paper_pick([near], player, look, 1.0)
+	if bool(none.get("ok", false)):
+		return _fail("ждали доступных дверей, но сразу вышли")
+	var late: Dictionary = SpawnDoors.paper_pick([near], player, look, 5.0)
+	if not bool(late.get("ok", false)) or not bool(late.get("fallback", false)):
+		return _fail("после 5 с не взяли дальнюю")
+	var lamp := Node3D.new()
+	lamp.set_script(DoorScript)
+	lamp.set(&"role", &"enemy")
+	_world.add_child(lamp)
+	lamp.call(&"begin_warn", 1.5)
+	var mesh: MeshInstance3D = null
+	for child in lamp.get_children():
+		if child is MeshInstance3D and child.has_meta(&"night_keep"):
+			mesh = child as MeshInstance3D
+	if mesh == null or not mesh.visible:
+		return _fail("лампа предупреждения не видна")
+	if mesh.material_override == null:
+		return _fail("у лампы нет материала")
+	var mat := mesh.material_override as StandardMaterial3D
+	if mat == null or mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return _fail("лампа гасится в темноте")
+	lamp.free()
 	return 0
 
 

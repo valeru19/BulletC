@@ -165,7 +165,8 @@ func _cache() -> int:
 	var gadget := StringName(String(board.get(&"gadget")))
 	var relics: Array = board.get(&"owned")
 	var healed := int(player.hp) > 80
-	var got := ap + fire > 0 or gadget != &"" or not relics.is_empty() or healed
+	var kits := int(board.get(&"kits"))
+	var got := ap + fire > 0 or gadget != &"" or not relics.is_empty() or healed or kits > 0
 	host.free()
 	if not first or second or not got:
 		push_error("тайник не один результат или повторяется")
@@ -197,6 +198,7 @@ func _shop() -> int:
 	var allowed: Dictionary = {
 		&"ammo": true,
 		&"heal": true,
+		&"kit": true,
 		&"noop": true,
 		&"shell": true,
 		&"shotgun": true,
@@ -294,9 +296,13 @@ func _gadget_grenade() -> int:
 		push_error("сейв пишет удалённую гаджет-гранату")
 		return 1
 	board.call(&"set_gadget", &"medkit")
-	if StringName(board.get(&"gadget")) != &"medkit":
+	if StringName(board.get(&"gadget")) == &"medkit":
 		board.free()
-		push_error("аптечка не ставится в слот Q")
+		push_error("аптечка снова в слоте Q")
+		return 1
+	if int(board.get(&"kits")) < 1:
+		board.free()
+		push_error("аптечка не легла в запас")
 		return 1
 	board.free()
 	var loadout_src := FileAccess.get_file_as_string("res://scripts/runtime/loadout.gd")

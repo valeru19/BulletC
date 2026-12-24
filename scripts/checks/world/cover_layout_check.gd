@@ -172,7 +172,7 @@ func _measure(built: Dictionary, tall: Dictionary) -> Dictionary:
 			out["doors"] = 1
 	for row: Dictionary in built.get("stub_loot", []):
 		var kind := StringName(row.get("kind", &""))
-		if kind != &"ammo" and kind != &"box" and kind != &"cache":
+		if kind != &"ammo" and kind != &"box" and kind != &"cache" and kind != &"kit":
 			out["gear"] = 1
 	var plan_hz: Array = Archetypes.plan(StringName(built.get("archetype", &""))).get("hazards", [])
 	if (built.get("hazards", []) as Array).size() > plan_hz.size():

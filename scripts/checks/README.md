@@ -37,7 +37,9 @@ godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 | `gore_check.gd` | Кровь и куски не копятся без лимита |
 | `hazard_check.gd` | Опасности по архетипу |
 | `hazard_spawn_check.gd` | Урон плиты, баллон, рубильник |
-| `door_spawn_check.gd` | Двери в стенах, верёвка, экранирование |
+| `door_spawn_check.gd` | Двери в стенах, две комнаты, 8 м, лампа, верёвка |
+| `swarm_hp_check.gd` | Собаки 10 HP, урон ПП на 1 / 5 / 10 м |
+| `heal_check.gd` | Запас аптечек, H, хилка, сейв, InputMap |
 | `entry_door_check.gd` | Входная дверь: спавн внутри, барьер, нет автоперехода |
 | `room_shape_check.gd` | Маска формы, контур, двери, укрытия на полу |
 | `room_zone_check.gd` | Зоны по архетипу, капитальные перегородки, граната о стену |

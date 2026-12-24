@@ -16,8 +16,9 @@ func _process(_delta: float) -> bool:
 	var player := _player(Vector3(0.0, 0.9, 4.0))
 	var door := Node3D.new()
 	door.set_script(DoorScript)
+	door.set(&"role", &"enemy")
 	root.add_child(door)
-	door.global_position = Vector3(6.0, 0.0, 0.0)
+	door.global_position = Vector3(16.0, 0.0, 0.0)
 	var radio := _radio(Vector3.ZERO)
 	var at: Vector3 = radio.call(&"_summon_at")
 	if at.distance_to(door.global_position) > 3.0:
