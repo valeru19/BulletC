@@ -6,6 +6,9 @@ extends "res://scripts/actors/enemies/core/enemy_body.gd"
 
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
+const ActCharger := preload("res://scripts/actors/enemies/roles/act_charger.gd")
+
+var _charger_act := ActCharger.new()
 
 
 ## Собирает особого врага и выбирает роль по behavior.
@@ -86,7 +89,7 @@ func _physics_process(delta: float) -> void:
 		&"sniper":
 			_sniper(delta, player)
 		&"charger":
-			_charger(delta, player)
+			_charger_act.tick(self, delta, player)
 		&"medic":
 			_medic(delta, player)
 		&"summoner":
@@ -196,93 +199,6 @@ func _sniper(delta: float, player: Node3D) -> void:
 	_wind = Config.attack_warn(&"sniper_laser")
 	_show_laser(player.global_position, true, false)
 	velocity = Vector3.ZERO
-
-
-## Таран по коридору после замаха. В стену рядовой не оглушается.
-func _charger(delta: float, player: Node3D) -> void:
-	var offset := _flat(player)
-	if _dash > 0.0:
-		_dash -= delta
-		velocity = _aim * Config.CHARGER_DASH
-		if not _hurt_player and global_position.distance_to(player.global_position) < 1.15:
-			_hurt_player = true
-			player.call(&"take_damage", maxi(melee_damage, Config.CHARGER_HIT), "рывок")
-		if _dash <= 0.0:
-			_rest = RngTap.rr(Config.CHARGER_REST_MIN, Config.CHARGER_REST_MAX)
-			_show_dash_line(Vector3.ZERO, false)
-		return
-	if _wind > 0.0:
-		_wind -= delta
-		_paint(true)
-		velocity = Vector3.ZERO
-		_show_dash_line(global_position + _aim * 8.0, true)
-		if _wind <= 0.0:
-			_dash = Config.CHARGER_DASH_TIME
-			_hurt_player = false
-			_paint(false)
-			_show_dash_line(Vector3.ZERO, false)
-		return
-	if _rest > 0.0:
-		_rest -= delta
-		_show_dash_line(Vector3.ZERO, false)
-		var rest_dest := Squad.goal(self, player.global_position)
-		var rest_step := Steer.move_target(self, rest_dest) - global_position
-		rest_step.y = 0.0
-		velocity = Vector3.ZERO if rest_step.length_squared() < 0.01 else Steer.pace(
-			get_tree(),
-			speed,
-			self,
-		) * 0.55 * rest_step.normalized()
-		return
-	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, Steer.nid(self))
-	var to_pred := predicted - global_position
-	to_pred.y = 0.0
-	_face(to_pred)
-	if Squad.may_melee(self) and _charger_lane(player, offset):
-		_aim = _dir(to_pred)
-		_wind = Config.attack_warn(&"charger_dash")
-		velocity = Vector3.ZERO
-		_show_dash_line(predicted, true)
-		return
-	var dest := Squad.goal(self, predicted)
-	if not _charger_lane(player, offset):
-		dest = _charger_flank(player)
-	var step := Steer.move_target(self, dest) - global_position
-	step.y = 0.0
-	if step.length_squared() < 0.01:
-		velocity = Vector3.ZERO
-	else:
-		velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
-
-
-## Рывок с 5–7 м поперёк хода игрока, 45–90°.
-func _charger_lane(player: Node3D, offset: Vector3) -> bool:
-	if offset.length() < Config.CHARGER_MIN_RANGE or offset.length() > Config.CHARGER_MAX_RANGE:
-		return false
-	var head := Predict.heading()
-	var from_player: Vector3 = global_position - player.global_position
-	from_player.y = 0.0
-	if from_player.length_squared() < 0.01 or head.length_squared() < 0.01:
-		return false
-	var ang := absf(head.normalized().angle_to(from_player.normalized()))
-	if ang > PI:
-		ang = TAU - ang
-	if ang > PI * 0.5:
-		ang = PI - ang
-	return ang >= Config.CHARGER_FLANK_MIN and ang <= Config.CHARGER_FLANK_MAX
-
-
-## Точка захода поперёк, если ещё не в коридоре рывка.
-func _charger_flank(player: Node3D) -> Vector3:
-	var head := Predict.heading()
-	if head.length_squared() < 0.01:
-		head = Vector3.FORWARD
-	head = head.normalized()
-	var side := Vector3(-head.z, 0.0, head.x)
-	if Steer.nid(self) % 2 == 1:
-		side = -side
-	var origin := Predict.point(self, player, Config.LEAD_CHARGER, Steer.nid(self))
-	return Steer.inside(origin + side * 6.2 + head * 1.2, Config.body_radius(&"charger") + 0.4)
 
 
 ## Кусает, только если игрок ближе дистанции внимания.
