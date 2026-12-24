@@ -12,6 +12,7 @@ const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
+const ActShooter := preload("res://scripts/actors/enemies/roles/act_shooter.gd")
 
 ## Вид. Стрелок — shooter.
 var kind: StringName = &"shooter"
@@ -52,6 +53,7 @@ var patrol: bool = false
 var night_alert: bool = false
 var patrol_points: Array = []
 var patrol_i: int = 0
+var _act := ActShooter.new()
 
 
 ## Собирает стрелка и регистрирует его в тактике.
@@ -109,127 +111,7 @@ func _physics_process(delta: float) -> void:
 		and bool(night.call(&"tick_night", self, player, Steer.pace(get_tree(), speed, self)))
 	):
 		return
-	if _own_reload > 0.0:
-		_own_reload -= delta
-		velocity = Vector3.ZERO
-		Steer.finish_move(self, false, false, 99.0, false)
-		Steer.unstick(self)
-		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-		if _own_reload <= 0.0:
-			_mag = Config.SHOOTER_MAG
-			if _reload_danger() > 0.0:
-				_fire_wait = 0.0
-		return
-	if _stagger > 0.0:
-		_stagger -= delta
-		velocity = _knock
-		_knock = _knock.move_toward(Vector3.ZERO, Config.RAW_KNOCK_DECAY * delta)
-		Steer.finish_move(self, true, false, 0.0, false)
-		Steer.unstick(self)
-		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-		_paint(false, true)
-		return
-	var danger: float = _reload_danger()
-	var hunting: bool = danger > 0.0
-	var shot_gap: float = fire_interval + danger * (hunt_interval - fire_interval)
-	var dist_sq := global_position.distance_squared_to(player.global_position)
-	var far := dist_sq > Config.LOD_FAR * Config.LOD_FAR
-	if far:
-		var pull: Vector3 = player.global_position - global_position
-		pull.y = 0.0
-		if pull.length() > Config.AIM_RAY_EPSILON:
-			velocity = pull.normalized() * Steer.pace(get_tree(), speed, self)
-		Steer.finish_move(self, true, true, sqrt(dist_sq), false)
-		Steer.unstick(self)
-		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-		return
-	if not Steer.think_now(self, _fire_wait <= 0.05):
-		Steer.coast_combat(self, delta)
-		Steer.finish_move(
-			self,
-			velocity.length_squared() > 0.0004,
-			false,
-			sqrt(dist_sq),
-			Squad.may_shoot(self),
-		)
-		Steer.unstick(self)
-		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-		return
-	if Squad.bound(self):
-		_posted(delta, player, shot_gap)
-		Steer.finish_move(
-			self,
-			velocity.length_squared() > 0.0004,
-			false,
-			sqrt(dist_sq),
-			Squad.may_shoot(self),
-		)
-		Steer.unstick(self)
-		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-		_paint(hunting, false)
-		return
-	var offset: Vector3 = player.global_position - global_position
-	offset.y = 0.0
-	var distance: float = offset.length()
-	var direction: Vector3 = Vector3.FORWARD
-	if distance > Config.AIM_RAY_EPSILON:
-		direction = offset / distance
-	var seen := Steer.sees(self, player.global_position)
-	if distance > fire_range or _retreat > 0.0 or not seen:
-		if _retreat > 0.0:
-			_retreat -= delta
-			_fire_wait = maxf(0.0, _fire_wait - delta)
-			velocity = Vector3(-direction.x, 0.0, -direction.z) * Steer.pace(get_tree(), speed, self)
-			_face(direction)
-		else:
-			var dest := Squad.goal(self, player.global_position)
-			var goal := Steer.move_target(self, dest)
-			var step := goal - global_position
-			step.y = 0.0
-			if step.length() > Config.AIM_RAY_EPSILON:
-				var step_dir := step / step.length()
-				velocity = Vector3(step_dir.x, 0.0, step_dir.z) * Steer.pace(get_tree(), speed, self)
-				_face(step_dir)
-			else:
-				velocity = Vector3.ZERO
-			if not seen:
-				var chip: float = shot_gap
-				_fire_wait -= Steer.cool_delta(self, delta)
-				if _fire_wait <= 0.0:
-					_fire_wait = chip
-					var cover := _cover_hiding_player(player)
-					if cover != null:
-						var at_cover := cover.global_position - global_position
-						at_cover.y = 0.0
-						if at_cover.length() > Config.AIM_RAY_EPSILON:
-							_shoot(at_cover.normalized())
-	else:
-		velocity = Vector3.ZERO
-		_aim_wait -= delta
-		if _aim_wait <= 0.0:
-			_aim_wait = retarget_interval
-			_aim_point = _pick_aim_point(player)
-		var aim_offset: Vector3 = _aim_point - global_position
-		aim_offset.y = 0.0
-		var aim_direction: Vector3 = direction
-		if aim_offset.length_squared() > Config.AIM_RAY_EPSILON:
-			aim_direction = aim_offset.normalized()
-		_face(aim_direction)
-		var interval: float = shot_gap
-		_fire_wait -= Steer.cool_delta(self, delta)
-		if _fire_wait <= 0.0:
-			_fire_wait = interval
-			_shoot(aim_direction)
-	Steer.finish_move(
-		self,
-		velocity.length_squared() > 0.0004,
-		false,
-		distance,
-		Squad.may_shoot(self),
-	)
-	Steer.unstick(self)
-	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-	_paint(hunting, false)
+	_act.tick(self, delta, player)
 
 
 ## Обычный удар отбрасывает и сбивает прицел.
@@ -266,57 +148,6 @@ func take_damage(amount: int) -> void:
 ## Снимает стрелка с тактики.
 func _exit_tree() -> void:
 	Squad.detach(self)
-
-
-## Стрелок уже стоит на точке, которую дала тактика.
-func _posted(delta: float, player: Node3D, shot_gap: float) -> void:
-	var dest := Squad.goal(self, player.global_position)
-	var to_post := dest - global_position
-	to_post.y = 0.0
-	var offset := player.global_position - global_position
-	offset.y = 0.0
-	var direction := Vector3.FORWARD
-	if offset.length() > Config.AIM_RAY_EPSILON:
-		direction = offset / offset.length()
-	var pace := Steer.pace(get_tree(), speed, self)
-	if _retreat > 0.0:
-		_retreat -= delta
-		_fire_wait = maxf(0.0, _fire_wait - delta)
-		velocity = Vector3(-direction.x, 0.0, -direction.z) * pace
-		_face(direction)
-		return
-	var at_post := to_post.length() <= 1.15
-	if _line <= 0.0 and (not at_post or not Squad.may_shoot(self)):
-		var steered := Steer.move_target(self, dest)
-		var step := steered - global_position
-		step.y = 0.0
-		if step.length() > Config.AIM_RAY_EPSILON:
-			var step_dir := step / step.length()
-			velocity = Vector3(step_dir.x, 0.0, step_dir.z) * pace
-			_face(step_dir)
-		else:
-			velocity = Vector3.ZERO
-		return
-	velocity = Vector3.ZERO
-	if _line > 0.0:
-		var locked := _aim_dir(direction)
-		_face(locked)
-		_line -= delta
-		if _aim_line != null:
-			_aim_line.visible = true
-		if _line <= 0.0:
-			if _aim_line != null:
-				_aim_line.visible = false
-			_shoot(locked)
-			_shoot(locked)
-			_fire_wait = shot_gap
-		return
-	_fire_wait -= Steer.cool_delta(self, delta)
-	if _fire_wait <= 0.0:
-		_lock_aim(player)
-		_line = Config.attack_warn(&"shooter_burst")
-		_cue(float(Config.TELEGRAPHS[&"shooter_burst"]["hz"]))
-		_face(_aim_dir(direction))
 
 
 ## Фиксирует точку очереди: перехват, маршрут или текущая.
