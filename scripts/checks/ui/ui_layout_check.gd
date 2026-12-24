@@ -4,7 +4,7 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const HudScript := preload("res://scripts/ui/hud.gd")
+const HudScript := preload("res://scripts/ui/hud/hud.gd")
 
 var _hud: CanvasLayer
 var _case := 0

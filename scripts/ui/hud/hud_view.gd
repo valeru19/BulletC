@@ -11,11 +11,11 @@ const Crosshair = preload("res://scripts/ui/widgets/crosshair.gd")
 const PlateBar = preload("res://scripts/ui/widgets/plate_bar.gd")
 const HpBar = preload("res://scripts/ui/widgets/hp_bar.gd")
 const GunMark = preload("res://scripts/ui/widgets/gun_mark.gd")
-const HudWeaponView := preload("res://scripts/ui/hud_weapon_view.gd")
-const HudVitalsView := preload("res://scripts/ui/hud_vitals_view.gd")
-const HudHintView := preload("res://scripts/ui/hud_hint_view.gd")
-const HudEdgeArrows := preload("res://scripts/ui/hud_edge_arrows.gd")
-const HudDeadRoots := preload("res://scripts/ui/hud_dead_roots.gd")
+const HudWeaponView := preload("res://scripts/ui/hud/hud_weapon_view.gd")
+const HudVitalsView := preload("res://scripts/ui/hud/hud_vitals_view.gd")
+const HudHintView := preload("res://scripts/ui/hud/hud_hint_view.gd")
+const HudEdgeArrows := preload("res://scripts/ui/hud/hud_edge_arrows.gd")
+const HudDeadRoots := preload("res://scripts/ui/hud/hud_dead_roots.gd")
 
 var _weapon_name: Label
 var _ammo: Label

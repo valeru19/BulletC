@@ -1,11 +1,11 @@
 ## Интерфейс, который считается даже на паузе. Показывает ствол в руках, его патроны и второй ствол.
 ## Esc ставит дерево на паузу. Этот слой остаётся живым, чтобы поймать повторный Esc.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
-extends "res://scripts/ui/hud_view.gd"
+extends "res://scripts/ui/hud/hud_view.gd"
 
-const HudBanners := preload("res://scripts/ui/hud_banners.gd")
-const HudAmmo := preload("res://scripts/ui/hud_ammo.gd")
-const HudStatus := preload("res://scripts/ui/hud_status.gd")
+const HudBanners := preload("res://scripts/ui/hud/hud_banners.gd")
+const HudAmmo := preload("res://scripts/ui/hud/hud_ammo.gd")
+const HudStatus := preload("res://scripts/ui/hud/hud_status.gd")
 
 var _banner_mod := HudBanners.new()
 var _ammo_mod := HudAmmo.new()

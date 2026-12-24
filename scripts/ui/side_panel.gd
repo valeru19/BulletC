@@ -11,7 +11,7 @@ var _title: Label
 var _list: VBoxContainer
 var _rows: Array = []
 var _panel: PanelContainer
-const HudView := preload("res://scripts/ui/hud_view.gd")
+const HudView := preload("res://scripts/ui/hud/hud_view.gd")
 
 
 ## Боковая панель рядов тумбы и снабженца.

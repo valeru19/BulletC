@@ -6,7 +6,7 @@ extends SceneTree
 const Nav := preload("res://scripts/ui/nav.gd")
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
-const HudView := preload("res://scripts/ui/hud_view.gd")
+const HudView := preload("res://scripts/ui/hud/hud_view.gd")
 const Offers := preload("res://scripts/ui/side_panel.gd")
 const Cfg := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
