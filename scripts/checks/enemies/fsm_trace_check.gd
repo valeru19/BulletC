@@ -26,7 +26,7 @@ const KINDS: Array[StringName] = [
 	&"charger", &"sniper", &"grenadier", &"shooter", &"runner", &"swarm",
 ]
 const SCENES: Array[StringName] = [
-	&"open", &"cover", &"reload", &"hit_wind", &"die_wind",
+	&"open", &"cover", &"reload", &"hit_wind", &"die_wind", &"los", &"mag",
 ]
 
 var _world: Node3D
@@ -36,6 +36,7 @@ var _pool: Node
 var _weapon: Node
 var _body: CharacterBody3D
 var _cover: Node3D
+var _wall: StaticBody3D
 var _night: Node
 var _jobs: Array = []
 var _job: Dictionary = {}
@@ -129,6 +130,8 @@ func _boot() -> void:
 		for scene: StringName in SCENES:
 			if _filter_scene != "" and String(scene) != _filter_scene:
 				continue
+			if scene == &"mag" and kind != &"shooter" and kind != &"sniper":
+				continue
 			for night: Variant in nights:
 				if _filter_night == 1 and not bool(night):
 					continue
@@ -176,6 +179,7 @@ func _sim_frame() -> void:
 	if _frame % 24 == 0:
 		_tactics.call(&"step")
 	_pulse_job(dt)
+	_pulse_los()
 	if _body != null and is_instance_valid(_body):
 		_body.set_meta(&"trace_frame", _frame)
 		_body._physics_process(dt)
@@ -273,6 +277,9 @@ func _clear_extras() -> void:
 	if _cover != null and is_instance_valid(_cover):
 		_cover.free()
 	_cover = null
+	if _wall != null and is_instance_valid(_wall):
+		_wall.free()
+	_wall = null
 	if _night != null and is_instance_valid(_night):
 		_night.free()
 	_night = null
@@ -288,6 +295,51 @@ func _spawn_cover() -> void:
 	_cover.set_script(CoverScript)
 	_cover.position = Vector3(0.0, 0.0, 3.2)
 	_world.add_child(_cover)
+
+
+## Стена на 3–8 с: сначала линия есть, потом пропадает, потом снова есть.
+func _pulse_los() -> void:
+	if _job.get("scene", &"") != &"los":
+		return
+	if _frame == 480 and _wall != null and is_instance_valid(_wall):
+		_wall.free()
+		_wall = null
+		return
+	if _frame < 180 or _frame >= 480:
+		return
+	if _body == null or not is_instance_valid(_body):
+		return
+	var from: Vector3 = _body.global_position
+	var to: Vector3 = _player.global_position
+	from.y = 0.0
+	to.y = 0.0
+	var delta := to - from
+	if delta.length_squared() < 0.04:
+		return
+	var n := delta.normalized()
+	if _wall == null:
+		_wall = StaticBody3D.new()
+		_wall.collision_layer = Config.LAYER_WORLD
+		_wall.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		if absf(n.x) >= absf(n.z):
+			box.size = Vector3(0.5, 6.0, 18.0)
+		else:
+			box.size = Vector3(18.0, 6.0, 0.5)
+		shape.shape = box
+		shape.name = "LosBox"
+		_wall.add_child(shape)
+		_world.add_child(_wall)
+	var shape_node := _wall.get_child(0) as CollisionShape3D
+	if shape_node != null and shape_node.shape is BoxShape3D:
+		var box := shape_node.shape as BoxShape3D
+		if absf(n.x) >= absf(n.z):
+			box.size = Vector3(0.5, 6.0, 18.0)
+		else:
+			box.size = Vector3(18.0, 6.0, 0.5)
+	var at := from + n * minf(1.4, delta.length() * 0.5)
+	_wall.position = Vector3(at.x, 0.0, at.z)
 
 
 func _spawn_night() -> void:
@@ -324,6 +376,11 @@ func _spawn_body() -> void:
 	body.collision_layer = 0
 	body.collision_mask = 0
 	_body = body
+	if _job["scene"] == &"mag":
+		if "_mag" in body:
+			body.set(&"_mag", 1)
+		if "_sniper_mag" in body:
+			body.set(&"_sniper_mag", 1)
 	if bool(_job["night"]) and kind == &"shooter":
 		body.set(&"night_alert", false)
 		body.set(
@@ -387,6 +444,10 @@ func _in_wind() -> bool:
 		return true
 	if "_dash" in _body and float(_body.get("_dash")) > 0.0:
 		return true
+	if "_bounce" in _body and float(_body.get("_bounce")) > 0.0:
+		return true
+	if "_lock_hold" in _body and bool(_body.get("_lock_hold")):
+		return true
 	return false
 
 
@@ -411,6 +472,10 @@ func _sample() -> void:
 		_event("lock")
 	if bool(now["laser"]) and not bool(_prev.get("laser", false)):
 		_event("laser")
+	if bool(now["see"]) and not bool(_prev.get("see", true)):
+		_event("los_on")
+	elif not bool(now["see"]) and bool(_prev.get("see", true)) and not _prev.is_empty():
+		_event("los_off")
 	if _frame % SNAP_EVERY == 0:
 		_snaps.append({
 			"f": _frame,
@@ -433,6 +498,7 @@ func _pack() -> Dictionary:
 		"rest": _flag("_rest"),
 		"bounce": _flag("_bounce"),
 		"reload": _flag("_sniper_reload") or _flag("_own_reload"),
+		"see": Steer.sees(_body, _player.global_position),
 		"line": _flag("_line"),
 		"fall": bool(_body.get("_fall_ready")) if "_fall_ready" in _body else false,
 		"peel": _flag("peel"),
