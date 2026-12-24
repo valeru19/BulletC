@@ -215,7 +215,8 @@ func _refresh_paths() -> void:
 func step() -> void:
 	var started := Time.get_ticks_usec()
 	var paths_before := paths_built
-	_tick_nav(Config.NAV_FLOW_TICK)
+	if not is_processing():
+		_tick_nav(Config.NAV_FLOW_TICK)
 	_spin += Config.TACTICS_TICK * 0.8
 	_observe()
 	_prune()

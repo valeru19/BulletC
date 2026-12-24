@@ -132,7 +132,10 @@ func dist_at(world: Vector3, wide: bool = false, flank: bool = false) -> float:
 
 
 func passage_at(world: Vector3) -> float:
-	return _fine_width(world)
+	var i := _idx(_cell(world))
+	if i < 0:
+		return 0.0
+	return _width[i]
 
 
 func reachable(world: Vector3, wide: bool) -> bool:
@@ -272,13 +275,15 @@ func _bfs(field: PackedFloat32Array, src: int, wide_only: bool, penal: bool) -> 
 func _mark_main() -> void:
 	_main_mark.fill(0)
 	var seeds: Array[int] = []
-	for i: int in _solid.size():
-		if _solid[i] != 0 or _dist[i] >= Config.NAV_INF * 0.5:
-			continue
-		var x := i % _w
-		var y := int(i / _w)
-		if x == 1 or y == 1 or x == _w - 2 or y == _w - 2:
-			seeds.append(i)
+	var mid := _w / 2
+	for i: int in [1, mid, _w - 2]:
+		for j: int in [1, _w - 2]:
+			var a := _at(int(i), j)
+			var b := _at(j, int(i))
+			if a >= 0 and _solid[a] == 0:
+				seeds.append(a)
+			if b >= 0 and _solid[b] == 0:
+				seeds.append(b)
 	for start: int in seeds:
 		var here := start
 		var guard := 0

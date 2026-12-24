@@ -606,6 +606,9 @@ static func _nav_rules(body: CharacterBody3D) -> void:
 	var passage := 8.0
 	if tactics != null and tactics.has_method(&"passage_at"):
 		passage = float(tactics.call(&"passage_at", body.global_position))
+	if (phys_frame(body) + nid(body)) % Config.AI_STRIDE != 0:
+		if not (Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M):
+			return
 	if Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M:
 		var cap := float(body.get(&"speed")) * Config.NAV_WIDE_SQUEEZE
 		if cap < 0.05:
