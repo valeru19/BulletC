@@ -5,8 +5,8 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
-const Profile := preload("res://scripts/actors/enemy_profile.gd")
-const Special := preload("res://scripts/actors/enemy_special.gd")
+const Profile := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
+const Special := preload("res://scripts/actors/enemies/roles/enemy_special.gd")
 const Fixture := preload("res://scripts/world/hazards/fixture.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")

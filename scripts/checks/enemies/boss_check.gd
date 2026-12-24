@@ -5,12 +5,12 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
-const Predict := preload("res://scripts/actors/predict.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const BossScript := preload("res://scripts/actors/boss.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
-const RunnerScript := preload("res://scripts/actors/enemy_runner.gd")
-const SpecialScript := preload("res://scripts/actors/enemy_special.gd")
-const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
+const RunnerScript := preload("res://scripts/actors/enemies/roles/enemy_runner.gd")
+const SpecialScript := preload("res://scripts/actors/enemies/roles/enemy_special.gd")
+const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
 
 
 class DummyEnemy:

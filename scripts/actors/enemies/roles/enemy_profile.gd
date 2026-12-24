@@ -5,18 +5,18 @@ extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
-const Squad := preload("res://scripts/actors/squad.gd")
-const Affix := preload("res://scripts/actors/affix.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
-const ActHeavy := preload("res://scripts/actors/act_heavy.gd")
-const ActShield := preload("res://scripts/actors/act_shield.gd")
-const ActElite := preload("res://scripts/actors/act_elite.gd")
-const ActGrenadier := preload("res://scripts/actors/act_grenadier.gd")
-const ActSapper := preload("res://scripts/actors/act_sapper.gd")
-const ActOfficer := preload("res://scripts/actors/act_officer.gd")
+const ActHeavy := preload("res://scripts/actors/enemies/roles/act_heavy.gd")
+const ActShield := preload("res://scripts/actors/enemies/roles/act_shield.gd")
+const ActElite := preload("res://scripts/actors/enemies/roles/act_elite.gd")
+const ActGrenadier := preload("res://scripts/actors/enemies/roles/act_grenadier.gd")
+const ActSapper := preload("res://scripts/actors/enemies/roles/act_sapper.gd")
+const ActOfficer := preload("res://scripts/actors/enemies/roles/act_officer.gd")
 
 ## Вид из каталога: тяжёлый, щит, элита и другие.
 var kind: StringName = &"heavy"

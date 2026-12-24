@@ -9,7 +9,7 @@ const PedestalScript := preload("res://scripts/world/room/pedestal.gd")
 const MerchantScript := preload("res://scripts/world/room/merchant.gd")
 const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
 const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
-const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
+const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
 const BossScript := preload("res://scripts/actors/boss.gd")
 
 var _ran := false

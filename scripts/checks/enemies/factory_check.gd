@@ -6,14 +6,14 @@ const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const Director := preload("res://scripts/world/tactics/director.gd")
 const Layout := preload("res://scripts/world/room/layout.gd")
-const Factory := preload("res://scripts/actors/enemy_factory.gd")
+const Factory := preload("res://scripts/actors/enemies/core/enemy_factory.gd")
 
 const ENEMY_SCRIPTS: PackedStringArray = [
-	"res://scripts/actors/enemy_runner.gd",
-	"res://scripts/actors/enemy_shooter.gd",
-	"res://scripts/actors/enemy_profile.gd",
-	"res://scripts/actors/enemy_special.gd",
-	"res://scripts/actors/enemy_body.gd",
+	"res://scripts/actors/enemies/roles/enemy_runner.gd",
+	"res://scripts/actors/enemies/roles/enemy_shooter.gd",
+	"res://scripts/actors/enemies/roles/enemy_profile.gd",
+	"res://scripts/actors/enemies/roles/enemy_special.gd",
+	"res://scripts/actors/enemies/core/enemy_body.gd",
 	"res://scripts/actors/boss.gd",
 ]
 
@@ -93,7 +93,7 @@ func _shape_count(body: Node) -> int:
 
 
 func _no_gear() -> int:
-	var src := FileAccess.get_file_as_string("res://scripts/actors/enemy_factory.gd")
+	var src := FileAccess.get_file_as_string("res://scripts/actors/enemies/core/enemy_factory.gd")
 	if src.contains("weapon.gd") or src.contains("loadout.gd") or src.contains("Relics"):
 		push_error("фабрика тянет стволы или снаряжение")
 		return 1

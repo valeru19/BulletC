@@ -6,7 +6,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
-const Profile := preload("res://scripts/actors/enemy_profile.gd")
+const Profile := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
 
 
 func _process(_delta: float) -> bool:

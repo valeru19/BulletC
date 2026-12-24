@@ -5,7 +5,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
 func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3, distance: float) -> void:

@@ -96,7 +96,7 @@
 
 Тактика пересчитывается каждые 0,4 с. За один тик прокладывают не больше 4 путей. Командир в общую сетку ролей не встаёт: у него свой набор атак.
 
-**Упреждение** (`scripts/actors/predict.gd`). Скорость игрока сглаживается за 0,25 с (`PREDICT_WINDOW`), не берётся мгновенная. Точка через t секунд режется лучом по миру и укрытиям (`MASK_SOLID`): если на пути стена или ящик, берётся последняя свободная. К точке добавляется ошибка `LEAD_ERROR`, чтобы враг не целился идеально. Времена по виду: боевик 0,6 с, собаки 0,4 с, таран 0,93 с, стрелок до 0,8 с плюс замах очереди, граната круг на полу плюс полёт 1,7 с. Перехват снаряда — `Predict.intercept`: ищется t, где путь пули равен пути цели, не больше заданного потолка.
+**Упреждение** (`scripts/actors/enemies/core/predict.gd`). Скорость игрока сглаживается за 0,25 с (`PREDICT_WINDOW`), не берётся мгновенная. Точка через t секунд режется лучом по миру и укрытиям (`MASK_SOLID`): если на пути стена или ящик, берётся последняя свободная. К точке добавляется ошибка `LEAD_ERROR`, чтобы враг не целился идеально. Времена по виду: боевик 0,6 с, собаки 0,4 с, таран 0,93 с, стрелок до 0,8 с плюс замах очереди, граната круг на полу плюс полёт 1,7 с. Перехват снаряда — `Predict.intercept`: ищется t, где путь пули равен пути цели, не больше заданного потолка.
 
 **Окружение, слоты** (`tactics.gd`). У давления (боевик, собаки, таран) не «все в текущую точку игрока», а 10 угловых слотов (`SLOT_COUNT`) на кольце радиуса `SLOT_RADIUS` (боевик 4 м, собаки 2,25 м, таран 5,5 м). Слоты привязаны к направлению хода: перед ±30°, фланги, сзади. Назначение раз в 0,4 с, соседние углы не ближе `SLOT_MIN_ANGLE` (25°). Цель слота считается от **предсказанной** точки. С жетоном ближнего кольцо сжимается до 1,15 м. Без жетона враг не стоит вплотную: занимает слот и смещается по касательной (`SLOT_TANGENT`).
 
@@ -442,20 +442,20 @@
 | Имя на экране | `scripts/data/text_ru.gd` |
 | Кто живёт на складе, в цехе, во дворе | `scripts/data/biomes.gd` |
 | Состав пачки | `scripts/world/tactics/director.gd` |
-| Боевик | `scripts/actors/enemy_runner.gd` |
-| Стрелок | `scripts/actors/enemy_shooter.gd` |
-| Тяжёлый, щит, граната, подрыв, элита | `scripts/actors/enemy_profile.gd` |
-| Собаки, таран, снайпер, медик, радист, диверсант | `scripts/actors/enemy_special.gd` и `enemy_body.gd` |
+| Боевик | `scripts/actors/enemies/roles/enemy_runner.gd` |
+| Стрелок | `scripts/actors/enemies/roles/enemy_shooter.gd` |
+| Тяжёлый, щит, граната, подрыв, элита | `scripts/actors/enemies/roles/enemy_profile.gd` |
+| Собаки, таран, снайпер, медик, радист, диверсант | `scripts/actors/enemies/roles/enemy_special.gd` и `enemy_body.gd` |
 | Командир | `scripts/actors/boss.gd`, `boss_attacks.gd` |
-| Метки | `scripts/actors/affix.gd` |
+| Метки | `scripts/actors/enemies/core/affix.gd` |
 | Кто держит строй и жетоны | `scripts/world/tactics/tactics.gd` |
-| Упреждение | `scripts/actors/predict.gd`, числа в `config.gd` |
+| Упреждение | `scripts/actors/enemies/core/predict.gd`, числа в `config.gd` |
 | Слоты окружения | `tactics.gd` `_assign_slots`, `SLOT_*` в `config.gd` |
 | Посты огня | `tactics.gd` `_assign_fire`, `FIRE_MIN_ANGLE`, `SHOOTER_POST_*` |
 | Радиус тела, расталкивание | `BODY_RADIUS`, `SEPARATION_WEIGHT`, `Steer.apart` |
 | Беготня по кругу | `scripts/checks/enemies/anti_circle_check.gd` |
 | Ближний партии 1 | `scripts/checks/enemies/behavior_close_check.gd` |
 | Дальний партии 1 | `scripts/checks/enemies/behavior_ranged_check.gd` |
-| Видит ли сквозь один ящик | `scripts/actors/steer.gd` |
+| Видит ли сквозь один ящик | `scripts/actors/enemies/core/steer.gd` |
 | Ночь | `scripts/world/night/night.gd` |
 | Заряд диверсанта | `scripts/world/hazards/charge.gd` |

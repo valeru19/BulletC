@@ -5,7 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
 

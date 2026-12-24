@@ -5,7 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Layout := preload("res://scripts/world/room/layout.gd")
-const Affix := preload("res://scripts/actors/affix.gd")
+const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 
 

@@ -3,7 +3,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 static var _stamp: Array = []
 static var _head: Vector3 = Vector3.FORWARD

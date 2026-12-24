@@ -10,7 +10,7 @@ const BulletScript := preload("res://scripts/combat/bullet.gd")
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
-const Predict := preload("res://scripts/actors/predict.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 
 var _bad := 0
 var _world: Node3D

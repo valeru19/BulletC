@@ -6,7 +6,7 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
-const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
+const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
 const FlowStore := preload("res://scripts/runtime/flow_store.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 

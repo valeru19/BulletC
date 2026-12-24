@@ -6,7 +6,7 @@
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")

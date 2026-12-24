@@ -2,9 +2,9 @@
 ## Медик, радист, диверсант, марксман, снайпер-враг, сварщик. Тело — enemy_body.gd.
 ## Связан с: catalog.gd (карточка), telegraph_check.gd (замах).
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
-extends "res://scripts/actors/enemy_body.gd"
+extends "res://scripts/actors/enemies/core/enemy_body.gd"
 
-const Predict := preload("res://scripts/actors/predict.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 
 
 ## Собирает особого врага и выбирает роль по behavior.

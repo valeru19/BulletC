@@ -4,8 +4,8 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
-const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
 const BossScript := preload("res://scripts/actors/boss.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 

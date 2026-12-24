@@ -4,12 +4,12 @@
 extends CharacterBody3D
 
 const Config := preload("res://scripts/data/config.gd")
-const Affix := preload("res://scripts/actors/affix.gd")
+const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
-const Predict := preload("res://scripts/actors/predict.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 

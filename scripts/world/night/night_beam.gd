@@ -4,7 +4,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
 ## Луч попадает в точку: конус, дальность, не сквозь укрытие.

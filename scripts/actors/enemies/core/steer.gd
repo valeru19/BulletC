@@ -5,7 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
-const Squad := preload("res://scripts/actors/squad.gd")
+const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 

@@ -4,9 +4,9 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
-const Squad := preload("res://scripts/actors/squad.gd")
-const Predict := preload("res://scripts/actors/predict.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 
 

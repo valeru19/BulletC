@@ -13,7 +13,7 @@ const BulletScript := preload("res://scripts/combat/bullet.gd")
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
-const Steer := preload("res://scripts/actors/steer.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 const MIX: Array[StringName] = [
 	&"runner",

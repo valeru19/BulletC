@@ -5,14 +5,14 @@
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
-const _PROFILE := preload("res://scripts/actors/enemy_profile.gd")
-const _SPECIAL := preload("res://scripts/actors/enemy_special.gd")
+const _PROFILE := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
+const _SPECIAL := preload("res://scripts/actors/enemies/roles/enemy_special.gd")
 const _COVER := preload("res://scripts/world/cover/cover.gd")
 const _BOSS := preload("res://scripts/actors/boss.gd")
 
 static var _enemies: Dictionary = {
 	&"runner": {
-		"script": preload("res://scripts/actors/enemy_runner.gd"),
+		"script": preload("res://scripts/actors/enemies/roles/enemy_runner.gd"),
 		"hp": Config.RUNNER_HP,
 		"speed": Config.RUNNER_SPEED,
 		"hunt_speed": Config.RELOAD_HUNT_SPEED,
@@ -22,7 +22,7 @@ static var _enemies: Dictionary = {
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 	},
 	&"shooter": {
-		"script": preload("res://scripts/actors/enemy_shooter.gd"),
+		"script": preload("res://scripts/actors/enemies/roles/enemy_shooter.gd"),
 		"hp": Config.SHOOTER_HP,
 		"speed": Config.SHOOTER_SPEED,
 		"color": Config.SHOOTER_COLOR,

@@ -7,7 +7,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const Loadout := preload("res://scripts/runtime/loadout.gd")
-const Profile := preload("res://scripts/actors/enemy_profile.gd")
+const Profile := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
 const Boss := preload("res://scripts/actors/boss.gd")
 
 

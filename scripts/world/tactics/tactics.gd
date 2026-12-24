@@ -4,7 +4,7 @@
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics/tactics_grid.gd"
 
-const Predict := preload("res://scripts/actors/predict.gd")
+const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 
 var _low_covers: Array = []
 var _low_posts: Array = []
