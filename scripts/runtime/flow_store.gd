@@ -1,6 +1,6 @@
-## Запись операции, настроек и результатов. Проверки не трогают профиль игрока.
-## Файлы: run.cfg (незакрытая операция), settings.cfg, records.cfg через user_files.gd.
-## Счёт B1 собирает compute_score. Поле using_shotgun в сейве — наследие, всегда false.
+## Запись на диск: сейв операции, настройки, таблица результатов. Не меняет, в каком экране игрок.
+## flow.gd (ход операции) наследует этот файл — один узел Flow. Проверки не трогают профиль игрока.
+## Файлы: run.cfg, settings.cfg, records.cfg через user_files.gd. Счёт B1 — compute_score.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends Node
 

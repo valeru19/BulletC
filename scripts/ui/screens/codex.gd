@@ -1,6 +1,5 @@
-## Досье: три вкладки, список слева, описание справа.
+## Экран досье (атрибут shell): вкладки Противник / Оружие / Снаряжение. Бой не меняет.
 ## Док: docs/IMPLEMENTED.md › Навигация
-## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")

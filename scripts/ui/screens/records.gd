@@ -1,7 +1,6 @@
-## Таблица результатов: три сценария и две сложности.
-## Порядок MODES×DIFFICULTIES, лучший счёт связки.
+## Экран результатов (атрибут shell): лучший счёт на связку сценарий × сложность. Журнала всех
+## забегов нет.
 ## Док: docs/IMPLEMENTED.md › Навигация
-## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")

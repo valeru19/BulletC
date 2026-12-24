@@ -1,6 +1,5 @@
-## Четыре вкладки настроек. Значение пишется сразу. Клавиши — вкладка «Игра».
+## Экран настроек (атрибут shell). Вкладка «Игра» — тряска и переназначение клавиш (binds.gd).
 ## Док: docs/IMPLEMENTED.md › Навигация
-## Экран. Тексты — text_ru.gd, рисует shell.gd.
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")

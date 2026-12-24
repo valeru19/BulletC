@@ -1,6 +1,6 @@
-## Клавиши операции. Список вкладки «Игра», дефолты и файл [input].
+## Таблица клавиш вкладки «Игра»: дефолты и запись [input] в settings.cfg. Не узел сцены.
+## main.gd зовёт Binds.register() при старте. Колесо (тип патрона) и Esc (пауза) не переназначаются.
 ## Док: docs/IMPLEMENTED.md › Навигация
-## Связан с: player.gd, settings.gd, shell.gd, flow_store.gd.
 extends RefCounted
 
 const UserFiles := preload("res://scripts/runtime/user_files.gd")

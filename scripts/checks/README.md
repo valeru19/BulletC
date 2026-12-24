@@ -1,6 +1,10 @@
 # checks
 
-В игру не входят. Редактор их не сканирует (`.gdignore`), иначе F5 компилирует проверки и сыплет `Could not find script`. Каждый файл запускается отдельно:
+Не сущности игры: headless-прогоны. Редактор их не сканирует (`.gdignore` в корне `checks/`), иначе F5 компилирует проверки и сыплет `Could not find script`.
+
+Папки `combat/`, `enemies/`, `world/`, `ui/`, `runtime/`, `audit/` — только группировка файлов, не вложение сущностей. Искать рекурсивно: `scripts/checks/**/*_check.gd`.
+
+Каждый файл запускается отдельно:
 
 ```
 godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
@@ -57,6 +61,7 @@ godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 | `ui_layout_check.gd` | Панели помещаются в окно |
 | `ui_nav_check.gd` | Текст меню не обрезается на четырёх размерах окна |
 | `ui_check.gd` | Меню, FPS, прерывание осады, карточки старта, ящик |
+| `offer_fire_check.gd` | Спуск не стреляет при `offer_waiting` и видимой группе `offers` |
 | `zoom_check.gd` | Пять шагов +/−, зажим краёв, луч мыши, пауза |
 | `hp_scale_check.gd` | FLOOR_HP ×1,0/1,1/1,25, HARD_HP ×1,2, попадания штурмовой |
 | `heavy_check.gd` | Очередь 12, отход, нет топа |

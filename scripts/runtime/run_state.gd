@@ -1,5 +1,6 @@
-## Единственная проверка «операция ещё идёт». Подключается через preload.
-## Док: docs/IMPLEMENTED.md › Мир и состояния; DECISIONS.md › Папки скриптов
+## Короткий ответ «стычка ещё идёт» для тел (ходить / стрелять / получать урон).
+## preload, без class_name. Не ход экранов (это flow).
+## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends Object
 
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")

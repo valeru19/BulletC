@@ -1,4 +1,5 @@
-## Вход в карту объекта и в сетку помещения. Сами шаги лежат в floor_map.gd и arena_stamp.gd.
+## Вход для остальной игры: make_map (карта трёх объектов) и make_arena (сетка одной комнаты).
+## Сам расчёт — floor_map.gd и arena_stamp.gd. Не меш и не узел сцены.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 

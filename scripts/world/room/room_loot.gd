@@ -1,5 +1,5 @@
-## Дроп с трупов, коробки и стволы на полу. Поле main.loot.
-## relic / priced / vault в main не жили — ряды тумбы остаются в room_fill.gd.
+## Дроп с трупа и коробки/стволы на полу. Поле ctx.loot. Узел коробки — pickup.gd.
+## Ряды тумбы и снабженца — room_fill, не этот файл.
 ## Док: docs/IMPLEMENTED.md › Добыча
 extends RefCounted
 
