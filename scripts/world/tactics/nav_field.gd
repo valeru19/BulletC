@@ -58,6 +58,14 @@ func bind(span: int, shift: int, mask: Dictionary, cores: Dictionary) -> void:
 	_player_cell = Vector2i(-99999, -99999)
 
 
+## Стены коридора в метрах, не клетки 2 м.
+func apply_layout_walls(layout: Dictionary) -> void:
+	for row: Dictionary in layout.get("corridor_walls", []):
+		var a: Vector2 = row.get("min", Vector2.ZERO)
+		var b: Vector2 = row.get("max", Vector2.ZERO)
+		paint_rect(a, b, true)
+
+
 ## Стена или ящик в координатах мира: непроходимо для тела и для карты.
 func mark_world(world: Vector3, blocked: bool) -> void:
 	var i := _idx(_cell(world))

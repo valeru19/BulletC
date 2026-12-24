@@ -15,6 +15,9 @@ const DOOR_HAZARD_CELLS: int = 2
 
 ## Режет маску на зоны, вешает сегменты, раскладывает укрытия и опасности.
 static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
+	if int(built.get("layout_ver", 0)) >= 2:
+		built["partitions"] = []
+		return
 	var mask: Dictionary = built.get("mask", { })
 	if mask.is_empty() or rng == null:
 		built["zones"] = []

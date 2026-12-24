@@ -5,18 +5,18 @@ extends Object
 const Config := preload("res://scripts/data/config.gd")
 
 const FORMS: Dictionary = {
-	&"wh_dock": [&"rect_long", &"trap"],
-	&"wh_maze": [&"maze_rect", &"maze_L"],
-	&"wh_office": [&"L", &"rect_niche"],
-	&"wh_cold": [&"hall_niches", &"U"],
-	&"sh_line": [&"rect_long", &"long_pockets"],
-	&"sh_hall": [&"corridor", &"corridor_z", &"corridor_pockets"],
+	&"wh_dock": [&"row", &"L"],
+	&"wh_maze": [&"grid_loops", &"L_loop"],
+	&"wh_office": [&"L", &"T"],
+	&"wh_cold": [&"U", &"center_sides"],
+	&"sh_line": [&"row", &"T"],
+	&"sh_hall": [&"row", &"Z"],
 	&"sh_booth": [&"L", &"T"],
-	&"sh_tools": [&"cross", &"octagon"],
-	&"yd_load": [&"rect_wide", &"octagon"],
-	&"yd_park": [&"U", &"island"],
-	&"yd_fence": [&"L", &"guardhouse"],
-	&"yd_ruin": [&"irregular", &"ring"],
+	&"sh_tools": [&"cross", &"center_sides"],
+	&"yd_load": [&"cross", &"ring"],
+	&"yd_park": [&"U", &"ring"],
+	&"yd_fence": [&"L", &"U"],
+	&"yd_ruin": [&"irregular_loops", &"ring"],
 }
 
 const ELITE_FORMS: Array[StringName] = [&"ring_column", &"long_niches", &"irregular_pockets"]
@@ -30,12 +30,9 @@ const CORRIDOR_FORMS: Dictionary = {
 }
 
 
-## Варианты формы архетипа. Элита и командир — форма объекта.
-static func variants(arch_id: StringName, room_type: StringName, biome: int) -> Array:
-	var elite := (room_type == &"elite" or room_type == &"boss" or room_type == &"miniboss")
-	if elite:
-		return [ELITE_FORMS[clampi(biome, 0, ELITE_FORMS.size() - 1)]]
-	return FORMS.get(arch_id, [&"rect_long"])
+## Варианты схемы архетипа. Элита и командир — те же схемы объекта.
+static func variants(arch_id: StringName, _room_type: StringName, _biome: int) -> Array:
+	return FORMS.get(arch_id, [&"L", &"T"])
 
 
 ## Собирает маску, ядро, двери-кандидаты.

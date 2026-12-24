@@ -72,6 +72,7 @@ func bind(layout: Dictionary) -> void:
 	_grid.update()
 	_nav = NavField.new()
 	_nav.bind(span, _shift, mask, cores)
+	_nav.apply_layout_walls(layout)
 	_opening_posts = _nav.opening_posts()
 	_nav_rebuilds = 0
 

@@ -17,6 +17,8 @@ static func spread(built: Dictionary, rng: RandomNumberGenerator, plan: Dictiona
 		for z: int in range(-radius + 2, radius - 1):
 			for x: int in range(-radius + 2, radius - 1):
 				cells.append(Vector2i(x, z))
+	var zone_of: Dictionary = built.get("zone_of", { })
+	var start_room := int(built.get("start_room", -1))
 	for cell: Vector2i in cells:
 		var x: int = cell.x
 		var z: int = cell.y
@@ -26,8 +28,25 @@ static func spread(built: Dictionary, rng: RandomNumberGenerator, plan: Dictiona
 			continue
 		if not mask.is_empty() and not mask.has(cell):
 			continue
+		if not zone_of.is_empty():
+			if not zone_of.has(cell):
+				continue
+			var zi := int(zone_of[cell])
+			if zi < 0 or zi == start_room:
+				continue
 		open.append(cell)
 	var kinds: Array = Archetypes.plan(StringName(built.get("archetype", &""))).get("hazards", [])
+	if open.size() < kinds.size():
+		for cell: Vector2i in cells:
+			if open.has(cell) or blocked.has(cell):
+				continue
+			if not mask.is_empty() and not mask.has(cell):
+				continue
+			if not zone_of.is_empty() and int(zone_of.get(cell, 0)) < 0:
+				continue
+			open.append(cell)
+			if open.size() >= kinds.size() + 4:
+				break
 	var hazards: Array = []
 	for kind: StringName in kinds:
 		if open.is_empty():

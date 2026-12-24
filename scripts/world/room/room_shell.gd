@@ -6,6 +6,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const RoomGraph := preload("res://scripts/world/room/room_graph.gd")
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
@@ -25,7 +26,8 @@ func clamp_inside(at: Vector3, pad: float) -> Vector3:
 	if mask.is_empty():
 		var h := Config.ARENA_HALF_EXTENT - pad
 		return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
-	return RoomShape.nearest_floor(mask, at, pad)
+	var held := RoomShape.nearest_floor(mask, at, pad)
+	return RoomGraph.clamp_inside(layout, held, pad)
 
 
 ## Коробка мира: пол или стена, слой WALL.
@@ -123,6 +125,7 @@ static func rebuild(host: Node3D, layout: Dictionary) -> Array[StandardMaterial3
 			_:
 				size = Vector3(absi(b.x - a.x) * step + step, height, thick)
 				mid.z -= step * 0.5
+		mid = _nudge_corridor(layout, cells, wall, mid)
 		_place(host, materials, size, mid)
 	for key: Vector2i in cores.keys():
 		var size := Vector3(step, height, step)
@@ -202,6 +205,37 @@ static func _gapped(
 				Vector3(thick, height, length2),
 				Vector3(center.x, center.y, mid2),
 			)
+
+
+static func _nudge_corridor(
+	layout: Dictionary,
+	cells: Array,
+	wall: StringName,
+	mid: Vector3,
+) -> Vector3:
+	var hall: Dictionary = { }
+	for cell: Vector2i in cells:
+		for row: Dictionary in layout.get("corridors", []):
+			if (row.get("cells", { }) as Dictionary).has(cell):
+				hall = row
+				break
+		if not hall.is_empty():
+			break
+	if hall.is_empty():
+		return mid
+	var inset := float(hall.get("inset_m", Config.CORRIDOR_WIDE_INSET_M))
+	if bool(hall.get("outset", false)):
+		inset = -inset
+	match wall:
+		&"s":
+			mid.z -= inset
+		&"n":
+			mid.z += inset
+		&"e":
+			mid.x -= inset
+		&"w":
+			mid.x += inset
+	return mid
 
 
 static func _place(

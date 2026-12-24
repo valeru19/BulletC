@@ -3,10 +3,25 @@
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
-const RoomShape := preload("res://scripts/world/room/room_shape.gd")
 
 const FOREIGN_WEIGHT: float = 0.25
 const DRAFT: bool = false
+
+## Число комнат и схемы G1 (по умолчанию). Калибруется.
+const ROOM_SPEC: Dictionary = {
+	&"wh_dock": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"row", &"L"] },
+	&"wh_maze": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"grid_loops", &"L_loop"] },
+	&"wh_office": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] },
+	&"wh_cold": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"U", &"center_sides"] },
+	&"sh_line": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"row", &"T"] },
+	&"sh_hall": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"row", &"Z"] },
+	&"sh_booth": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] },
+	&"sh_tools": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"cross", &"center_sides"] },
+	&"yd_load": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"cross", &"ring"] },
+	&"yd_park": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"U", &"ring"] },
+	&"yd_fence": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"L", &"U"] },
+	&"yd_ruin": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"irregular_loops", &"ring"] },
+}
 
 ## Было в коде до G2a: клетка 2 м, малая сетка радиус 6 (пролёт ~26 м), средняя 8 (~34 м).
 const LEGACY_HALF_M: float = Config.ARENA_HALF_EXTENT
@@ -562,22 +577,14 @@ static func plan(id: StringName) -> Dictionary:
 	return PLANS.get(id, { })
 
 
-## k тел от площади пола объекта: 1.0 у самого малого, 2.0 у самого большого.
-static func body_k(built: Dictionary) -> float:
-	var biome := clampi(int(built.get("biome", 0)), 0, BY_BIOME.size() - 1)
-	var area := float((built.get("mask", { }) as Dictionary).size())
-	var lo := 1.0e12
-	var hi := 1.0
-	for id: StringName in BY_BIOME[biome]:
-		var row: Dictionary = ROWS[id]
-		var w: Vector2 = row["width_m"]
-		var l: Vector2 = row["length_m"]
-		var cell := Config.GRID_STEP * Config.GRID_STEP
-		lo = minf(lo, (w.x * l.x) / cell)
-		hi = maxf(hi, (w.y * l.y) / cell)
-	if hi <= lo:
-		return 1.0
-	return lerpf(1.0, 2.0, clampf((area - lo) / (hi - lo), 0.0, 1.0))
+## Число и схемы комнат архетипа.
+static func room_spec(id: StringName) -> Dictionary:
+	return ROOM_SPEC.get(id, { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] })
+
+
+## k тел: без множителя площади (G1). ROOM_BODIES 25/50/90 как есть.
+static func body_k(_built: Dictionary) -> float:
+	return 1.0
 
 
 ## Можно ли спускаться по верёвке в этом архетипе.
@@ -595,10 +602,11 @@ static func tally(covers: Array) -> Dictionary:
 	return counts
 
 
-## Какие виды укрытий можно ставить на объекте. Бетон — по таблице §3.
-static func allowed_kinds(biome: int, _room_type: StringName) -> Array[StringName]:
+## Какие виды укрытий можно ставить на объекте. Бетон — цех/двор, элита и командир — любой объект.
+static func allowed_kinds(biome: int, room_type: StringName) -> Array[StringName]:
 	var kinds: Array[StringName] = [&"wood", &"barrel", &"box"]
-	if biome >= 1:
+	var elite := room_type == &"elite" or room_type == &"boss" or room_type == &"miniboss"
+	if biome >= 1 or elite:
 		kinds.append(&"column")
 	return kinds
 
@@ -672,44 +680,12 @@ static func apply(
 	built["border"] = arch["border"]
 	built["width_m"] = arch["width_m"]
 	built["length_m"] = arch["length_m"]
-	var forms: Array = RoomShape.variants(arch["id"], room_type, biome)
-	var form: StringName = forms[rng.randi() % forms.size()]
-	var pack: Dictionary = RoomShape.make(form, arch["width_m"], arch["length_m"], rng)
-	built["shape_kind"] = form
-	built["mask"] = pack["mask"]
-	built["cores"] = pack["cores"]
-	built["lane_cells"] = pack["lane"]
-	built["shape_turns"] = pack["turns"]
-	built["shape_bounds"] = pack["bounds"]
-	var b: Rect2i = pack["bounds"]
-	built["span"] = maxi(
-		maxi(absi(b.position.x), absi(b.end.x - 1)),
-		maxi(absi(b.position.y), absi(b.end.y - 1)),
-	)
-	built["radius"] = int(built["span"])
 	built["rope"] = allows_rope(arch["id"])
 	built["cover_plan"] = true
-	install_plan(built)
-	var covers: Array = built.get("covers", [])
-	var maze := StringName(arch["shape"]) == &"maze"
-	for cover: Dictionary in covers:
-		if maze and StringName(cover.get("kind", &"")) == &"wood":
-			cover["is_column"] = true
-	var foreign_on := rng.randf() < float(arch.get("foreign_weight", FOREIGN_WEIGHT))
-	built["foreign"] = false
-	built["foreign_from"] = &""
-	built["foreign_title"] = ""
-	built["foreign_at"] = Vector2i.ZERO
-	if foreign_on and not covers.is_empty():
-		var foreign := pick_foreign(biome, rng)
-		var slot: Dictionary = covers[rng.randi() % covers.size()]
-		slot["foreign"] = true
-		slot["foreign_from"] = foreign["from"]
-		built["foreign"] = true
-		built["foreign_from"] = foreign["from"]
-		built["foreign_title"] = foreign["from_title"]
-		built["foreign_at"] = Vector2i(int(slot.get("x", 0)), int(slot.get("z", 0)))
-	assemble(built, rng)
+	built["mask"] = { }
+	built["cores"] = { }
+	built["shape_kind"] = &""
+	built["span"] = int(built.get("radius", 6))
 
 
 ## Закрытые помещения: крышу сборки не ставить.

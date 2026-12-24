@@ -167,10 +167,24 @@ const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 ## Запас для осады, меню и систем без маски. Помещение считает границы по маске клеток.
 const ARENA_HALF_EXTENT: float = 20.0
 const LANE_CELLS: int = 3
-## Проход на сетке 2 м: 2 клетки. Светлый проём 3,0 м (техкоридор 2,5 м) — наличники в stamp.
+## Проход на сетке 2 м. Светлый 3,2 м (2 клетки, стены внутрь 0,4). Тех 2,4 м (1 клетка, стены наружу 0,2).
 const LANE_CELLS_CORRIDOR: int = 2
-const CORRIDOR_CLEAR_M: float = 3.0
-const HALL_CLEAR_M: float = 2.5
+const CORRIDOR_CLEAR_M: float = 3.2
+const HALL_CLEAR_M: float = 2.4
+## Комнаты G1+G2 (калибруется). Стороны большой 16–22 м, малой 10–14 м.
+const LAYOUT_VER: int = 2
+const ROOM_LARGE_M: Array[float] = [16.0, 18.0, 20.0, 22.0]
+const ROOM_SMALL_M: Array[float] = [10.0, 12.0, 14.0]
+const ROOM_SERVICE_M: Array[float] = [10.0, 12.0, 14.0]
+const ROOM_LARGE_MIN: int = 1
+const ROOM_LARGE_MAX: int = 2
+const CORRIDOR_LEN_M: Vector2 = Vector2(6.0, 12.0)
+const CORRIDOR_LONG_M: Vector2 = Vector2(26.0, 30.0)
+const CORRIDOR_WIDE_CELLS: int = 2
+const CORRIDOR_TECH_CELLS: int = 1
+const CORRIDOR_WIDE_INSET_M: float = 0.4
+const CORRIDOR_TECH_OUTSET_M: float = 0.2
+const CORRIDOR_WIDE_SLACK_M: float = 0.05
 const FLANK_SHARE: float = 0.33
 const NAV_FAR: float = 10.0
 const WALL_HEIGHT: float = 3.0

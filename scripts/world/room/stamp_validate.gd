@@ -12,10 +12,11 @@ static func shape_ok(built: Dictionary) -> bool:
 	if mask.is_empty() or not RoomShape.connected(mask):
 		built["why"] = "маска"
 		return false
-	var lane: int = int(built.get("lane_cells", Config.LANE_CELLS))
-	if not RoomShape.lane_ok(mask, lane):
-		built["why"] = "проход"
-		return false
+	if int(built.get("layout_ver", 0)) < 2:
+		var lane: int = int(built.get("lane_cells", Config.LANE_CELLS))
+		if not RoomShape.lane_ok(mask, lane):
+			built["why"] = "проход"
+			return false
 	for cover: Dictionary in built.get("covers", []):
 		var cell: Vector2i = Vector2i(int(cover.get("x", 0)), int(cover.get("z", 0)))
 		if not mask.has(cell):

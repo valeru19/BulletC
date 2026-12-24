@@ -5,6 +5,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const RoomGraph := preload("res://scripts/world/room/room_graph.gd")
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const StampCover := preload("res://scripts/world/room/stamp_cover.gd")
 const StampDoors := preload("res://scripts/world/room/stamp_doors.gd")
@@ -46,7 +47,7 @@ static func make_arena(
 		"cores": { },
 	}
 	Archetypes.apply(built, biome, room_type, map_stream)
-	RoomShape.place_doors(built, rng, exits)
+	RoomGraph.apply(built, rng, room_type)
 	RoomShape.snap_covers(built)
 	var all_doors: Array = (built.get("player_doors", []) as Array) + (
 		built.get("enemy_doors", []) as Array
@@ -61,7 +62,8 @@ static func make_arena(
 		"all": all_doors,
 		"player": built.get("player", { "x": 0, "z": 0 }),
 	}
-	_tag_doors(built, int(built.get("radius", radius)), exits)
+	if int(built.get("layout_ver", 0)) < 2:
+		_tag_doors(built, int(built.get("radius", radius)), exits)
 	_spread(built, rng)
 	_place_on_mask(built)
 	RoomZones.apply(built, rng, room_type)
