@@ -4,7 +4,7 @@
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
-const RoomShell := preload("res://scripts/world/room_shell.gd")
+const RoomShell := preload("res://scripts/world/room/room_shell.gd")
 
 
 ## Квадрат арены без маски.

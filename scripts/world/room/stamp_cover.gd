@@ -6,7 +6,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
-const StampValidate := preload("res://scripts/world/stamp_validate.gd")
+const StampValidate := preload("res://scripts/world/room/stamp_validate.gd")
 
 const TEMPLATES: Array = [
 	[[-6, 0], [-4, 0], [4, 0], [6, 0], [-6, 2], [6, 2]],

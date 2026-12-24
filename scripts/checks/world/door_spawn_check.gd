@@ -3,12 +3,12 @@
 extends SceneTree
 
 const Archetypes := preload("res://scripts/data/archetypes.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Config := preload("res://scripts/data/config.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const WaveScript := preload("res://scripts/world/wave_manager.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const DoorScript := preload("res://scripts/world/room/door.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 
 var _phase := 0
 var _world: Node3D

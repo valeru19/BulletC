@@ -4,11 +4,11 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
-const Layout := preload("res://scripts/world/layout.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
-const RoomShell := preload("res://scripts/world/room_shell.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const RoomShell := preload("res://scripts/world/room/room_shell.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
-const TacticsScript := preload("res://scripts/world/tactics.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
 const WANT: Dictionary = {
 	&"wh_dock": {&"wood": 3, &"box": 1, &"column": 0, &"barrel": 2},

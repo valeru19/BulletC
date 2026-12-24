@@ -5,12 +5,12 @@
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
-const NightBattery := preload("res://scripts/world/night_battery.gd")
-const NightBeam := preload("res://scripts/world/night_beam.gd")
-const NightSense := preload("res://scripts/world/night_sense.gd")
-const NightPatrol := preload("res://scripts/world/night_patrol.gd")
-const NightVisibility := preload("res://scripts/world/night_visibility.gd")
-const NightNvg := preload("res://scripts/world/night_nvg.gd")
+const NightBattery := preload("res://scripts/world/night/night_battery.gd")
+const NightBeam := preload("res://scripts/world/night/night_beam.gd")
+const NightSense := preload("res://scripts/world/night/night_sense.gd")
+const NightPatrol := preload("res://scripts/world/night/night_patrol.gd")
+const NightVisibility := preload("res://scripts/world/night/night_visibility.gd")
+const NightNvg := preload("res://scripts/world/night/night_nvg.gd")
 
 ## Проверка без flow может включить сценарий сама.
 var test_on: bool = false

@@ -10,7 +10,7 @@ extends Node
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 

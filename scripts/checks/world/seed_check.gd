@@ -5,9 +5,9 @@
 extends SceneTree
 
 const Streams := preload("res://scripts/runtime/streams.gd")
-const Layout := preload("res://scripts/world/layout.gd")
-const NightScript := preload("res://scripts/world/night.gd")
-const SiegeScript := preload("res://scripts/world/siege.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const NightScript := preload("res://scripts/world/night/night.gd")
+const SiegeScript := preload("res://scripts/world/siege/siege.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 

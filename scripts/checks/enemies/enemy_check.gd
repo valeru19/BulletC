@@ -6,8 +6,8 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const Special := preload("res://scripts/actors/enemy_special.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
-const ChargeScript := preload("res://scripts/world/charge.gd")
-const TacticsScript := preload("res://scripts/world/tactics.gd")
+const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
 
 func _process(_delta: float) -> bool:

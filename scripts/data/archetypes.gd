@@ -3,7 +3,7 @@
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
 
 const FOREIGN_WEIGHT: float = 0.25
 const DRAFT: bool = false

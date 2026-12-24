@@ -2,7 +2,7 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const TacticsScript := preload("res://scripts/world/tactics.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
 var _phase := 0
 var _bad := 0

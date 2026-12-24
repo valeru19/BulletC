@@ -3,13 +3,13 @@
 extends SceneTree
 
 const Archetypes := preload("res://scripts/data/archetypes.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Config := preload("res://scripts/data/config.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const CoverKit := preload("res://scripts/world/cover_kit.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
-const HazardScript := preload("res://scripts/world/hazard.gd")
+const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
+const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 
 var _phase := 0

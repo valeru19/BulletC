@@ -4,16 +4,16 @@ extends Object
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const Layout := preload("res://scripts/world/layout.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
-const CoverKit := preload("res://scripts/world/cover_kit.gd")
-const RoomZones := preload("res://scripts/world/room_zones.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
-const HazardScript := preload("res://scripts/world/hazard.gd")
-const FixtureScript := preload("res://scripts/world/fixture.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
-const FadeScript := preload("res://scripts/world/cover_fade.gd")
-const NightScript := preload("res://scripts/world/night.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+const RoomZones := preload("res://scripts/world/room/room_zones.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
+const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
+const DoorScript := preload("res://scripts/world/room/door.gd")
+const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
+const NightScript := preload("res://scripts/world/night/night.gd")
 
 const FORMS: Dictionary = {
 	&"ring": { "biome": 2, "kind": &"ring" },

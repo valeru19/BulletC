@@ -2,7 +2,7 @@
 
 Рабочий справочник. Дальше правим этот файл, а не библию. Рядом лежит `docs/ENEMIES.md` про противников.
 
-Снимок кода 21.12.2026. Источники: `scripts/data/relics.gd`, `scripts/data/config.gd`, `scripts/combat/harm.gd`, `scripts/combat/weapons/weapon.gd`, `scripts/combat/weapons/weapon_fire.gd`, `scripts/combat/bullet.gd`, `scripts/combat/grenade.gd`, `scripts/fx/effects.gd`, `scripts/actors/player.gd`, `scripts/runtime/loadout.gd`, `scripts/world/cover.gd`.
+Снимок кода 21.12.2026. Источники: `scripts/data/relics.gd`, `scripts/data/config.gd`, `scripts/combat/harm.gd`, `scripts/combat/weapons/weapon.gd`, `scripts/combat/weapons/weapon_fire.gd`, `scripts/combat/bullet.gd`, `scripts/combat/grenade.gd`, `scripts/fx/effects.gd`, `scripts/actors/player.gd`, `scripts/runtime/loadout.gd`, `scripts/world/cover/cover.gd`.
 
 Живой код важнее `docs/DESIGN_BIBLE.md` и `docs/BALANCE.md`. Где бумага расходится с боем — помечено отдельно в конце.
 

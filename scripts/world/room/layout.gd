@@ -2,8 +2,8 @@
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
-const FloorMap := preload("res://scripts/world/floor_map.gd")
-const ArenaStamp := preload("res://scripts/world/arena_stamp.gd")
+const FloorMap := preload("res://scripts/world/room/floor_map.gd")
+const ArenaStamp := preload("res://scripts/world/room/arena_stamp.gd")
 
 const ROOM_COMBAT: StringName = FloorMap.ROOM_COMBAT
 const ROOM_ELITE: StringName = FloorMap.ROOM_ELITE

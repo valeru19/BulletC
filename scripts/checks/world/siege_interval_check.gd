@@ -5,7 +5,7 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Streams := preload("res://scripts/runtime/streams.gd")
-const Director := preload("res://scripts/world/director.gd")
+const Director := preload("res://scripts/world/tactics/director.gd")
 
 var _ran := false
 

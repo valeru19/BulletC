@@ -4,7 +4,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const CrateScript := preload("res://scripts/world/siege_crate.gd")
+const CrateScript := preload("res://scripts/world/siege/siege_crate.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 

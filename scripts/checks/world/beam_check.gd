@@ -4,7 +4,7 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const NightScript := preload("res://scripts/world/night.gd")
+const NightScript := preload("res://scripts/world/night/night.gd")
 
 var _phase := 0
 var _night: Node

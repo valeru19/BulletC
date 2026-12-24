@@ -4,15 +4,15 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const Layout := preload("res://scripts/world/layout.gd")
-const Director := preload("res://scripts/world/director.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const Director := preload("res://scripts/world/tactics/director.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
-const FixtureScript := preload("res://scripts/world/fixture.gd")
-const CoverKit := preload("res://scripts/world/cover_kit.gd")
-const RoomFloor := preload("res://scripts/world/room_floor.gd")
-const RoomShell := preload("res://scripts/world/room_shell.gd")
-const RoomPortals := preload("res://scripts/world/room_portals.gd")
+const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
+const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+const RoomFloor := preload("res://scripts/world/room/room_floor.gd")
+const RoomShell := preload("res://scripts/world/room/room_shell.gd")
+const RoomPortals := preload("res://scripts/world/room/room_portals.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var host: Node3D

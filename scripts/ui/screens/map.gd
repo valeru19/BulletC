@@ -3,7 +3,7 @@
 extends Control
 
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 

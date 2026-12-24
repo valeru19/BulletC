@@ -5,7 +5,7 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
+const DoorScript := preload("res://scripts/world/room/door.gd")
 
 
 func _process(_delta: float) -> bool:

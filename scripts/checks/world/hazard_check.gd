@@ -2,7 +2,7 @@
 ## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность. Проверка, в игру не входит
 extends SceneTree
 
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Config := preload("res://scripts/data/config.gd")
 

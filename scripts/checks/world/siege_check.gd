@@ -5,8 +5,8 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const Director := preload("res://scripts/world/director.gd")
-const SiegeScript := preload("res://scripts/world/siege.gd")
+const Director := preload("res://scripts/world/tactics/director.gd")
+const SiegeScript := preload("res://scripts/world/siege/siege.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Binds := preload("res://scripts/runtime/binds.gd")
 

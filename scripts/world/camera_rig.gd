@@ -3,7 +3,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
 
 var host: Node3D
 var camera: Camera3D

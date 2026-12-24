@@ -4,9 +4,9 @@ extends SceneTree
 
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Config := preload("res://scripts/data/config.gd")
-const HazardScript := preload("res://scripts/world/hazard.gd")
-const FixtureScript := preload("res://scripts/world/fixture.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 
 var _phase := 0

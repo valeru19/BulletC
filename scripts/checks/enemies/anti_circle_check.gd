@@ -7,10 +7,10 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const TacticsScript := preload("res://scripts/world/tactics.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
@@ -485,7 +485,7 @@ func _finish() -> void:
 
 
 func _shape_overlap(kind: StringName) -> int:
-	var RoomShape := load("res://scripts/world/room_shape.gd")
+	var RoomShape := load("res://scripts/world/room/room_shape.gd")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var pack: Dictionary = RoomShape.make(kind, Vector2(24, 28), Vector2(20, 26), rng)

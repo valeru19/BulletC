@@ -4,18 +4,18 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const TacticsScript := preload("res://scripts/world/tactics.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 const Predict := preload("res://scripts/actors/predict.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const SoundScript := preload("res://scripts/fx/sound.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
-const PeakRoom := preload("res://scripts/world/room_bench.gd")
-const FadeScript := preload("res://scripts/world/cover_fade.gd")
+const DoorScript := preload("res://scripts/world/room/door.gd")
+const PeakRoom := preload("res://scripts/world/room/room_bench.gd")
+const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
 
 const MIX: Array[StringName] = [
 	&"runner",

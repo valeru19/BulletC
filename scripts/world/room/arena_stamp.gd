@@ -4,12 +4,12 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
-const RoomZones := preload("res://scripts/world/room_zones.gd")
-const StampCover := preload("res://scripts/world/stamp_cover.gd")
-const StampDoors := preload("res://scripts/world/stamp_doors.gd")
-const StampHazards := preload("res://scripts/world/stamp_hazards.gd")
-const StampValidate := preload("res://scripts/world/stamp_validate.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const RoomZones := preload("res://scripts/world/room/room_zones.gd")
+const StampCover := preload("res://scripts/world/room/stamp_cover.gd")
+const StampDoors := preload("res://scripts/world/room/stamp_doors.gd")
+const StampHazards := preload("res://scripts/world/room/stamp_hazards.gd")
+const StampValidate := preload("res://scripts/world/room/stamp_validate.gd")
 
 const _TEMPLATES: Array = StampCover.TEMPLATES
 const _KINDS: Array[StringName] = StampCover.KINDS

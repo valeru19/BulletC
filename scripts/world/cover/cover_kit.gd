@@ -3,7 +3,7 @@
 extends Object
 
 const Config := preload("res://scripts/data/config.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 
 

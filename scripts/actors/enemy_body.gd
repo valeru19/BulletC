@@ -8,7 +8,7 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const Affix := preload("res://scripts/actors/affix.gd")
 const Squad := preload("res://scripts/actors/squad.gd")
-const ChargeScript := preload("res://scripts/world/charge.gd")
+const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 

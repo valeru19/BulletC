@@ -5,8 +5,8 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
-const RoomZones := preload("res://scripts/world/room_zones.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var host: Node3D

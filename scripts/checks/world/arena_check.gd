@@ -3,7 +3,7 @@
 ## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
 extends SceneTree
 
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Config := preload("res://scripts/data/config.gd")
 
 

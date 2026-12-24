@@ -5,10 +5,10 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
-const ChargeScript := preload("res://scripts/world/charge.gd")
+const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
 
 var _ran := false
 

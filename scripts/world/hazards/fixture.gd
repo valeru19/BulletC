@@ -4,7 +4,7 @@ extends StaticBody3D
 
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
-const HazardScript := preload("res://scripts/world/hazard.gd")
+const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var mode: StringName = &"switch"
@@ -107,7 +107,7 @@ static func add(host: Node3D, mode: StringName, cell: Dictionary) -> void:
 	if cell.is_empty():
 		return
 	var body := StaticBody3D.new()
-	body.set_script(preload("res://scripts/world/fixture.gd"))
+	body.set_script(preload("res://scripts/world/hazards/fixture.gd"))
 	body.set(&"mode", mode)
 	body.position = cell_at(cell)
 	host.add_child(body)

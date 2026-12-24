@@ -3,12 +3,12 @@
 ## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
-const PickupScript := preload("res://scripts/world/pickup.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
-const PedestalScript := preload("res://scripts/world/pedestal.gd")
-const MerchantScript := preload("res://scripts/world/merchant.gd")
-const HazardScript := preload("res://scripts/world/hazard.gd")
-const FixtureScript := preload("res://scripts/world/fixture.gd")
+const PickupScript := preload("res://scripts/world/room/pickup.gd")
+const DoorScript := preload("res://scripts/world/room/door.gd")
+const PedestalScript := preload("res://scripts/world/room/pedestal.gd")
+const MerchantScript := preload("res://scripts/world/room/merchant.gd")
+const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
 const ShooterScript := preload("res://scripts/actors/enemy_shooter.gd")
 const BossScript := preload("res://scripts/actors/boss.gd")
 

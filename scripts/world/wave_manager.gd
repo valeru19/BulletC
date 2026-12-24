@@ -9,7 +9,7 @@ const Catalog := preload("res://scripts/data/catalog.gd")
 const EnemyFactory := preload("res://scripts/actors/enemy_factory.gd")
 const Steer := preload("res://scripts/actors/steer.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
-const RoomZones := preload("res://scripts/world/room_zones.gd")
+const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Номер пачки.

@@ -22,8 +22,8 @@ func open_doors() -> void:
 	open(host, layout, fill)
 
 const Config := preload("res://scripts/data/config.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const DoorScript := preload("res://scripts/world/room/door.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 
 
 ## Мир: центр проёма на контуре стены.

@@ -4,7 +4,7 @@
 extends RefCounted
 
 const Archetypes := preload("res://scripts/data/archetypes.gd")
-const StampCover := preload("res://scripts/world/stamp_cover.gd")
+const StampCover := preload("res://scripts/world/room/stamp_cover.gd")
 
 
 static func spread(built: Dictionary, rng: RandomNumberGenerator, plan: Dictionary) -> void:

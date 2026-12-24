@@ -7,7 +7,7 @@ extends Object
 const Config := preload("res://scripts/data/config.gd")
 const _PROFILE := preload("res://scripts/actors/enemy_profile.gd")
 const _SPECIAL := preload("res://scripts/actors/enemy_special.gd")
-const _COVER := preload("res://scripts/world/cover.gd")
+const _COVER := preload("res://scripts/world/cover/cover.gd")
 const _BOSS := preload("res://scripts/actors/boss.gd")
 
 static var _enemies: Dictionary = {

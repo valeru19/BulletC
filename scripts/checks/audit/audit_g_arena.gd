@@ -3,8 +3,8 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const Stamp := preload("res://scripts/world/arena_stamp.gd")
-const Siege := preload("res://scripts/world/siege.gd")
+const Stamp := preload("res://scripts/world/room/arena_stamp.gd")
+const Siege := preload("res://scripts/world/siege/siege.gd")
 
 
 func _process(_delta: float) -> bool:

@@ -4,11 +4,11 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
-const Layout := preload("res://scripts/world/layout.gd")
-const RoomZones := preload("res://scripts/world/room_zones.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
-const Director := preload("res://scripts/world/director.gd")
+const Director := preload("res://scripts/world/tactics/director.gd")
 
 var _phase := 0
 var _world: Node3D

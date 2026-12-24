@@ -114,7 +114,7 @@ func _arm_fuse() -> void:
 
 ## Снимает здоровье тому, кто попал в ловушку, и бьёт укрытия.
 func _hurt(amount: int, source: String) -> void:
-	var CoverKit := preload("res://scripts/world/cover_kit.gd")
+	var CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
 	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
 		if source == "обломок" and CoverKit.roof_over(get_tree(), body.global_position) != null:
 			continue

@@ -6,10 +6,10 @@
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
-const Director := preload("res://scripts/world/director.gd")
-const DoorScript := preload("res://scripts/world/siege_door.gd")
+const Director := preload("res://scripts/world/tactics/director.gd")
+const DoorScript := preload("res://scripts/world/siege/siege_door.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
-const SiegeBoxes := preload("res://scripts/world/siege_boxes.gd")
+const SiegeBoxes := preload("res://scripts/world/siege/siege_boxes.gd")
 
 ## Проверка без flow.
 var test_on: bool = false

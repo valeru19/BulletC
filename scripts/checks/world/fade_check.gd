@@ -3,9 +3,9 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const FadeScript := preload("res://scripts/world/cover_fade.gd")
+const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
-const CoverKit := preload("res://scripts/world/cover_kit.gd")
+const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
 
 var _phase := 0
 var _world: Node3D

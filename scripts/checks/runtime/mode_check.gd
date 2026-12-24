@@ -3,7 +3,7 @@
 ## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const Flow := preload("res://scripts/runtime/flow.gd")
 const Config := preload("res://scripts/data/config.gd")

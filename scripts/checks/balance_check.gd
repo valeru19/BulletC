@@ -6,8 +6,8 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const Director := preload("res://scripts/world/director.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Director := preload("res://scripts/world/tactics/director.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const StreamsScript := preload("res://scripts/runtime/streams.gd")
 
 const SEEDS: int = 36

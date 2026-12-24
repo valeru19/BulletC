@@ -3,7 +3,7 @@
 ## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
-const Director := preload("res://scripts/world/director.gd")
+const Director := preload("res://scripts/world/tactics/director.gd")
 const Config := preload("res://scripts/data/config.gd")
 
 const ROOMS: Array[StringName] = [&"combat", &"elite", &"miniboss", &"boss"]

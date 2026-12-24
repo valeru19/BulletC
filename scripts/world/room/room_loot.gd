@@ -4,7 +4,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const PickupScript := preload("res://scripts/world/pickup.gd")
+const PickupScript := preload("res://scripts/world/room/pickup.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 
 var host: Node

@@ -39,8 +39,8 @@
 7. `scripts/data/config.gd` — все числа (здоровье, таймеры, счёт).
 8. `scripts/data/catalog.gd` — кто какой враг и какой скрипт у него.
 9. `scripts/world/wave_manager.gd` и `director.gd` — состав групп.
-10. `scripts/world/night.gd` — фонарь, батарея, слух (ночная операция).
-11. `scripts/world/siege.gd` — три помещения, волны, ящики (осада).
+10. `scripts/world/night/night.gd` — фонарь, батарея, слух (ночная операция).
+11. `scripts/world/siege/siege.gd` — три помещения, волны, ящики (осада).
 12. `scripts/data/text_ru.gd` — всё, что игрок читает на экране.
 13. `scripts/ui/hud/hud.gd` — панели боя: ствол, жизнь, подсказки.
 14. `scripts/checks/README.md` — какая проверка что стережёт.
@@ -53,11 +53,11 @@
 | Урон револьвера или ПП | `scripts/data/relics.gd`, словарь `GUNS`, поле `"damage"` |
 | Текст кнопки или подсказки | `scripts/data/text_ru.gd` |
 | Добавить вид противника | карточка в `scripts/data/catalog.gd` (`ENEMIES`) и скрипт в `scripts/actors/` |
-| Состав группы в помещении | `scripts/world/director.gd`, числа тел — `ROOM_BODIES` в `config.gd` |
+| Состав группы в помещении | `scripts/world/tactics/director.gd`, числа тел — `ROOM_BODIES` в `config.gd` |
 | Архетип, двери, опасности | `scripts/data/archetypes.gd`; форма — `room_shape.gd`; двери — `door.gd`; таблица — `docs/ARCHETYPES.md`; вход — `spawn_entry.gd` |
 | Сборные плиты и прозрачность камеры | `cover_kit.gd`, `cover_fade.gd` |
 | Интервал волн осады 40–60 с | `config.gd`: `SIEGE_FIRST_DELAY`, `SIEGE_WAVE_MIN`, `SIEGE_WAVE_MAX` |
-| Батарея фонаря 240 с | `config.gd`: `FLASHLIGHT_BATTERY`; логика — `scripts/world/night.gd` |
+| Батарея фонаря 240 с | `config.gd`: `FLASHLIGHT_BATTERY`; логика — `scripts/world/night/night.gd` |
 | Луч фонаря с тенью | `FLASHLIGHT_ENERGY`, `FLASHLIGHT_ATTEN`; `night._apply_player_light` |
 | Засвет от выстрела 5 м | `config.gd`: `MUZZLE_FLASH_RANGE`; `night._muzzle_lit` |
 | Свет с рубильника 20% | `config.gd`: `SWITCH_LIGHT_CHANCE`; `night.try_switch_lights`, турель — `main.pull_switch` |
@@ -68,7 +68,7 @@
 | Клавиша (зум, фонарь, переназначение) | `scripts/runtime/binds.gd`; UI — вкладка «Игра» в `ui/screens/settings.gd`; проверка — `checks/input_check.gd` |
 | Пауза, «Сохранить и выйти» | `scripts/ui/screens/pause.gd`; запись сейва — `flow_store._write_run` (`place`, `node`) |
 | Полоска здоровья на HUD | `scripts/ui/widgets/hp_bar.gd`; сборка панелей — `hud_view.gd` |
-| Цвет и сжатие укрытия от прочности | `scripts/world/cover.gd` |
+| Цвет и сжатие укрытия от прочности | `scripts/world/cover/cover.gd` |
 | Запрещённые слова в текстах | `text_ru.forbidden_stems`; проверка — `checks/text_check.gd` |
 
 ## Глоссарий кода

@@ -441,14 +441,14 @@
 | Какой скрипт и цвет у вида | `scripts/data/catalog.gd` |
 | Имя на экране | `scripts/data/text_ru.gd` |
 | Кто живёт на складе, в цехе, во дворе | `scripts/data/biomes.gd` |
-| Состав пачки | `scripts/world/director.gd` |
+| Состав пачки | `scripts/world/tactics/director.gd` |
 | Боевик | `scripts/actors/enemy_runner.gd` |
 | Стрелок | `scripts/actors/enemy_shooter.gd` |
 | Тяжёлый, щит, граната, подрыв, элита | `scripts/actors/enemy_profile.gd` |
 | Собаки, таран, снайпер, медик, радист, диверсант | `scripts/actors/enemy_special.gd` и `enemy_body.gd` |
 | Командир | `scripts/actors/boss.gd`, `boss_attacks.gd` |
 | Метки | `scripts/actors/affix.gd` |
-| Кто держит строй и жетоны | `scripts/world/tactics.gd` |
+| Кто держит строй и жетоны | `scripts/world/tactics/tactics.gd` |
 | Упреждение | `scripts/actors/predict.gd`, числа в `config.gd` |
 | Слоты окружения | `tactics.gd` `_assign_slots`, `SLOT_*` в `config.gd` |
 | Посты огня | `tactics.gd` `_assign_fire`, `FIRE_MIN_ANGLE`, `SHOOTER_POST_*` |
@@ -457,5 +457,5 @@
 | Ближний партии 1 | `scripts/checks/enemies/behavior_close_check.gd` |
 | Дальний партии 1 | `scripts/checks/enemies/behavior_ranged_check.gd` |
 | Видит ли сквозь один ящик | `scripts/actors/steer.gd` |
-| Ночь | `scripts/world/night.gd` |
-| Заряд диверсанта | `scripts/world/charge.gd` |
+| Ночь | `scripts/world/night/night.gd` |
+| Заряд диверсанта | `scripts/world/hazards/charge.gd` |

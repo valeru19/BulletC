@@ -3,9 +3,9 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const Layout := preload("res://scripts/world/layout.gd")
-const RoomShape := preload("res://scripts/world/room_shape.gd")
-const DoorScript := preload("res://scripts/world/door.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const DoorScript := preload("res://scripts/world/room/door.gd")
 
 var _phase := 0
 var _world: Node3D

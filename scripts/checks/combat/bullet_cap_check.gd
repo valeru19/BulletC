@@ -7,7 +7,7 @@ const Catalog := preload("res://scripts/data/catalog.gd")
 const PoolScript := preload("res://scripts/combat/pool.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
-const TacticsScript := preload("res://scripts/world/tactics.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
 const MIX: Array[StringName] = [
 	&"heavy",

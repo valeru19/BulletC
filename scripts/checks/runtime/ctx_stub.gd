@@ -3,7 +3,7 @@
 extends Object
 
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
-const RoomLoot := preload("res://scripts/world/room_loot.gd")
+const RoomLoot := preload("res://scripts/world/room/room_loot.gd")
 
 
 static func make(host: Node3D = null) -> RefCounted:

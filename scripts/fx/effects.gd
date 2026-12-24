@@ -540,7 +540,7 @@ func _blast_factor(
 			break
 		exclude.append(blocker.get_rid())
 		factor *= 0.5
-	var CoverKit := preload("res://scripts/world/cover_kit.gd")
+	var CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
 	var roof_from: Node = CoverKit.roof_over(get_tree(), from)
 	var roof_to: Node = CoverKit.roof_over(get_tree(), to)
 	if roof_to != null and roof_to != roof_from:

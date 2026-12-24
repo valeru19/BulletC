@@ -3,11 +3,11 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
-const FadeScript := preload("res://scripts/world/cover_fade.gd")
-const CoverKit := preload("res://scripts/world/cover_kit.gd")
-const TacticsScript := preload("res://scripts/world/tactics.gd")
+const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
+const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
 var _phase := 0
 var _world: Node3D

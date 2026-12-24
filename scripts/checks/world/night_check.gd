@@ -5,10 +5,10 @@ extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const NightScript := preload("res://scripts/world/night.gd")
+const NightScript := preload("res://scripts/world/night/night.gd")
 const Binds := preload("res://scripts/runtime/binds.gd")
 const Modes := preload("res://scripts/data/modes.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 
 var _ran := false
 

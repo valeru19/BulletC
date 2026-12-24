@@ -3,8 +3,8 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const ChargeScript := preload("res://scripts/world/charge.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
 

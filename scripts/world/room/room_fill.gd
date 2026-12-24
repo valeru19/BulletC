@@ -4,11 +4,11 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
-const Layout := preload("res://scripts/world/layout.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
-const PedestalScript := preload("res://scripts/world/pedestal.gd")
-const MerchantScript := preload("res://scripts/world/merchant.gd")
+const PedestalScript := preload("res://scripts/world/room/pedestal.gd")
+const MerchantScript := preload("res://scripts/world/room/merchant.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Узел сцены. Через него группы и постановка тумбы.

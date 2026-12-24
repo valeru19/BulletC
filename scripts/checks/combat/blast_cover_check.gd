@@ -3,7 +3,7 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const CoverScript := preload("res://scripts/world/cover.gd")
+const CoverScript := preload("res://scripts/world/cover/cover.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 
 var _phase := 0

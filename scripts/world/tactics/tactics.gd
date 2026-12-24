@@ -2,7 +2,7 @@
 ## Пересчёт хода не чаще чем раз в 0,4 с, одновременно не больше четырёх путей.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
-extends "res://scripts/world/tactics_grid.gd"
+extends "res://scripts/world/tactics/tactics_grid.gd"
 
 const Predict := preload("res://scripts/actors/predict.gd")
 

@@ -85,7 +85,7 @@ func _tokens() -> void:
 
 
 func _no_group_scan() -> void:
-	if _body_has("res://scripts/world/tactics.gd", "func marked", "get_nodes_in_group"):
+	if _body_has("res://scripts/world/tactics/tactics.gd", "func marked", "get_nodes_in_group"):
 		push_error("реестр стрелок ищет группу")
 		_bad += 1
 	if _body_has("res://scripts/combat/pool.gd", "func enemy_live", "get_nodes_in_group"):
