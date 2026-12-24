@@ -4,13 +4,13 @@
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends "res://scripts/actors/enemies/core/enemy_body.gd"
 
-const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
-const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const ActCharger := preload("res://scripts/actors/enemies/roles/act_charger.gd")
 const ActSniper := preload("res://scripts/actors/enemies/roles/act_sniper.gd")
+const ActSwarm := preload("res://scripts/actors/enemies/roles/act_swarm.gd")
 
 var _charger_act := ActCharger.new()
 var _sniper_act := ActSniper.new()
+var _swarm_act := ActSwarm.new()
 
 
 ## Собирает особого врага и выбирает роль по behavior.
@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 		&"saboteur":
 			_saboteur(delta, player)
 		_:
-			_swarm(delta, player)
+			_swarm_act.tick(self, delta, player)
 	Steer.finish_move(
 		self,
 		velocity.length_squared() > 0.0004 or _wind > 0.0,
@@ -110,73 +110,12 @@ func _physics_process(delta: float) -> void:
 	_lock_y()
 
 
-## Кусает, только если игрок ближе дистанции внимания.
-func _swarm(delta: float, player: Node3D) -> void:
-	var offset := _flat(player)
-	var distance := offset.length()
-	if _bounce > 0.0:
-		_bounce -= delta
-		velocity = _bounce_dir * Steer.pace(get_tree(), speed, self)
-		if _bounce <= 0.0:
-			var side := 1.0 if (Steer.nid(self) % 2) == 0 else -1.0
-			Squad.shift_slot(self, side * 0.9)
-		return
-	var seen := Steer.sees(self, player.global_position)
-	if seen and distance <= Config.SWARM_NOTICE:
-		_face(offset)
-		if distance <= melee_range and Squad.may_melee(self):
-			velocity = Vector3.ZERO
-			_wait -= Steer.cool_delta(self, delta)
-			if _wait <= 0.0:
-				_wait = melee_cooldown
-				_try_bite(player, offset)
-			return
-		var dest := Squad.goal(
-			self,
-			Predict.point(self, player, Config.LEAD_SWARM, Steer.nid(self)),
-		)
-		_walk_arc(dest)
-		return
-	_search_left -= delta
-	if _search_left <= 0.0:
-		_search_left = RngTap.rr(0.45, 1.05)
-		var bearing := atan2(offset.x, offset.z)
-		var fan := 1.15 if distance > Config.SWARM_NOTICE else 0.55
-		var self_bias := float(Steer.nid(self) % 5) - 2.0
-		_search_yaw = bearing + RngTap.rr(-fan, fan) + self_bias * 0.22
-	var heading := Vector3(sin(_search_yaw), 0.0, cos(_search_yaw))
-	_face(heading)
-	_walk_arc(global_position + heading * 3.5)
-
-
-## Первый укус проходит, дальше шанс. Уклонение уже режет take_damage. Отскок скоростью.
 func _try_bite(player: Node3D, offset: Vector3) -> void:
-	var land := not _bit_once or RngTap.rf() < Config.SWARM_BITE_CHANCE
-	_bit_once = true
-	if land:
-		player.call(&"take_damage", melee_damage, "рой")
-	var away := -offset
-	away.y = 0.0
-	if away.length_squared() < 0.01:
-		away = Vector3.FORWARD
-	_bounce_dir = away.normalized()
-	var span := RngTap.rr(Config.SWARM_BOUNCE_MIN, Config.SWARM_BOUNCE_MAX)
-	_bounce = span / maxf(speed, 0.4)
+	_swarm_act._try_bite(self, player, offset)
 
 
-## К слоту по дуге, не по прямой, знак дуги разный у соседних собак.
 func _walk_arc(dest: Vector3) -> void:
-	var to := dest - global_position
-	to.y = 0.0
-	var dist := to.length()
-	if dist < 0.55:
-		_walk(dest)
-		return
-	var sign := 1.0 if (Steer.nid(self) % 2) == 0 else -1.0
-	if (Steer.nid(self) % 5) >= 3:
-		sign = -sign
-	var side := Vector3(-to.z, 0.0, to.x).normalized() * sign * minf(2.2, dist * 0.42)
-	_walk(global_position + to * 0.55 + side)
+	_swarm_act._walk_arc(self, dest)
 
 
 ## Лечит раненого союзника. Если лечить некого, стреляет из пистолета.
