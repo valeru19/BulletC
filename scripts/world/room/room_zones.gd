@@ -155,15 +155,17 @@ static func stamp(host: Node3D, layout: Dictionary) -> void:
 	var paint: Color = layout.get("wall_color", Color(0.22, 0.24, 0.28))
 	for row: Dictionary in layout.get("partitions", []):
 		var kind := StringName(row.get("kind", &"capital"))
-		if kind == &"thin" or kind == &"window":
+		if kind == &"thin":
 			continue
 		var cell := Vector2i(int(row.get("x", 0)), int(row.get("z", 0)))
 		var horiz := StringName(row.get("along", &"z")) == &"z"
 		var size := Vector3(step, h, t) if horiz else Vector3(t, h, step)
-		var at := Vector3(float(cell.x) * step, h * 0.5, float(cell.y) * step)
+		if kind == &"window":
+			size.y = h * 0.55
+		var at := Vector3(float(cell.x) * step, size.y * 0.5, float(cell.y) * step)
 		var body := StaticBody3D.new()
 		body.collision_mask = 0
-		body.collision_layer = Config.LAYER_WORLD
+		body.collision_layer = Config.LAYER_WINDOW if kind == &"window" else Config.LAYER_WORLD
 		body.add_to_group(&"arena_shell")
 		body.set_meta(&"partition", true)
 		var shape := CollisionShape3D.new()

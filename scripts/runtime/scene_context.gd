@@ -17,6 +17,7 @@ var debug: RefCounted
 var flow: Node
 var waves: Node
 var tactics: Node
+var night: Node
 var player: Node3D
 var effects: Node
 var hud: Node

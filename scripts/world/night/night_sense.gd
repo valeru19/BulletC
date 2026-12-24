@@ -1,4 +1,4 @@
-## Слух (выстрел 12 / взрыв 20 / бег 6), обнаружение, коды причины.
+## Слух (выстрел на всё помещение / взрыв 20 / бег 6), обнаружение, коды причины.
 ## Вызывает владелец из своего тика. Ссылка на ночь — n.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
@@ -49,12 +49,27 @@ func age_search(n: Node, delta: float) -> void:
 
 
 func hunt_point(n: Node, body: Node3D, player: Node3D) -> Vector3:
+	var kind := StringName(str(body.get(&"kind")))
+	if Catalog.nvg(kind):
+		return player.global_position
 	if n.sees_player(body, player):
+		var id_see: int = Steer.nid(body)
+		n.search[id_see] = { "pos": player.global_position, "left": Config.SEARCH_TIME }
 		return player.global_position
 	var id: int = Steer.nid(body)
-	if n.search.has(id):
-		return (n.search[id] as Dictionary).get("pos", body.global_position)
-	return body.global_position
+	if not n.search.has(id):
+		return body.global_position
+	var row: Dictionary = n.search[id]
+	var last: Vector3 = row.get("pos", body.global_position)
+	if body.global_position.distance_to(last) > 1.6:
+		return last
+	if row.has("wander"):
+		return row["wander"] as Vector3
+	var spin := float((id * 17) % 360) * TAU / 360.0
+	var wander := last + Vector3(sin(spin), 0.0, cos(spin)) * 3.5
+	row["wander"] = wander
+	n.search[id] = row
+	return wander
 
 
 func searching(n: Node, body: Node3D) -> bool:

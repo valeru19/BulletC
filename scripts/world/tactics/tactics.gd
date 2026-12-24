@@ -1,15 +1,20 @@
-## Жетоны ближнего и дальнего удара, путь по сетке в обход ящиков.
+## Жетоны ближнего и дальнего удара. Дальний ход — поле расстояний nav_field, не личный A*.
 ## Учёт тел — Steer.nid: в игре адрес объекта, в стенде fsm_trace мета trace_id.
-## Пересчёт хода не чаще чем раз в 0,4 с, одновременно не больше четырёх путей.
+## Пересчёт ролей не чаще чем раз в 0,4 с. Карта пути — раз в 0,3 с и при смене клетки игрока.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics/tactics_grid.gd"
 
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+const NavField := preload("res://scripts/world/tactics/nav_field.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var _low_covers: Array = []
 var _low_posts: Array = []
 var _flank: Dictionary = {}
+var _nav: RefCounted
+var _opening_posts: Array[Vector3] = []
+var _nav_rebuilds := 0
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -20,9 +25,10 @@ func _ready() -> void:
 		bus.connect(&"cover_destroyed", Callable(self, &"_on_cover_destroyed"))
 
 
-## По таймеру пересчитывает роли и пути, не каждый кадр.
+## По таймеру пересчитывает роли. Карта пути тикает каждый кадр у владельца.
 func _process(delta: float) -> void:
 	Predict.note(_player_node())
+	_tick_nav(delta)
 	_clock += delta
 	if _clock < Config.TACTICS_TICK:
 		return
@@ -64,6 +70,10 @@ func bind(layout: Dictionary) -> void:
 				if not mask.has(raw) or cores.has(raw):
 					_solid(_stored(raw))
 	_grid.update()
+	_nav = NavField.new()
+	_nav.bind(span, _shift, mask, cores)
+	_opening_posts = _nav.opening_posts()
+	_nav_rebuilds = 0
 
 
 ## Кого считать игроком, если группа ещё не собрана.
@@ -176,6 +186,8 @@ func register_cover(cover: Node3D) -> void:
 	if _inside(cell):
 		_grid.set_point_solid(cell, true)
 		_grid.update()
+	if _nav != null:
+		_nav.mark_world(cover.global_position, true)
 
 
 ## Убирает укрытие из учёта.
@@ -194,10 +206,16 @@ var last_paths: int = 0
 var last_parts: Dictionary = {}
 
 
+## Личный A* не строится: направление читают из карты.
+func _refresh_paths() -> void:
+	pass
+
+
 ## Пересчитывает, кто давит, кто стреляет и куда кому идти.
 func step() -> void:
 	var started := Time.get_ticks_usec()
 	var paths_before := paths_built
+	_tick_nav(Config.NAV_FLOW_TICK)
 	_spin += Config.TACTICS_TICK * 0.8
 	_observe()
 	_prune()
@@ -268,7 +286,11 @@ func step() -> void:
 	_apply_pairs(origin)
 	_refresh_paths()
 	var path_ms := float(Time.get_ticks_usec() - mark) / 1000.0
-	last_paths = paths_built - paths_before
+	var rebuilt := 0
+	if _nav != null:
+		rebuilt = int(_nav.rebuilt) - _nav_rebuilds
+		_nav_rebuilds = int(_nav.rebuilt)
+	last_paths = rebuilt
 	last_tick_ms = float(Time.get_ticks_usec() - started) / 1000.0
 	last_parts = {
 		"prune": prune_ms,
@@ -287,14 +309,21 @@ func goal(body: Node) -> Variant:
 	var wish: Vector3 = _wish[id]
 	var spot := (body as Node3D).global_position
 	var player := _player_node()
+	if _night_lost(body, player):
+		var last := _hunt_origin(body, player)
+		if _nav != null:
+			return _nav.step_to(spot, last)
+		return last
 	if player != null and spot.distance_to(player.global_position) <= Config.NAV_FAR:
 		return wish
-	if _grid == null or _line_open(spot, wish):
-		return wish
-	var found: PackedVector2Array = _paths.get(id, PackedVector2Array())
-	if found.size() < 2:
-		return wish
-	return _waypoint(body as Node3D, found)
+	if _nav == null:
+		if _grid == null or _line_open(spot, wish):
+			return wish
+		var found: PackedVector2Array = _paths.get(id, PackedVector2Array())
+		if found.size() < 2:
+			return wish
+		return _waypoint(body as Node3D, found)
+	return _flow_goal(body, spot)
 
 
 ## Выдать ли жетон ближнего удара.
@@ -386,8 +415,9 @@ func path_stamp(body: Node) -> int:
 
 
 ## Просит пересчитать путь на следующем шаге.
-func repath(body: Node) -> void:
-	_build_path(body)
+func repath(_body: Node) -> void:
+	if _nav != null:
+		_nav.note_cover_change()
 
 
 ## Клетка стала твёрдой.
@@ -399,6 +429,8 @@ func block_at(place: Vector3) -> void:
 		return
 	_grid.set_point_solid(cell, true)
 	_grid.update()
+	if _nav != null:
+		_nav.mark_world(place, true)
 
 
 ## Укрытие сломано, клетка снова проходима.
@@ -410,11 +442,25 @@ func cover_gone(place: Vector3) -> void:
 		return
 	_grid.set_point_solid(cell, false)
 	_grid.update()
+	if _nav != null:
+		_nav.mark_world(place, false)
+		_refresh_openings_near(place)
 
 
 ## Слушает сигнал сломанного укрытия.
 func _on_cover_destroyed(place: Vector3) -> void:
 	cover_gone(place)
+	_try_break_skip()
+
+
+func nav_field() -> RefCounted:
+	return _nav
+
+
+func passage_at(world: Vector3) -> float:
+	if _nav == null:
+		return 8.0
+	return float(_nav.passage_at(world))
 
 
 ## Смотрит, как двигается игрок: стоит, кружит или прячется.
@@ -479,17 +525,22 @@ func _mark_pairs() -> void:
 			_favored[Steer.nid(mate)] = true
 
 
-## Не больше трети пачки идёт в обход.
+## Не больше трети пачки идёт вторым маршрутом, если он не длиннее основного в NAV_FLANK_STRETCH.
 func _mark_flank(origin: Vector3) -> void:
 	_flank.clear()
 	var blocked: Array = []
+	var live := 0
 	for body: Variant in _bodies:
 		if not _alive(body) or not (body is Node3D):
 			continue
-		if _line_open((body as Node3D).global_position, origin):
+		live += 1
+		var spot := (body as Node3D).global_position
+		if _line_open(spot, origin):
+			continue
+		if _nav != null and not bool(_nav.flank_ok(spot)):
 			continue
 		blocked.append(body)
-	var cap := int(floor(float(maxi(_bodies.size(), 1)) * Config.FLANK_SHARE))
+	var cap := int(floor(float(maxi(live, 1)) * Config.FLANK_SHARE))
 	for i: int in mini(cap, blocked.size()):
 		_flank[Steer.nid(blocked[i])] = true
 
@@ -812,6 +863,22 @@ func _snap_low_post(origin: Vector3, rmin: float, rmax: float) -> Vector3:
 	return best if found else Vector3.ZERO
 
 
+func _snap_opening_post(origin: Vector3, rmin: float, rmax: float) -> Vector3:
+	var best := Vector3.ZERO
+	var best_score := 1.0e9
+	var found := false
+	for at: Vector3 in _opening_posts:
+		var dist := origin.distance_to(at)
+		if dist < rmin or dist > rmax:
+			continue
+		var score := absf(dist - (rmin + rmax) * 0.5)
+		if score < best_score:
+			best_score = score
+			best = at
+			found = true
+	return best if found else Vector3.ZERO
+
+
 ## Точка стрелка: дистанция и укрытие.
 func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 	var id: int = Steer.nid(body)
@@ -857,6 +924,8 @@ func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 	var old := (body as Node3D).global_position
 	var snapped := _snap_low_post(origin, rmin, rmax)
+	if snapped == Vector3.ZERO:
+		snapped = _snap_opening_post(origin, rmin, rmax)
 	for attempt: int in 4:
 		var spin := dir.rotated(Vector3.UP, float(attempt) * Config.FIRE_MIN_ANGLE)
 		var post := origin + spin * r
@@ -1093,3 +1162,130 @@ func _kind(body: Node) -> StringName:
 ## Роль тактики по виду: давление, огонь, щит, поддержка.
 func _role(body: Node) -> StringName:
 	return StringName(Config.TACTIC_ROLES.get(_kind(body), &"pressure"))
+
+
+func _tick_nav(delta: float) -> void:
+	if _nav == null:
+		return
+	var player := _player_node()
+	if player == null:
+		return
+	_nav.tick(delta, player.global_position)
+
+
+func _hunt_origin(body: Node, player: Node) -> Vector3:
+	if player == null:
+		return Vector3.ZERO
+	var night := _night()
+	if night != null and bool(night.call(&"active")):
+		return night.call(&"hunt_point", body, player) as Vector3
+	return (player as Node3D).global_position
+
+
+func _night_lost(body: Node, player: Node) -> bool:
+	var night := _night()
+	if night == null or player == null or not bool(night.call(&"active")):
+		return false
+	var hunt: Vector3 = night.call(&"hunt_point", body, player)
+	return hunt.distance_to((player as Node3D).global_position) > 0.8
+
+
+func _night() -> Node:
+	if SceneContext.current != null and SceneContext.current.get("night") != null:
+		return SceneContext.current.night as Node
+	var tree := get_tree()
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group(&"night")
+
+
+func _flow_goal(body: Node, spot: Vector3) -> Vector3:
+	var kind := _kind(body)
+	var id := Steer.nid(body)
+	var wide := Config.nav_wide(kind)
+	var flank := _flank.has(id) and bool(_nav.flank_ok(spot))
+	if wide:
+		if bool(_nav.reachable(spot, true)):
+			return _nav.step_toward(spot, true, false)
+		if bool(_nav.reachable(spot, false)):
+			if Config.nav_squeeze(kind):
+				return _nav.step_toward(spot, false, false)
+			return _nav.nearest_wide(spot)
+		_try_break_cover(body)
+		return spot
+	if not bool(_nav.reachable(spot, false)):
+		_try_break_cover(body)
+		return spot
+	if flank:
+		return _nav.step_toward(spot, false, true)
+	return _nav.step_toward(spot, false, false)
+
+
+func _refresh_openings_near(place: Vector3) -> void:
+	if _nav == null:
+		return
+	var keep: Array[Vector3] = []
+	for at: Vector3 in _opening_posts:
+		if at.distance_to(place) > Config.GRID_STEP * 2.0:
+			keep.append(at)
+	for at: Vector3 in _nav.neighbor_posts(place, Config.GRID_STEP * 2.5):
+		keep.append(at)
+	_opening_posts = keep
+
+
+func _try_break_skip() -> void:
+	pass
+
+
+## Ломает только дерево, если другого пути нет. Бочки и металл не бьют.
+func _try_break_cover(body: Node) -> void:
+	if not (body is Node3D):
+		return
+	var spot := (body as Node3D).global_position
+	var best: Node3D = null
+	var best_d := 99.0
+	for cover: Variant in _covers:
+		if not is_instance_valid(cover) or not (cover is Node3D):
+			continue
+		var node := cover as Node3D
+		if bool(node.get(&"explosive")):
+			continue
+		var mat := StringName(str(node.get(&"material_id")))
+		if mat != &"wood":
+			continue
+		if StringName(str(node.get(&"plate_kind"))) == &"roof":
+			continue
+		var d := spot.distance_to(node.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	if best == null or best_d > Config.GRID_STEP * 2.2:
+		return
+	var nearest := _nearest_breaker(best.global_position)
+	if nearest != body:
+		return
+	var dmg := Config.RUNNER_MELEE_DAMAGE
+	var melee: Variant = body.get(&"melee_damage")
+	if melee is int or melee is float:
+		dmg = int(melee)
+	if dmg <= 0:
+		var shot: Variant = body.get(&"shot_damage")
+		if shot is int or shot is float:
+			dmg = int(shot)
+	if dmg <= 0:
+		dmg = Config.RUNNER_MELEE_DAMAGE
+	if best.has_method(&"take_damage"):
+		best.call(&"take_damage", dmg, "враг")
+
+
+func _nearest_breaker(at: Vector3) -> Node:
+	var best: Node = null
+	var best_d := 99.0
+	for body: Variant in _bodies:
+		if not _alive(body) or not (body is Node3D):
+			continue
+		var d := (body as Node3D).global_position.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = body
+	return best

@@ -147,6 +147,7 @@ func _ready() -> void:
 	tactics.set_script(TacticsScript)
 	add_child(tactics)
 	ctx.tactics = tactics
+	ctx.night = night
 	var fade := Node.new()
 	fade.name = "CoverFade"
 	fade.set_script(FadeScript)
