@@ -62,6 +62,8 @@
 
 Раздел F партия P2: давление `anti_circle` — паузы атаки не растягиваются `AI_STRIDE`; без жетона вне 8 м нет защёлки `post_rest`. `display/window/stretch/aspect=keep` и `mode=canvas_items`. Раздел F закрыт по коду (кроме CPU-долга 13 мс).
 
+P3-prep: стенд `fsm_trace_check.gd` (40 сцен, сид 42, dt 1/60). Золото `scripts/checks/golden/enemies_*.json`. Столкновения в эталон не входят. Рефактор классов на целочисленный FSM не начат.
+
 Раздел F доводка F2b: упреждение один луч на время кадра; расталкивание по ячейкам `APART_CELL`; замершие тела не в `living`; кадр 90 живых в `peak_check`; `anti_circle_check` только поведение; командир `boss_0`/`mini_0` в `fight_check`/`armor_check`; офицер не зовёт `Squad.told_shot`.
 
 Раздел F доводка F2a: контактные директора `runner`/`charger`/`swarm`/`shield`; тяжёлый и ветеран — `fire`+`shot`, щит `shot`+`melee`, офицер без жетона; `ENEMY_BULLET_CAP` 40; AP командиру через `hurt`; таран 5–7 м; стрелок на `reload_danger` не начинает перезарядку с патронами; финал осады — 2 ветерана, офицер, 3 боевика, 2 тарана, 3 собаки.

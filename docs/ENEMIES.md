@@ -459,3 +459,10 @@
 | Видит ли сквозь один ящик | `scripts/actors/enemies/core/steer.gd` |
 | Ночь | `scripts/world/night/night.gd` |
 | Заряд диверсанта | `scripts/world/hazards/charge.gd` |
+| Эталон шести классов | `scripts/checks/enemies/fsm_trace_check.gd`, золото `scripts/checks/golden/enemies_*.json` |
+
+---
+
+## Эталон поведения (стенд, не бой)
+
+`fsm_trace_check.gd` пишет и сверяет события, позиции (допуск 0,001) и счётчики `RngTap` для тарана, снайпера, гранатомётчика, стрелка, боевика и собак. Сид 42, шаг 1/60, игрок по фиксированной дуге. Столкновения эталон не проверяет: их держат `behavior_close_check`, `anti_circle_check`, `brute_check`. Кинематический шаг и `trace_id` только в стенде: без метки игра ходит через `move_and_slide`, `instance_id` и кадры движка.
