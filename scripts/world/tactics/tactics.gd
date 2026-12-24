@@ -317,6 +317,13 @@ func goal(body: Node) -> Variant:
 		return last
 	if player != null and spot.distance_to(player.global_position) <= Config.NAV_FAR:
 		return wish
+	# Дальние посты (снайпер 12–22 м) дальше NAV_FAR: поле ведёт к игроку, пост нельзя подменять.
+	var role := _role(body)
+	if role == &"fire" or role == &"grenade" or role == &"support" or role == &"tank":
+		if _nav != null and spot.distance_to(wish) > Config.GRID_STEP * 0.5:
+			if not _line_open(spot, wish):
+				return _nav.step_to(spot, wish)
+		return wish
 	if _nav == null:
 		if _grid == null or _line_open(spot, wish):
 			return wish

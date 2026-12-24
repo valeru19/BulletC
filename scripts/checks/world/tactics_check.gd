@@ -252,48 +252,33 @@ func _combo() -> int:
 	return bad
 
 
+## Было: личный A* (path_of берёт клетку после открытия, stamps соседей не трогать).
+## Стало: общая карта, rebuild при cover_gone, клетка снова с конечной дистанцией.
+## Причина: G7 заменил личный поиск полем nav_field.
 func _paths() -> int:
 	_player.global_position = Vector3(0.0, 0.0, 8.0)
 	var lead := _actor(&"runner", Vector3.ZERO)
-	var others: Array[Node3D] = []
-	for index: int in 39:
-		others.append(_actor(&"runner", Vector3(10.0, 0.0, -4.0 + float(index) * 0.2)))
 	_tactics.call(&"block_at", Vector3(0.0, 0.0, 4.0))
 	_tactics.call(&"step")
-	_tactics.call(&"repath", lead)
-	var blocked: PackedVector2Array = _tactics.call(&"path_of", lead)
+	var nav: Variant = _tactics.call(&"nav_field")
 	var bad := 0
-	if _has_cell(blocked, Vector2i(0, 2)):
-		push_error("путь прошёл сквозь закрытую клетку")
+	if nav == null:
+		push_error("нет карты пути")
+		_tactics.call(&"unregister_body", lead)
+		lead.free()
+		return 1
+	if float(nav.dist_at(Vector3(0.0, 0.0, 4.0))) < Config.NAV_INF * 0.5:
+		push_error("поле прошло сквозь закрытую клетку")
 		bad += 1
-	var before: int = int(_tactics.get(&"paths_built"))
-	var stamps: Array[int] = []
-	stamps.append(int(_tactics.call(&"path_stamp", lead)))
-	for body: Node3D in others:
-		stamps.append(int(_tactics.call(&"path_stamp", body)))
+	var before: int = int(nav.rebuilt)
 	_tactics.call(&"cover_gone", Vector3(0.0, 0.0, 4.0))
-	if int(_tactics.get(&"paths_built")) != int(before):
-		push_error("открытие клетки пересчитало чужие пути")
+	_tactics.call(&"step")
+	if int(nav.rebuilt) <= before:
+		push_error("разрушение укрытия не пересчитало карту")
 		bad += 1
-	if int(_tactics.call(&"path_stamp", lead)) != stamps[0]:
-		push_error("открытие клетки перестроило ведущего")
+	if float(nav.dist_at(Vector3(0.0, 0.0, 4.0))) >= Config.NAV_INF * 0.5:
+		push_error("после открытия клетка не в поле")
 		bad += 1
-	for index: int in others.size():
-		if int(_tactics.call(&"path_stamp", others[index])) != stamps[index + 1]:
-			push_error("открытие клетки перестроило соседа")
-			bad += 1
-			break
-	_tactics.call(&"repath", lead)
-	var opened: PackedVector2Array = _tactics.call(&"path_of", lead)
-	if not _has_cell(opened, Vector2i(0, 2)):
-		push_error("после открытия путь не взял клетку")
-		bad += 1
-	for index: int in others.size():
-		if int(_tactics.call(&"path_stamp", others[index])) != stamps[index + 1]:
-			push_error("пересчёт одного пути задел остальных")
-			bad += 1
-			break
-	_drop(others)
 	_tactics.call(&"unregister_body", lead)
 	lead.free()
 	return bad
@@ -384,13 +369,6 @@ func _shots(bodies: Array[Node3D]) -> int:
 		if bool(_tactics.call(&"allow_shot", body)):
 			count += 1
 	return count
-
-
-func _has_cell(path: PackedVector2Array, cell: Vector2i) -> bool:
-	for point: Vector2 in path:
-		if Vector2i(point) == cell:
-			return true
-	return false
 
 
 func _lateral(player: Vector3, shield: Vector3, shooter: Vector3) -> float:
