@@ -391,7 +391,8 @@ static func hint_groups() -> Array:
 			"title": "Снаряжение",
 			"rows": [
 				{ "keys": key_name(&"dodge"), "text": "Уклонение" },
-				{ "keys": key_name(&"magnet"), "text": "Расходник" },
+				{ "keys": key_name(&"magnet"), "text": "Притянуть лут" },
+				{ "keys": key_name(&"heal"), "text": "Лечиться" },
 				{ "keys": key_name(&"throw"), "text": "Ручная граната" },
 				{ "keys": key_name(&"flashlight"), "text": "Фонарь" },
 				{ "keys": key_name(&"flashlight_charge"), "text": "Зарядка фонаря" },

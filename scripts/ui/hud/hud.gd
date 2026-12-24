@@ -277,6 +277,17 @@ func _tick_vitals() -> void:
 		_armor_bar.filled = plates
 		_armor_bar.slots = Config.PLATE_CAP
 		_armor_bar.queue_redraw()
+	if _kit_label != null:
+		if _loadout == null or not is_instance_valid(_loadout):
+			_loadout = get_tree().get_first_node_in_group(&"loadout")
+		var n := 0
+		if _loadout != null:
+			n = int(_loadout.get(&"kits"))
+		_kit_label.text = "Аптечка %d/%d  %s" % [n, Config.KIT_CAP, Text.action_line(&"heal", "Лечиться")]
+		_kit_label.add_theme_color_override(
+			&"font_color",
+			Color(0.55, 0.55, 0.58) if n <= 0 else Config.HUD_TEXT_COLOR,
+		)
 
 
 ## Притухает панель ствола, если курсор на ней.

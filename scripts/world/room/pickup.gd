@@ -41,7 +41,7 @@ func _mesh_size() -> Vector3:
 		return Vector3(0.16, 0.12, 0.42)
 	if kind == &"shotgun":
 		return Vector3(0.7, 0.18, 0.22)
-	if kind == &"heal":
+	if kind == &"heal" or kind == &"kit":
 		return Vector3(0.32, 0.32, 0.32)
 	return Vector3(0.28, 0.18, 0.28)
 
@@ -54,6 +54,8 @@ func _mesh_color() -> Color:
 		return Relics.gun(gun_id).get("color", Config.BULLET_COLOR)
 	if kind == &"heal":
 		return Color(0.3, 0.9, 0.45)
+	if kind == &"kit":
+		return Color(0.2, 0.78, 0.42)
 	if kind == &"shotgun":
 		return Config.SHOTGUN_COLOR
 	if kind == &"shell":
@@ -152,6 +154,12 @@ func _physics_process(delta: float) -> void:
 				return
 	elif kind == &"heal":
 		player.call("heal", amount)
+	elif kind == &"kit":
+		if not Input.is_action_just_pressed(&"interact"):
+			return
+		var board := get_tree().get_first_node_in_group(&"loadout")
+		if board == null or not bool(board.call(&"add_kit")):
+			return
 	elif kind == &"grenade":
 		player.set(&"grenades", int(player.get(&"grenades")) + amount)
 	elif kind == &"shell":

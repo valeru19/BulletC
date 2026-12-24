@@ -15,6 +15,8 @@ var gadget: StringName = &""
 var kit_chosen: bool = false
 ## Живые пластины. Потолок в конфиге.
 var plates: int = 0
+## Запас аптечек. Старт 0, потолок KIT_CAP.
+var kits: int = 0
 var dodge_left: float = 0.0
 var choices: Array = []
 
@@ -36,6 +38,7 @@ func reset_run() -> void:
 	gadget = &""
 	kit_chosen = true
 	plates = 0
+	kits = 0
 	dodge_left = 0.0
 	choices = Relics.KITS.duplicate(true)
 	var player := get_tree().get_first_node_in_group(&"player")
@@ -80,14 +83,14 @@ func add_relic(id: StringName) -> bool:
 	return true
 
 
-## Ставит аптечку в единственный слот расходника. Старая гаджет-граната игнорируется.
+## Больше не кладёт лечение в Q. Старый вызов medkit кладёт аптечку в запас.
 func set_gadget(id: StringName) -> void:
 	if id != &"medkit":
 		return
-	gadget = id
+	add_kit()
 
 
-## Кувырок от предмета, если заряд есть.
+## Кувырок от предмета, если заряд есть. Во время лечения герой не зовёт.
 func try_dodge() -> bool:
 	if dodge_left > 0.0:
 		return false
@@ -95,15 +98,25 @@ func try_dodge() -> bool:
 	return true
 
 
-## Q: аптечка из единственного слота расходника.
+## Q больше не лечит: только магнит лута на коробках.
 func use_gadget(_from: Vector3, _aim: Vector3) -> bool:
-	if gadget != &"medkit":
-		gadget = &""
-		return false
 	gadget = &""
-	var player := get_tree().get_first_node_in_group(&"player")
-	if player != null:
-		player.call("heal", Config.GADGET_HEAL)
+	return false
+
+
+## Кладёт аптечку в запас, не выше потолка.
+func add_kit() -> bool:
+	if kits >= Config.KIT_CAP:
+		return false
+	kits += 1
+	return true
+
+
+## Снимает одну аптечку в конце применения.
+func spend_kit() -> bool:
+	if kits <= 0:
+		return false
+	kits -= 1
 	return true
 
 
@@ -138,7 +151,13 @@ func export_state() -> Dictionary:
 	for id: StringName in owned:
 		ids.append(String(id))
 	var packed := String(gadget) if gadget == &"medkit" else ""
-	return { "relics": ",".join(ids), "gadget": packed, "kit": kit_chosen, "plates": plates }
+	return {
+		"relics": ",".join(ids),
+		"gadget": packed,
+		"kit": kit_chosen,
+		"plates": plates,
+		"kits": kits,
+	}
 
 
 ## Читает набор из сейва.
@@ -147,6 +166,9 @@ func import_state(data: Dictionary) -> void:
 	for piece: String in String(data.get("relics", "")).split(",", false):
 		add_relic(StringName(piece))
 	var packed := StringName(String(data.get("gadget", "")))
-	gadget = packed if packed == &"medkit" else &""
+	gadget = &""
 	kit_chosen = data.get("kit", true) != false
 	plates = int(data.get("plates", 0))
+	kits = int(data.get("kits", 0))
+	if packed == &"medkit":
+		add_kit()

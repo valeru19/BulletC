@@ -82,10 +82,16 @@ func _can_give(offer: Dictionary) -> bool:
 		return weapon != null
 	if offer_id == &"heal":
 		return player != null
+	if offer_id == &"kit":
+		var board := host.get_tree().get_first_node_in_group(&"loadout")
+		return board != null and int(board.get(&"kits")) < Config.KIT_CAP
 	if offer_id == &"shotgun":
 		return weapon != null and not bool(weapon.get("has_shotgun"))
-	if offer_id == &"relic" or offer_id == &"gadget":
+	if offer_id == &"relic":
 		return host.get_tree().get_first_node_in_group(&"loadout") != null
+	if offer_id == &"gadget":
+		var board_g := host.get_tree().get_first_node_in_group(&"loadout")
+		return board_g != null and int(board_g.get(&"kits")) < Config.KIT_CAP
 	if offer_id == &"cache":
 		return weapon != null or player != null
 	if offer_id == &"gun":
@@ -114,6 +120,9 @@ func _give_offer(offer: Dictionary) -> bool:
 			return false
 		player.call(&"heal", amount)
 		return true
+	if offer_id == &"kit":
+		var board_kit := host.get_tree().get_first_node_in_group(&"loadout")
+		return board_kit != null and bool(board_kit.call(&"add_kit"))
 	if offer_id == &"shotgun":
 		if weapon == null:
 			return false
@@ -288,17 +297,13 @@ func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
 	}
 
 
-## Ряд с гаджетом в единственный слот.
-func _gadget_row(loot: RandomNumberGenerator) -> Dictionary:
-	var ids: Array[StringName] = [&"medkit"]
-	var names := { &"medkit": "Аптечка" }
-	var pick: StringName = ids[loot.randi() % ids.size()]
+## Ряд с аптечкой в запас, не в слот Q.
+func _gadget_row(_loot: RandomNumberGenerator) -> Dictionary:
 	return {
-		"id": &"gadget",
-		"gadget": pick,
-		"amount": 0,
+		"id": &"kit",
+		"amount": 1,
 		"price": 0,
-		"text": "Расходник: %s." % String(names[pick]),
+		"text": "Аптечка в запас",
 	}
 
 
@@ -321,10 +326,10 @@ func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 			"text": "Патроны +%d — %d" % [Config.MERCHANT_PACK_AMMO, ammo_cost],
 		},
 		{
-			"id": &"heal",
-			"amount": Config.MERCHANT_PACK_HEAL,
+			"id": &"kit",
+			"amount": 1,
 			"price": heal_cost,
-			"text": "Аптечка +%d — %d" % [Config.MERCHANT_PACK_HEAL, heal_cost],
+			"text": "Аптечка — %d" % heal_cost,
 		},
 		{
 			"id": &"shell",
@@ -373,8 +378,8 @@ func _open_cache() -> bool:
 		return true
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
 	if loot.randf() < 0.5 and board != null:
-		board.call(&"set_gadget", &"medkit")
-		return true
+		if bool(board.call(&"add_kit")):
+			return true
 	var player := host.get_tree().get_first_node_in_group(&"player")
 	if player != null:
 		player.call(&"heal", Config.MERCHANT_PACK_HEAL)

@@ -58,7 +58,11 @@ func _dump() -> void:
 	if crate_kind == &"mid":
 		bag.spawn_pickup(&"ammo", place, 12, 0.0)
 		if _roll() < 0.45:
-			bag.spawn_pickup(&"heal", place + Vector3(0.5, 0.0, 0.0), 25, 0.0)
+			var board := get_tree().get_first_node_in_group(&"loadout")
+			if board != null and int(board.get(&"kits")) >= Config.KIT_CAP:
+				bag.spawn_pickup(&"ammo", place + Vector3(0.5, 0.0, 0.0), 8, 0.0)
+			else:
+				bag.spawn_pickup(&"kit", place + Vector3(0.5, 0.0, 0.0), 1, 0.0)
 		return
 	var pool := _guns()
 	var id: StringName = pool[_index(pool.size())]

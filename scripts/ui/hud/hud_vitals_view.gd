@@ -15,6 +15,9 @@ func build(v: Node, panel: Panel) -> void:
 	v.hp_label = v.make_label(Config.UI_TEXT_PX)
 	v.hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(v.hp_label)
+	v.kit_label = v.make_label(Config.UI_TEXT_PX)
+	v.kit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(v.kit_label)
 	v.hp_bar = HpBar.new()
 	v.hp_bar.custom_minimum_size = Vector2(0, 14)
 	v.hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -321,7 +321,7 @@ func _cleared_hint() -> String:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var Text := preload("res://scripts/data/text_ru.gd")
 	var text := "%s. %s. %s." % [
-		Text.action_line(&"magnet", "Расходник"),
+		Text.action_line(&"magnet", "Притянуть лут"),
 		Text.action_line(&"dodge", "Уклонение"),
 		Text.action_line(&"interact", "Взаимодействие"),
 	]

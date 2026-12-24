@@ -12,6 +12,7 @@ const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const PlayerHeal := preload("res://scripts/actors/player_heal.gd")
 
 ## Текущее здоровье.
 var hp: int = 0
@@ -32,6 +33,7 @@ var _gun_rest: Vector3 = Vector3.ZERO
 var _gun_tween: Tween
 var _step_wait: float = 0.0
 var _melee_left: float = 0.0
+var _heal := PlayerHeal.new()
 
 
 ## Колесо и клавиша X меняют вид патрона у ствола в руках.
@@ -100,8 +102,18 @@ func _physics_process(delta: float) -> void:
 		_dodge = maxf(0.0, _dodge - delta)
 		speed = _dash_speed
 	var focus_free := get_viewport().gui_get_focus_owner() == null
+	if _heal.busy() and board != null:
+		_heal.tick(self, board, delta)
+	if (
+		focus_free
+		and InputMap.has_action(&"heal")
+		and Input.is_action_just_pressed(&"heal")
+		and board != null
+	):
+		_heal.begin(self, board)
 	if (
 		focus_free and Input.is_action_just_pressed(&"dodge")
+		and not _heal.busy()
 		and board != null and bool(board.call(&"try_dodge"))
 	):
 		_dodge = dash_time()
@@ -285,6 +297,11 @@ func _dash_reload_scale() -> float:
 ## Лечит и не поднимает здоровье выше потолка.
 func heal(amount: int) -> void:
 	hp = mini(max_hp(), hp + amount)
+
+
+## Идёт применение аптечки (ствол и рывок смотрят сюда).
+func healing() -> bool:
+	return _heal.busy()
 
 
 ## Потолок здоровья.

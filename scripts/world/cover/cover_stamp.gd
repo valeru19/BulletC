@@ -483,7 +483,7 @@ static func _stubs(built: Dictionary, rng: RandomNumberGenerator) -> void:
 		if deg.has(b):
 			deg[b] = int(deg[b]) + 1
 	var loot: Array = []
-	var kinds: Array[StringName] = [&"ammo", &"box", &"cache"]
+	var kinds: Array[StringName] = [&"ammo", &"box", &"cache", &"kit"]
 	for room: Dictionary in built.get("rooms", []):
 		var rid := int(room["id"])
 		if int(deg.get(rid, 0)) != 1:

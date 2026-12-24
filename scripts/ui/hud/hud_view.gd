@@ -66,6 +66,7 @@ var _hp_bar: HpBar
 var _armor_bar: PlateBar
 var _loadout: Node
 var _hp_label: Label
+var _kit_label: Label
 var _dodge: ProgressBar
 var _dodge_fill: StyleBoxFlat
 var _melee_bar: ProgressBar
@@ -288,6 +289,11 @@ var hp_label: Label:
 		return _hp_label
 	set(value):
 		_hp_label = value
+var kit_label: Label:
+	get:
+		return _kit_label
+	set(value):
+		_kit_label = value
 func make_label(font_size: int) -> Label:
 	return _make_label(font_size)
 var melee_bar: ProgressBar:
@@ -831,6 +837,7 @@ func _apply_fonts() -> void:
 		_mode_label,
 		_status_label,
 		_hp_label,
+		_kit_label,
 		_grenade_label,
 		_scrap_label,
 		_battery_label,

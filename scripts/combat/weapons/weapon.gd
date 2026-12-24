@@ -23,6 +23,10 @@ func _physics_process(delta: float) -> void:
 		_tick_offer_keys()
 	if not _match_running():
 		return
+	var healing := false
+	var host := get_parent()
+	if host != null and host.has_method(&"healing"):
+		healing = bool(host.call(&"healing"))
 	_draw_left = maxf(_draw_left - delta, 0.0)
 	if _draw_left <= 0.0:
 		if not Input.is_action_pressed(&"fire"):
@@ -34,20 +38,25 @@ func _physics_process(delta: float) -> void:
 		_reject = maxf(0.0, _reject - delta)
 	match _state:
 		State.RELOADING:
-			_reload_elapsed += delta
-			if _reload_elapsed >= _frozen_step:
-				_feed_step()
+			if not healing:
+				_reload_elapsed += delta
+				if _reload_elapsed >= _frozen_step:
+					_feed_step()
 		State.COOLDOWN:
 			_cooldown -= delta
-			if _arming:
+			if healing:
+				pass
+			elif _arming:
 				_tick_arm(delta, false)
 			else:
 				_reload_was = Input.is_action_pressed(&"reload")
 			if _state == State.COOLDOWN and _cooldown <= 0.0:
 				_transition(State.READY)
 		State.READY:
-			_tick_arm(delta, true)
-			if _state == State.READY:
+			_tick_arm(delta, not healing)
+			if healing:
+				pass
+			elif _state == State.READY:
 				var want := _trigger_down()
 				if _queued_shot and _draw_left <= 0.0 and _ready_left <= 0.0:
 					want = true

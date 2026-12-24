@@ -357,6 +357,7 @@ func _write_run() -> void:
 			gadget = ""
 		cfg.set_value("run", "gadget", gadget)
 		cfg.set_value("run", "plates", int(pack.get("plates", 0)))
+		cfg.set_value("run", "kits", int(pack.get("kits", 0)))
 	cfg.set_value("run", "start_gun", String(Relics.save_id(StringName(String(start_gun)))))
 	cfg.set_value("run", "start_solo", start_solo)
 	cfg.set_value("run", "node", node_id)
