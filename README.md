@@ -57,7 +57,7 @@ godot --headless --path . --quit
 
 ## Проверка
 
-Каждый файл `scripts/checks/*_check.gd` — отдельный прогон. Он печатает `ИМЯ bad=N` и `ИМЯ_EXIT 0`, затем сам завершается. Флаг `--quit-after` таким скриптам не передают: он обрывает многокадровые проверки раньше времени. Что стережёт каждый файл — в `scripts/checks/README.md`.
+Каждый файл `scripts/checks/**/*_check.gd` — отдельный прогон. Он печатает `ИМЯ bad=N` и `ИМЯ_EXIT 0`, затем сам завершается. Флаг `--quit-after` таким скриптам не передают: он обрывает многокадровые проверки раньше времени. Что стережёт каждый файл — в `scripts/checks/README.md`.
 
 ```
 godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd

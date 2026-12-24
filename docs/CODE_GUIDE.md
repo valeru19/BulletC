@@ -10,15 +10,14 @@
 |---|---|
 | `scenes/` | Одна сцена `main.tscn`. Мир и меню дописываются кодом. |
 | `scripts/main.gd` | Точка входа: собирает арену, камеру, игрока, сценарии. |
-| `scripts/boot/` | InputMap и дефолты клавиш (`binds.gd`), файл `[input]` в `settings.cfg`. |
-| `scripts/runtime/` | Ход операции: состояния, сейв, шесть генераторов случайности, шина событий. |
-| `scripts/actors/` | Игрок, бегун, стрелок, особые роли, командир объекта. |
-| `scripts/combat/` | Стволы, пули, пул снарядов, формула урона. |
-| `scripts/world/` | Карта объекта, помещение, волны, ночь, осада, укрытия, ящики. |
-| `scripts/ui/` | Оболочка меню, экраны, HUD боя. |
-| `scripts/data/` | Все числа, карточки стволов и врагов, тексты. |
+| `scripts/runtime/` | Ход операции, сейв, шесть генераторов, шина, `binds.gd`. |
+| `scripts/actors/` | Игрок и командир; рядовые — `enemies/core` и `enemies/roles`. |
+| `scripts/combat/` | Пули, урон, граната; стволы — `weapons/`. |
+| `scripts/world/` | `room/`, `cover/`, `hazards/`, `siege/`, `night/`, `tactics/`; волны у корня world. |
+| `scripts/ui/` | Оболочка, `hud/`, `screens/`, `widgets/`. |
+| `scripts/data/` | Все числа, карточки стволов и врагов, тексты. Не переезжает. |
 | `scripts/fx/` | Кровь, вспышки, процедурный звук. |
-| `scripts/checks/` | Проверки. В игру не входят. |
+| `scripts/checks/` | Проверки по подпапкам. В игру не входят. |
 | `docs/` | Библия, баланс, глоссарий, этот файл. |
 
 ## Как запустить
@@ -26,7 +25,7 @@
 1. Godot 4.8 → Import → папка проекта.
 2. F5 (Play). Открывается `scenes/main.tscn`, первым работает `main.gd`.
 3. Сборка без окна: `godot --headless --path . --quit`.
-4. Одна проверка: `godot --headless --path . --script res://scripts/checks/ИМЯ.gd`. Флаг `--quit-after` не ставить.
+4. Одна проверка: `godot --headless --path . --script res://scripts/checks/<область>/ИМЯ.gd` (рекурсивно под `checks/`). Флаг `--quit-after` не ставить.
 
 ## Порядок чтения (от входа к деталям)
 
@@ -52,7 +51,7 @@
 | Урон дробовика (обычный / бронебой / огонь, дробины) | `scripts/data/config.gd`, константы `SHOTGUN_RAW_DAMAGE`, `SHOTGUN_AP_DAMAGE`, `SHOTGUN_FIRE_DAMAGE`, `SHOTGUN_PELLETS` |
 | Урон револьвера или ПП | `scripts/data/relics.gd`, словарь `GUNS`, поле `"damage"` |
 | Текст кнопки или подсказки | `scripts/data/text_ru.gd` |
-| Добавить вид противника | карточка в `scripts/data/catalog.gd` (`ENEMIES`) и скрипт в `scripts/actors/` |
+| Добавить вид противника | карточка в `scripts/data/catalog.gd` (`ENEMIES`) и скрипт в `scripts/actors/enemies/roles/` |
 | Состав группы в помещении | `scripts/world/tactics/director.gd`, числа тел — `ROOM_BODIES` в `config.gd` |
 | Архетип, двери, опасности | `scripts/data/archetypes.gd`; форма — `room_shape.gd`; двери — `door.gd`; таблица — `docs/ARCHETYPES.md`; вход — `spawn_entry.gd` |
 | Сборные плиты и прозрачность камеры | `cover_kit.gd`, `cover_fade.gd` |

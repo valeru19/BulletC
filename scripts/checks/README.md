@@ -4,6 +4,7 @@
 
 ```
 godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
+# остальные: checks/enemies, checks/world, checks/ui, checks/runtime, корень checks/
 ```
 
 Флаг `--quit-after` не ставить: он обрывает проверку раньше времени. Успех — строка `ИМЯ bad=0` и `ИМЯ_EXIT 0`. Предупреждения ObjectDB на выходе на этот счёт не влияют. `peak_check` гоняют один, рядом с другими процессами Godot он врёт.
