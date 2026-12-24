@@ -153,12 +153,12 @@ const LAYER_PLAYER_BULLET: int = 16
 const LAYER_ENEMY_BULLET: int = 32
 const LAYER_WINDOW: int = 64
 
-# Мир и ящики. Ходы игрока и командира, лучи взгляда, пробы застревания.
+# Мир и ящики. Ходы игрока и командира, лучи взгляда, пробы застревания. Окно ход не режет взгляд.
 const MASK_SOLID: int = LAYER_WORLD | LAYER_COVER
-# Тела: мир и укрытия. Окна как тип тела сняты.
-const MASK_BODY: int = LAYER_WORLD | LAYER_COVER
-# Рядовые: мир, ящики и другие враги. Игрок в маску не входит.
-const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_ENEMY
+# Тела: мир, укрытия и окна. Пуля и взгляд окно не маскируют.
+const MASK_BODY: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW
+# Рядовые: мир, ящики, окна и другие враги. Игрок в маску не входит.
+const MASK_MOVE: int = LAYER_WORLD | LAYER_COVER | LAYER_WINDOW | LAYER_ENEMY
 const MASK_PLAYER_BULLET: int = LAYER_WORLD | LAYER_ENEMY | LAYER_COVER
 const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 
@@ -384,6 +384,20 @@ const TOKEN_REST: float = 8.0
 const ENEMY_MAX_SLIDES: int = 2
 const STRESS_PACK: Array[int] = [20, 30, 40, 50]
 const PATHS_PER_TICK: int = 4
+
+## Навигация
+## Поле расстояний по клеткам 2 м. Пересчёт 0,3 с. Просвет меряется отдельно, шаг 0,4 м.
+const NAV_FLOW_TICK: float = 0.3
+const NAV_CLEARANCE_STEP: float = 0.4
+const NAV_NARROW_M: float = 2.4
+const NAV_YIELD: float = 0.7
+const NAV_NO_PROGRESS: float = 1.0
+const NAV_WIDE_SQUEEZE: float = 0.6
+const NAV_FLANK_STRETCH: float = 1.8
+const NAV_FLANK_PENALTY: float = 4.0
+const NAV_INF: float = 100000.0
+## Выстрел слышен во всём помещении. 80 м покрывает текущую арену; взрыв и бег не трогаем.
+const NAV_HEAR_SHOT: float = 80.0
 const TACTICS_STUCK: float = 1.5
 const TACTIC_WINDOW: float = 6.0
 const HIDE_DISTANCE: float = 1.8
@@ -725,6 +739,22 @@ static func body_radius(kind: StringName) -> float:
 	return float(BODY_RADIUS.get(kind, ENEMY_RADIUS))
 
 
+## Широкий: тяжёлый, щит, таран, командиры. Узкий проход им по карте закрыт.
+static func nav_wide(kind: StringName) -> bool:
+	var s := str(kind)
+	if s.begins_with("boss_") or s.begins_with("mini_"):
+		return true
+	return kind == &"heavy" or kind == &"shield" or kind == &"charger"
+
+
+## Таран и командиры протискиваются в узком (скорость × NAV_WIDE_SQUEEZE). Тяжёлый и щит — нет.
+static func nav_squeeze(kind: StringName) -> bool:
+	if kind == &"charger":
+		return true
+	var s := str(kind)
+	return s.begins_with("boss_") or s.begins_with("mini_")
+
+
 ## Время упреждения вида. Ноль — текущая точка.
 static func lead_time(kind: StringName) -> float:
 	match kind:
@@ -1052,7 +1082,7 @@ const MUZZLE_FLASH: float = 0.25
 const MUZZLE_FLASH_RANGE: float = 5.0
 ## Рубильник в ночи: свет помещения, турель гаснет всегда.
 const SWITCH_LIGHT_CHANCE: float = 0.2
-const HEAR_SHOT: float = 12.0
+const HEAR_SHOT: float = NAV_HEAR_SHOT
 const HEAR_BLAST: float = 20.0
 const HEAR_RUN: float = 6.0
 const CHARGE_MOVE: float = 0.7

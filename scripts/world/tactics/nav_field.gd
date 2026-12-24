@@ -1,0 +1,481 @@
+## Поле расстояний по клеткам 2 м от игрока. Три варианта: обычный, широкий, фланг.
+## Владелец tactics зовёт tick/rebuild. Своего _process нет, autoload нет.
+## Просвет (ширина прохода = 2×дистанция до препятствия) считается шагом NAV_CLEARANCE_STEP,
+## не клетками 2 м: иначе 2,4 м и 3,2 м не различить.
+## Док: docs/ENEMIES.md › Навигация
+extends RefCounted
+
+const Config := preload("res://scripts/data/config.gd")
+
+var rebuilt: int = 0
+
+var _shift := 0
+var _w := 0
+var _solid: PackedByteArray = PackedByteArray()
+var _width: PackedFloat32Array = PackedFloat32Array()
+var _dist: PackedFloat32Array = PackedFloat32Array()
+var _dist_wide: PackedFloat32Array = PackedFloat32Array()
+var _dist_flank: PackedFloat32Array = PackedFloat32Array()
+var _fine_w := 0
+var _fine_shift := 0
+var _fine_solid: PackedByteArray = PackedByteArray()
+var _player_cell := Vector2i(-99999, -99999)
+var _clock := 0.0
+var _dirty := true
+var _solids_dirty := true
+var _main_mark: PackedByteArray = PackedByteArray()
+
+
+func bind(span: int, shift: int, mask: Dictionary, cores: Dictionary) -> void:
+	_shift = shift
+	_w = span * 2 + 1
+	var n := _w * _w
+	_solid.resize(n)
+	_solid.fill(1)
+	_width.resize(n)
+	_width.fill(0.0)
+	_dist.resize(n)
+	_dist_wide.resize(n)
+	_dist_flank.resize(n)
+	_main_mark.resize(n)
+	var step := Config.NAV_CLEARANCE_STEP
+	_fine_shift = int(round(float(span) * Config.GRID_STEP / step))
+	_fine_w = _fine_shift * 2 + 1
+	_fine_solid.resize(_fine_w * _fine_w)
+	_fine_solid.fill(1)
+	for z: int in range(-span, span + 1):
+		for x: int in range(-span, span + 1):
+			var raw := Vector2i(x, z)
+			var i := _idx(_stored(raw))
+			if i < 0:
+				continue
+			var floor_ok := mask.is_empty() or mask.has(raw)
+			if floor_ok and not cores.has(raw):
+				_solid[i] = 0
+	_paint_fine_from_coarse()
+	_solids_dirty = true
+	_dirty = true
+	_player_cell = Vector2i(-99999, -99999)
+
+
+## Стена или ящик в координатах мира: непроходимо для тела и для карты.
+func mark_world(world: Vector3, blocked: bool) -> void:
+	var i := _idx(_cell(world))
+	if i < 0:
+		return
+	_solid[i] = 1 if blocked else 0
+	_paint_fine_box(world, Config.GRID_STEP * 0.5, blocked)
+	_solids_dirty = true
+	_dirty = true
+
+
+## Прямоугольник стен в метрах (проверка 2,39 / 2,4).
+func paint_rect(min_xz: Vector2, max_xz: Vector2, blocked: bool) -> void:
+	var step := Config.NAV_CLEARANCE_STEP
+	var x0 := mini(_fine_of(min_xz.x), _fine_of(max_xz.x))
+	var x1 := maxi(_fine_of(min_xz.x), _fine_of(max_xz.x))
+	var z0 := mini(_fine_of(min_xz.y), _fine_of(max_xz.y))
+	var z1 := maxi(_fine_of(max_xz.y), _fine_of(min_xz.y))
+	var bit := 1 if blocked else 0
+	for z: int in range(z0, z1 + 1):
+		for x: int in range(x0, x1 + 1):
+			var j := _fine_idx(x, z)
+			if j >= 0:
+				_fine_solid[j] = bit
+	_solids_dirty = true
+	_dirty = true
+	_sync_coarse_from_fine()
+
+
+func note_cover_change() -> void:
+	_dirty = true
+	_solids_dirty = true
+
+
+## Для стенда: просвет открытых клеток, без пересчёта с шага 0,4 м.
+func set_open_width(width: float) -> void:
+	for i: int in _solid.size():
+		if _solid[i] == 0:
+			_width[i] = width
+	_solids_dirty = false
+	_dirty = true
+
+
+func tick(delta: float, player: Vector3) -> void:
+	_clock += delta
+	var cell := _cell(player)
+	if cell != _player_cell:
+		_dirty = true
+	if _clock >= Config.NAV_FLOW_TICK:
+		_dirty = true
+		_clock = 0.0
+	if not _dirty:
+		return
+	if _solids_dirty:
+		_fill_width()
+		_solids_dirty = false
+	_player_cell = cell
+	_rebuild()
+	_dirty = false
+	rebuilt += 1
+
+
+func dist_at(world: Vector3, wide: bool = false, flank: bool = false) -> float:
+	var i := _idx(_cell(world))
+	if i < 0:
+		return Config.NAV_INF
+	if wide:
+		return _dist_wide[i]
+	if flank:
+		return _dist_flank[i]
+	return _dist[i]
+
+
+func passage_at(world: Vector3) -> float:
+	return _fine_width(world)
+
+
+func reachable(world: Vector3, wide: bool) -> bool:
+	return dist_at(world, wide, false) < Config.NAV_INF * 0.5
+
+
+func step_toward(from: Vector3, wide: bool = false, flank: bool = false) -> Vector3:
+	return _step_field(from, _dist_wide if wide else (_dist_flank if flank else _dist))
+
+
+## Шаг к точке без поля игрока: ночной поиск к последнему месту.
+func step_to(from: Vector3, target: Vector3) -> Vector3:
+	var here := _cell(from)
+	var want := _cell(target)
+	var i := _idx(here)
+	if i < 0:
+		return target
+	var best := _manhattan(here, want)
+	var pick := here
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if dx == 0 and dz == 0:
+				continue
+			if not _diag_ok(here, dx, dz):
+				continue
+			var nxt := Vector2i(here.x + dx, here.y + dz)
+			var j := _idx(nxt)
+			if j < 0 or _solid[j] != 0:
+				continue
+			var score := _manhattan(nxt, want)
+			if score < best:
+				best = score
+				pick = nxt
+	if pick == here:
+		return target
+	var at := _world(pick)
+	at.y = from.y
+	return at
+
+
+func nearest_wide(world: Vector3) -> Vector3:
+	var here := _cell(world)
+	var best := here
+	var best_d := 99
+	for dz: int in range(-10, 11):
+		for dx: int in range(-10, 11):
+			var nxt := Vector2i(here.x + dx, here.y + dz)
+			var j := _idx(nxt)
+			if j < 0 or _solid[j] != 0:
+				continue
+			if _width[j] + 0.001 < Config.NAV_NARROW_M:
+				continue
+			var score := absi(dx) + absi(dz)
+			if score < best_d:
+				best_d = score
+				best = nxt
+	var at := _world(best)
+	at.y = world.y
+	return at
+
+
+func flank_ok(from: Vector3) -> bool:
+	var main := dist_at(from, false, false)
+	var side := dist_at(from, false, true)
+	if main >= Config.NAV_INF * 0.5 or side >= Config.NAV_INF * 0.5:
+		return false
+	return side <= main * Config.NAV_FLANK_STRETCH + 0.01
+
+
+func opening_posts() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i: int in _solid.size():
+		if _solid[i] != 0:
+			continue
+		if not _is_opening(i):
+			continue
+		out.append(_world(Vector2i(i % _w, int(i / _w))))
+	return out
+
+
+func neighbor_posts(world: Vector3, radius: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for at: Vector3 in opening_posts():
+		if at.distance_to(world) <= radius:
+			out.append(at)
+	return out
+
+
+func _rebuild() -> void:
+	var src := _idx(_nearest_open(_player_cell))
+	_bfs(_dist, src, false, false)
+	var wide_src := src
+	var pi := _idx(_player_cell)
+	if pi >= 0 and _width[pi] + 0.001 < Config.NAV_NARROW_M:
+		wide_src = _idx(_cell(nearest_wide(_world(_player_cell))))
+	_bfs(_dist_wide, wide_src, true, false)
+	_mark_main()
+	_bfs(_dist_flank, src, false, true)
+
+
+func _bfs(field: PackedFloat32Array, src: int, wide_only: bool, penal: bool) -> void:
+	field.fill(Config.NAV_INF)
+	if src < 0:
+		return
+	field[src] = 0.0
+	var q: Array[int] = [src]
+	var cursor := 0
+	while cursor < q.size():
+		var i: int = q[cursor]
+		cursor += 1
+		var x := i % _w
+		var y := int(i / _w)
+		var base := field[i]
+		for dz: int in [-1, 0, 1]:
+			for dx: int in [-1, 0, 1]:
+				if dx == 0 and dz == 0:
+					continue
+				if dx != 0 and dz != 0:
+					var a := _at(x + dx, y)
+					var b := _at(x, y + dz)
+					if a < 0 or b < 0 or _solid[a] != 0 or _solid[b] != 0:
+						continue
+				var j := _at(x + dx, y + dz)
+				if j < 0 or _solid[j] != 0:
+					continue
+				if wide_only and _width[j] + 0.001 < Config.NAV_NARROW_M:
+					continue
+				var step := 1.414 if dx != 0 and dz != 0 else 1.0
+				if penal and _main_mark[j] != 0:
+					step += Config.NAV_FLANK_PENALTY
+				var nxt := base + step
+				if nxt + 0.001 < field[j]:
+					field[j] = nxt
+					q.append(j)
+
+
+func _mark_main() -> void:
+	_main_mark.fill(0)
+	var seeds: Array[int] = []
+	for i: int in _solid.size():
+		if _solid[i] != 0 or _dist[i] >= Config.NAV_INF * 0.5:
+			continue
+		var x := i % _w
+		var y := int(i / _w)
+		if x == 1 or y == 1 or x == _w - 2 or y == _w - 2:
+			seeds.append(i)
+	for start: int in seeds:
+		var here := start
+		var guard := 0
+		while guard < _w * 2:
+			guard += 1
+			_main_mark[here] = 1
+			if _dist[here] <= 0.5:
+				break
+			var nxt := here
+			var best := _dist[here]
+			var x := here % _w
+			var y := int(here / _w)
+			for dz: int in [-1, 0, 1]:
+				for dx: int in [-1, 0, 1]:
+					if dx == 0 and dz == 0:
+						continue
+					var j := _at(x + dx, y + dz)
+					if j < 0 or _solid[j] != 0:
+						continue
+					if _dist[j] + 0.01 < best:
+						best = _dist[j]
+						nxt = j
+			if nxt == here:
+				break
+			here = nxt
+
+
+func _fill_width() -> void:
+	for i: int in _solid.size():
+		if _solid[i] != 0:
+			_width[i] = 0.0
+			continue
+		_width[i] = _fine_width(_world(Vector2i(i % _w, int(i / _w))))
+
+
+func _fine_width(at: Vector3) -> float:
+	var d := _fine_clear(at)
+	var step := Config.NAV_CLEARANCE_STEP
+	for o: Vector2 in [Vector2(step, 0.0), Vector2(-step, 0.0), Vector2(0.0, step), Vector2(0.0, -step)]:
+		d = minf(d, _fine_clear(Vector3(at.x + o.x, 0.0, at.z + o.y)))
+	return minf(d * 2.0, 8.0)
+
+
+func _fine_clear(at: Vector3) -> float:
+	var fx := _fine_of(at.x)
+	var fz := _fine_of(at.z)
+	var best := 8.0
+	var reach := int(ceil(4.0 / Config.NAV_CLEARANCE_STEP))
+	for dz: int in range(-reach, reach + 1):
+		for dx: int in range(-reach, reach + 1):
+			var j := _fine_idx(fx + dx, fz + dz)
+			if j < 0 or _fine_solid[j] == 0:
+				continue
+			var d := sqrt(float(dx * dx + dz * dz)) * Config.NAV_CLEARANCE_STEP
+			if d < best:
+				best = d
+	return best
+
+
+func _paint_fine_from_coarse() -> void:
+	_fine_solid.fill(1)
+	for i: int in _solid.size():
+		if _solid[i] != 0:
+			continue
+		var at := _world(Vector2i(i % _w, int(i / _w)))
+		_paint_fine_box(at, Config.GRID_STEP * 0.49, false)
+
+
+func _paint_fine_box(at: Vector3, half: float, blocked: bool) -> void:
+	var bit := 1 if blocked else 0
+	var x0 := _fine_of(at.x - half)
+	var x1 := _fine_of(at.x + half)
+	var z0 := _fine_of(at.z - half)
+	var z1 := _fine_of(at.z + half)
+	for z: int in range(mini(z0, z1), maxi(z0, z1) + 1):
+		for x: int in range(mini(x0, x1), maxi(x0, x1) + 1):
+			var j := _fine_idx(x, z)
+			if j >= 0:
+				_fine_solid[j] = bit
+
+
+func _sync_coarse_from_fine() -> void:
+	for i: int in _solid.size():
+		if _solid[i] != 0:
+			continue
+		var at := _world(Vector2i(i % _w, int(i / _w)))
+		if _fine_solid[_fine_idx(_fine_of(at.x), _fine_of(at.z))] != 0:
+			_solid[i] = 1
+
+
+func _step_field(from: Vector3, field: PackedFloat32Array) -> Vector3:
+	var here := _cell(from)
+	var i := _idx(here)
+	if i < 0:
+		return from
+	var best := field[i]
+	var pick := here
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if dx == 0 and dz == 0:
+				continue
+			if not _diag_ok(here, dx, dz):
+				continue
+			var nxt := Vector2i(here.x + dx, here.y + dz)
+			var j := _idx(nxt)
+			if j < 0 or _solid[j] != 0:
+				continue
+			if field[j] + 0.01 < best:
+				best = field[j]
+				pick = nxt
+	if pick == here:
+		return from
+	var at := _world(pick)
+	at.y = from.y
+	return at
+
+
+func _is_opening(i: int) -> bool:
+	var x := i % _w
+	var y := int(i / _w)
+	var wall := 0
+	var open := 0
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var j := _at(x + d.x, y + d.y)
+		if j < 0:
+			continue
+		if _solid[j] != 0:
+			wall += 1
+		else:
+			open += 1
+	return wall >= 1 and open >= 2 and _width[i] + 0.001 >= 1.6
+
+
+func _diag_ok(here: Vector2i, dx: int, dz: int) -> bool:
+	if dx == 0 or dz == 0:
+		return true
+	var a := _idx(Vector2i(here.x + dx, here.y))
+	var b := _idx(Vector2i(here.x, here.y + dz))
+	return a >= 0 and b >= 0 and _solid[a] == 0 and _solid[b] == 0
+
+
+func _nearest_open(cell: Vector2i) -> Vector2i:
+	var i := _idx(cell)
+	if i >= 0 and _solid[i] == 0:
+		return cell
+	var best := cell
+	var best_s := 99
+	for dz: int in range(-6, 7):
+		for dx: int in range(-6, 7):
+			var nxt := Vector2i(cell.x + dx, cell.y + dz)
+			var j := _idx(nxt)
+			if j < 0 or _solid[j] != 0:
+				continue
+			var s := absi(dx) + absi(dz)
+			if s < best_s:
+				best_s = s
+				best = nxt
+	return best
+
+
+func _stored(raw: Vector2i) -> Vector2i:
+	return Vector2i(raw.x + _shift, raw.y + _shift)
+
+
+func _cell(world: Vector3) -> Vector2i:
+	return _stored(
+		Vector2i(int(round(world.x / Config.GRID_STEP)), int(round(world.z / Config.GRID_STEP)))
+	)
+
+
+func _world(cell: Vector2i) -> Vector3:
+	return Vector3(
+		float(cell.x - _shift) * Config.GRID_STEP,
+		0.0,
+		float(cell.y - _shift) * Config.GRID_STEP,
+	)
+
+
+func _idx(cell: Vector2i) -> int:
+	if cell.x < 0 or cell.y < 0 or cell.x >= _w or cell.y >= _w:
+		return -1
+	return cell.y * _w + cell.x
+
+
+func _at(x: int, y: int) -> int:
+	return _idx(Vector2i(x, y))
+
+
+func _fine_of(m: float) -> int:
+	return int(round(m / Config.NAV_CLEARANCE_STEP)) + _fine_shift
+
+
+func _fine_idx(x: int, z: int) -> int:
+	if x < 0 or z < 0 or x >= _fine_w or z >= _fine_w:
+		return -1
+	return z * _fine_w + x
+
+
+func _manhattan(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
