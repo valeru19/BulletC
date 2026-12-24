@@ -435,6 +435,7 @@ static func take_run() -> Dictionary:
 		"shotgun_reserve": int(cfg.get_value("run", "shotgun_reserve", 0)),
 		"relics": String(cfg.get_value("run", "relics", "")),
 		"gadget": String(cfg.get_value("run", "gadget", "")),
+		"kits": int(cfg.get_value("run", "kits", 0)),
 		"kit": bool(cfg.get_value("run", "kit", true)),
 		"plates": int(cfg.get_value("run", "plates", 0)),
 		"mode": String(
@@ -498,6 +499,8 @@ func hp_mult() -> float:
 func hp_mult_for(kind: String) -> float:
 	if kind.begins_with("boss") or kind.begins_with("mini"):
 		return hard_hp_mult()
+	if kind == "swarm":
+		return 1.0
 	if (kind == "elite" or kind == "officer") and floor_index <= 0:
 		return float(Config.ELITE_FLOOR1_HP) / float(maxi(1, Config.ELITE_HP)) * hard_hp_mult()
 	return hp_mult()

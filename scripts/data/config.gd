@@ -151,6 +151,16 @@ const COVER_BOX_POSITIONS: Array[Vector3] = [
 
 # Волны
 const SPAWN_INTERVAL: float = 0.5
+## Стартовые, калибруются. Дверь ближе этого не берёт группу (решение заказчика).
+const SPAWN_DOOR_MIN_M: float = 8.0
+## Стартовые, калибруются. Нет доступных дверей — ждать, затем самая дальняя.
+const SPAWN_DOOR_WAIT: float = 5.0
+## Стартовые, калибруются. Мигание лампы у двери сзади / вне экрана.
+const SPAWN_WARN_TIME: float = 1.5
+## Стартовые, калибруются. Игрок в проёме — дверь этой группе не дают.
+const SPAWN_MOUTH_PLAYER: float = 1.0
+## Стартовые, калибруются. Тело у проёма — следующий ждёт.
+const SPAWN_MOUTH_BODY: float = 1.2
 
 ## Слои
 # Слои столкновений. Бит 1 — мир, поэтому тело без своего слоя всё равно встречает пол.
@@ -835,6 +845,12 @@ const DROP_AMMO_CHANCE: float = 0.12
 const DROP_HEAL_CHANCE: float = 0.08
 const DROP_AMMO_AMOUNT: int = 2
 const DROP_HEAL_AMOUNT: int = 25
+## Стартовые, калибруются. Запас аптечек с ящика / тупика / пункта снабжения.
+const KIT_CAP: int = 5
+## Стартовые, калибруются. Лечение одной аптечкой по H.
+const KIT_HEAL: int = 50
+## Стартовые, калибруются. Применение аптечки, расход в конце.
+const KIT_USE_TIME: float = 0.5
 const SWITCH_AMMO: int = 6
 const COURIER_AMMO: int = 8
 
@@ -923,7 +939,7 @@ const CHARGER_SPEED: float = 3.2
 const CHARGER_DASH: float = 14.0
 const CHARGER_WIND: float = 0.55
 const CHARGER_HIT: int = 12
-const SWARM_HP: int = 28
+const SWARM_HP: int = 10
 const SWARM_SPEED: float = 4.4
 const SWARM_DAMAGE: int = 8
 const MEDIC_HP: int = 45
