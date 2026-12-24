@@ -323,6 +323,10 @@ func _room_in(book: Dictionary, room: int) -> bool:
 func take_fight() -> Dictionary:
 	var pack := _fight_restore.duplicate(true)
 	_fight_restore = { }
+	if pack.is_empty():
+		return pack
+	if int(pack.get("lv", 0)) != Config.LAYOUT_VER:
+		return { }
 	return pack
 
 

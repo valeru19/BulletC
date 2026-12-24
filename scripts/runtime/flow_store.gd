@@ -298,6 +298,7 @@ func pack_fight() -> Dictionary:
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		covers.append(int(node.get(&"hp")))
 	pack["cv"] = covers
+	pack["lv"] = Config.LAYOUT_VER
 	return pack
 
 
