@@ -5,7 +5,7 @@ extends SceneTree
 
 const Text := preload("res://scripts/data/text_ru.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
-const Binds := preload("res://scripts/boot/binds.gd")
+const Binds := preload("res://scripts/runtime/binds.gd")
 
 var _scene: Node
 var _phase := 0

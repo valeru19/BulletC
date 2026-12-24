@@ -4,7 +4,7 @@
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
-const Binds := preload("res://scripts/boot/binds.gd")
+const Binds := preload("res://scripts/runtime/binds.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var _scene: Node

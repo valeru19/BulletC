@@ -3,7 +3,7 @@
 ## Путеводитель: docs/CODE_GUIDE.md.
 extends SceneTree
 
-const Binds := preload("res://scripts/boot/binds.gd")
+const Binds := preload("res://scripts/runtime/binds.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 const Nav := preload("res://scripts/ui/nav.gd")

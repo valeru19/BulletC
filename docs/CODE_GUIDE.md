@@ -65,7 +65,7 @@
 | Полоска рывка на HUD | `hud_view.gd` ProgressBar «Рывок»; на перезарядке ×0,8 — `player.dash_speed` / `DODGE_RELOAD_SCALE` |
 | Счёт за убийство ×10 | `config.gd`: `SCORE_KILL`; сборка счёта — `flow_store.compute_score` |
 | Восемь стартовых стволов | `scripts/data/relics.gd`, массив `KITS`; экран — `ui/screens/new_run.gd` |
-| Клавиша (зум, фонарь, переназначение) | `scripts/boot/binds.gd`; UI — вкладка «Игра» в `ui/screens/settings.gd`; проверка — `checks/input_check.gd` |
+| Клавиша (зум, фонарь, переназначение) | `scripts/runtime/binds.gd`; UI — вкладка «Игра» в `ui/screens/settings.gd`; проверка — `checks/input_check.gd` |
 | Пауза, «Сохранить и выйти» | `scripts/ui/screens/pause.gd`; запись сейва — `flow_store._write_run` (`place`, `node`) |
 | Полоска здоровья на HUD | `scripts/ui/widgets/hp_bar.gd`; сборка панелей — `hud_view.gd` |
 | Цвет и сжатие укрытия от прочности | `scripts/world/cover.gd` |

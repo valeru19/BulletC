@@ -5,7 +5,7 @@
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")
-const Binds := preload("res://scripts/boot/binds.gd")
+const Binds := preload("res://scripts/runtime/binds.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
 const WaveScript := preload("res://scripts/world/wave_manager.gd")
 const HudScript := preload("res://scripts/ui/hud/hud.gd")

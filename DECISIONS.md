@@ -32,7 +32,7 @@
 
 Слои, автозагрузка и числа забега не пересматривались. Скрипты разложены по ролям, сцена по-прежнему одна.
 
-- `scripts/main.gd` — сборка сцены. Клавиши — `scripts/boot/binds.gd`.
+- `scripts/main.gd` — сборка сцены. Клавиши — `scripts/runtime/binds.gd`.
 - `scripts/data/` — `config.gd`, `catalog.gd`.
 - `scripts/combat/` — оружие, пуля, пул.
 - `scripts/actors/` — игрок, бегун, стрелок, остальные враги.

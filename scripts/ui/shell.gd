@@ -14,7 +14,7 @@ const Modes := preload("res://scripts/data/modes.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
-const Binds := preload("res://scripts/boot/binds.gd")
+const Binds := preload("res://scripts/runtime/binds.gd")
 const UiPages := preload("res://scripts/ui/ui_pages.gd")
 
 var page: StringName = &"menu"
