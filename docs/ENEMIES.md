@@ -465,4 +465,21 @@
 
 ## Эталон поведения (стенд, не бой)
 
-`fsm_trace_check.gd` пишет и сверяет события, позиции (допуск 0,001) и счётчики `RngTap` для тарана, снайпера, гранатомётчика, стрелка, боевика и собак. Сид 42, шаг 1/60, игрок по фиксированной дуге. Столкновения эталон не проверяет: их держат `behavior_close_check`, `anti_circle_check`, `brute_check`. Кинематический шаг и `trace_id` только в стенде: без метки игра ходит через `move_and_slide`, `instance_id` и кадры движка.
+`fsm_trace_check.gd` пишет и сверяет события, позиции (допуск 0,001) и счётчики `RngTap` для тарана, снайпера, гранатомётчика, стрелка, боевика и собак. Сид 42, шаг 1/60, игрок по фиксированной дуге. Сцены: open, cover, reload игрока, удар/смерть на замахе, потеря и возврат линии, обойма стрелка и снайпера. Столкновения эталон не проверяет: их держат `behavior_close_check`, `anti_circle_check`, `brute_check`. Кинематический шаг и `trace_id` только в стенде: без метки игра ходит через `move_and_slide`, `instance_id` и кадры движка. Золото перезаписывают только на непеределанном коде (`--write` с холодного процесса, два прогона совпали). После FSM эталон не трогают: чинят код.
+
+---
+
+## Состояния
+
+Шесть классов ходят по явным состояниям. Помощник `fsm.gd` (preload, без `_process`, без autoload): тело зовёт `tick`/`change`. `enter` и `exit` по одному разу. Имя в мете `state_name` для стенда.
+
+| Класс | Состояния | Переходы | Сцены эталона |
+|---|---|---|---|
+| Таран | chase, wind, dash, rest | chase→wind (коридор и жетон); wind→dash (таймер); dash→rest (`RngTap`); rest→chase | open/cover/reload: цикл рывка; hit_wind/die_wind: удар и смерть на замахе; los: линия |
+| Снайпер | post, hunt, wait, reload, laser, lock | post/hunt→laser; laser→lock; lock→wait (выстрел); wait→reload при пустой обойме | laser/lock/shot; mag: reload; die_wind: смерть на лазере (событие shot — минус патрон в начале замаха, не пуля после смерти); los |
+| Гранатомётчик | post, chase, step_off, wait, telegraph | post/chase→wait; wait→telegraph (круг); telegraph→wait (бросок); step_off от своей точки падения | fall_on/off; hit/die на круге |
+| Стрелок | reload, post, line, retreat, hunt, aim | post→line→два выстрела; mag: reload; долгая перезарядка игрока — hunt_interval | line/shot; mag reload; hit/die на линии; los |
+| Боевик | chase, wind, peel | chase→wind; wind→peel после удара; peel→chase | wind/peel; hit/die на замахе; reload игрока — быстрее |
+| Собаки | search, chase, bite, bounce | search→chase при внимании; chase→bite в упор; bite→bounce | bounce; hit/die на отскоке; los |
+
+Оглушение, отброс, дальняя LOD и смена помещения режут тик роли до `fsm.tick`. После смерти (`hp<=0`) боевого кода нет.
