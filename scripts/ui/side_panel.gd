@@ -1,6 +1,7 @@
-## Узкая панель справа. Не ставит игру на паузу и не закрывает арену.
-## Награда и привал сгорают после выбора. Лавка остаётся, пока стоишь рядом.
-## Док: docs/IMPLEMENTED.md › Прокачка; docs/BALANCE.md › Деньги и модель склада
+## Список выбора справа у тумбы и снабженца. Не пауза и не экран меню.
+## Награда сгорает после выбора; снабженец остаётся, пока герой рядом. После клика кнопку не
+## удаляет сразу (сигнал Godot).
+## Док: docs/IMPLEMENTED.md › Прокачка
 extends CanvasLayer
 
 const Config := preload("res://scripts/data/config.gd")
@@ -28,6 +29,7 @@ func _ready() -> void:
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.set_meta(&"hud_zone", &"offer")
+	panel.set_meta(&"hud_press", true)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Config.UI_PANEL
 	style.content_margin_left = 12
@@ -66,6 +68,8 @@ func show_rows(title: String, rows: Array, who: Node) -> void:
 		button.text = String(rows[index].get("text", ""))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.custom_minimum_size = Vector2(0, 72)
+		button.focus_mode = Control.FOCUS_NONE
+		button.set_meta(&"hud_press", true)
 		button.pressed.connect(_pick.bind(index))
 		_list.add_child(button)
 	visible = true

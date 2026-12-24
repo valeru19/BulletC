@@ -1,5 +1,5 @@
-## Спуск, расчёт выстрела, отдача/кик/тряска, строка обоймы, «Магазин пуст» / «Мало патронов».
-## Вызывает владелец из своего тика. Ссылка на оружие — аргумент w.
+## Один выстрел ствола в руках: спуск, отдача, буква обоймы, надпись «мало патронов».
+## Не узел. Вызывает weapon_fire; аргумент w — тот же Weapon. Слоты — в weapon.gd.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие
 extends RefCounted
 
@@ -54,7 +54,13 @@ func mag_markup(w: Node) -> String:
 
 
 ## Курсор над панелью, спуск не стреляет.
+## Пока открыт ящик / тумба / снабженец или вопрос замены ствола — тоже не стреляет.
 func pointer_on_hud(w: Node) -> bool:
+	if bool(w.call(&"offer_waiting")):
+		return true
+	var offers := w.get_tree().get_first_node_in_group(&"offers")
+	if offers != null and bool(offers.visible):
+		return true
 	var hovered: Control = w.get_viewport().gui_get_hovered_control()
 	var node: Node = hovered
 	while node != null:

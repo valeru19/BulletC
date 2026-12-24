@@ -1,8 +1,8 @@
-## Слоты стволов и смена оружия. Выстрел и обойма — в weapon_fire.gd.
-## Колесо выбирает обычные / бронебойные / зажигательные.
-## Короткое R — треть обоймы, удержание — вся.
+## Сущность: ствол в руках героя (узел Weapon). Четыре слота, без классов оружия.
+## Наследует weapon_fire.gd (выстрел и перезарядка) — снаружи один узел, огонь у родителя.
+## Колесо / X — тип патрона. Короткое R — треть обоймы, удержание — вся.
 ## Обойма — строка букв: слева дно, справа следующий выстрел (r обычный, a бронебой, f огонь).
-## Четыре слота без классов. Новая операция начинается с револьвера в слоте 1.
+## Новая операция: револьвер в слоте 1. Подбор и покупка — тоже здесь, не в HUD.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
 extends "res://scripts/combat/weapons/weapon_fire.gd"
 
@@ -291,6 +291,7 @@ func _ensure_prompt() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.set_meta(&"hud_press", true)
 	_prompt.add_child(root)
 	var panel := PanelContainer.new()
 	panel.anchor_left = 0.5
