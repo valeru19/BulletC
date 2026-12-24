@@ -1,5 +1,5 @@
-## Ящик, колонна или бочка. Ломается от пуль героя и противника одинаково. Стены помещения сюда не
-## входят.
+## Ящик, колонна, бочка или крупный объект. Ломается от пуль героя и противника одинаково. Стены
+## помещения сюда не входят. Масштаб модели не зависит от HP.
 ## Бронебойный проходит дерево и рикошетит от бетона/металла. Бочка в нуле HP взрывается.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/DESIGN_BIBLE.md › 4. Патроны
 extends StaticBody3D
@@ -18,6 +18,8 @@ var explosive: bool = false
 var plate_kind: StringName = &""
 ## Размер плиты, если plate_kind задан.
 var plate_size: Vector3 = Vector3.ZERO
+## Крупный объект: стеллаж, станок, машина. Враги не ломают ради пути.
+var prop: bool = false
 ## Прочность. Ноль ломает укрытие.
 var hp: int = 0
 ## Высота ящика, если не колонка и не плита. Ноль — COVER_BOX_SIZE.y.
@@ -116,8 +118,11 @@ func take_damage(amount: int, source: String = "") -> void:
 			explosive = false
 			if effects != null:
 				effects.call("explode", place, self, 1.0, Config.BARREL_PLAYER_DAMAGE)
+			_emit(&"cover_destroyed", [place])
+			queue_free()
+			return
 		_emit(&"cover_destroyed", [place])
-		queue_free()
+		_to_debris()
 		return
 	if effects != null:
 		effects.call("mark_wall", global_position, Vector3.UP)
@@ -141,10 +146,26 @@ func _emit(signal_name: StringName, args: Array) -> void:
 			bus.emit_signal(signal_name, args[0])
 
 
-## Меняет масштаб и цвет по оставшейся прочности.
+## Состояние по доле HP: целое / трещина / почти разрушено. Масштаб модели не меняет.
+func damage_state() -> StringName:
+	if hp <= 0:
+		return &"gone"
+	if _max_hp <= 0:
+		return &"intact"
+	var ratio := float(hp) / float(_max_hp)
+	if ratio >= Config.COVER_CRACK_RATIO:
+		return &"intact"
+	if ratio >= Config.COVER_WRECK_RATIO:
+		return &"cracked"
+	return &"wreck"
+
+
+## Цвет и накладки трещин. Масштаб сетки всегда 1: совпадает с коллизией.
 func _refresh() -> void:
 	if _material == null or _max_hp <= 0:
 		return
+	if _mesh != null:
+		_mesh.scale = Vector3.ONE
 	var intact := Config.COVER_COLOR
 	if material_id == &"wood":
 		intact = Color(0.45, 0.28, 0.14)
@@ -152,11 +173,73 @@ func _refresh() -> void:
 		intact = Color(0.55, 0.58, 0.62)
 	elif material_id == &"barrel":
 		intact = Color(0.62, 0.18, 0.1)
-	var ratio: float = clampf(float(hp) / float(_max_hp), 0.0, 1.0)
-	_material.albedo_color = intact.lerp(Config.COVER_COLOR_BROKEN, 1.0 - ratio)
-	if _mesh != null:
-		var size: float = lerpf(Config.COVER_MIN_SCALE, 1.0, ratio)
-		_mesh.scale = Vector3(size, size, size)
+	var state := damage_state()
+	if state == &"intact":
+		_material.albedo_color = intact
+	elif state == &"cracked":
+		_material.albedo_color = intact.lerp(Config.COVER_COLOR_BROKEN, 0.35)
+	else:
+		_material.albedo_color = intact.lerp(Config.COVER_COLOR_BROKEN, 0.7)
+	_sync_overlays(state)
+
+
+## Плоские обломки: без коллизии и без защиты. Карта пути — через cover_gone.
+func _to_debris() -> void:
+	hp = 0
+	collision_layer = 0
+	collision_mask = 0
+	for child in get_children():
+		if child is CollisionShape3D:
+			(child as CollisionShape3D).disabled = true
+	_clear_overlays()
+	if _mesh != null and _mesh.mesh != null:
+		var mesh := _mesh.mesh
+		if mesh is BoxMesh:
+			var box := mesh as BoxMesh
+			box.size = Vector3(box.size.x, Config.COVER_DEBRIS_H, box.size.z)
+		elif mesh is CylinderMesh:
+			(mesh as CylinderMesh).height = Config.COVER_DEBRIS_H
+		_mesh.scale = Vector3.ONE
+	global_position.y = Config.COVER_DEBRIS_H * 0.5
+	if is_in_group(&"covers"):
+		remove_from_group(&"covers")
+	if has_meta(&"tactics"):
+		var tactics: Variant = get_meta(&"tactics")
+		if tactics != null and is_instance_valid(tactics):
+			tactics.call(&"unregister_cover", self)
+	if _material != null:
+		_material.albedo_color = Config.COVER_COLOR_BROKEN
+
+
+func _sync_overlays(state: StringName) -> void:
+	_clear_overlays()
+	if state == &"intact" or state == &"gone":
+		return
+	_add_overlay(&"Crack", Vector3(0.04, cover_height() * 0.92, 0.55), Vector3(0.18, 0.02, 0.0), Color(0.12, 0.08, 0.06))
+	_add_overlay(&"Crack", Vector3(0.55, cover_height() * 0.7, 0.04), Vector3(-0.1, 0.12, 0.2), Color(0.1, 0.07, 0.05))
+	if state != &"wreck":
+		return
+	_add_overlay(&"Wreck", Vector3(0.28, cover_height() * 0.22, 0.22), Vector3(0.35, cover_height() * 0.18, 0.28), Color(0.18, 0.12, 0.1))
+	_add_overlay(&"Wreck", Vector3(0.22, cover_height() * 0.18, 0.28), Vector3(-0.4, cover_height() * 0.25, -0.32), Color(0.16, 0.1, 0.08))
+
+
+func _add_overlay(kind: StringName, size: Vector3, offset: Vector3, color: Color) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var node := MeshInstance3D.new()
+	node.name = String(kind)
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = offset
+	add_child(node)
+
+
+func _clear_overlays() -> void:
+	for child in get_children():
+		if child is MeshInstance3D and (child.name == "Crack" or child.name == "Wreck"):
+			child.queue_free()
 
 
 ## Крыша цела и накрывает точку на полу.
