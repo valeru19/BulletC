@@ -11,6 +11,7 @@ const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
+const ActRunner := preload("res://scripts/actors/enemies/roles/act_runner.gd")
 
 ## Вид. Бегун — runner.
 var kind: StringName = &"runner"
@@ -37,6 +38,7 @@ var _material: StandardMaterial3D
 var intercept: bool = true
 ## После удара уходит на новый слот, потом снова давит.
 var peel: float = 0.0
+var _act := ActRunner.new()
 
 
 ## Собирает бегуна и регистрирует его в тактике.
@@ -99,84 +101,7 @@ func _physics_process(delta: float) -> void:
 		Steer.unstick(self)
 		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		return
-	var danger: float = _reload_danger()
-	var hunting: bool = danger > 0.0
-	var player_offset: Vector3 = player.global_position - global_position
-	player_offset.y = 0.0
-	var distance: float = player_offset.length()
-	var far := Steer.is_far(self, player)
-	var urgent := _wind > 0.0 or peel > 0.0
-	if far:
-		var chase := player_offset
-		if chase.length() > Config.AIM_RAY_EPSILON:
-			var dir := chase / chase.length()
-			velocity = Vector3(dir.x, 0.0, dir.z) * Steer.pace(get_tree(), speed, self)
-			_face(dir)
-		Steer.finish_move(self, true, true, distance, false)
-		Steer.unstick(self)
-		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-		return
-	if not Steer.think_now(self, urgent):
-		Steer.coast_combat(self, delta)
-		Steer.finish_move(
-			self,
-			velocity.length_squared() > 0.0004,
-			false,
-			distance,
-			Squad.may_melee(self),
-		)
-		Steer.unstick(self)
-		Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-		return
-	var pace: float = Steer.pace(get_tree(), speed + danger * (hunt_speed - speed), self)
-	if peel > 0.0:
-		peel = maxf(0.0, peel - delta)
-	var dest := Squad.goal(self, player.global_position)
-	if _wind > 0.0:
-		_wind -= delta
-		var lunge := player_offset
-		velocity = Vector3.ZERO
-		if lunge.length() > Config.AIM_RAY_EPSILON:
-			var lunge_dir := lunge / lunge.length()
-			velocity = Vector3(lunge_dir.x, 0.0, lunge_dir.z) * pace * 1.45
-			_face(lunge_dir)
-		if _wind <= 0.0 and distance <= melee_range * 1.35:
-			var before: int = int(player.get("hp"))
-			player.call("take_damage", melee_damage, "бегун")
-			if int(player.get("hp")) != before:
-				_emit_hit(&"player", &"runner_melee", player.global_position, melee_damage)
-			_melee_wait = melee_cooldown
-			peel = Config.RUNNER_PEEL_TIME
-			var side := 1.0 if (Steer.nid(self) % 2) == 0 else -1.0
-			Squad.shift_slot(self, side * Config.RUNNER_SHIFT_ANGLE)
-	elif not Squad.may_melee(self) or (
-		distance > melee_range and distance > Config.AIM_RAY_EPSILON
-	):
-		var goal := Steer.move_target(self, dest)
-		var step := goal - global_position
-		step.y = 0.0
-		if step.length() > Config.AIM_RAY_EPSILON:
-			var direction := step / step.length()
-			velocity = Vector3(direction.x, 0.0, direction.z) * pace
-			_face(direction)
-		else:
-			velocity = Vector3.ZERO
-	else:
-		velocity = Vector3.ZERO
-		_melee_wait -= Steer.cool_delta(self, delta)
-		if _melee_wait <= 0.0:
-			_wind = Config.attack_warn(&"runner_dash")
-			_cue(float(Config.TELEGRAPHS[&"runner_dash"]["hz"]))
-	Steer.finish_move(
-		self,
-		velocity.length_squared() > 0.0004 or _wind > 0.0,
-		false,
-		distance,
-		Squad.may_melee(self),
-	)
-	Steer.unstick(self)
-	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
-	_paint(hunting or _wind > 0.0, false)
+	_act.tick(self, delta, player)
 
 
 ## Снимает бегуна с тактики.
