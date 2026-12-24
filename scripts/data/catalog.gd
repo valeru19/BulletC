@@ -300,6 +300,39 @@ static var _covers: Dictionary = {
 		"height": Config.BARREL_HEIGHT,
 		"positions": [Vector3(0, 0, 9), Vector3(9, 0, -2)],
 	},
+	&"rack": {
+		"script": _COVER,
+		"is_column": false,
+		"hp": Config.COVER_PROP_HP,
+		"material_id": &"metal",
+		"ap_pierces": false,
+		"explosive": false,
+		"height": 2.2,
+		"prop": true,
+		"positions": [],
+	},
+	&"machine": {
+		"script": _COVER,
+		"is_column": false,
+		"hp": Config.COVER_PROP_HP,
+		"material_id": &"metal",
+		"ap_pierces": false,
+		"explosive": false,
+		"height": 2.2,
+		"prop": true,
+		"positions": [],
+	},
+	&"car": {
+		"script": _COVER,
+		"is_column": false,
+		"hp": Config.COVER_PROP_HP,
+		"material_id": &"metal",
+		"ap_pierces": false,
+		"explosive": false,
+		"height": 2.0,
+		"prop": true,
+		"positions": [],
+	},
 }
 
 
@@ -317,5 +350,7 @@ static func cover_hp(material: StringName) -> int:
 			return Config.METAL_HP
 		&"barrel":
 			return Config.BARREL_HP
+		&"rack", &"machine", &"car":
+			return Config.COVER_PROP_HP
 		_:
 			return Config.COVER_HP

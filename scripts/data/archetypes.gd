@@ -7,6 +7,37 @@ const Config := preload("res://scripts/data/config.gd")
 const FOREIGN_WEIGHT: float = 0.25
 const DRAFT: bool = false
 
+## Роли и имена расстановок G3 (стартовые, калибруются).
+const ROLE_HINT: Dictionary = {
+	&"wh_dock": [&"firefight", &"melee"],
+	&"wh_maze": [&"melee", &"ambush"],
+	&"wh_office": [&"ambush", &"rest"],
+	&"wh_cold": [&"firefight", &"melee"],
+	&"sh_line": [&"firefight", &"hazard"],
+	&"sh_hall": [&"ambush", &"melee"],
+	&"sh_booth": [&"firefight", &"ambush"],
+	&"sh_tools": [&"melee", &"firefight"],
+	&"yd_load": [&"firefight", &"hazard"],
+	&"yd_park": [&"ambush", &"melee"],
+	&"yd_fence": [&"firefight", &"hazard"],
+	&"yd_ruin": [&"ambush", &"melee"],
+}
+
+const LAYOUT_NAMES: Dictionary = {
+	&"wh_dock": [&"line", &"split", &"corner", &"cross"],
+	&"wh_maze": [&"split", &"flank", &"line", &"cross"],
+	&"wh_office": [&"corner", &"flank", &"line"],
+	&"wh_cold": [&"line", &"split", &"cross", &"corner"],
+	&"sh_line": [&"line", &"split", &"cross", &"corner"],
+	&"sh_hall": [&"flank", &"line", &"split"],
+	&"sh_booth": [&"corner", &"flank", &"split", &"line"],
+	&"sh_tools": [&"split", &"cross", &"line", &"corner"],
+	&"yd_load": [&"line", &"corner", &"split", &"cross"],
+	&"yd_park": [&"flank", &"split", &"corner", &"line"],
+	&"yd_fence": [&"cross", &"line", &"corner", &"split"],
+	&"yd_ruin": [&"flank", &"corner", &"split", &"cross"],
+}
+
 ## Число комнат и схемы G1 (по умолчанию). Калибруется.
 const ROOM_SPEC: Dictionary = {
 	&"wh_dock": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"row", &"L"] },
@@ -713,6 +744,14 @@ static func assembled_count(total: int, rng: RandomNumberGenerator) -> int:
 	return best
 
 
+static func role_hint(id: StringName) -> Array:
+	return ROLE_HINT.get(id, [&"firefight", &"melee"])
+
+
+static func layout_names(id: StringName) -> Array:
+	return LAYOUT_NAMES.get(id, [&"line", &"split", &"corner", &"cross"])
+
+
 ## Помечает 20–30% позиций как сборные. Клетку и материал не меняет.
 static func assemble(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var covers: Array = built.get("covers", [])
@@ -720,7 +759,9 @@ static func assemble(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var pool: Array[int] = []
 	for index: int in covers.size():
 		var kind := StringName(covers[index].get("kind", &""))
-		if kind == &"barrel":
+		if kind == &"barrel" or bool(covers[index].get("prop", false)):
+			continue
+		if kind == &"rack" or kind == &"machine" or kind == &"car":
 			continue
 		pool.append(index)
 	var n := assembled_count(covers.size(), rng)

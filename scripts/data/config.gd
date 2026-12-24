@@ -109,7 +109,16 @@ const CARRIAGE_HEIGHT: float = 0.9
 const BARREL_HEIGHT: float = 0.9
 const COVER_COLOR: Color = Color(0.45, 0.52, 0.62)
 const COVER_COLOR_BROKEN: Color = Color(0.22, 0.16, 0.14)
-const COVER_MIN_SCALE: float = 0.72
+const COVER_MIN_SCALE: float = 1.0
+## Расстановка G3 (стартовые, калибруются). Бочки в счёт не входят.
+const COVER_LARGE_N: Vector2i = Vector2i(8, 10)
+const COVER_SMALL_N: Vector2i = Vector2i(4, 5)
+const COVER_HALL_N: Vector2i = Vector2i(0, 1)
+const COVER_PROP_HP: int = 600
+const COVER_CRACK_RATIO: float = 0.66
+const COVER_WRECK_RATIO: float = 0.33
+const COVER_DEBRIS_H: float = 0.08
+const STUB_REWARD_CHANCE: float = 0.5
 const PLATE_WIDTH: float = 2.0
 const PLATE_HEIGHT: float = 1.3
 const PLATE_THICK: float = 0.2
