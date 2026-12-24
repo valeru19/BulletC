@@ -8,7 +8,7 @@
 | `floor_map.gd` | layout | слои помещений до командира |
 | `arena_stamp.gd` | layout | оркестр штампа одной комнаты |
 | `stamp_cover.gd` / `stamp_doors.gd` / `stamp_hazards.gd` / `stamp_validate.gd` | штамп | куда ящики, двери, ловушки; проверка прохода |
-| `room_graph.gd` | штамп | комнаты и коридоры, без внутренних перегородок |
+| `room_graph.gd` | штамп | комнаты и коридоры, без внутренних перегородок; укрытия через `cover_stamp.gd` |
 | `room_shape.gd` / `room_zones.gd` / `room_floor.gd` | форма | маска пола, зоны (номер комнаты), меш пола |
 | `room_shell.gd` | сцена `walls` | стены |
 | `room_portals.gd` + `door.gd` | сцена / узел двери | проёмы |

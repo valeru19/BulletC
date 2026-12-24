@@ -6,6 +6,7 @@ extends Object
 const Config := preload("res://scripts/data/config.gd")
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
 
 const SERVICE: Dictionary = {
 	&"shop": true,
@@ -722,58 +723,7 @@ static func _room_floor_spot(mask: Dictionary, room: Dictionary, inset: int) -> 
 
 
 static func _covers(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
-	var rooms: Array = built.get("rooms", [])
-	var mask: Dictionary = built.get("mask", { })
-	var id := StringName(built.get("archetype", &""))
-	var plan: Array = Archetypes.plan(id).get("cells", [])
-	var kinds: Array[StringName] = []
-	for cell: Dictionary in plan:
-		kinds.append(StringName(cell.get("kind", &"wood")))
-	if kinds.is_empty():
-		kinds.append(&"wood")
-		kinds.append(&"wood")
-	var biome := int(built.get("biome", 0))
-	var blocked: Dictionary = { }
-	var covers: Array = []
-	var mouths: Dictionary = _mouths(built)
-	var ki := 0
-	for room: Dictionary in rooms:
-		var need := 2 if StringName(room.get("kind", &"")) == &"large" else 1
-		var put := 0
-		for _n: int in 80:
-			if put >= need and ki >= kinds.size():
-				break
-			var cell := Vector2i(
-				int(room["x"]) + 1 + rng.randi() % maxi(1, int(room["w"]) - 2),
-				int(room["z"]) + 1 + rng.randi() % maxi(1, int(room["h"]) - 2),
-			)
-			if not mask.has(cell) or blocked.has(cell) or mouths.has(cell):
-				continue
-			if not _aisle_ok(mask, blocked, cell, mouths):
-				continue
-			var kind := Archetypes.fit_kind(kinds[ki % kinds.size()], biome, room_type)
-			blocked[cell] = kind
-			covers.append({ "x": cell.x, "z": cell.y, "kind": kind })
-			put += 1
-			ki += 1
-	_biome_materials(covers, biome, room_type)
-	built["blocked"] = { }
-	for row: Dictionary in covers:
-		built["blocked"][Vector2i(int(row["x"]), int(row["z"]))] = StringName(row["kind"])
-	built["covers"] = covers
-	built["cover_plan"] = true
-	Archetypes.assemble(built, rng)
-	if rng.randf() < Archetypes.FOREIGN_WEIGHT and not covers.is_empty():
-		var foreign: Dictionary = Archetypes.pick_foreign(biome, rng)
-		var slot: Dictionary = covers[rng.randi() % covers.size()]
-		slot["foreign"] = true
-		slot["foreign_from"] = foreign["from"]
-		built["foreign"] = true
-		built["foreign_from"] = foreign["from"]
-		built["foreign_title"] = foreign["from_title"]
-		built["foreign_at"] = Vector2i(int(slot.get("x", 0)), int(slot.get("z", 0)))
-	else:
-		built["foreign"] = false
+	CoverStamp.apply(built, rng, room_type)
 
 
 static func _mouths(built: Dictionary) -> Dictionary:
@@ -837,12 +787,16 @@ static func _hazards(built: Dictionary, _room_type: StringName) -> void:
 	var rooms: Array = built.get("rooms", [])
 	var mask: Dictionary = built.get("mask", { })
 	var mouths := _mouths(built)
+	var roles: Dictionary = built.get("room_roles", { })
 	var out: Array = []
 	var ri := 0
 	for hz: Variant in list:
 		for _try: int in rooms.size():
 			ri = (ri + 1) % maxi(1, rooms.size())
 			if ri == start:
+				continue
+			var tagged: Array = roles.get(ri, [])
+			if tagged.has(&"rest"):
 				continue
 			var room: Dictionary = rooms[ri]
 			var cell := Vector2i(

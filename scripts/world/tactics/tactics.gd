@@ -1259,6 +1259,8 @@ func _try_break_cover(body: Node) -> void:
 		var node := cover as Node3D
 		if bool(node.get(&"explosive")):
 			continue
+		if bool(node.get(&"prop")):
+			continue
 		var mat := StringName(str(node.get(&"material_id")))
 		if mat != &"wood":
 			continue

@@ -252,6 +252,7 @@ func apply_layout(layout: Dictionary) -> void:
 			CoverKit.place(host, spot, row, assembled)
 			continue
 		add_cover(spot, row)
+	_stub_loot(layout)
 	FixtureScript.place(host, layout)
 	var siege := host.get_tree().get_first_node_in_group(&"siege")
 	if siege == null or not bool(siege.call(&"active")):
@@ -368,6 +369,9 @@ func add_cover(spot: Vector3, row: Dictionary) -> void:
 	cover.set("explosive", bool(row["explosive"]))
 	if row.has("height"):
 		cover.set("box_height", float(row["height"]))
+	if bool(row.get("prop", false)):
+		cover.set("prop", true)
+		cover.set("ap_pierces", false)
 	cover.position = spot
 	host.add_child(cover)
 	if bool(row.get("foreign", false)):
@@ -377,6 +381,23 @@ func add_cover(spot: Vector3, row: Dictionary) -> void:
 			mat.emission_enabled = true
 			mat.emission = Color(0.55, 0.08, 0.32)
 			mat.emission_energy_multiplier = 0.8
+
+
+## Патроны или ящик в тупике. Ствол не кладёт. Аптечку не создаёт (G4).
+func _stub_loot(layout: Dictionary) -> void:
+	var ctx := SceneContext.current
+	if ctx == null or ctx.loot == null:
+		return
+	var step := Config.GRID_STEP
+	for row: Dictionary in layout.get("stub_loot", []):
+		var kind := StringName(row.get("kind", &"ammo"))
+		if kind == &"gun" or kind == &"shotgun" or kind == &"heal":
+			continue
+		var spot := Vector3(float(row.get("x", 0)) * step, 0.4, float(row.get("z", 0)) * step)
+		if kind == &"box":
+			ctx.loot.call(&"spawn_pickup", &"box", spot, 6, 0.0)
+		else:
+			ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner"), 0.0)
 
 
 func rebuild_floor(layout: Dictionary) -> void:

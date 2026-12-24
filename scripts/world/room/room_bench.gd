@@ -136,6 +136,11 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 			body.set("material_id", row.get("material_id", &"wood"))
 			body.set("ap_pierces", bool(row.get("ap_pierces", true)))
 			body.set("explosive", bool(row.get("explosive", false)))
+			if bool(row.get("prop", false)) or bool(cover.get("prop", false)):
+				body.set("prop", true)
+				body.set("ap_pierces", false)
+			if row.has("height"):
+				body.set("box_height", float(row["height"]))
 			body.position = spot
 			host.add_child(body)
 			stats["covers"] = int(stats["covers"]) + 1

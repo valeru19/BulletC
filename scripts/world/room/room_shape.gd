@@ -629,6 +629,8 @@ static func _door_from_run(
 
 
 static func snap_covers(built: Dictionary) -> void:
+	if bool(built.get("cover_plan", false)) or int(built.get("layout_ver", 0)) >= 2:
+		return
 	var mask: Dictionary = built.get("mask", { })
 	var cores: Dictionary = built.get("cores", { })
 	if mask.is_empty():
