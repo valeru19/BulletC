@@ -27,6 +27,7 @@ func _process(_delta: float) -> bool:
 	bad += _once()
 	bad += _smash()
 	bad += _charge()
+	bad += _prop()
 	print("COVER bad=%d" % bad)
 	if bad != 0:
 		quit(1)
@@ -50,24 +51,24 @@ func _degrade() -> int:
 	if int(cover.get(&"hp")) != 50:
 		cover.free()
 		return _bad("прочность не 50")
-	if mat.albedo_color.is_equal_approx(intact):
+	if mesh.scale != full_scale or not mesh.scale.is_equal_approx(Vector3.ONE):
 		cover.free()
-		return _bad("цвет не сменился при уроне")
-	if mesh.scale.is_equal_approx(full_scale):
+		return _bad("масштаб модели изменился")
+	var state: StringName = cover.call(&"damage_state")
+	if state != &"cracked":
 		cover.free()
-		return _bad("масштаб не сменился при уроне")
+		return _bad("при 50% нет трещины")
 	var cracked := false
 	for child in cover.get_children():
-		if String(child.name).to_lower().contains("crack"):
+		if String(child.name).contains("Crack"):
 			cracked = true
 	print(
-		"COVER degrade color=%s scale=%.3f cracks=%s"
-		% [str(mat.albedo_color), mesh.scale.x, str(cracked)]
+		"COVER degrade color=%s scale=%.3f cracks=%s state=%s"
+		% [str(mat.albedo_color), mesh.scale.x, str(cracked), String(state)]
 	)
 	cover.free()
-	if cracked:
-		return 0
-	print("COVER note=no_crack_mesh awaits_G")
+	if not cracked:
+		return _bad("нет накладки трещин")
 	return 0
 
 
@@ -75,16 +76,20 @@ func _break() -> int:
 	var cover := _make()
 	cover.call(&"restore", 10)
 	cover.call(&"take_damage", 10)
-	var gone := cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
+	var gone := int(cover.get(&"hp")) <= 0
 	print(
-		"COVER break queued=%s hp=%d" % [str(cover.is_queued_for_deletion()), int(cover.get(&"hp"))]
+		"COVER break queued=%s hp=%d layer=%d"
+		% [str(cover.is_queued_for_deletion()), int(cover.get(&"hp")), cover.collision_layer]
 	)
 	if not gone:
 		cover.free()
 		return _bad("при нуле укрытие не ломается")
-	if not cover.is_queued_for_deletion():
+	if cover.is_queued_for_deletion():
 		cover.free()
-		return _bad("при нуле нет queue_free")
+		return _bad("обычное укрытие не должно queue_free")
+	if cover.collision_layer != 0:
+		cover.free()
+		return _bad("обломки с коллизией")
 	cover.free()
 	return 0
 
@@ -138,7 +143,7 @@ func _hits(hp: int, rows: Array) -> int:
 			cover.free()
 			return _bad("укрытие %d сломалось раньше %d ударов по %d" % [hp, need, shot])
 		cover.call(&"take_damage", shot)
-		var gone := cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
+		var gone := int(cover.get(&"hp")) <= 0
 		if not gone:
 			cover.free()
 			return _bad("укрытие %d живо после %d ударов по %d" % [hp, need, shot])
@@ -207,7 +212,7 @@ func _smash() -> int:
 		var cover := _make()
 		cover.call(&"restore", hp)
 		cover.call(&"take_damage", Config.COVER_SMASH)
-		var gone := cover.is_queued_for_deletion() or int(cover.get(&"hp")) <= 0
+		var gone := int(cover.get(&"hp")) <= 0
 		if not gone:
 			cover.free()
 			return _bad("smash 180 не сломал укрытие %d" % hp)
@@ -259,6 +264,28 @@ func _charge() -> int:
 		return _bad("заряд не снялся после взрыва")
 	cover.free()
 	fx.free()
+	return 0
+
+
+func _prop() -> int:
+	if Catalog.cover_hp(&"rack") != Config.COVER_PROP_HP:
+		return _bad("стеллаж не 600")
+	var cover := _make()
+	cover.set(&"prop", true)
+	cover.set(&"ap_pierces", false)
+	cover.call(&"restore", Config.COVER_PROP_HP)
+	cover.call(&"take_damage", Config.COVER_SMASH)
+	if int(cover.get(&"hp")) != Config.COVER_PROP_HP - Config.COVER_SMASH:
+		cover.free()
+		return _bad("smash 180 на 600 оставил не 420")
+	cover.call(&"take_damage", int(cover.get(&"hp")))
+	if int(cover.get(&"hp")) > 0 or cover.collision_layer != 0:
+		cover.free()
+		return _bad("крупный объект не стал обломками")
+	if cover.get(&"ap_pierces") == true:
+		cover.free()
+		return _bad("AP проходит крупный объект")
+	cover.free()
 	return 0
 
 

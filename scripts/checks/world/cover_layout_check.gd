@@ -1,90 +1,245 @@
-## Укрытия архетипа: таблица §3, центр/периметр, лабиринт и линия.
-## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+## Расстановка G3: число укрытий, проход 2,4 м, роли, тупики, повтор кода.
+## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
 extends SceneTree
 
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Layout := preload("res://scripts/world/room/layout.gd")
 const Config := preload("res://scripts/data/config.gd")
+const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
 
-const WANT: Dictionary = {
-	&"wh_dock": { &"wood": 3, &"box": 1, &"column": 0, &"barrel": 2 },
-	&"wh_maze": { &"wood": 8, &"box": 1, &"column": 0, &"barrel": 1 },
-	&"wh_office": { &"wood": 3, &"box": 1, &"column": 0, &"barrel": 1 },
-	&"wh_cold": { &"wood": 3, &"box": 2, &"column": 0, &"barrel": 1 },
-	&"sh_line": { &"wood": 2, &"box": 3, &"column": 1, &"barrel": 0 },
-	&"sh_hall": { &"wood": 1, &"box": 1, &"column": 1, &"barrel": 1 },
-	&"sh_booth": { &"wood": 2, &"box": 3, &"column": 0, &"barrel": 1 },
-	&"sh_tools": { &"wood": 3, &"box": 2, &"column": 0, &"barrel": 1 },
-	&"yd_load": { &"wood": 1, &"box": 3, &"column": 1, &"barrel": 1 },
-	&"yd_park": { &"wood": 1, &"box": 2, &"column": 0, &"barrel": 1 },
-	&"yd_fence": { &"wood": 1, &"box": 3, &"column": 1, &"barrel": 1 },
-	&"yd_ruin": { &"wood": 4, &"box": 2, &"column": 3, &"barrel": 1 },
-}
+const HALL := &"hall"
 
 
 func _init() -> void:
 	var bad := 0
+	for id: StringName in Archetypes.BY_BIOME[0] + Archetypes.BY_BIOME[1] + Archetypes.BY_BIOME[2]:
+		var names: Array = Archetypes.layout_names(id)
+		if names.size() < 3 or names.size() > 4:
+			bad += _fail("%s расстановок %d" % [String(id), names.size()])
+		print("COVER_LAYOUT %s layouts=%s roles=%s" % [String(id), str(names), str(Archetypes.role_hint(id))])
+	var tall: Dictionary = {
+		"large": [0, 0, 0],
+		"small": [0, 0, 0],
+		HALL: [0, 0, 0],
+	}
+	var trim_n := 0
+	var room_n := 0
+	var stub_yes := 0
+	var stub_n := 0
+	var mismatch := 0
+	var aisle_bad := 0
+	var role_bad := 0
+	var rest_bad := 0
+	var hz_bad := 0
+	var door_bad := 0
+	var gear_bad := 0
+	var extra_hz := 0
 	for biome: int in 3:
-		for id: StringName in Archetypes.ids_for(biome):
+		for code: int in 1000:
 			var rng := RandomNumberGenerator.new()
-			rng.seed = 42 + biome * 17
+			rng.seed = code * 17 + biome * 1009 + 3
 			var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
-			built["archetype"] = id
-			Archetypes.install_plan(built)
-			bad += _row(id, built)
+			var rng2 := RandomNumberGenerator.new()
+			rng2.seed = code * 17 + biome * 1009 + 3
+			var copy: Dictionary = Layout.make_arena(rng2, biome, Config.ARENA_SIZE_SMALL, 2)
+			if _sig(built) != _sig(copy):
+				mismatch += 1
+			var row := _measure(built, tall)
+			trim_n += int(row["trim"])
+			room_n += int(row["rooms"])
+			stub_yes += int(row["stub_yes"])
+			stub_n += int(row["stub_n"])
+			aisle_bad += int(row["aisle"])
+			role_bad += int(row["roles"])
+			rest_bad += int(row["rest"])
+			hz_bad += int(row["hazard"])
+			door_bad += int(row["doors"])
+			gear_bad += int(row["gear"])
+			extra_hz += int(row["extra_hz"])
+	print(
+		(
+			"COVER_LAYOUT tall large=%s small=%s hall=%s trim=%.3f stub=%.3f "
+			+ "mismatch=%d aisle=%d roles=%d rest=%d hazard=%d doors=%d gear=%d extra_hz=%d"
+		)
+		% [
+			str(tall["large"]),
+			str(tall["small"]),
+			str(tall[HALL]),
+			float(trim_n) / float(maxi(1, room_n)),
+			float(stub_yes) / float(maxi(1, stub_n)),
+			mismatch,
+			aisle_bad,
+			role_bad,
+			rest_bad,
+			hz_bad,
+			door_bad,
+			gear_bad,
+			extra_hz,
+		]
+	)
+	if mismatch != 0:
+		bad += _fail("код не повторяется")
+	if aisle_bad != 0:
+		bad += _fail("проход уже 2,4 м")
+	if role_bad != 0:
+		bad += _fail("роли")
+	if rest_bad != 0:
+		bad += _fail("передышка")
+	if hz_bad != 0:
+		bad += _fail("нет опасной зоны")
+	if door_bad != 0:
+		bad += _fail("дверь закрыта")
+	if gear_bad != 0:
+		bad += _fail("выдали снаряжение")
+	if extra_hz != 0:
+		bad += _fail("лишние опасности")
+	var stub_ratio := float(stub_yes) / float(maxi(1, stub_n))
+	if stub_n > 0 and (stub_ratio < 0.35 or stub_ratio > 0.65):
+		bad += _fail("тупики не около 50%%")
 	print("COVER_LAYOUT bad=%d" % bad)
 	if bad != 0:
 		quit(1)
-	else:
-		print("COVER_LAYOUT_EXIT 0")
-		quit(0)
+		return
+	print("COVER_LAYOUT_EXIT 0")
+	quit(0)
 
 
-func _row(id: StringName, built: Dictionary) -> int:
-	# Было: штамп сетки. Стало: install_plan на маске комнат. Причина: G1 не трогает таблицу §3.
-	var got: Dictionary = Archetypes.tally(built.get("covers", []))
-	var want: Dictionary = WANT[id]
-	var total := 0
-	var want_total := 0
-	for kind: StringName in [&"wood", &"box", &"column", &"barrel"]:
-		total += int(got.get(kind, 0))
-		want_total += int(want.get(kind, 0))
-		if int(got.get(kind, 0)) != int(want.get(kind, 0)):
-			return _fail(
-				"%s %s %d != %d"
-				% [String(id), String(kind), int(got.get(kind, 0)), int(want[kind])]
-			)
-	if total != want_total:
-		return _fail("%s всего %d" % [String(id), total])
-	var shape := StringName(Archetypes.row(id).get("shape", &"rect"))
-	if shape == &"maze" and not _along_aisle(built):
-		return _fail("%s укрытие не вдоль прохода" % String(id))
-	if shape == &"passage" and not _along_wall(built):
-		return _fail("%s линия не вдоль стены" % String(id))
-	print("COVER_LAYOUT %s total=%d" % [String(id), total])
-	return 0
+func _measure(built: Dictionary, tall: Dictionary) -> Dictionary:
+	var out := {
+		"trim": int(built.get("cover_trim", 0)),
+		"rooms": (built.get("rooms", []) as Array).size() + (built.get("corridors", []) as Array).size(),
+		"stub_yes": (built.get("stub_loot", []) as Array).size(),
+		"stub_n": 0,
+		"aisle": 0,
+		"roles": 0,
+		"rest": 0,
+		"hazard": 0,
+		"doors": 0,
+		"gear": 0,
+		"extra_hz": 0,
+	}
+	var blocked: Dictionary = built.get("blocked", { })
+	var mask: Dictionary = built.get("mask", { })
+	var mouths := _mouths(built)
+	if not CoverStamp.aisle_ok(mask, blocked, mouths):
+		out["aisle"] = 1
+	for room: Dictionary in built.get("rooms", []):
+		var n := _count_in(built, room)
+		var key := StringName(room.get("kind", &"small"))
+		_acc(tall, key, n)
+	for hall: Dictionary in built.get("corridors", []):
+		var n := _count_hall(built, hall)
+		_acc(tall, HALL, n)
+		if n > Config.COVER_HALL_N.y:
+			out["aisle"] = 1
+	var deg: Dictionary = { }
+	for room: Dictionary in built.get("rooms", []):
+		deg[int(room["id"])] = 0
+	for hall: Dictionary in built.get("corridors", []):
+		var a := int(hall.get("a", -1))
+		var b := int(hall.get("b", -1))
+		if deg.has(a):
+			deg[a] = int(deg[a]) + 1
+		if deg.has(b):
+			deg[b] = int(deg[b]) + 1
+	for rid: Variant in deg.keys():
+		if int(deg[rid]) == 1:
+			out["stub_n"] = int(out["stub_n"]) + 1
+	var roles: Dictionary = built.get("room_roles", { })
+	var rest_n := 0
+	var has_hz := false
+	for rid: Variant in roles.keys():
+		var pair: Array = roles[rid]
+		if pair.size() < 2 or pair[0] == pair[1]:
+			out["roles"] = 1
+		if pair.has(&"rest"):
+			rest_n += 1
+		if pair.has(&"hazard"):
+			has_hz = true
+	if rest_n > 1:
+		out["rest"] = 1
+	if not has_hz:
+		out["hazard"] = 1
+	for door: Dictionary in (
+		built.get("player_doors", [])
+		+ built.get("enemy_doors", [])
+		+ ([built.get("entry_door", { })] if not (built.get("entry_door", { }) as Dictionary).is_empty() else [])
+	):
+		if blocked.has(Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))):
+			out["doors"] = 1
+	for spawn: Dictionary in built.get("spawns", []):
+		if blocked.has(Vector2i(int(spawn.get("x", 0)), int(spawn.get("z", 0)))):
+			out["doors"] = 1
+	for row: Dictionary in built.get("stub_loot", []):
+		var kind := StringName(row.get("kind", &""))
+		if kind != &"ammo" and kind != &"box" and kind != &"cache":
+			out["gear"] = 1
+	var plan_hz: Array = Archetypes.plan(StringName(built.get("archetype", &""))).get("hazards", [])
+	if (built.get("hazards", []) as Array).size() > plan_hz.size():
+		out["extra_hz"] = 1
+	return out
 
 
-func _along_aisle(built: Dictionary) -> bool:
-	var xs: Dictionary = { }
-	for cover: Dictionary in built.get("covers", []):
-		var x := int(cover["x"])
-		xs[x] = int(xs.get(x, 0)) + 1
+func _acc(tall: Dictionary, key: StringName, n: int) -> void:
+	var row: Array = tall.get(key, [0, 0, 0])
+	row[0] = int(row[0]) + n
+	row[1] = int(row[1]) + 1
+	row[2] = maxi(int(row[2]), n)
+	tall[key] = row
+
+
+func _count_in(built: Dictionary, room: Dictionary) -> int:
+	var n := 0
 	for cover: Dictionary in built.get("covers", []):
 		if StringName(cover.get("kind", &"")) == &"barrel":
 			continue
-		if int(xs.get(int(cover["x"]), 0)) < 2 and not _along_wall(built):
-			return false
-	return true
+		var cell := Vector2i(int(cover["x"]), int(cover["z"]))
+		if (
+			cell.x >= int(room["x"])
+			and cell.x < int(room["x"]) + int(room["w"])
+			and cell.y >= int(room["z"])
+			and cell.y < int(room["z"]) + int(room["h"])
+		):
+			n += 1
+	return n
 
 
-func _along_wall(built: Dictionary) -> bool:
-	var zs: Dictionary = { }
-	var xs: Dictionary = { }
+func _count_hall(built: Dictionary, hall: Dictionary) -> int:
+	var cells: Dictionary = hall.get("cells", { })
+	var n := 0
 	for cover: Dictionary in built.get("covers", []):
-		zs[int(cover["z"])] = true
-		xs[int(cover["x"])] = true
-	return zs.size() == 1 or xs.size() == 1
+		if StringName(cover.get("kind", &"")) == &"barrel":
+			continue
+		if cells.has(Vector2i(int(cover["x"]), int(cover["z"]))):
+			n += 1
+	return n
+
+
+func _mouths(built: Dictionary) -> Dictionary:
+	var out: Dictionary = { }
+	for hall: Dictionary in built.get("corridors", []):
+		for cell: Vector2i in (hall.get("cells", { }) as Dictionary).keys():
+			out[cell] = true
+	for door: Dictionary in (
+		built.get("player_doors", [])
+		+ built.get("enemy_doors", [])
+		+ ([built.get("entry_door", { })] if not (built.get("entry_door", { }) as Dictionary).is_empty() else [])
+	):
+		out[Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))] = true
+	return out
+
+
+func _sig(built: Dictionary) -> String:
+	var s := "%s|%s|" % [String(built.get("archetype", &"")), str(built.get("cover_layouts", { }))]
+	for cover: Dictionary in built.get("covers", []):
+		s += "%d,%d,%s,%s;" % [
+			int(cover.get("x", 0)),
+			int(cover.get("z", 0)),
+			StringName(cover.get("kind", &"")),
+			StringName(cover.get("assembled", &"")),
+		]
+	s += str(built.get("stub_loot", []))
+	return s
 
 
 func _fail(text: String) -> int:

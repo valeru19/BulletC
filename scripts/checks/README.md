@@ -44,7 +44,7 @@ godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 | `rooms_check.gd` | G1: 1000 кодов × 3 объекта, схемы, коридоры, просвет, двери |
 | `obstacle_nav_check.gd` | Дальние обходят стену; 12 архетипов, формы, 10 кодов, застрявших >1,5 с нет |
 | `g7_nav_rules_check.gd` | Ширина 2,39/2,4, дерево/металл, фланг, ночной поиск, слух, окно, карта после слома |
-| `cover_layout_check.gd` | Таблица укрытий §3 |
+| `cover_layout_check.gd` | G3: число укрытий, проход 2,4 м, роли, тупики, повтор кода |
 | `cover_assembled_check.gd` | Сборные плиты 20–30%, крыша, обломки |
 | `low_cover_check.gd` | Пуля поверх низкого укрытия, защита ≤1,5 м, fade, кэш постов |
 | `fade_check.gd` | Прозрачность камеры 70%/85%, капитальная перегородка alpha 0,1 |
@@ -87,7 +87,7 @@ godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 | `user_guard_check.gd` | Проверка не меняет `records.cfg` игрока |
 | `seed_check.gd` | Повтор кода 42/7/999999: карта, свет, зоны осады, потоки |
 | `siege_interval_check.gd` | 1000 сидов: первая 20 с, остальные 40–60 с |
-| `cover_check.gd` | Цвет и масштаб укрытия от hp, queue_free, нет полоски |
+| `cover_check.gd` | Три вида HP без смены масштаба, обломки, 90/180/360/600, заряд |
 | `input_check.gd` | Переназначение клавиш, конфликт, [input], C и H |
 
 На диске нет замера боя (исторический `docs/AUDIT_COMBAT.md`), бота симуляции и отдельной проверки стартов (старты — `start_check.gd`).
