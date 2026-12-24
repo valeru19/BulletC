@@ -3,7 +3,7 @@
 extends SceneTree
 
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
-const CtxStub := preload("res://scripts/checks/ctx_stub.gd")
+const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
 
 var _phase := 0
 var _host: Node

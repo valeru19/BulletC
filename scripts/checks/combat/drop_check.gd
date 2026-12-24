@@ -6,7 +6,7 @@ extends SceneTree
 const Config := preload("res://scripts/data/config.gd")
 const WeaponScript := preload("res://scripts/combat/weapon.gd")
 const Binds := preload("res://scripts/boot/binds.gd")
-const CtxStub := preload("res://scripts/checks/ctx_stub.gd")
+const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
 
 
 func _process(_delta: float) -> bool:

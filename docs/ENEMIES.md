@@ -104,7 +104,7 @@
 
 **Тела.** Рядовые сталкиваются друг с другом: `MASK_MOVE` включает слой врагов. Игрок и командир ходят по `MASK_SOLID` (мир и ящики), сквозь толпу. Радиус тела `BODY_RADIUS`: собаки 0,25; боевик, стрелок, снайпер, гранатомётчик 0,35; таран 0,45. Слабое расталкивание `SEPARATION_WEIGHT` в `Steer.apart` по реестру тактики, не через `get_nodes_in_group` в кадре. Спавн разносит точки минимум на диаметр.
 
-Метрика «беготня по кругу»: `scripts/checks/anti_circle_check.gd`. (б) и (в) калибруются (`CIRCLE_CALIBRATE`); приёмочные — (а) разброс углов, (г) наложения, (д) урон. Кадр живых — изолированный `peak_check.gd` на потолке двора, индикатор (физика печатается, порог не валит выход). «50 замороженных тел» в старой проверке — искусственная нагрузка (`PERF_LIVE` + болванки без физики), в игре таких тел нет.
+Метрика «беготня по кругу»: `scripts/checks/enemies/anti_circle_check.gd`. (б) и (в) калибруются (`CIRCLE_CALIBRATE`); приёмочные — (а) разброс углов, (г) наложения, (д) урон. Кадр живых — изолированный `peak_check.gd` на потолке двора, индикатор (физика печатается, порог не валит выход). «50 замороженных тел» в старой проверке — искусственная нагрузка (`PERF_LIVE` + болванки без физики), в игре таких тел нет.
 
 Грубо роли такие (`TACTIC_ROLES`):
 
@@ -453,9 +453,9 @@
 | Слоты окружения | `tactics.gd` `_assign_slots`, `SLOT_*` в `config.gd` |
 | Посты огня | `tactics.gd` `_assign_fire`, `FIRE_MIN_ANGLE`, `SHOOTER_POST_*` |
 | Радиус тела, расталкивание | `BODY_RADIUS`, `SEPARATION_WEIGHT`, `Steer.apart` |
-| Беготня по кругу | `scripts/checks/anti_circle_check.gd` |
-| Ближний партии 1 | `scripts/checks/behavior_close_check.gd` |
-| Дальний партии 1 | `scripts/checks/behavior_ranged_check.gd` |
+| Беготня по кругу | `scripts/checks/enemies/anti_circle_check.gd` |
+| Ближний партии 1 | `scripts/checks/enemies/behavior_close_check.gd` |
+| Дальний партии 1 | `scripts/checks/enemies/behavior_ranged_check.gd` |
 | Видит ли сквозь один ящик | `scripts/actors/steer.gd` |
 | Ночь | `scripts/world/night.gd` |
 | Заряд диверсанта | `scripts/world/charge.gd` |

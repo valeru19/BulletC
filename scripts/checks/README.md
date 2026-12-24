@@ -3,7 +3,7 @@
 В игру не входят. Редактор их не сканирует (`.gdignore`), иначе F5 компилирует проверки и сыплет `Could not find script`. Каждый файл запускается отдельно:
 
 ```
-godot --headless --path . --script res://scripts/checks/ammo_check.gd
+godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 ```
 
 Флаг `--quit-after` не ставить: он обрывает проверку раньше времени. Успех — строка `ИМЯ bad=0` и `ИМЯ_EXIT 0`. Предупреждения ObjectDB на выходе на этот счёт не влияют. `peak_check` гоняют один, рядом с другими процессами Godot он врёт.
