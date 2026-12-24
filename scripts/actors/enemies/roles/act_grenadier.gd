@@ -1,6 +1,6 @@
 ## Гранатомётчик: бросок, круг падения, отход от своих гранат.
-## Вызывает владелец из своего тика. Ссылка на тело — body.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Явные состояния post/chase/step_off/wait/telegraph. Тело зовёт run, своего _process нет.
+## Док: docs/ENEMIES.md › Состояния
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
@@ -9,14 +9,27 @@ const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
+const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
+
+const EDGES := {
+	&"post": [&"wait", &"chase"],
+	&"chase": [&"wait", &"post"],
+	&"step_off": [&"wait"],
+	&"wait": [&"telegraph", &"step_off"],
+	&"telegraph": [&"wait"],
+}
+
+var fsm: RefCounted = Fsm.new()
 
 
 func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
+	fsm.tick(body, delta)
 	if Squad.bound(body):
 		var dest: Vector3 = Squad.goal(body, player.global_position)
 		var to_post: Vector3 = dest - body.global_position
 		to_post.y = 0.0
 		if to_post.length() > 2.2 or not Squad.may_shoot(body):
+			_go(body, &"post")
 			var goal: Vector3 = Steer.move_target(body, dest)
 			var step: Vector3 = goal - body.global_position
 			step.y = 0.0
@@ -28,6 +41,7 @@ func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3
 				body.velocity = Vector3.ZERO
 			return
 	elif distance > Config.SHOOTER_RANGE:
+		_go(body, &"chase")
 		var chase: Vector3 = Steer.move_target(body, player.global_position)
 		var step: Vector3 = chase - body.global_position
 		step.y = 0.0
@@ -37,6 +51,7 @@ func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3
 			body._face(around)
 		return
 	if step_off_landing(body):
+		_go(body, &"step_off")
 		return
 	body.velocity = Vector3.ZERO
 	body._face(direction)
@@ -45,13 +60,20 @@ func run(body: CharacterBody3D, delta: float, player: Node3D, direction: Vector3
 		commit_landing(body, player)
 		show_fall(body, true)
 	if body._grenade_wait > Config.attack_warn(&"grenade_lob"):
+		_go(body, &"wait")
 		return
 	body._telegraph = body._grenade_wait
 	if body._grenade_wait > 0.0:
+		_go(body, &"telegraph")
 		return
+	_go(body, &"wait")
 	throw_at(body, body._fall_point if body._fall_ready else player.global_position)
 	clear_landing(body)
 	body._grenade_wait = Config.GRENADE_INTERVAL
+
+
+func _go(body: CharacterBody3D, next: StringName) -> void:
+	fsm.change(body, next)
 
 
 func commit_landing(body: CharacterBody3D, player: Node3D) -> void:
