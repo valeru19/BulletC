@@ -7,8 +7,10 @@ extends "res://scripts/actors/enemies/core/enemy_body.gd"
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const ActCharger := preload("res://scripts/actors/enemies/roles/act_charger.gd")
+const ActSniper := preload("res://scripts/actors/enemies/roles/act_sniper.gd")
 
 var _charger_act := ActCharger.new()
+var _sniper_act := ActSniper.new()
 
 
 ## Собирает особого врага и выбирает роль по behavior.
@@ -87,7 +89,7 @@ func _physics_process(delta: float) -> void:
 		return
 	match behavior:
 		&"sniper":
-			_sniper(delta, player)
+			_sniper_act.tick(self, delta, player)
 		&"charger":
 			_charger_act.tick(self, delta, player)
 		&"medic":
@@ -106,99 +108,6 @@ func _physics_process(delta: float) -> void:
 		Squad.may_melee(self) or Squad.may_shoot(self),
 	)
 	_lock_y()
-
-
-## 0,7 с лазер следит, 0,3 с фиксация предсказанной точки, выстрел в неё.
-func _sniper(delta: float, player: Node3D) -> void:
-	if Squad.bound(self) and _wind <= 0.0:
-		var dest := Squad.goal(self, player.global_position)
-		var to_post := dest - global_position
-		to_post.y = 0.0
-		if not Steer.sees(self, player.global_position):
-			var open := Steer.move_target(self, player.global_position) - global_position
-			open.y = 0.0
-			if open.length_squared() > 0.01:
-				velocity = Steer.pace(get_tree(), speed, self) * open.normalized()
-				_face(open)
-			else:
-				velocity = Vector3.ZERO
-			return
-		if to_post.length() > 1.2 or not Squad.may_shoot(self):
-			if to_post.length() > 0.2:
-				var steered := Steer.move_target(self, dest) - global_position
-				steered.y = 0.0
-				if steered.length_squared() > 0.01:
-					velocity = Steer.pace(get_tree(), speed, self) * steered.normalized()
-					_face(steered)
-				else:
-					velocity = Vector3.ZERO
-			else:
-				velocity = Vector3.ZERO
-			return
-	var offset := _flat(player)
-	var distance := offset.length()
-	if _wind > 0.0:
-		_wind -= delta
-		if _wind > Config.SNIPER_LOCK:
-			_lock_hold = false
-			_lock_at = player.global_position
-			_face(offset)
-			_show_laser(_lock_at, true, false)
-		else:
-			if not _lock_hold:
-				_lock_hold = true
-				var muzzle := global_position
-				muzzle.y = Config.BULLET_HEIGHT
-				_lock_at = Predict.intercept(
-					self,
-					muzzle,
-					Config.SNIPER_BULLET_SPEED,
-					Config.SNIPER_LOCK + 0.55,
-					player,
-					Steer.nid(self),
-				)
-			var lock_off := _lock_at - global_position
-			lock_off.y = 0.0
-			if lock_off.length_squared() > 0.01:
-				_face(lock_off)
-			_show_laser(_lock_at, true, true)
-		if _wind <= 0.0:
-			_show_laser(_lock_at, false, false)
-			_fire(_dir(_lock_at - global_position))
-			_lock_hold = false
-		velocity = Vector3.ZERO
-		return
-	_face(offset)
-	if distance > Config.SNIPER_RANGE or not Steer.sees(self, player.global_position):
-		var post := Squad.goal(self, player.global_position)
-		var step := Steer.move_target(self, post) - global_position
-		step.y = 0.0
-		if step.length_squared() > 0.01:
-			velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
-			_face(step)
-		else:
-			_sidestep(player)
-		return
-	if _sniper_reload > 0.0:
-		_sniper_reload -= delta
-		_sidestep(player)
-		return
-	_wait -= Steer.cool_delta(self, delta)
-	if _wait > 0.0:
-		_sidestep(player)
-		return
-	if _sniper_mag <= 0:
-		_sniper_mag = Config.SNIPER_MAG
-		_sniper_reload = Config.SNIPER_RELOAD
-		_sidestep(player)
-		return
-	_sniper_mag -= 1
-	_wait = 2.2
-	_aim = _dir(offset)
-	_lock_hold = false
-	_wind = Config.attack_warn(&"sniper_laser")
-	_show_laser(player.global_position, true, false)
-	velocity = Vector3.ZERO
 
 
 ## Кусает, только если игрок ближе дистанции внимания.
