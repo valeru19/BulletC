@@ -56,7 +56,7 @@ var _physics: Array[float] = []
 var _cpu: Array[float] = []
 var _proc_ms: Array[float] = []
 var _tick: Array[float] = []
-var _parts_acc: Dictionary = {}
+var _parts_acc: Dictionary = { }
 var _parts_n := 0
 var _gap := false
 
@@ -191,7 +191,8 @@ func _report(case: Dictionary) -> void:
 	var cpu := _avg(_cpu)
 	print(
 		(
-			"PROFILE form=%s n=%d hard=%s frames=%d live=%d phys_mean=%.2f phys_p95=%.2f phys_max=%.2f "
+			"PROFILE form=%s n=%d hard=%s frames=%d live=%d "
+			+ "phys_mean=%.2f phys_p95=%.2f phys_max=%.2f "
 			+ "cpu_mean=%.2f cpu_p95=%.2f process_mean=%.2f tactics_mean=%.3f"
 		)
 		% [

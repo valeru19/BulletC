@@ -1,4 +1,5 @@
 ## Сетка помещения и путь врага в обход ящиков.
+## reset_roster чистит тела и пробы игрока между прогонами стенда. Ключи — Steer.nid.
 ## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
 extends Node
 
@@ -33,18 +34,42 @@ var _spin: float = 0.0
 var _cursor: int = 0
 
 
+## Сбрасывает учёт тел и проб игрока. Новая сетка помещения не тащит прошлую комнату.
+func reset_roster() -> void:
+	_bodies.clear()
+	_boss = null
+	_known.clear()
+	_rated.clear()
+	_wish.clear()
+	_melee.clear()
+	_shots.clear()
+	_paths.clear()
+	_stamps.clear()
+	_post_dirty.clear()
+	_favored.clear()
+	_slot_ang.clear()
+	_fire_ang.clear()
+	_fire_rad.clear()
+	_samples.clear()
+	_mode = &"press"
+	_clock = 0.0
+	_spin = 0.0
+	_cursor = 0
+
+
 ## Пересчитывает несколько путей за шаг, не все сразу.
 func _refresh_paths() -> void:
 	var pending: Array = []
 	for body: Variant in _bodies:
 		if not _alive(body):
 			continue
-		var id: int = body.get_instance_id()
+		var id: int = Steer.nid(body)
 		if not _wish.has(id):
 			continue
 		var wish: Vector3 = _wish[id]
 		if _player != null:
-			var far := (body as Node3D).global_position.distance_to(_player.global_position) > Config.NAV_FAR
+			var dist := (body as Node3D).global_position.distance_to(_player.global_position)
+			var far := dist > Config.NAV_FAR
 			if not far:
 				continue
 		if _line_open((body as Node3D).global_position, wish):
@@ -59,7 +84,7 @@ func _refresh_paths() -> void:
 		if built >= Config.PATHS_PER_TICK:
 			break
 		var body: Node = pending[(start + index) % pending.size()]
-		var id: int = body.get_instance_id()
+		var id: int = Steer.nid(body)
 		var age := int(_stamps.get(id, 0))
 		if age > 0 and (id + _cursor) % 3 != 0 and _paths.has(id):
 			continue
@@ -70,7 +95,7 @@ func _refresh_paths() -> void:
 ## Строит путь одного тела по клеткам до его точки.
 func _build_path(body: Node) -> void:
 	paths_built += 1
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	_stamps[id] = int(_stamps.get(id, 0)) + 1
 	if _grid == null or not _wish.has(id):
 		return

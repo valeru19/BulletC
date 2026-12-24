@@ -81,13 +81,17 @@ func _one_layout(built: Dictionary) -> int:
 	if not mask.has(spawn_cell):
 		return _fail("спавн в пустоте")
 	var at := _spawn_pose(entry)
-	var at_cell := Vector2i(int(round(at.x / Config.GRID_STEP)), int(round(at.z / Config.GRID_STEP)))
+	var at_cell := Vector2i(
+		int(round(at.x / Config.GRID_STEP)),
+		int(round(at.z / Config.GRID_STEP)),
+	)
 	if not mask.has(at_cell) and not mask.has(spawn_cell):
 		return _fail("точка спавна вне маски")
 	for exit_door: Dictionary in built.get("player_doors", []):
 		if int(exit_door.get("x", 0)) == cell.x and int(exit_door.get("z", 0)) == cell.y:
 			return _fail("вход совпал с выходом")
-		if int(exit_door.get("x", 0)) == spawn_cell.x and int(exit_door.get("z", 0)) == spawn_cell.y:
+		if int(exit_door.get("x", 0)) == spawn_cell.x and int(exit_door.get("z",
+			0)) == spawn_cell.y:
 			return _fail("спавн на клетке выхода")
 	if absi(spawn_cell.x - cell.x) + absi(spawn_cell.y - cell.y) > 8:
 		return _fail("спавн далеко от входа")
@@ -95,7 +99,7 @@ func _one_layout(built: Dictionary) -> int:
 
 
 func _wall_types(built: Dictionary) -> Dictionary:
-	var walls: Dictionary = {}
+	var walls: Dictionary = { }
 	var mask: Dictionary = built.get("mask", { })
 	for run: Dictionary in RoomShape.contour_runs(mask):
 		walls[run.get("wall", &"n")] = true
@@ -218,10 +222,7 @@ func _fail(text: String) -> int:
 
 
 func _old_open_calls() -> int:
-	var needles := PackedStringArray([
-		"has_method(&\"open_doors\")",
-		"has_method(\"open_doors\")",
-	])
+	var needles := PackedStringArray(["has_method(&\"open_doors\")", "has_method(\"open_doors\")"])
 	var hits := _scan_dir("res://scripts", needles)
 	if hits > 0:
 		return _fail("старый адрес open_doors: %d" % hits)
@@ -255,13 +256,16 @@ func _scan_dir(path: String, needles: PackedStringArray) -> int:
 class _FlowStub extends Node:
 	var trips: int = 0
 
+
 	func travel(_id: int) -> bool:
 		trips += 1
 		return true
 
+
 	func finish_floor() -> bool:
 		trips += 1
 		return true
+
 
 	func leave_to_map() -> bool:
 		trips += 1

@@ -51,20 +51,25 @@ static func pieces(template: StringName) -> Array:
 	var side := Vector3(t, h, w)
 	if template == &"wall":
 		return [
-			{"kind": &"vertical", "size": wall, "offset": Vector3(0.0, h * 0.5, 0.70)},
-			{"kind": &"vertical", "size": side, "offset": Vector3(-0.70, h * 0.5, 0.0)},
-			{"kind": &"vertical", "size": side, "offset": Vector3(0.70, h * 0.5, 0.0)},
+			{ "kind": &"vertical", "size": wall, "offset": Vector3(0.0, h * 0.5, 0.70) },
+			{ "kind": &"vertical", "size": side, "offset": Vector3(-0.70, h * 0.5, 0.0) },
+			{ "kind": &"vertical", "size": side, "offset": Vector3(0.70, h * 0.5, 0.0) },
 		]
 	if template == &"roof":
 		return [
-			{"kind": &"vertical", "size": side, "offset": Vector3(-0.80, h * 0.5, 0.0)},
-			{"kind": &"vertical", "size": side, "offset": Vector3(0.80, h * 0.5, 0.0)},
-			{"kind": &"roof", "size": Config.PLATE_ROOF_SIZE, "offset": Vector3(0.0, Config.PLATE_ROOF_Y, 0.0)},
+			{ "kind": &"vertical", "size": side, "offset": Vector3(-0.80, h * 0.5, 0.0) },
+			{ "kind": &"vertical", "size": side, "offset": Vector3(0.80, h * 0.5, 0.0) },
+			{
+				"kind": &"roof",
+				"size": Config.PLATE_ROOF_SIZE,
+				"offset": Vector3(0.0, Config.PLATE_ROOF_Y, 0.0),
+			},
 		]
 	return [
-		{"kind": &"vertical", "size": side, "offset": Vector3(-0.65, h * 0.5, 0.10)},
-		{"kind": &"vertical", "size": wall, "offset": Vector3(0.10, h * 0.5, 0.65)},
-		{"kind": &"vertical", "size": Vector3(t, h, 1.2), "offset": Vector3(0.65, h * 0.5, -0.20)},
+		{ "kind": &"vertical", "size": side, "offset": Vector3(-0.65, h * 0.5, 0.10) },
+		{ "kind": &"vertical", "size": wall, "offset": Vector3(0.10, h * 0.5, 0.65) },
+		{ "kind": &"vertical", "size": Vector3(t, h, 1.2), "offset": Vector3(0.65, h * 0.5,
+			-0.20) },
 	]
 
 

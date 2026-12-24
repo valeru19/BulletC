@@ -263,7 +263,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_F3 or key.keycode == KEY_F4 or key.keycode == KEY_F6 or key.keycode == KEY_F7:
+	if (
+		key.keycode == KEY_F3 or key.keycode == KEY_F4
+		or key.keycode == KEY_F6 or key.keycode == KEY_F7
+	):
 		ctx.debug.handle_key(key)
 
 

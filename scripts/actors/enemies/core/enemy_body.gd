@@ -56,6 +56,135 @@ var _lock_hold: bool = false
 var _lock_at: Vector3 = Vector3.ZERO
 
 
+## Публичные имена для FSM-ролей (act_*.gd).
+## Линтер считает `_` приватным. Проверки и золото читают `_поле`.
+var wait: float:
+	get:
+		return _wait
+	set(value):
+		_wait = value
+var wind: float:
+	get:
+		return _wind
+	set(value):
+		_wind = value
+var dash: float:
+	get:
+		return _dash
+	set(value):
+		_dash = value
+var aim: Vector3:
+	get:
+		return _aim
+	set(value):
+		_aim = value
+var hurt_player: bool:
+	get:
+		return _hurt_player
+	set(value):
+		_hurt_player = value
+var rest: float:
+	get:
+		return _rest
+	set(value):
+		_rest = value
+var bounce: float:
+	get:
+		return _bounce
+	set(value):
+		_bounce = value
+var bounce_dir: Vector3:
+	get:
+		return _bounce_dir
+	set(value):
+		_bounce_dir = value
+var bit_once: bool:
+	get:
+		return _bit_once
+	set(value):
+		_bit_once = value
+var search_left: float:
+	get:
+		return _search_left
+	set(value):
+		_search_left = value
+var search_yaw: float:
+	get:
+		return _search_yaw
+	set(value):
+		_search_yaw = value
+var sniper_mag: int:
+	get:
+		return _sniper_mag
+	set(value):
+		_sniper_mag = value
+var sniper_reload: float:
+	get:
+		return _sniper_reload
+	set(value):
+		_sniper_reload = value
+var lock_hold: bool:
+	get:
+		return _lock_hold
+	set(value):
+		_lock_hold = value
+var lock_at: Vector3:
+	get:
+		return _lock_at
+	set(value):
+		_lock_at = value
+
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+func die() -> void:
+	_die()
+func lock_y() -> void:
+	_lock_y()
+var material: StandardMaterial3D:
+	get:
+		return _material
+	set(value):
+		_material = value
+
+func walk(dest: Vector3) -> void:
+	_walk(dest)
+
+
+func fire(direction: Vector3) -> void:
+	_fire(direction)
+
+
+func show_laser(target: Vector3, show: bool, locked: bool = false) -> void:
+	_show_laser(target, show, locked)
+
+
+func show_dash_line(target: Vector3, show: bool) -> void:
+	_show_dash_line(target, show)
+
+
+func cue(hz: float) -> void:
+	_cue(hz)
+
+
+func paint(wind_up: bool) -> void:
+	_paint(wind_up)
+
+
+func flat(player: Node3D) -> Vector3:
+	return _flat(player)
+
+
+func dir(offset: Vector3) -> Vector3:
+	return _dir(offset)
+
+
+func face(direction: Vector3) -> void:
+	_face(direction)
+
+
+func sidestep(player: Node3D) -> void:
+	_sidestep(player)
+
 ## Снимает здоровье особого врага. Пластина и броня решаются до тела.
 func take_damage(amount: int) -> void:
 	if hp <= 0 or SpawnEntry.locked(self):

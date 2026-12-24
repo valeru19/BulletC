@@ -1,5 +1,6 @@
 ## Восемь секунд: живые тела потолка двора с физикой, тактика, искры, звук. Гонять отдельно.
-## Приёмка: TIME_PHYSICS_PROCESS худший ≤ 16,67 мс, среднее CPU ≤ 13 мс. Рядом с другими процессами врёт.
+## Приёмка: TIME_PHYSICS_PROCESS худший ≤ 16,67 мс, среднее CPU ≤ 13 мс. Рядом с другими процессами
+## врёт.
 ## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 7. Масштаб.
 extends SceneTree
 
@@ -77,7 +78,7 @@ var _physics_ms: Array[float] = []
 var _process_ms: Array[float] = []
 var _tick_ms: Array[float] = []
 var _paths: Array[int] = []
-var _parts: Dictionary = {}
+var _parts: Dictionary = { }
 var _sampled := false
 
 
@@ -317,14 +318,17 @@ func _report() -> int:
 	if _pool != null:
 		skips = int(_pool.get(&"enemy_skips"))
 	print(
-		"PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f paths_worst=%d spawned=%d live=%d enemy_skips=%d"
+		(
+			"PEAK tick_avg_ms=%.3f tick_worst_ms=%.3f paths_avg=%.2f "
+			+ "paths_worst=%d spawned=%d live=%d enemy_skips=%d"
+		)
 		% [tick_avg, tick_worst, paths_avg, paths_worst, _spawned, _bodies.size(), skips]
 	)
 	var rest := 0
 	for body: Node in _bodies:
 		if body != null and is_instance_valid(body) and bool(body.get_meta(&"post_rest", false)):
 			rest += 1
-	var tp: Dictionary = {}
+	var tp: Dictionary = { }
 	if _tactics != null:
 		tp = _tactics.get(&"last_parts") as Dictionary
 	print(

@@ -412,9 +412,14 @@ func _print_circle() -> void:
 	)
 	print("ANTI_CIRCLE (б)(в) проходили до правок; приёмочные (а)(г)(д)")
 	if not ok_b:
-		print("ANTI_CIRCLE soft FAIL (б) rear_share=%.3f порог %.2f" % [rear, Config.CIRCLE_REAR_SHARE])
+		print(
+			"ANTI_CIRCLE soft FAIL (б) rear_share=%.3f порог %.2f"
+			% [rear, Config.CIRCLE_REAR_SHARE]
+		)
 	if not ok_c:
-		print("ANTI_CIRCLE soft FAIL (в) rear_near=%.2f порог %.1f" % [near, Config.CIRCLE_REAR_NEAR])
+		print(
+			"ANTI_CIRCLE soft FAIL (в) rear_near=%.2f порог %.1f" % [near, Config.CIRCLE_REAR_NEAR]
+		)
 	if not ok_a:
 		push_error("разброс углов %.2f ниже %.0f" % [std_deg, Config.CIRCLE_ANGLE_STD])
 		_fail += 1

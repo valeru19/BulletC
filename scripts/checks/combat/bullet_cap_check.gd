@@ -54,7 +54,10 @@ func _process(delta: float) -> bool:
 		for ms: float in _phys:
 			if ms > frame:
 				frame = ms
-	print("BULLET_CAP peak_live=%d skips=%d cap=%d frame_ms=%.2f" % [_peak, skips, Config.ENEMY_BULLET_CAP, frame])
+	print(
+		"BULLET_CAP peak_live=%d skips=%d cap=%d frame_ms=%.2f"
+		% [_peak, skips, Config.ENEMY_BULLET_CAP, frame]
+	)
 	if Config.ENEMY_BULLET_CAP != 40:
 		push_error("ENEMY_BULLET_CAP не 40")
 		quit(1)

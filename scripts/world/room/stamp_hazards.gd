@@ -35,7 +35,10 @@ static func spread(built: Dictionary, rng: RandomNumberGenerator, plan: Dictiona
 		var spot: Vector2i = open[rng.randi() % open.size()]
 		open.erase(spot)
 		hazards.append({ "x": spot.x, "z": spot.y, "kind": kind })
-	var want_turret: bool = bool(Archetypes.plan(StringName(built.get("archetype", &""))).get("turret", false))
+	var want_turret: bool = bool(Archetypes.plan(StringName(built.get("archetype", &""))).get(
+			"turret",
+			false,
+		))
 	built["hazards"] = hazards
 	built["gate"] = { }
 	built["switch"] = { }

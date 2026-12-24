@@ -22,6 +22,7 @@ class Probe extends CharacterBody3D:
 	var taken: int = 0
 	var hp: int = 100
 
+
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
@@ -114,7 +115,8 @@ func _build(code: int) -> Dictionary:
 		for cover: Dictionary in covers:
 			if StringName(cover.get("assembled", &"")) != &"":
 				got += 1
-			if StringName(cover.get("assembled", &"")) == &"roof" and not Archetypes.allows_roof(id):
+			if StringName(cover.get("assembled",
+				&"")) == &"roof" and not Archetypes.allows_roof(id):
 				roof_closed += 1
 		n[id] = int(n.get(id, 0)) + covers.size()
 		k[id] = int(k.get(id, 0)) + got
@@ -154,10 +156,7 @@ func _door_blocked(built: Dictionary) -> bool:
 
 
 func _plates() -> int:
-	var row := {
-		"material_id": &"metal",
-		"foreign": false,
-	}
+	var row := { "material_id": &"metal", "foreign": false }
 	CoverKit.place(_world, Vector3(0.0, 0.0, 0.0), row, &"wall")
 	var plates: Array = []
 	for node in _world.get_children():
@@ -172,15 +171,22 @@ func _plates() -> int:
 			return _fail("металл пробивается")
 	var first: Node = plates[0]
 	first.call(&"take_damage", Config.METAL_HP)
-	if is_instance_valid(first) and not first.is_queued_for_deletion() and int(first.get(&"hp")) > 0:
+	if (
+		is_instance_valid(first)
+		and not first.is_queued_for_deletion()
+		and int(first.get(&"hp")) > 0
+	):
 		return _fail("плита не сломалась")
 	var alive := 0
 	for plate: Node in plates:
-		if is_instance_valid(plate) and not plate.is_queued_for_deletion() and int(plate.get(&"hp")) > 0:
+		if (
+			is_instance_valid(plate) and not plate.is_queued_for_deletion()
+			and int(plate.get(&"hp")) > 0
+		):
 			alive += 1
 	if alive != plates.size() - 1:
 		return _fail("сломалась соседняя плита")
-	var wood := {"material_id": &"wood"}
+	var wood := { "material_id": &"wood" }
 	CoverKit.place(_world, Vector3(8.0, 0.0, 0.0), wood, &"carriage")
 	for node in _world.get_children():
 		if not node.is_in_group(&"covers"):
@@ -196,7 +202,7 @@ func _plates() -> int:
 
 
 func _debris() -> int:
-	var row := {"material_id": &"wood"}
+	var row := { "material_id": &"wood" }
 	CoverKit.place(_world, Vector3(0.0, 0.0, 12.0), row, &"roof")
 	var hazard := StaticBody3D.new()
 	hazard.set_script(HazardScript)
@@ -230,7 +236,7 @@ func _debris() -> int:
 
 
 func _blast_roof() -> int:
-	var row := {"material_id": &"metal"}
+	var row := { "material_id": &"metal" }
 	CoverKit.place(_world, Vector3(0.0, 0.0, 20.0), row, &"roof")
 	var inside := Probe.new()
 	inside.collision_layer = Config.LAYER_ENEMY
@@ -243,24 +249,10 @@ func _blast_roof() -> int:
 	inside.add_child(shape)
 	inside.position = Vector3(0.0, 0.9, 20.0)
 	_world.add_child(inside)
-	_fx.call(
-		&"explode_tuned",
-		Vector3(0.0, 0.7, 20.0),
-		_fx,
-		5.0,
-		90,
-		Config.PLAYER_GRENADE_COVER,
-	)
+	_fx.call(&"explode_tuned", Vector3(0.0, 0.7, 20.0), _fx, 5.0, 90, Config.PLAYER_GRENADE_COVER)
 	var inner: int = inside.taken
 	inside.taken = 0
-	_fx.call(
-		&"explode_tuned",
-		Vector3(0.0, 0.7, 16.0),
-		_fx,
-		5.0,
-		90,
-		Config.PLAYER_GRENADE_COVER,
-	)
+	_fx.call(&"explode_tuned", Vector3(0.0, 0.7, 16.0), _fx, 5.0, 90, Config.PLAYER_GRENADE_COVER)
 	var hid: int = inside.taken
 	for node in get_nodes_in_group(&"covers"):
 		var body := node as Node3D
@@ -269,14 +261,7 @@ func _blast_roof() -> int:
 		if absf(body.global_position.z - 20.0) < 2.5:
 			body.free()
 	inside.taken = 0
-	_fx.call(
-		&"explode_tuned",
-		Vector3(0.0, 0.7, 16.0),
-		_fx,
-		5.0,
-		90,
-		Config.PLAYER_GRENADE_COVER,
-	)
+	_fx.call(&"explode_tuned", Vector3(0.0, 0.7, 16.0), _fx, 5.0, 90, Config.PLAYER_GRENADE_COVER)
 	var open: int = inside.taken
 	print("COVER_ASSEMBLED blast inner=%d hid=%d open=%d" % [inner, hid, open])
 	if inner <= 0:
@@ -290,14 +275,7 @@ func _blast_roof() -> int:
 	if roof == null:
 		return _fail("крыша для урона не стоит")
 	var before := int(roof.get(&"hp"))
-	_fx.call(
-		&"explode_tuned",
-		Vector3(0.0, 2.1, 28.0),
-		_fx,
-		5.0,
-		90,
-		Config.PLAYER_GRENADE_COVER,
-	)
+	_fx.call(&"explode_tuned", Vector3(0.0, 2.1, 28.0), _fx, 5.0, 90, Config.PLAYER_GRENADE_COVER)
 	var after := int(roof.get(&"hp")) if is_instance_valid(roof) else 0
 	if before - after != Config.PLAYER_GRENADE_COVER:
 		return _fail("крыша не получила 90, %d→%d" % [before, after])

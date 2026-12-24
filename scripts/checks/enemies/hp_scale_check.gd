@@ -8,8 +8,7 @@ const Config := preload("res://scripts/data/config.gd")
 func _init() -> void:
 	var bad := 0
 	if (
-		Config.FLOOR_HP.size() != 3
-		or not is_equal_approx(float(Config.FLOOR_HP[0]), 1.0)
+		Config.FLOOR_HP.size() != 3 or not is_equal_approx(float(Config.FLOOR_HP[0]), 1.0)
 		or not is_equal_approx(float(Config.FLOOR_HP[1]), 1.1)
 		or not is_equal_approx(float(Config.FLOOR_HP[2]), 1.25)
 	):
@@ -41,7 +40,9 @@ func _init() -> void:
 		push_error("двор стандарт: ждали 38 HP и 4 попадания, есть %d / %d" % [yard, hits_y])
 		bad += 1
 	if yard_hard != 45 or hits_yh != 5:
-		push_error("двор повышенная: ждали 45 HP и 5 попаданий, есть %d / %d" % [yard_hard, hits_yh])
+		push_error(
+			"двор повышенная: ждали 45 HP и 5 попаданий, есть %d / %d" % [yard_hard, hits_yh]
+		)
 		bad += 1
 	print("HP_SCALE bad=%d" % bad)
 	if bad > 0:

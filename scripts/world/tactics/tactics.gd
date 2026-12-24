@@ -1,4 +1,5 @@
 ## Жетоны ближнего и дальнего удара, путь по сетке в обход ящиков.
+## Учёт тел — Steer.nid: в игре адрес объекта, в стенде fsm_trace мета trace_id.
 ## Пересчёт хода не чаще чем раз в 0,4 с, одновременно не больше четырёх путей.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
@@ -31,12 +32,11 @@ func _process(delta: float) -> void:
 
 ## Принимает сетку помещения: где стены и ящики. В осаде span из layout, не квадрат арены.
 func bind(layout: Dictionary) -> void:
-	_paths.clear()
-	_wish.clear()
-	_stamps.clear()
+	reset_roster()
 	_covers.clear()
 	_low_covers.clear()
 	_low_posts.clear()
+	_flank.clear()
 	var radius := int(layout.get("radius", 12))
 	var span := int(layout.get("span", 0))
 	if span <= 0:
@@ -84,7 +84,7 @@ func register_body(body: Node) -> void:
 	if str(kind).begins_with("boss_") or str(kind).begins_with("mini_"):
 		return
 	_bodies.append(body)
-	_known[body.get_instance_id()] = true
+	_known[Steer.nid(body)] = true
 
 
 ## Запоминает босса отдельно от рядовых.
@@ -113,7 +113,11 @@ func living() -> Array:
 			continue
 		if not _alive(body):
 			continue
-		if body is CharacterBody3D and not (body as CharacterBody3D).is_physics_processing():
+		if (
+			body is CharacterBody3D
+			and not (body as CharacterBody3D).is_physics_processing()
+			and not (body as Node).has_meta(&"trace_id")
+		):
 			continue
 		out.append(body)
 	return out
@@ -123,7 +127,7 @@ func living() -> Array:
 func shift_slot(body: Node, delta: float) -> void:
 	if body == null:
 		return
-	var id := body.get_instance_id()
+	var id := Steer.nid(body)
 	var yaw := float(_slot_ang.get(id, 0.0)) + delta
 	_slot_ang[id] = yaw
 
@@ -145,7 +149,7 @@ func unregister_body(body: Node) -> void:
 	if body == null:
 		return
 	_bodies.erase(body)
-	var id := body.get_instance_id()
+	var id := Steer.nid(body)
 	_known.erase(id)
 	_rated.erase(id)
 	_wish.erase(id)
@@ -237,7 +241,7 @@ func step() -> void:
 	for body: Variant in melee_order:
 		if given >= cap:
 			break
-		_melee[body.get_instance_id()] = true
+		_melee[Steer.nid(body)] = true
 		given += 1
 	var shots := 0
 	for body: Variant in shot_order:
@@ -248,14 +252,14 @@ func step() -> void:
 				continue
 		elif not _sees(body, origin):
 			continue
-		_shots[body.get_instance_id()] = true
+		_shots[Steer.nid(body)] = true
 		shots += 1
 	var slot := 0
 	var total := maxi(_bodies.size(), 1)
 	for body: Variant in _bodies:
 		if not _alive(body):
 			continue
-		var id: int = body.get_instance_id()
+		var id: int = Steer.nid(body)
 		_wish[id] = _wish_for(body, origin, slot, total, player)
 		_rated[id] = true
 		slot += 1
@@ -277,7 +281,7 @@ func step() -> void:
 
 ## Точка, куда это тело должно идти.
 func goal(body: Node) -> Variant:
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	if not _wish.has(id):
 		return null
 	var wish: Vector3 = _wish[id]
@@ -295,7 +299,7 @@ func goal(body: Node) -> Variant:
 
 ## Выдать ли жетон ближнего удара.
 func allow_melee(body: Node) -> bool:
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	if not _known.has(id) or not _rated.has(id):
 		return true
 	var role := _role(body)
@@ -306,7 +310,7 @@ func allow_melee(body: Node) -> bool:
 
 ## Выдать ли жетон выстрела.
 func allow_shot(body: Node) -> bool:
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	if not _known.has(id) or not _rated.has(id):
 		return true
 	var role := _role(body)
@@ -359,7 +363,7 @@ func note_shot(body: Node) -> void:
 	var role := _role(body)
 	if role != &"fire" and role != &"grenade":
 		return
-	_post_dirty[body.get_instance_id()] = true
+	_post_dirty[Steer.nid(body)] = true
 
 
 ## Тело попало.
@@ -369,7 +373,7 @@ func note_hit(body: Node) -> void:
 
 ## Клетки пути этого тела в обход ящиков.
 func path_of(body: Node) -> PackedVector2Array:
-	var found: PackedVector2Array = _paths.get(body.get_instance_id(), PackedVector2Array())
+	var found: PackedVector2Array = _paths.get(Steer.nid(body), PackedVector2Array())
 	var raw := PackedVector2Array()
 	for point: Vector2 in found:
 		raw.append(Vector2(point.x - float(_shift), point.y - float(_shift)))
@@ -378,7 +382,7 @@ func path_of(body: Node) -> PackedVector2Array:
 
 ## Сколько раз путь этого тела уже пересчитывали.
 func path_stamp(body: Node) -> int:
-	return int(_stamps.get(body.get_instance_id(), 0))
+	return int(_stamps.get(Steer.nid(body), 0))
 
 
 ## Просит пересчитать путь на следующем шаге.
@@ -429,8 +433,9 @@ func _observe() -> void:
 		hide_gap = cover.global_position.distance_to(player.global_position)
 	if cover != null and hide_gap <= Config.HIDE_DISTANCE:
 		hiding = true
-	_samples.append({ "t": Time.get_ticks_msec(), "s": speed, "h": hiding })
-	var cutoff := Time.get_ticks_msec() - int(Config.TACTIC_WINDOW * 1000.0)
+	var now := Predict.now_msec if Predict.now_msec >= 0 else Time.get_ticks_msec()
+	_samples.append({ "t": now, "s": speed, "h": hiding })
+	var cutoff := now - int(Config.TACTIC_WINDOW * 1000.0)
 	while _samples.size() > 0 and int(_samples[0]["t"]) < cutoff:
 		_samples.pop_front()
 	_mode = _mode_from_samples()
@@ -471,7 +476,7 @@ func _mark_pairs() -> void:
 		if mate == null:
 			mate = _nearest_of(body, &"charger")
 		if mate != null:
-			_favored[mate.get_instance_id()] = true
+			_favored[Steer.nid(mate)] = true
 
 
 ## Не больше трети пачки идёт в обход.
@@ -486,13 +491,13 @@ func _mark_flank(origin: Vector3) -> void:
 		blocked.append(body)
 	var cap := int(floor(float(maxi(_bodies.size(), 1)) * Config.FLANK_SHARE))
 	for i: int in mini(cap, blocked.size()):
-		_flank[(blocked[i] as Node).get_instance_id()] = true
+		_flank[Steer.nid(blocked[i])] = true
 
 
 ## Куда это тело хочет встать относительно игрока и своей роли.
 func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node) -> Vector3:
 	var role := _role(body)
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	if role == &"pressure":
 		return _slot_post(body, player)
 	if role == &"tank":
@@ -563,7 +568,7 @@ func _assign_slots(player: Node) -> void:
 	_fill_slots(dogs, player, yaw, [])
 	_fill_slots(chargers, player, yaw, _flank_bearings())
 	for body: Variant in interceptors + directs + dogs + chargers:
-		kept[(body as Node).get_instance_id()] = true
+		kept[Steer.nid(body)] = true
 	var leftover: Array = _slot_ang.keys()
 	for id: Variant in leftover:
 		if not kept.has(int(id)):
@@ -600,7 +605,7 @@ func _place_posts(
 		var base := atan2(base_d.x, base_d.z)
 		for i: int in pack.size():
 			var node: Node = pack[i]
-			var id: int = node.get_instance_id()
+			var id: int = Steer.nid(node)
 			_fire_ang[id] = base + float(i) * PI
 			_fire_rad[id] = rmin + (rmax - rmin) * (0.28 + 0.5 * _hash01(id))
 		return
@@ -609,7 +614,7 @@ func _place_posts(
 		var node: Node3D = body as Node3D
 		var d := node.global_position - origin
 		d.y = 0.0
-		rows.append({ "id": node.get_instance_id(), "ang": atan2(d.x, d.z) })
+		rows.append({ "id": Steer.nid(node), "ang": atan2(d.x, d.z) })
 	rows.sort_custom(
 		func(a: Variant, b: Variant) -> bool:
 			return float(a["ang"]) < float(b["ang"]),
@@ -679,7 +684,7 @@ func _fill_slots(pack: Array, player: Node, yaw: float, template: Array[float]) 
 	)
 	for index: int in pack.size():
 		var body: Node = pack[index]
-		_slot_ang[body.get_instance_id()] = yaw + bearings[index]
+		_slot_ang[Steer.nid(body)] = yaw + bearings[index]
 		if _kind(body) == &"swarm":
 			var span := Config.SWARM_SLOT_MAX - Config.SWARM_SLOT_MIN
 			var ring := Config.SWARM_SLOT_MIN + span * (0.2 + 0.6 * float(index % 5) / 4.0)
@@ -717,7 +722,7 @@ func _bearing_of(body: Node, player: Node) -> float:
 
 ## Точка слота: предсказанный игрок, кольцо вида, без жетона — по касательной.
 func _slot_post(body: Node, player: Node) -> Vector3:
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	var kind := _kind(body)
 	var here: Vector3 = (body as Node3D).global_position
 	var now: Vector3 = (player as Node3D).global_position
@@ -809,7 +814,7 @@ func _snap_low_post(origin: Vector3, rmin: float, rmax: float) -> Vector3:
 
 ## Точка стрелка: дистанция и укрытие.
 func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
-	var id: int = body.get_instance_id()
+	var id: int = Steer.nid(body)
 	var kind := _kind(body)
 	var rmin := Config.SHOOTER_POST_MIN
 	var rmax := Config.SHOOTER_POST_MAX
@@ -921,21 +926,21 @@ func _apply_pairs(origin: Vector3) -> void:
 		var shooter: Node = _nearest_free(body, &"shooter", used)
 		if shooter == null:
 			continue
-		used[shooter.get_instance_id()] = true
+		used[Steer.nid(shooter)] = true
 		var away := (shooter as Node3D).global_position - origin
 		away.y = 0.0
 		if away.length_squared() < 0.04:
 			away = Vector3.FORWARD
 		else:
 			away = away.normalized()
-		var shooter_id: int = shooter.get_instance_id()
+		var shooter_id: int = Steer.nid(shooter)
 		if _post_dirty.has(shooter_id):
 			away = away.rotated(Vector3.UP, 1.1)
 			_post_dirty.erase(shooter_id)
 		var shooter_goal := origin + away * Config.SHOOTER_POST_MIN
 		var shield_goal := shooter_goal - away * 1.5
-		_wish[body.get_instance_id()] = shield_goal
-		_wish[shooter.get_instance_id()] = shooter_goal
+		_wish[Steer.nid(body)] = shield_goal
+		_wish[Steer.nid(shooter)] = shooter_goal
 
 
 ## Сортирует тела по дистанции. Снайпер может идти первым.
@@ -946,7 +951,7 @@ func _by_distance(list: Array, origin: Vector3, snipers_first: bool) -> Array:
 		var score := origin.distance_squared_to(spot)
 		if snipers_first and _kind(body) == &"sniper":
 			score -= 100000.0
-		if _favored.has(body.get_instance_id()):
+		if _favored.has(Steer.nid(body)):
 			score -= 50000.0
 		ranked.append({ "d": score, "n": body })
 	ranked.sort_custom(
@@ -972,7 +977,7 @@ func _nearest_free(from: Node, kind: StringName, used: Dictionary) -> Node:
 	for body: Variant in _bodies:
 		if body == from or not _alive(body):
 			continue
-		if used.has(body.get_instance_id()):
+		if used.has(Steer.nid(body)):
 			continue
 		if _kind(body) != kind:
 			continue

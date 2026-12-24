@@ -1,4 +1,5 @@
 ## Тяжёлый, щит, гранатомётчик, подрывник и элита. Поведение задаёт строка каталога.
+## Гранатомётчик — act_grenadier.gd (пост, ожидание, замах). Остальные act_* пока без FSM.
 ## У бегуна и стрелка свои скрипты, чтобы общий _die не выдал патроны дважды.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends CharacterBody3D
@@ -69,8 +70,162 @@ var _gren_mod := ActGrenadier.new()
 var _sapper_mod := ActSapper.new()
 var _officer_mod := ActOfficer.new()
 
+## Публичные имена для FSM-ролей (act_*.gd).
+## Линтер считает `_` приватным. Проверки и золото читают `_поле`.
+var melee_wait: float:
+	get:
+		return _melee_wait
+	set(value):
+		_melee_wait = value
+var telegraph: float:
+	get:
+		return _telegraph
+	set(value):
+		_telegraph = value
+var grenade_wait: float:
+	get:
+		return _grenade_wait
+	set(value):
+		_grenade_wait = value
+var material: StandardMaterial3D:
+	get:
+		return _material
+	set(value):
+		_material = value
+var mark: MeshInstance3D:
+	get:
+		return _mark
+	set(value):
+		_mark = value
+var fall_mark: MeshInstance3D:
+	get:
+		return _fall_mark
+	set(value):
+		_fall_mark = value
+var fall_point: Vector3:
+	get:
+		return _fall_point
+	set(value):
+		_fall_point = value
+var fall_ready: bool:
+	get:
+		return _fall_ready
+	set(value):
+		_fall_ready = value
+var exploded: bool:
+	get:
+		return _exploded
+	set(value):
+		_exploded = value
+var gun_left: int:
+	get:
+		return _gun_left
+	set(value):
+		_gun_left = value
+var gun_gap: float:
+	get:
+		return _gun_gap
+	set(value):
+		_gun_gap = value
+var gun_reload: float:
+	get:
+		return _gun_reload
+	set(value):
+		_gun_reload = value
+var hang: float:
+	get:
+		return _hang
+	set(value):
+		_hang = value
+var aim_dir: Vector3:
+	get:
+		return _aim_dir
+	set(value):
+		_aim_dir = value
+var last_seen: Vector3:
+	get:
+		return _last_seen
+	set(value):
+		_last_seen = value
+var saw: bool:
+	get:
+		return _saw
+	set(value):
+		_saw = value
+var armed: bool:
+	get:
+		return _armed
+	set(value):
+		_armed = value
+var aura_mark: MeshInstance3D:
+	get:
+		return _aura_mark
+	set(value):
+		_aura_mark = value
+
+
+func act_melee(delta: float, player: Node, direction: Vector3, distance: float) -> void:
+	_act_melee(delta, player, direction, distance)
+
+
+func gun_wait_ready(_delta: float, attack: StringName) -> void:
+	_gun_wait_ready(_delta, attack)
+
+
+func note_seen(player: Node3D, direction: Vector3) -> void:
+	_note_seen(player, direction)
+
+
+func turn_slow(delta: float) -> void:
+	_turn_slow(delta)
+
+
+func walk_post(player: Node3D) -> void:
+	_walk_post(player)
+
+
+func sidestep_post(player: Node3D) -> void:
+	_sidestep_post(player)
+
+
+func at_post(player: Node3D, slack: float) -> bool:
+	return _at_post(player, slack)
+
+
+func pace() -> float:
+	return _pace()
+
+
+func gun_shot(harm: int, spread: float) -> void:
+	_gun_shot(harm, spread)
+
+
+func die() -> void:
+	_die()
+
+
+func paint(warning: bool) -> void:
+	_paint(warning)
+
+
+func face(direction: Vector3) -> void:
+	_face(direction)
+
+
+func lock_y() -> void:
+	_lock_y()
+
+
+func cue(hz: float) -> void:
+	_cue(hz)
+
+
+func attack_key() -> StringName:
+	return _attack_key()
 
 ## Собирает тяжёлого, щит, гранатомётчика, подрывника или элиту и отдаёт их тактике.
+
+
 func _ready() -> void:
 	_max_hp = hp
 	add_to_group(&"enemies")
@@ -96,8 +251,9 @@ func _ready() -> void:
 	elif behavior == &"elite" or behavior == &"officer":
 		armor = Config.ELITE_ARMOR
 
-
 ## Пластина или щит съедают удар раньше здоровья.
+
+
 func absorb_hit(
 	amount: int,
 	travel: Vector3,
@@ -108,14 +264,16 @@ func absorb_hit(
 	var kind: StringName = &"ap" if armor_piercing else &"fmj"
 	Harm.strike(self, amount, travel, kind, head)
 
-
 ## Взрыв и пуля с явным типом. Не подменяет AP на FMJ.
+
+
 func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) -> void:
 	Steer.wake(self)
 	Harm.strike(self, amount, travel, kind, head)
 
-
 ## Обычный удар: отброс и оглушение, если броню уже прошли.
+
+
 func apply_raw_hit(from_position: Vector3) -> void:
 	var away: Vector3 = global_position - from_position
 	away.y = 0.0
@@ -127,8 +285,9 @@ func apply_raw_hit(from_position: Vector3) -> void:
 	_stagger = Config.RAW_STAGGER_TIME
 	Steer.wake(self)
 
-
 ## Входящий урон после брони, пластины и меток.
+
+
 func take_damage(amount: int) -> void:
 	if hp <= 0 or SpawnEntry.locked(self):
 		return
@@ -139,8 +298,9 @@ func take_damage(amount: int) -> void:
 	if hp <= 0:
 		_die()
 
-
 ## Выбирает действие роли: удар, бросок, подрыв или шаг к игроку.
+
+
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not _match_running() or SpawnEntry.locked(self):
 		return
@@ -152,16 +312,10 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var siege := get_tree().get_first_node_in_group(&"siege")
-	if (
-		siege != null
-		and bool(siege.call(&"tick_actor", self, player, _pace()))
-	):
+	if (siege != null and bool(siege.call(&"tick_actor", self, player, _pace()))):
 		return
 	var night := get_tree().get_first_node_in_group(&"night")
-	if (
-		night != null
-		and bool(night.call(&"tick_night", self, player, _pace()))
-	):
+	if (night != null and bool(night.call(&"tick_night", self, player, _pace()))):
 		return
 	if _avoid_grenade():
 		_paint(false)
@@ -179,12 +333,8 @@ func _physics_process(delta: float) -> void:
 	var distance := offset.length()
 	var far := Steer.is_far(self, player)
 	var urgent := (
-		_telegraph > 0.0
-		or _gun_left > 0
-		or _stagger > 0.0
-		or _hang > 0.0
-		or _gun_reload > 0.0
-		or distance <= melee_range
+		_telegraph > 0.0 or _gun_left > 0 or _stagger > 0.0
+		or _hang > 0.0 or _gun_reload > 0.0 or distance <= melee_range
 	)
 	if far:
 		if offset.length() > Config.AIM_RAY_EPSILON:
@@ -217,13 +367,15 @@ func _physics_process(delta: float) -> void:
 	_lock_y()
 	_paint(distance < melee_range * 2.0)
 
-
 ## Снимает тело с тактики.
+
+
 func _exit_tree() -> void:
 	Squad.detach(self)
 
-
 ## Какая атака сейчас разрешена карточкой этой роли.
+
+
 func _attack_key() -> StringName:
 	match behavior:
 		&"heavy":
@@ -261,38 +413,94 @@ func _dispatch_act(delta: float, player: Node3D, direction: Vector3, distance: f
 
 func _act_melee(delta: float, player: Node, direction: Vector3, distance: float) -> void:
 	_shield_mod.melee(self, delta, player, direction, distance)
+
+
 func _act_grenadier(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	_gren_mod.run(self, delta, player, direction, distance)
+
+
 func _act_sapper(delta: float, player: Node3D, _direction: Vector3, distance: float) -> void:
 	_sapper_mod.run(self, delta, player, _direction, distance)
+
+
 func _act_heavy(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	_heavy_mod.run(self, delta, player, direction, distance)
+
+
 func _act_shield(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	_shield_mod.run(self, delta, player, direction, distance)
+
+
 func _act_elite(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	_elite_mod.run(self, delta, player, direction, distance)
+
+
 func _act_officer(delta: float, player: Node3D, direction: Vector3, distance: float) -> void:
 	_officer_mod.run(self, delta, player, direction, distance)
 
 
-func _gun_wait_ready(_delta: float, attack: StringName) -> void: _heavy_mod.gun_wait_ready(self, _delta, attack)
-func _note_seen(player: Node3D, direction: Vector3) -> void: _heavy_mod.note_seen(self, player, direction)
-func _turn_slow(delta: float) -> void: _heavy_mod.turn_slow(self, delta)
-func _walk_post(player: Node3D) -> void: _heavy_mod.walk_post(self, player)
-func _sidestep_post(player: Node3D) -> void: _heavy_mod.sidestep_post(self, player)
-func _at_post(player: Node3D, slack: float) -> bool: return _heavy_mod.at_post(self, player, slack)
-func _pace() -> float: return Steer.pace(get_tree(), speed, self)
-func _gun_shot(harm: int, spread: float) -> void: _heavy_mod.gun_shot(self, harm, spread)
+func _gun_wait_ready(_delta: float, attack: StringName) -> void:
+	_heavy_mod.gun_wait_ready(self, _delta, attack)
 
 
-func _commit_landing(player: Node3D) -> void: _gren_mod.commit_landing(self, player)
-func _clear_landing() -> void: _gren_mod.clear_landing(self)
-func _show_fall(show: bool) -> void: _gren_mod.show_fall(self, show)
-func _step_off_landing() -> bool: return _gren_mod.step_off_landing(self)
-func _throw_at(lead: Vector3) -> void: _gren_mod.throw_at(self, lead)
-func _explode() -> void: _sapper_mod.explode(self)
-func _avoid_grenade() -> bool: return _gren_mod.avoid_grenade(self)
-func _nearest_cover() -> Node3D: return _gren_mod.nearest_cover(self)
+func _note_seen(player: Node3D, direction: Vector3) -> void:
+	_heavy_mod.note_seen(self, player, direction)
+
+
+func _turn_slow(delta: float) -> void:
+	_heavy_mod.turn_slow(self, delta)
+
+
+func _walk_post(player: Node3D) -> void:
+	_heavy_mod.walk_post(self, player)
+
+
+func _sidestep_post(player: Node3D) -> void:
+	_heavy_mod.sidestep_post(self, player)
+
+
+func _at_post(player: Node3D, slack: float) -> bool:
+	return _heavy_mod.at_post(self, player, slack)
+
+
+func _pace() -> float:
+	return Steer.pace(get_tree(), speed, self)
+
+
+func _gun_shot(harm: int, spread: float) -> void:
+	_heavy_mod.gun_shot(self, harm, spread)
+
+
+func _commit_landing(player: Node3D) -> void:
+	_gren_mod.commit_landing(self, player)
+
+
+func _clear_landing() -> void:
+	_gren_mod.clear_landing(self)
+
+
+func _show_fall(show: bool) -> void:
+	_gren_mod.show_fall(self, show)
+
+
+func _step_off_landing() -> bool:
+	return _gren_mod.step_off_landing(self)
+
+
+func _throw_at(lead: Vector3) -> void:
+	_gren_mod.throw_at(self, lead)
+
+
+func _explode() -> void:
+	_sapper_mod.explode(self)
+
+
+func _avoid_grenade() -> bool:
+	return _gren_mod.avoid_grenade(self)
+
+
+func _nearest_cover() -> Node3D:
+	return _gren_mod.nearest_cover(self)
 
 
 func _die() -> void:
@@ -310,6 +518,8 @@ func _die() -> void:
 	if bus != null:
 		bus.emit_signal(&"enemy_killed", kind, global_position, killed_by_ap)
 	queue_free()
+
+
 func _paint(warning: bool) -> void:
 	if _material == null:
 		return
@@ -324,26 +534,42 @@ func _paint(warning: bool) -> void:
 		energy += sin(float(Time.get_ticks_msec()) * 0.008) * 0.9
 	_material.emission_energy_multiplier = energy
 	if _mark != null:
-		_mark.visible = _telegraph > 0.0 and str(Config.TELEGRAPHS[_attack_key()].get("visual", &"")) == "floor"
+		_mark.visible = (
+			_telegraph > 0.0 and str(Config.TELEGRAPHS[_attack_key()].get("visual", &"")) == "floor"
+		)
 	Affix.apply_flash(self, _material)
+
+
 func _face(direction: Vector3) -> void:
 	var aim := global_position + direction
 	aim.y = global_position.y
 	if global_position.distance_squared_to(aim) < Config.AIM_RAY_EPSILON:
 		return
 	look_at(aim, Vector3.UP)
+
+
 func _lock_y() -> void:
 	Steer.unstick(self)
 	Steer.keep_height(self, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 
 
-func _build_body() -> void: _officer_mod.build_body(self)
-func _dress_shape(body_mesh: MeshInstance3D) -> void: _officer_mod.dress_shape(self, body_mesh)
+func _build_body() -> void:
+	_officer_mod.build_body(self)
 
 
-func _spawn_cue() -> void: _cue(float(Config.SPAWN_HZ.get(behavior, 120.0)))
+func _dress_shape(body_mesh: MeshInstance3D) -> void:
+	_officer_mod.dress_shape(self, body_mesh)
+
+
+func _spawn_cue() -> void:
+	_cue(float(Config.SPAWN_HZ.get(behavior, 120.0)))
+
+
 func _cue(hz: float) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
 		sound.call(&"cue", hz)
-func _match_running() -> bool: return RunState.is_running(get_tree())
+
+
+func _match_running() -> bool:
+	return RunState.is_running(get_tree())

@@ -501,7 +501,10 @@ func _behind_cover(cover: Node3D, target: Node3D) -> bool:
 	t.y = 0.0
 	var to_cover := c - born
 	var past := t - c
-	if to_cover.length_squared() < Config.AIM_RAY_EPSILON or past.length_squared() < Config.AIM_RAY_EPSILON:
+	if (
+		to_cover.length_squared() < Config.AIM_RAY_EPSILON
+		or past.length_squared() < Config.AIM_RAY_EPSILON
+	):
 		return false
 	if to_cover.dot(past) <= 0.0:
 		return false

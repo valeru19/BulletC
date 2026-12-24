@@ -78,6 +78,20 @@ func disarm() -> void:
 		release(body)
 
 
+## Стенд fsm_trace: сразу на стоянку, без call_deferred. Игра зовёт disarm.
+func drain() -> void:
+	_resolving = null
+	enemy_skips = 0
+	var live: Array[Node] = _live.duplicate()
+	_live.clear()
+	for body: Node in live:
+		if body == null:
+			continue
+		if not _idle.has(body):
+			_idle.append(body)
+		_park_now(body)
+
+
 ## Возвращает пулю на стоянку склада.
 func release(body: Node) -> void:
 	if body == null or body == _resolving:

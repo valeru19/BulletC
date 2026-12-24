@@ -1,10 +1,17 @@
 ## Шесть поздних врагов. Форма и цвет задаёт поведение, опасный удар сначала показывает цель.
-## Медик, радист, диверсант, марксман, снайпер-враг, сварщик. Тело — enemy_body.gd.
+## Таран, снайпер и рой — act_charger / act_sniper / act_swarm (явные состояния).
+## Медик, призыватель, диверсант ещё на этом теле. Наследует enemy_body.gd.
 ## Связан с: catalog.gd (карточка), telegraph_check.gd (замах).
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги
 extends "res://scripts/actors/enemies/core/enemy_body.gd"
 
-const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+const ActCharger := preload("res://scripts/actors/enemies/roles/act_charger.gd")
+const ActSniper := preload("res://scripts/actors/enemies/roles/act_sniper.gd")
+const ActSwarm := preload("res://scripts/actors/enemies/roles/act_swarm.gd")
+
+var _charger_act := ActCharger.new()
+var _sniper_act := ActSniper.new()
+var _swarm_act := ActSwarm.new()
 
 
 ## Собирает особого врага и выбирает роль по behavior.
@@ -83,9 +90,9 @@ func _physics_process(delta: float) -> void:
 		return
 	match behavior:
 		&"sniper":
-			_sniper(delta, player)
+			_sniper_act.tick(self, delta, player)
 		&"charger":
-			_charger(delta, player)
+			_charger_act.tick(self, delta, player)
 		&"medic":
 			_medic(delta, player)
 		&"summoner":
@@ -93,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		&"saboteur":
 			_saboteur(delta, player)
 		_:
-			_swarm(delta, player)
+			_swarm_act.tick(self, delta, player)
 	Steer.finish_move(
 		self,
 		velocity.length_squared() > 0.0004 or _wind > 0.0,
@@ -104,253 +111,12 @@ func _physics_process(delta: float) -> void:
 	_lock_y()
 
 
-## 0,7 с лазер следит, 0,3 с фиксация предсказанной точки, выстрел в неё.
-func _sniper(delta: float, player: Node3D) -> void:
-	if Squad.bound(self) and _wind <= 0.0:
-		var dest := Squad.goal(self, player.global_position)
-		var to_post := dest - global_position
-		to_post.y = 0.0
-		if not Steer.sees(self, player.global_position):
-			var open := Steer.move_target(self, player.global_position) - global_position
-			open.y = 0.0
-			if open.length_squared() > 0.01:
-				velocity = Steer.pace(get_tree(), speed, self) * open.normalized()
-				_face(open)
-			else:
-				velocity = Vector3.ZERO
-			return
-		if to_post.length() > 1.2 or not Squad.may_shoot(self):
-			if to_post.length() > 0.2:
-				var steered := Steer.move_target(self, dest) - global_position
-				steered.y = 0.0
-				if steered.length_squared() > 0.01:
-					velocity = Steer.pace(get_tree(), speed, self) * steered.normalized()
-					_face(steered)
-				else:
-					velocity = Vector3.ZERO
-			else:
-				velocity = Vector3.ZERO
-			return
-	var offset := _flat(player)
-	var distance := offset.length()
-	if _wind > 0.0:
-		_wind -= delta
-		if _wind > Config.SNIPER_LOCK:
-			_lock_hold = false
-			_lock_at = player.global_position
-			_face(offset)
-			_show_laser(_lock_at, true, false)
-		else:
-			if not _lock_hold:
-				_lock_hold = true
-				var muzzle := global_position
-				muzzle.y = Config.BULLET_HEIGHT
-				_lock_at = Predict.intercept(
-					self,
-					muzzle,
-					Config.SNIPER_BULLET_SPEED,
-					Config.SNIPER_LOCK + 0.55,
-					player,
-					get_instance_id(),
-				)
-			var lock_off := _lock_at - global_position
-			lock_off.y = 0.0
-			if lock_off.length_squared() > 0.01:
-				_face(lock_off)
-			_show_laser(_lock_at, true, true)
-		if _wind <= 0.0:
-			_show_laser(_lock_at, false, false)
-			_fire(_dir(_lock_at - global_position))
-			_lock_hold = false
-		velocity = Vector3.ZERO
-		return
-	_face(offset)
-	if distance > Config.SNIPER_RANGE or not Steer.sees(self, player.global_position):
-		var post := Squad.goal(self, player.global_position)
-		var step := Steer.move_target(self, post) - global_position
-		step.y = 0.0
-		if step.length_squared() > 0.01:
-			velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
-			_face(step)
-		else:
-			_sidestep(player)
-		return
-	if _sniper_reload > 0.0:
-		_sniper_reload -= delta
-		_sidestep(player)
-		return
-	_wait -= Steer.cool_delta(self, delta)
-	if _wait > 0.0:
-		_sidestep(player)
-		return
-	if _sniper_mag <= 0:
-		_sniper_mag = Config.SNIPER_MAG
-		_sniper_reload = Config.SNIPER_RELOAD
-		_sidestep(player)
-		return
-	_sniper_mag -= 1
-	_wait = 2.2
-	_aim = _dir(offset)
-	_lock_hold = false
-	_wind = Config.attack_warn(&"sniper_laser")
-	_show_laser(player.global_position, true, false)
-	velocity = Vector3.ZERO
-
-
-## Таран по коридору после замаха. В стену рядовой не оглушается.
-func _charger(delta: float, player: Node3D) -> void:
-	var offset := _flat(player)
-	if _dash > 0.0:
-		_dash -= delta
-		velocity = _aim * Config.CHARGER_DASH
-		if not _hurt_player and global_position.distance_to(player.global_position) < 1.15:
-			_hurt_player = true
-			player.call(&"take_damage", maxi(melee_damage, Config.CHARGER_HIT), "рывок")
-		if _dash <= 0.0:
-			_rest = randf_range(Config.CHARGER_REST_MIN, Config.CHARGER_REST_MAX)
-			_show_dash_line(Vector3.ZERO, false)
-		return
-	if _wind > 0.0:
-		_wind -= delta
-		_paint(true)
-		velocity = Vector3.ZERO
-		_show_dash_line(global_position + _aim * 8.0, true)
-		if _wind <= 0.0:
-			_dash = Config.CHARGER_DASH_TIME
-			_hurt_player = false
-			_paint(false)
-			_show_dash_line(Vector3.ZERO, false)
-		return
-	if _rest > 0.0:
-		_rest -= delta
-		_show_dash_line(Vector3.ZERO, false)
-		var rest_dest := Squad.goal(self, player.global_position)
-		var rest_step := Steer.move_target(self, rest_dest) - global_position
-		rest_step.y = 0.0
-		velocity = Vector3.ZERO if rest_step.length_squared() < 0.01 else Steer.pace(
-			get_tree(),
-			speed,
-			self,
-		) * 0.55 * rest_step.normalized()
-		return
-	var predicted := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
-	var to_pred := predicted - global_position
-	to_pred.y = 0.0
-	_face(to_pred)
-	if Squad.may_melee(self) and _charger_lane(player, offset):
-		_aim = _dir(to_pred)
-		_wind = Config.attack_warn(&"charger_dash")
-		velocity = Vector3.ZERO
-		_show_dash_line(predicted, true)
-		return
-	var dest := Squad.goal(self, predicted)
-	if not _charger_lane(player, offset):
-		dest = _charger_flank(player)
-	var step := Steer.move_target(self, dest) - global_position
-	step.y = 0.0
-	if step.length_squared() < 0.01:
-		velocity = Vector3.ZERO
-	else:
-		velocity = Steer.pace(get_tree(), speed, self) * step.normalized()
-
-
-## Рывок с 5–7 м поперёк хода игрока, 45–90°.
-func _charger_lane(player: Node3D, offset: Vector3) -> bool:
-	if offset.length() < Config.CHARGER_MIN_RANGE or offset.length() > Config.CHARGER_MAX_RANGE:
-		return false
-	var head := Predict.heading()
-	var from_player: Vector3 = global_position - player.global_position
-	from_player.y = 0.0
-	if from_player.length_squared() < 0.01 or head.length_squared() < 0.01:
-		return false
-	var ang := absf(head.normalized().angle_to(from_player.normalized()))
-	if ang > PI:
-		ang = TAU - ang
-	if ang > PI * 0.5:
-		ang = PI - ang
-	return ang >= Config.CHARGER_FLANK_MIN and ang <= Config.CHARGER_FLANK_MAX
-
-
-## Точка захода поперёк, если ещё не в коридоре рывка.
-func _charger_flank(player: Node3D) -> Vector3:
-	var head := Predict.heading()
-	if head.length_squared() < 0.01:
-		head = Vector3.FORWARD
-	head = head.normalized()
-	var side := Vector3(-head.z, 0.0, head.x)
-	if get_instance_id() % 2 == 1:
-		side = -side
-	var origin := Predict.point(self, player, Config.LEAD_CHARGER, get_instance_id())
-	return Steer.inside(origin + side * 6.2 + head * 1.2, Config.body_radius(&"charger") + 0.4)
-
-
-## Кусает, только если игрок ближе дистанции внимания.
-func _swarm(delta: float, player: Node3D) -> void:
-	var offset := _flat(player)
-	var distance := offset.length()
-	if _bounce > 0.0:
-		_bounce -= delta
-		velocity = _bounce_dir * Steer.pace(get_tree(), speed, self)
-		if _bounce <= 0.0:
-			var side := 1.0 if (get_instance_id() % 2) == 0 else -1.0
-			Squad.shift_slot(self, side * 0.9)
-		return
-	var seen := Steer.sees(self, player.global_position)
-	if seen and distance <= Config.SWARM_NOTICE:
-		_face(offset)
-		if distance <= melee_range and Squad.may_melee(self):
-			velocity = Vector3.ZERO
-			_wait -= Steer.cool_delta(self, delta)
-			if _wait <= 0.0:
-				_wait = melee_cooldown
-				_try_bite(player, offset)
-			return
-		var dest := Squad.goal(
-			self,
-			Predict.point(self, player, Config.LEAD_SWARM, get_instance_id()),
-		)
-		_walk_arc(dest)
-		return
-	_search_left -= delta
-	if _search_left <= 0.0:
-		_search_left = randf_range(0.45, 1.05)
-		var bearing := atan2(offset.x, offset.z)
-		var fan := 1.15 if distance > Config.SWARM_NOTICE else 0.55
-		var self_bias := float(get_instance_id() % 5) - 2.0
-		_search_yaw = bearing + randf_range(-fan, fan) + self_bias * 0.22
-	var heading := Vector3(sin(_search_yaw), 0.0, cos(_search_yaw))
-	_face(heading)
-	_walk_arc(global_position + heading * 3.5)
-
-
-## Первый укус проходит, дальше шанс. Уклонение уже режет take_damage. Отскок скоростью.
 func _try_bite(player: Node3D, offset: Vector3) -> void:
-	var land := not _bit_once or randf() < Config.SWARM_BITE_CHANCE
-	_bit_once = true
-	if land:
-		player.call(&"take_damage", melee_damage, "рой")
-	var away := -offset
-	away.y = 0.0
-	if away.length_squared() < 0.01:
-		away = Vector3.FORWARD
-	_bounce_dir = away.normalized()
-	var span := randf_range(Config.SWARM_BOUNCE_MIN, Config.SWARM_BOUNCE_MAX)
-	_bounce = span / maxf(speed, 0.4)
+	_swarm_act.try_bite(self, player, offset)
 
 
-## К слоту по дуге, не по прямой, знак дуги разный у соседних собак.
 func _walk_arc(dest: Vector3) -> void:
-	var to := dest - global_position
-	to.y = 0.0
-	var dist := to.length()
-	if dist < 0.55:
-		_walk(dest)
-		return
-	var sign := 1.0 if (get_instance_id() % 2) == 0 else -1.0
-	if (get_instance_id() % 5) >= 3:
-		sign = -sign
-	var side := Vector3(-to.z, 0.0, to.x).normalized() * sign * minf(2.2, dist * 0.42)
-	_walk(global_position + to * 0.55 + side)
+	_swarm_act.walk_arc(self, dest)
 
 
 ## Лечит раненого союзника. Если лечить некого, стреляет из пистолета.

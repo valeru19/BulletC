@@ -98,7 +98,8 @@ func _debris() -> void:
 			_mesh.position.y = lerpf(3.2, 0.1, t)
 	if (
 		falling
-		and at - get_physics_process_delta_time() < Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN
+		and at - get_physics_process_delta_time()
+		< Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN
 		and at >= Config.HAZARD_DEBRIS_GAP + Config.HAZARD_DEBRIS_WARN - 0.05
 	):
 		_hurt(Config.HAZARD_DEBRIS_DAMAGE, "обломок")

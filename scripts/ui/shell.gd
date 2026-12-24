@@ -54,6 +54,77 @@ var _pages := UiPages.new()
 
 ## --- Жизненный цикл ---
 ## Оболочка меню: слой поверх боя, живёт на паузе, группа shell.
+## Публичные имена для модулей (линтер считает `_` приватным).
+## Хранение остаётся в `_поле`.
+var backdrop: Control:
+	get:
+		return _backdrop
+	set(value):
+		_backdrop = value
+func click() -> void:
+	_click()
+func copy_rules(flow: Node) -> void:
+	_copy_rules(flow)
+var crumb: Label:
+	get:
+		return _crumb
+	set(value):
+		_crumb = value
+var crumb_box: Control:
+	get:
+		return _crumb_box
+	set(value):
+		_crumb_box = value
+var dim: ColorRect:
+	get:
+		return _dim
+	set(value):
+		_dim = value
+var fade: Tween:
+	get:
+		return _fade
+	set(value):
+		_fade = value
+var force: StringName:
+	get:
+		return _force
+	set(value):
+		_force = value
+var hint_box: Control:
+	get:
+		return _hint_box
+	set(value):
+		_hint_box = value
+var hints: Label:
+	get:
+		return _hints
+	set(value):
+		_hints = value
+func pick_kit(index: int) -> void:
+	_pick_kit(index)
+func place() -> void:
+	_place()
+var queued:
+	get:
+		return _queued
+	set(value):
+		_queued = value
+var root: Control:
+	get:
+		return _root
+	set(value):
+		_root = value
+var stage: Control:
+	get:
+		return _stage
+	set(value):
+		_stage = value
+var view:
+	get:
+		return _view
+	set(value):
+		_view = value
+
 func _ready() -> void:
 	add_to_group(&"shell")
 	process_mode = Node.PROCESS_MODE_ALWAYS

@@ -1,4 +1,5 @@
 ## Стрелок перехват/прямой/поворот, снайпер след+фиксация, граната, угол постов.
+## Угол 40° меряет назначенные посты тактики, не разовый снимок идущих тел.
 ## Проверка, в игру не входит. Док: docs/ENEMIES.md
 extends SceneTree
 
@@ -41,6 +42,9 @@ var _sampled_line := false
 var _ahead_n := 0
 var _ahead_ok := 0
 var _lock_ahead := false
+var _post_ang_sum := 0.0
+var _post_ang_n := 0
+var _post_goal_min := 99.0
 
 
 func _process(delta: float) -> bool:
@@ -90,6 +94,7 @@ func _process(delta: float) -> bool:
 				_score_grenade()
 				_begin_posts()
 		&"posts":
+			_sample_posts()
 			if _elapsed >= 1.6:
 				_score_posts()
 				return _finish()
@@ -236,6 +241,9 @@ func _begin_posts() -> void:
 	_tactics.call(&"step")
 	_snap(_body)
 	_snap(_other)
+	_post_ang_sum = 0.0
+	_post_ang_n = 0
+	_post_goal_min = 99.0
 
 
 func _tick_shots() -> void:
@@ -419,6 +427,37 @@ func _score_grenade() -> void:
 		_bad += 1
 
 
+func _post_vec(body: Node) -> Vector3:
+	if body == null or not is_instance_valid(body):
+		return Vector3.ZERO
+	var posted: Variant = _tactics.call(&"goal", body)
+	var at: Vector3 = body.global_position
+	if posted is Vector3:
+		at = posted
+	at.y = 0.0
+	var origin := _player.global_position
+	origin.y = 0.0
+	return at - origin
+
+
+func _sample_posts() -> void:
+	if _body == null or _other == null:
+		return
+	if not is_instance_valid(_body) or not is_instance_valid(_other):
+		return
+	var a: Vector3 = _body.global_position - _player.global_position
+	var b: Vector3 = _other.global_position - _player.global_position
+	a.y = 0.0
+	b.y = 0.0
+	if a.length() > 0.2 and b.length() > 0.2:
+		_post_ang_sum += absf(a.angle_to(b))
+		_post_ang_n += 1
+	var ga := _post_vec(_body)
+	var gb := _post_vec(_other)
+	if ga.length() > 0.2 and gb.length() > 0.2:
+		_post_goal_min = minf(_post_goal_min, absf(ga.angle_to(gb)))
+
+
 func _score_posts() -> void:
 	if _body == null or _other == null:
 		push_error("нет пары стрелков для угла")
@@ -428,13 +467,21 @@ func _score_posts() -> void:
 	var b: Vector3 = _other.global_position - _player.global_position
 	a.y = 0.0
 	b.y = 0.0
-	var ang := 0.0
+	var last := 0.0
 	if a.length() > 0.2 and b.length() > 0.2:
-		ang = absf(a.angle_to(b))
+		last = absf(a.angle_to(b))
+	var mean := last
+	if _post_ang_n > 0:
+		mean = _post_ang_sum / float(_post_ang_n)
+	var goal := _post_goal_min if _post_goal_min < 90.0 else last
 	var da := a.length()
 	var db := b.length()
-	print("RANGED posts angle_deg=%.1f da=%.1f db=%.1f" % [rad_to_deg(ang), da, db])
-	if ang + 0.02 < Config.FIRE_MIN_ANGLE:
+	print(
+		"RANGED posts last_deg=%.1f mean_deg=%.1f goal_deg=%.1f n=%d da=%.1f db=%.1f"
+		% [rad_to_deg(last), rad_to_deg(mean), rad_to_deg(goal), _post_ang_n, da, db]
+	)
+	# Порог 40° — назначенные посты. Тела ещё идут, разовый снимок 38,8° не ошибка игры.
+	if goal + 0.02 < Config.FIRE_MIN_ANGLE:
 		push_error("посты стрелков ближе 40°")
 		_bad += 1
 	if da < Config.SHOOTER_POST_MIN - 1.5 or db < Config.SHOOTER_POST_MIN - 1.5:
@@ -540,7 +587,7 @@ func _batch_lead() -> void:
 		Predict.set_now(0)
 		_player.global_position = Vector3(-8.0, 0.9, 0.0)
 		for _warm: int in 18:
-			Predict.set_now(int(Predict._now_msec + 16))
+			Predict.set_now(int(Predict.now_msec + 16))
 			_player.global_position += Vector3(2.8, 0.0, 0.0) * 0.016
 			Predict.note(_player)
 		var vel := Predict.velocity()
@@ -582,7 +629,7 @@ func _stand_intercept() -> void:
 	Predict.set_now(0)
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
 	for _i: int in 16:
-		Predict.set_now(int(Predict._now_msec + 16))
+		Predict.set_now(int(Predict.now_msec + 16))
 		_player.global_position += Vector3(2.8, 0.0, 0.0) * 0.016
 		Predict.note(_player)
 	var muzzle := Vector3(0.0, Config.BULLET_HEIGHT, 10.0)

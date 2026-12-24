@@ -75,7 +75,7 @@ static func rebuild(host: Node3D, layout: Dictionary) -> Array[StandardMaterial3
 	var thick := Config.WALL_THICKNESS
 	var height := Config.WALL_HEIGHT
 	var step := Config.GRID_STEP
-	var doors: Dictionary = {}
+	var doors: Dictionary = { }
 	var door_rows: Array = layout.get("player_doors", []) + layout.get("enemy_doors", [])
 	var entry_row: Dictionary = layout.get("entry_door", { })
 	if not entry_row.is_empty():
@@ -126,12 +126,7 @@ static func rebuild(host: Node3D, layout: Dictionary) -> Array[StandardMaterial3
 		_place(host, materials, size, mid)
 	for key: Vector2i in cores.keys():
 		var size := Vector3(step, height, step)
-		_place(
-			host,
-			materials,
-			size,
-			Vector3(float(key.x) * step, lift, float(key.y) * step),
-		)
+		_place(host, materials, size, Vector3(float(key.x) * step, lift, float(key.y) * step))
 	RoomZones.stamp(host, layout)
 	var look = null if SceneContext.current == null else SceneContext.current.room_run
 	if look != null:
@@ -176,17 +171,37 @@ static func _gapped(
 			var mid := (a + b) * 0.5
 			var length := b - a
 			if along_x:
-				_place(host, materials, Vector3(length, height, thick), Vector3(mid, center.y, center.z))
+				_place(
+					host,
+					materials,
+					Vector3(length, height, thick),
+					Vector3(mid, center.y, center.z),
+				)
 			else:
-				_place(host, materials, Vector3(thick, height, length), Vector3(center.x, center.y, mid))
+				_place(
+					host,
+					materials,
+					Vector3(thick, height, length),
+					Vector3(center.x, center.y, mid),
+				)
 		cursor = gap + Config.DOOR_GAP * 0.5
 	if half - cursor >= 0.4:
 		var mid2 := (cursor + half) * 0.5
 		var length2 := half - cursor
 		if along_x:
-			_place(host, materials, Vector3(length2, height, thick), Vector3(mid2, center.y, center.z))
+			_place(
+				host,
+				materials,
+				Vector3(length2, height, thick),
+				Vector3(mid2, center.y, center.z),
+			)
 		else:
-			_place(host, materials, Vector3(thick, height, length2), Vector3(center.x, center.y, mid2))
+			_place(
+				host,
+				materials,
+				Vector3(thick, height, length2),
+				Vector3(center.x, center.y, mid2),
+			)
 
 
 static func _place(

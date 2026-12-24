@@ -43,7 +43,14 @@ class BulletStub:
 	var harm: int = 0
 
 
-	func launch(_aim: Vector3, _origin: Vector3, _ally: bool, damage: int, _ap: bool, _speed: float) -> void:
+	func launch(
+		_aim: Vector3,
+		_origin: Vector3,
+		_ally: bool,
+		damage: int,
+		_ap: bool,
+		_speed: float,
+	) -> void:
 		harm = damage
 
 
@@ -377,8 +384,7 @@ func _escort() -> int:
 	if not stub.kinds.has("runner") or not stub.kinds.has("shield"):
 		return _bad("на Дворе свита без склада и цеха")
 	if (
-		not Config.WATCH_PHASE2.has("shooter")
-		or not Config.WELD_PHASE3.has("swarm")
+		not Config.WATCH_PHASE2.has("shooter") or not Config.WELD_PHASE3.has("swarm")
 		or not Config.WATCH_PHASE3.has("runner")
 	):
 		return _bad("накопление свиты не держит склад и цех")

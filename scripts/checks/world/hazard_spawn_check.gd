@@ -19,6 +19,7 @@ class Probe extends CharacterBody3D:
 	var taken: int = 0
 	var hp: int = 100
 
+
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
@@ -110,7 +111,10 @@ func _gas() -> int:
 	var b := _hazard(&"gas", Vector3(1.5, 0.0, 0.0))
 	a.call(&"take_damage", 1)
 	var gone := not is_instance_valid(a) or a.is_queued_for_deletion()
-	print("HAZARD_SPAWN gas gone=%s chain=%s" % [str(gone), str(not is_instance_valid(b) or b.is_queued_for_deletion())])
+	print(
+		"HAZARD_SPAWN gas gone=%s chain=%s"
+		% [str(gone), str(not is_instance_valid(b) or b.is_queued_for_deletion())]
+	)
 	if not gone:
 		return _fail("баллон не взорвался от попадания")
 	if is_instance_valid(b) and not b.is_queued_for_deletion():
