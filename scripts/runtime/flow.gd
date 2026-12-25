@@ -5,7 +5,6 @@
 extends "res://scripts/runtime/flow_store.gd"
 
 const Text := preload("res://scripts/data/text_ru.gd")
-const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 static var pending_seed: int = -1
 static var pending_snapshot: Dictionary = { }

@@ -13,6 +13,7 @@ const Streams := preload("res://scripts/runtime/streams.gd")
 const Layout := preload("res://scripts/world/room/layout.gd")
 const Modes := preload("res://scripts/data/modes.gd")
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Состояния операции.
 enum State {
@@ -290,10 +291,16 @@ func pack_fight() -> Dictionary:
 		return { }
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player != null:
-		pack["px"] = player.global_position.x
-		pack["pz"] = player.global_position.z
-		pack["py"] = player.global_position.y
+		var at: Vector3 = player.global_position
+		if player.has_method(&"vault_save_pos"):
+			at = player.call(&"vault_save_pos")
+		pack["px"] = at.x
+		pack["pz"] = at.z
+		pack["py"] = at.y
 		pack["pr"] = player.rotation.y
+	var run = null if SceneContext.current == null else SceneContext.current.room_run
+	if run != null and run.get(&"fog") != null:
+		pack["fog"] = run.fog.export_ids()
 	var covers: Array = []
 	for node in get_tree().get_nodes_in_group(&"covers"):
 		covers.append(int(node.get(&"hp")))

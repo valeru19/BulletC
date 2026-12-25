@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 
 ## Стрелки к врагам за краем экрана.
@@ -40,6 +41,8 @@ func edge_arrows(v: Node) -> void:
 		if used >= v.arrows.size() or camera == null or not (body is Node3D):
 			break
 		var node: Node3D = body as Node3D
+		if _fog_hidden(v, node):
+			continue
 		var screen: Vector2 = camera.unproject_position(node.global_position)
 		var behind: bool = camera.is_position_behind(node.global_position)
 		var inside: bool = (
@@ -61,3 +64,14 @@ func edge_arrows(v: Node) -> void:
 		arrow.visible = true
 	for index: int in range(used, v.arrows.size()):
 		v.arrows[index].visible = false
+
+
+func _fog_hidden(v: Node, body: Node3D) -> bool:
+	if body.has_meta(&"fog_hide") and bool(body.get_meta(&"fog_hide")):
+		return true
+	var run = null
+	if SceneContext.current != null:
+		run = SceneContext.current.room_run
+	if run != null and run.get(&"fog") != null:
+		return not bool(run.fog.is_open_at(body.global_position))
+	return false

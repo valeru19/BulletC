@@ -78,6 +78,15 @@ func shade_node(body: Node, dark: bool, revealed: bool = true) -> void:
 
 
 func shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void:
+	var parent := mesh.get_parent()
+	while parent != null:
+		if parent.has_meta(&"fog_hide") and bool(parent.get_meta(&"fog_hide")):
+			if mesh.has_meta(&"night_keep") or mesh.has_meta(&"fog_keep") or mesh.has_meta(&"warn_lamp"):
+				mesh.visible = true
+				return
+			mesh.visible = false
+			return
+		parent = parent.get_parent()
 	if mesh.has_meta(&"night_keep"):
 		if mesh.has_meta(&"warn_lamp"):
 			return

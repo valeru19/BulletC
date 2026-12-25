@@ -459,6 +459,22 @@ static func _zones(built: Dictionary) -> void:
 	built["zones"] = zones
 	built["entry_zone"] = 0
 	built["exit_zone"] = maxi(0, rooms.size() - 1)
+	_fog_ids(built)
+
+
+## Каждая комната и каждый коридор — свой id для затемнения. zone_of коридоров остаётся −1.
+static func _fog_ids(built: Dictionary) -> void:
+	var fog: Dictionary = (built.get("zone_of", { }) as Dictionary).duplicate()
+	var hid := -1
+	for hall: Dictionary in built.get("corridors", []):
+		var used := false
+		for cell: Vector2i in (hall.get("cells", { }) as Dictionary).keys():
+			if int(fog.get(cell, 0)) < 0:
+				fog[cell] = hid
+				used = true
+		if used:
+			hid -= 1
+	built["fog_id"] = fog
 
 
 static func _cell_in_room(room: Dictionary, cell: Vector2i) -> bool:

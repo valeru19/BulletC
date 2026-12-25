@@ -14,8 +14,10 @@ const RoomFloor := preload("res://scripts/world/room/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room/room_shell.gd")
 const RoomPortals := preload("res://scripts/world/room/room_portals.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const RoomFog := preload("res://scripts/world/room/room_fog.gd")
 
 var host: Node3D
+var fog := RoomFog.new()
 
 
 func setup(p_host: Node3D) -> void:
@@ -28,6 +30,9 @@ func room_layout() -> Dictionary:
 
 ## Собирает помещение по узлу карты: сетка, враги, награды.
 func enter_room() -> void:
+	if host.player_body != null and host.player_body.has_method(&"reset_vault"):
+		host.player_body.call(&"reset_vault")
+	fog.clear()
 	host.free_group(&"doors")
 	host.free_group(&"goods")
 	host.free_group(&"grenades")
@@ -97,6 +102,7 @@ func enter_room() -> void:
 		night.call(&"enter_room")
 	apply_layout(host.layout)
 	move_player()
+	fog.bind(host, host.layout)
 	var fight: Dictionary = { }
 	if flow.has_method(&"take_fight"):
 		fight = flow.call(&"take_fight")
@@ -152,6 +158,10 @@ func resume_fight(fight: Dictionary, waves: Node) -> void:
 			cover.queue_free()
 	if waves != null and waves.has_method(&"restore_fight"):
 		waves.call(&"restore_fight", fight, spawn_points())
+	if fight.has("fog"):
+		fog.restore_ids(fight.get("fog", []))
+	else:
+		fog.open_all()
 
 
 func _grant_boss_grenades() -> void:

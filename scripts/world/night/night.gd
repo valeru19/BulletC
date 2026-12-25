@@ -285,6 +285,19 @@ func sees_player(body: Node3D, player: Node3D) -> bool:
 	return _sense_mod.sees_player(self, body, player)
 
 
+## Игрок видит это тело по ночным правилам (луч, вспышка, 2 м, патруль). Днём всегда да.
+func player_sees(body: Node3D) -> bool:
+	if body == null:
+		return false
+	if not active() or room_lit:
+		return true
+	if _vis_mod.body_lit(self, body):
+		return true
+	if _player != null and _vis_mod.camera_lit(self, body.global_position, _player):
+		return true
+	return false
+
+
 func hunt_point(body: Node3D, player: Node3D) -> Vector3:
 	return _sense_mod.hunt_point(self, body, player)
 

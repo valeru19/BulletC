@@ -119,6 +119,16 @@ func _fight_roundtrip() -> int:
 	var parsed: Variant = JSON.parse_string(text)
 	if not (parsed is Dictionary) or int((parsed as Dictionary).get("w", 0)) != 2:
 		return _bad("fight JSON не читается")
+	var with_fog := src.duplicate(true)
+	with_fog["fog"] = [0, -1]
+	var fog_txt := JSON.stringify(with_fog)
+	var fog_parsed: Variant = JSON.parse_string(fog_txt)
+	if not (fog_parsed is Dictionary) or not (fog_parsed as Dictionary).has("fog"):
+		return _bad("fog в fight JSON потерян")
+	var old := src.duplicate(true)
+	old.erase("fog")
+	if JSON.parse_string(JSON.stringify(old)) == null:
+		return _bad("старый fight без fog не читается")
 	return 0
 
 
