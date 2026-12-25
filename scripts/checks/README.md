@@ -92,5 +92,7 @@ godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 | `siege_interval_check.gd` | 1000 сидов: первая 20 с, остальные 40–60 с |
 | `cover_check.gd` | Три вида HP без смены масштаба, обломки, 90/180/360/600, заряд |
 | `input_check.gd` | Переназначение клавиш, конфликт, [input], C и H |
+| `vault_check.gd` | Прыжок: ящик/лафет/запрет, 0,5 с, откат, посадка, урон |
+| `fog_check.gd` | Затемнение комнат, сейв, силуэт-материал; визуал headless не проверяет |
 
 На диске нет замера боя (исторический `docs/AUDIT_COMBAT.md`), бота симуляции и отдельной проверки стартов (старты — `start_check.gd`).

@@ -13,6 +13,7 @@
 | `room_shell.gd` | сцена `walls` | стены |
 | `room_portals.gd` + `door.gd` | сцена / узел двери | проёмы |
 | `room_run.gd` | сцена | войти, расставить, зачистить |
+| `room_fog.gd` | room_run | затемнение неоткрытых комнат и коридоров |
 | `room_fill.gd` + `pedestal.gd` + `merchant.gd` | сцена / тумба / снабженец | награды и покупки |
 | `room_loot.gd` + `pickup.gd` | сцена / коробка | дроп на полу |
 | `room_bench.gd` | только проверки | стенд для peak |
