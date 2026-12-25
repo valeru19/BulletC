@@ -26,7 +26,10 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	var far: bool = Steer.is_far(body, player)
 	var urgent: bool = body.wind > 0.0 or body.peel > 0.0
 	if far:
-		var chase := player_offset
+		var dest := Squad.goal(body, player.global_position)
+		var steered := Steer.move_target(body, dest)
+		var chase := steered - body.global_position
+		chase.y = 0.0
 		if chase.length() > Config.AIM_RAY_EPSILON:
 			var dir := chase / chase.length()
 			body.velocity = Vector3(dir.x, 0.0, dir.z) * Steer.pace(

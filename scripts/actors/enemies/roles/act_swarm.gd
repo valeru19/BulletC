@@ -5,7 +5,6 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
-const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
 
@@ -31,10 +30,9 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 			var side := 1.0 if (Steer.nid(body) % 2) == 0 else -1.0
 			Squad.shift_slot(body, side * 0.9)
 		return
-	var seen: bool = Steer.sees(body, player.global_position)
-	if seen and distance <= Config.SWARM_NOTICE:
+	if distance <= Config.SWARM_NOTICE * 4.0:
 		body.face(offset)
-		if distance <= body.melee_range and Squad.may_melee(body):
+		if distance <= body.melee_range:
 			_go(body, &"bite")
 			body.velocity = Vector3.ZERO
 			body.wait -= Steer.cool_delta(body, delta)
@@ -43,10 +41,9 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 				try_bite(body, player, offset)
 			return
 		_go(body, &"chase")
-		var dest: Vector3 = Squad.goal(
-			body,
-			Predict.point(body, player, Config.LEAD_SWARM, Steer.nid(body)),
-		)
+		var dest: Vector3 = player.global_position
+		if distance > 8.0:
+			dest = Squad.goal(body, player.global_position)
 		walk_arc(body, dest)
 		return
 	_go(body, &"search")
@@ -82,7 +79,7 @@ func walk_arc(body: CharacterBody3D, dest: Vector3) -> void:
 	var to := dest - body.global_position
 	to.y = 0.0
 	var dist := to.length()
-	if dist < 0.55:
+	if dist < 2.0:
 		body.walk(dest)
 		return
 	var sign := 1.0 if (Steer.nid(body) % 2) == 0 else -1.0

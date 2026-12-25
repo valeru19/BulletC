@@ -15,6 +15,7 @@ var _flank: Dictionary = {}
 var _nav: RefCounted
 var _opening_posts: Array[Vector3] = []
 var _nav_rebuilds := 0
+var _hold_goal: Dictionary = {}
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -43,6 +44,7 @@ func bind(layout: Dictionary) -> void:
 	_low_covers.clear()
 	_low_posts.clear()
 	_flank.clear()
+	_hold_goal.clear()
 	var radius := int(layout.get("radius", 12))
 	var span := int(layout.get("span", 0))
 	if span <= 0:
@@ -75,6 +77,16 @@ func bind(layout: Dictionary) -> void:
 	_nav.apply_layout_walls(layout)
 	_opening_posts = _nav.opening_posts()
 	_nav_rebuilds = 0
+
+
+## Считает карту после расстановки ящиков, до первого боевого кадра.
+func warm_nav() -> void:
+	if _nav == null:
+		return
+	var player := _player_node()
+	var at := player.global_position if player != null else Vector3.ZERO
+	_nav.force_rebuild(at)
+	_nav_rebuilds = int(_nav.rebuilt)
 
 
 ## Кого считать игроком, если группа ещё не собрана.
@@ -173,6 +185,7 @@ func unregister_body(body: Node) -> void:
 	_slot_ang.erase(id)
 	_fire_ang.erase(id)
 	_fire_rad.erase(id)
+	_hold_goal.erase(id)
 
 
 ## Берёт укрытие как твёрдую клетку.
@@ -300,6 +313,7 @@ func step() -> void:
 		"fire": fire_ms,
 		"tokens": token_ms,
 		"paths": path_ms,
+		"nav": float(_nav.last_ms) if _nav != null else 0.0,
 	}
 
 
@@ -308,7 +322,10 @@ func goal(body: Node) -> Variant:
 	var id: int = Steer.nid(body)
 	if not _wish.has(id):
 		return null
-	var wish: Vector3 = _wish[id]
+	var kind := _kind(body)
+	var wish := _snap_floor(_wish[id], kind)
+	if _role(body) == &"fire" or _role(body) == &"grenade":
+		wish = _keep_goal(id, wish)
 	var spot := (body as Node3D).global_position
 	var player := _player_node()
 	if _night_lost(body, player):
@@ -316,10 +333,20 @@ func goal(body: Node) -> Variant:
 		if _nav != null:
 			return _nav.step_to(spot, last)
 		return last
-	if player != null and spot.distance_to(player.global_position) <= Config.NAV_FAR:
-		return wish
-	# Дальние посты (снайпер 12–22 м) дальше NAV_FAR: поле ведёт к игроку, пост нельзя подменять.
 	var role := _role(body)
+	var origin := player.global_position if player != null else wish
+	var gap := spot.distance_to(origin)
+	if role == &"pressure":
+		if gap <= Config.NAV_FAR:
+			var strike := wish
+			if kind == &"swarm":
+				strike = origin
+			if _nav != null and not _line_open(spot, strike):
+				return _flow_goal(body, spot)
+			return strike
+		if _nav == null:
+			return wish
+		return _flow_goal(body, spot)
 	if role == &"fire" or role == &"grenade" or role == &"support" or role == &"tank":
 		if _nav != null and spot.distance_to(wish) > Config.GRID_STEP * 0.5:
 			if not _line_open(spot, wish):
@@ -333,6 +360,26 @@ func goal(body: Node) -> Variant:
 			return wish
 		return _waypoint(body as Node3D, found)
 	return _flow_goal(body, spot)
+
+
+## Старая цель, пока новая не выигрывает заметно. Иначе слот скачет каждый тик.
+func _keep_goal(id: int, wish: Vector3) -> Vector3:
+	if not _hold_goal.has(id):
+		_hold_goal[id] = wish
+		return wish
+	var old: Vector3 = _hold_goal[id]
+	if old.distance_to(wish) < Config.NAV_GOAL_GAIN:
+		return old
+	_hold_goal[id] = wish
+	return wish
+
+
+## Слот и пост только на свободной клетке с путём.
+func _snap_floor(at: Vector3, kind: StringName) -> Vector3:
+	var held := Steer.inside(at, Config.body_radius(kind) + 0.4)
+	if _nav == null:
+		return held
+	return _nav.snap_open(held)
 
 
 ## Выдать ли жетон ближнего удара.
@@ -537,6 +584,8 @@ func _mark_pairs() -> void:
 ## Не больше трети пачки идёт вторым маршрутом, если он не длиннее основного в NAV_FLANK_STRETCH.
 func _mark_flank(origin: Vector3) -> void:
 	_flank.clear()
+	if not Config.NAV_FLANK_ENABLE:
+		return
 	var blocked: Array = []
 	var live := 0
 	for body: Variant in _bodies:
@@ -811,7 +860,7 @@ func _slot_post(body: Node, player: Node) -> Vector3:
 	if not _melee.has(id):
 		var tangent := Vector3(dir.z, 0.0, -dir.x)
 		post += tangent * Config.SLOT_TANGENT
-	return Steer.inside(post, Config.body_radius(kind) + 0.4)
+	return _snap_floor(post, kind)
 
 
 ## Кэш точек за низким укрытием. Без лучей: только координаты при генерации и при сломе.
@@ -946,8 +995,8 @@ func _fire_post(body: Node, origin: Vector3, _player: Node) -> Vector3:
 		if too_close and attempt < 6:
 			continue
 		if Steer.sees_from(body as Node3D, post, origin):
-			return post
-	return origin + dir * r
+			return _snap_floor(post, kind)
+	return _snap_floor(origin + dir * r, kind)
 
 
 ## Включена ли такая реакция на поведение игрока.
@@ -1239,6 +1288,8 @@ func _flow_goal(body: Node, spot: Vector3) -> Vector3:
 	var id := Steer.nid(body)
 	var wide := Config.nav_wide(kind)
 	var flank := _flank.has(id) and bool(_nav.flank_ok(spot))
+	var player := _player_node()
+	var hunt := player.global_position if player != null else spot
 	if wide:
 		if bool(_nav.reachable(spot, true)):
 			return _nav.step_toward(spot, true, false)
@@ -1247,13 +1298,19 @@ func _flow_goal(body: Node, spot: Vector3) -> Vector3:
 				return _nav.step_toward(spot, false, false)
 			return _nav.nearest_wide(spot)
 		_try_break_cover(body)
-		return spot
+		return _nav.step_to(_nav.snap_open(spot), hunt)
 	if not bool(_nav.reachable(spot, false)):
 		_try_break_cover(body)
-		return spot
+		return _nav.step_to(_nav.snap_open(spot), hunt)
 	if flank:
-		return _nav.step_toward(spot, false, true)
-	return _nav.step_toward(spot, false, false)
+		var side: Vector3 = _nav.step_toward(spot, false, true) as Vector3
+		if side.distance_to(spot) < 0.25:
+			return _nav.step_to(spot, hunt)
+		return side
+	var nxt: Vector3 = _nav.step_toward(spot, false, false) as Vector3
+	if nxt.distance_to(spot) < 0.25:
+		return _nav.step_to(spot, hunt)
+	return nxt
 
 
 func _refresh_openings_near(place: Vector3) -> void:

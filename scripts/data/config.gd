@@ -438,10 +438,16 @@ const NAV_FLOW_TICK: float = 0.3
 const NAV_CLEARANCE_STEP: float = 0.4
 const NAV_NARROW_M: float = 2.4
 const NAV_YIELD: float = 0.7
+## G-fix1: уступание в узком проходе выключено — не заканчивалось и обнуляло скорость.
+const NAV_YIELD_ENABLE: bool = false
 const NAV_NO_PROGRESS: float = 1.0
 const NAV_WIDE_SQUEEZE: float = 0.6
 const NAV_FLANK_STRETCH: float = 1.8
 const NAV_FLANK_PENALTY: float = 4.0
+## G-fix1: третья карта фланга выключена. Слоты фланга не тянут в сторону от поля.
+const NAV_FLANK_ENABLE: bool = false
+## Менять цель слота только если новая ближе хотя бы на столько метров.
+const NAV_GOAL_GAIN: float = 2.2
 const NAV_INF: float = 100000.0
 ## Выстрел слышен во всём помещении. 80 м покрывает текущую арену; взрыв и бег не трогаем.
 const NAV_HEAR_SHOT: float = 80.0

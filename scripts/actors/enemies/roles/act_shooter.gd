@@ -48,10 +48,13 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	var dist_sq := body.global_position.distance_squared_to(player.global_position)
 	var far := dist_sq > Config.LOD_FAR * Config.LOD_FAR
 	if far:
-		var pull: Vector3 = player.global_position - body.global_position
+		var dest := Squad.goal(body, player.global_position)
+		var steered := Steer.move_target(body, dest)
+		var pull: Vector3 = steered - body.global_position
 		pull.y = 0.0
 		if pull.length() > Config.AIM_RAY_EPSILON:
 			body.velocity = pull.normalized() * Steer.pace(body.get_tree(), body.speed, body)
+			body.face(pull.normalized())
 		Steer.finish_move(body, true, true, sqrt(dist_sq), false)
 		Steer.unstick(body)
 		Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)

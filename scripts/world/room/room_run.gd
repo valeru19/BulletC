@@ -268,6 +268,8 @@ func apply_layout(layout: Dictionary) -> void:
 		rebuild_floor(layout)
 		rebuild_shell(layout)
 		RoomPortals.place(host, layout)
+	if tactics != null and tactics.has_method(&"warm_nav"):
+		tactics.call(&"warm_nav")
 	var waves := host.get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		waves.call(&"reinforce")

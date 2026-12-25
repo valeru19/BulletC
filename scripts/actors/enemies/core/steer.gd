@@ -338,6 +338,12 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 		else:
 			goal = detour
 	var from := body.global_position
+	var tactics := _tactics_of(body)
+	if tactics != null and tactics.has_method(&"nav_field"):
+		var nav: Variant = tactics.call(&"nav_field")
+		var far := Vector3(goal.x - from.x, 0.0, goal.z - from.z).length()
+		if nav != null and far > 2.0:
+			goal = nav.step_to(from, goal)
 	var flat_goal := goal
 	flat_goal.y = from.y
 	var wish := flat_goal - from
@@ -376,6 +382,10 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 		pick_left = left_point.distance_squared_to(flat_goal) <= right_point.distance_squared_to(
 			flat_goal
 		)
+	var last_side := int(body.get_meta(&"nav_side", 0))
+	if absf(left_open - right_open) < 0.8 and last_side != 0:
+		pick_left = last_side > 0
+	body.set_meta(&"nav_side", 1 if pick_left else -1)
 	var side := left if pick_left else -left
 	if ahead >= 0.0 and ahead < probe + 0.4:
 		return from + side * Config.ENEMY_FLANK_STEP
@@ -645,6 +655,8 @@ static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 
 
 static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
+	if not Config.NAV_YIELD_ENABLE:
+		return false
 	var tactics := _tactics_of(body)
 	if tactics == null or not tactics.has_method(&"passage_at"):
 		return false

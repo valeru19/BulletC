@@ -1,4 +1,4 @@
-## Поле расстояний по клеткам 2 м от игрока. Три варианта: обычный, широкий, фланг.
+## Поле расстояний по клеткам 2 м от игрока. Обычный и широкий; фланг выключен (G-fix1).
 ## Владелец tactics зовёт tick/rebuild. Своего _process нет, autoload нет.
 ## Просвет (ширина прохода = 2×дистанция до препятствия) считается шагом NAV_CLEARANCE_STEP,
 ## не клетками 2 м: иначе 2,4 м и 3,2 м не различить.
@@ -8,6 +8,8 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 
 var rebuilt: int = 0
+## Длительность последнего tick в мс (замер фриза).
+var last_ms: float = 0.0
 
 var _shift := 0
 var _w := 0
@@ -20,6 +22,7 @@ var _hazard: PackedFloat32Array = PackedFloat32Array()
 var _fine_w := 0
 var _fine_shift := 0
 var _fine_solid: PackedByteArray = PackedByteArray()
+var _fine_dist: PackedFloat32Array = PackedFloat32Array()
 var _player_cell := Vector2i(-99999, -99999)
 var _clock := 0.0
 var _dirty := true
@@ -46,6 +49,8 @@ func bind(span: int, shift: int, mask: Dictionary, cores: Dictionary) -> void:
 	_fine_w = _fine_shift * 2 + 1
 	_fine_solid.resize(_fine_w * _fine_w)
 	_fine_solid.fill(1)
+	_fine_dist.resize(_fine_w * _fine_w)
+	_fine_dist.fill(8.0)
 	for z: int in range(-span, span + 1):
 		for x: int in range(-span, span + 1):
 			var raw := Vector2i(x, z)
@@ -134,18 +139,33 @@ func tick(delta: float, player: Vector3, paint: Callable = Callable()) -> void:
 	if _clock >= Config.NAV_FLOW_TICK:
 		_dirty = true
 		_clock = 0.0
-	if not _dirty:
+	if not _dirty and not _solids_dirty:
 		return
+	var mark := Time.get_ticks_usec()
 	if paint.is_valid():
 		clear_hazard_cost()
 		paint.call()
 	if _solids_dirty:
 		_fill_width()
 		_solids_dirty = false
-	_player_cell = cell
+	_player_cell = _cell(player)
 	_rebuild()
 	_dirty = false
 	rebuilt += 1
+	last_ms = float(Time.get_ticks_usec() - mark) / 1000.0
+
+
+## Полный пересчёт на загрузке комнаты, не в боевом кадре.
+func force_rebuild(player: Vector3) -> void:
+	var mark := Time.get_ticks_usec()
+	if _solids_dirty:
+		_fill_width()
+		_solids_dirty = false
+	_player_cell = _cell(player)
+	_rebuild()
+	_dirty = false
+	rebuilt += 1
+	last_ms = float(Time.get_ticks_usec() - mark) / 1000.0
 
 
 func dist_at(world: Vector3, wide: bool = false, flank: bool = false) -> float:
@@ -201,6 +221,17 @@ func step_to(from: Vector3, target: Vector3) -> Vector3:
 		return target
 	var at := _world(pick)
 	at.y = from.y
+	return at
+
+
+## Ближайшая открытая клетка: слот и пост не ставим в ящик и стену.
+func snap_open(world: Vector3) -> Vector3:
+	var cell := _cell(world)
+	var i := _idx(cell)
+	if i >= 0 and _solid[i] == 0:
+		return world
+	var at := _world(_nearest_open(cell))
+	at.y = world.y
 	return at
 
 
@@ -260,8 +291,12 @@ func _rebuild() -> void:
 	if pi >= 0 and _width[pi] + 0.001 < Config.NAV_NARROW_M:
 		wide_src = _idx(_cell(nearest_wide(_world(_player_cell))))
 	_bfs(_dist_wide, wide_src, true, false)
-	_mark_main()
-	_bfs(_dist_flank, src, false, true)
+	if Config.NAV_FLANK_ENABLE:
+		_mark_main()
+		_bfs(_dist_flank, src, false, true)
+	else:
+		_dist_flank.fill(Config.NAV_INF)
+		_main_mark.fill(0)
 
 
 func _bfs(field: PackedFloat32Array, src: int, wide_only: bool, penal: bool) -> void:
@@ -342,6 +377,7 @@ func _mark_main() -> void:
 
 
 func _fill_width() -> void:
+	_rebuild_fine_dist()
 	for i: int in _solid.size():
 		if _solid[i] != 0:
 			_width[i] = 0.0
@@ -358,19 +394,42 @@ func _fine_width(at: Vector3) -> float:
 
 
 func _fine_clear(at: Vector3) -> float:
-	var fx := _fine_of(at.x)
-	var fz := _fine_of(at.z)
-	var best := 8.0
-	var reach := int(ceil(4.0 / Config.NAV_CLEARANCE_STEP))
-	for dz: int in range(-reach, reach + 1):
-		for dx: int in range(-reach, reach + 1):
-			var j := _fine_idx(fx + dx, fz + dz)
-			if j < 0 or _fine_solid[j] == 0:
-				continue
-			var d := sqrt(float(dx * dx + dz * dz)) * Config.NAV_CLEARANCE_STEP
-			if d < best:
-				best = d
-	return best
+	var j := _fine_idx(_fine_of(at.x), _fine_of(at.z))
+	if j < 0:
+		return 0.0
+	if _fine_dist.size() <= j:
+		return 0.0
+	return _fine_dist[j]
+
+
+## Просвет по мелкой сетке двумя проходами, не квадратом 21×21 на каждую клетку.
+func _rebuild_fine_dist() -> void:
+	var n := _fine_solid.size()
+	if _fine_dist.size() != n:
+		_fine_dist.resize(n)
+	var inf := 8.0
+	var step := Config.NAV_CLEARANCE_STEP
+	for j: int in n:
+		_fine_dist[j] = 0.0 if _fine_solid[j] != 0 else inf
+	var w := _fine_w
+	for z: int in w:
+		for x: int in w:
+			var j := z * w + x
+			var d := _fine_dist[j]
+			if x > 0:
+				d = minf(d, _fine_dist[j - 1] + step)
+			if z > 0:
+				d = minf(d, _fine_dist[j - w] + step)
+			_fine_dist[j] = d
+	for z: int in range(w - 1, -1, -1):
+		for x: int in range(w - 1, -1, -1):
+			var j := z * w + x
+			var d := _fine_dist[j]
+			if x + 1 < w:
+				d = minf(d, _fine_dist[j + 1] + step)
+			if z + 1 < w:
+				d = minf(d, _fine_dist[j + w] + step)
+			_fine_dist[j] = d
 
 
 func _paint_fine_from_coarse() -> void:
