@@ -1,4 +1,4 @@
-## Расстановка G3: число укрытий, проход 2,4 м, роли, тупики, повтор кода.
+## Расстановка G-fix2: большая 5–7, малая 2–4, коридор 0, зазор 2,6 м.
 ## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
 extends SceneTree
 
@@ -80,7 +80,13 @@ func _init() -> void:
 	if mismatch != 0:
 		bad += _fail("код не повторяется")
 	if aisle_bad != 0:
-		bad += _fail("проход уже 2,4 м")
+		bad += _fail("проход закрыт")
+	if int((tall["large"] as Array)[2]) > Config.COVER_LARGE_N.y:
+		bad += _fail("большая больше 7")
+	if int((tall["small"] as Array)[2]) > Config.COVER_SMALL_N.y:
+		bad += _fail("малая больше 4")
+	if int((tall[HALL] as Array)[2]) > Config.COVER_HALL_N.y:
+		bad += _fail("коридор не пуст")
 	if role_bad != 0:
 		bad += _fail("роли")
 	if rest_bad != 0:

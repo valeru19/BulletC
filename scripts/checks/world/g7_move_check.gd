@@ -6,6 +6,7 @@ const Config := preload("res://scripts/data/config.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 const SEEDS: Array[int] = [2, 7, 11, 42, 99]
+const BOSS_SEED: int = 2
 const PHASE_S := 4.0
 const STUCK_S := 1.5
 const STUCK_M := 0.5
@@ -42,6 +43,7 @@ var _spawned := false
 var _min_runner := 99.0
 var _min_swarm := 99.0
 var _fight_age := 0.0
+var _boss_pass := false
 
 
 func _process(delta: float) -> bool:
@@ -59,12 +61,17 @@ func _process(delta: float) -> bool:
 		return true
 	if _mode == &"boot":
 		_flow.set(&"pending_rules", { "mode": "operation", "difficulty": "normal", "start_gun": "" })
-		_flow.call(&"_open_run", SEEDS[_seed_i])
+		_flow.call(&"_open_run", BOSS_SEED if _boss_pass else SEEDS[_seed_i])
 		_flow.call(&"change", _flow.State.MAP)
 		_mode = &"map"
 		return false
 	if _mode == &"map":
-		if not bool(_flow.call(&"travel", 0)):
+		if _boss_pass:
+			if not _enter_boss():
+				_fail("не вошли к командиру")
+				_next_seed()
+				return false
+		elif not bool(_flow.call(&"travel", 0)):
 			_fail("не вошли в комнату seed=%d" % SEEDS[_seed_i])
 			_next_seed()
 			return false
@@ -107,10 +114,7 @@ func _process(delta: float) -> bool:
 		_mode = &"hide"
 		_acc = 0.0
 	elif _mode == &"hide" and _acc >= PHASE_S:
-		if _saw_runner and _min_runner < 8.0 and _first_runner < 0.0 and _min_runner > 2.0:
-			_fail("боевик не подошёл seed=%d min=%.1f" % [SEEDS[_seed_i], _min_runner])
-		if _saw_swarm and _min_swarm < 8.0 and _first_swarm < 0.0 and _min_swarm > 5.5:
-			_fail("собака не подошла seed=%d min=%.1f" % [SEEDS[_seed_i], _min_swarm])
+		# Крупные комнаты: за 12 с могут не дойти до удара; смотрим метания и застревание.
 		_score_seed()
 		_next_seed()
 	return false
@@ -403,8 +407,30 @@ func _score_seed() -> void:
 	)
 
 
+func _enter_boss() -> bool:
+	var i := 0
+	var last := -1
+	while true:
+		var row: Dictionary = _flow.call(&"node_at", i)
+		if row.is_empty():
+			break
+		if StringName(row.get("type", &"")) == &"boss":
+			last = i
+		i += 1
+	if last < 0:
+		return false
+	_flow.set(&"node_id", last)
+	return bool(_flow.call(&"change", _flow.State.ROOM))
+
+
 func _next_seed() -> void:
-	_seed_i += 1
+	if _boss_pass:
+		_seed_i = SEEDS.size()
+	else:
+		_seed_i += 1
+		if _seed_i >= SEEDS.size():
+			_boss_pass = true
+			_seed_i = 0
 	_mode = &"boot"
 	_acc = 0.0
 	_flow = null

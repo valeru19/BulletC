@@ -104,7 +104,7 @@ func _data() -> int:
 				streams.arena, biome, Config.ARENA_SIZE_SMALL, 2, Layout.ROOM_BOSS, streams.map
 			)
 			var n := (elite.get("rooms", []) as Array).size()
-			if n < 3 or n > 6:
+			if n != 1:
 				bad += _fail("командир объекта %d комнат %d" % [biome, n])
 	for arch: StringName in RoomShape.FORMS.keys():
 		var want: Array = RoomShape.FORMS[arch]

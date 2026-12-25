@@ -194,7 +194,7 @@ func _row(built: Dictionary, biome: int, code: int) -> int:
 
 func _boss(built: Dictionary) -> int:
 	var zones: Array = built.get("zones", [])
-	if zones.size() < 3 or zones.size() > 6:
+	if zones.size() != 1:
 		return _fail("командир комнат %d" % zones.size())
 	var ok := false
 	for room: Dictionary in built.get("rooms", []):
