@@ -1179,19 +1179,22 @@ func _tick_nav(delta: float) -> void:
 	var player := _player_node()
 	if player == null:
 		return
-	_paint_hazard_cost()
-	_nav.tick(delta, player.global_position)
+	_nav.tick(delta, player.global_position, Callable(self, &"_paint_hazard_cost"))
 
 
-## Штраф активной плиты и горящей лужи. Вызов на тике 0,3 с, не каждый кадр.
+## Штраф активной плиты и горящей лужи. Вызов на тике карты и при возгорании лужи.
 func note_hazard() -> void:
 	if _nav == null:
 		return
-	_paint_hazard_cost()
-	_nav.tick(0.0, _player_node().global_position if _player_node() != null else Vector3.ZERO)
+	_nav.note_cover_change()
+	var player := _player_node()
+	var at := player.global_position if player != null else Vector3.ZERO
+	_nav.tick(0.0, at, Callable(self, &"_paint_hazard_cost"))
 
 
 func _paint_hazard_cost() -> void:
+	if _nav == null:
+		return
 	_nav.clear_hazard_cost()
 	var tree := get_tree()
 	if tree == null:

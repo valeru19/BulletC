@@ -103,11 +103,10 @@ func note_cover_change() -> void:
 	_solids_dirty = true
 
 
-## Сброс штрафа опасностей. Плиты и лужи просвет не сужают.
+## Сброс штрафа опасностей. Плиты и лужи просвет не сужают. Сам пересчёт не заказывает.
 func clear_hazard_cost() -> void:
 	if _hazard.size() > 0:
 		_hazard.fill(0.0)
-	_dirty = true
 
 
 func add_hazard_world(world: Vector3, extra: float) -> void:
@@ -116,7 +115,6 @@ func add_hazard_world(world: Vector3, extra: float) -> void:
 		return
 	if extra > _hazard[i]:
 		_hazard[i] = extra
-	_dirty = true
 
 
 ## Для стенда: просвет открытых клеток, без пересчёта с шага 0,4 м.
@@ -128,7 +126,7 @@ func set_open_width(width: float) -> void:
 	_dirty = true
 
 
-func tick(delta: float, player: Vector3) -> void:
+func tick(delta: float, player: Vector3, paint: Callable = Callable()) -> void:
 	_clock += delta
 	var cell := _cell(player)
 	if cell != _player_cell:
@@ -138,6 +136,9 @@ func tick(delta: float, player: Vector3) -> void:
 		_clock = 0.0
 	if not _dirty:
 		return
+	if paint.is_valid():
+		clear_hazard_cost()
+		paint.call()
 	if _solids_dirty:
 		_fill_width()
 		_solids_dirty = false
