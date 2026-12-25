@@ -13,6 +13,7 @@ const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const ActShooter := preload("res://scripts/actors/enemies/roles/act_shooter.gd")
+const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
 
 ## Вид. Стрелок — shooter.
 var kind: StringName = &"shooter"
@@ -438,6 +439,7 @@ func _build_body(color: Color) -> void:
 	mesh_node.mesh = mesh
 	mesh_node.material_override = material
 	add_child(mesh_node)
+	EnemySilhouette.attach(mesh_node, color)
 
 	var nose := MeshInstance3D.new()
 	var nose_mesh := BoxMesh.new()
@@ -456,6 +458,8 @@ func _build_body(color: Color) -> void:
 	line_mat.emission = Config.TELEGRAPH_LINE
 	line_mat.emission_energy_multiplier = 3.0
 	_aim_line.material_override = line_mat
+	_aim_line.set_meta(&"fog_keep", true)
+	_aim_line.name = "Aim"
 	_aim_line.position = Vector3(0.0, 0.2, -3.2)
 	_aim_line.visible = false
 	add_child(_aim_line)

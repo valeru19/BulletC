@@ -13,6 +13,7 @@ const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const ActRunner := preload("res://scripts/actors/enemies/roles/act_runner.gd")
+const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
 
 ## Вид. Бегун — runner.
 var kind: StringName = &"runner"
@@ -228,6 +229,8 @@ func _build_body(color: Color) -> void:
 	nose.material_override = material
 	nose.position = Vector3(0.0, 0.0, -Config.ENEMY_NOSE_OFFSET)
 	add_child(nose)
+	EnemySilhouette.attach(mesh_node, color)
+	EnemySilhouette.attach(nose, color)
 
 ## Звук появления.
 

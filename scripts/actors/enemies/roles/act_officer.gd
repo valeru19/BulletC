@@ -6,6 +6,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
 
 
 func run(
@@ -83,6 +84,7 @@ func build_body(body: CharacterBody3D) -> void:
 		mesh_node.mesh = mesh
 	mesh_node.material_override = material
 	body.add_child(mesh_node)
+	EnemySilhouette.attach(mesh_node, body.color)
 	dress_shape(body, mesh_node)
 	body.mark = MeshInstance3D.new()
 	var disc: CylinderMesh = CylinderMesh.new()
@@ -98,6 +100,8 @@ func build_body(body: CharacterBody3D) -> void:
 	body.mark.material_override = disc_mat
 	body.mark.position = Vector3(0.0, -0.55, 0.0)
 	body.mark.visible = false
+	body.mark.set_meta(&"fog_keep", true)
+	body.mark.name = "Line"
 	body.add_child(body.mark)
 	body.fall_mark = MeshInstance3D.new()
 	var fall_disc: CylinderMesh = CylinderMesh.new()
@@ -113,6 +117,8 @@ func build_body(body: CharacterBody3D) -> void:
 	body.fall_mark.material_override = fall_mat
 	body.fall_mark.visible = false
 	body.fall_mark.top_level = true
+	body.fall_mark.set_meta(&"fog_keep", true)
+	body.fall_mark.name = "Line"
 	body.add_child(body.fall_mark)
 	if body.behavior == &"officer":
 		body.aura_mark = MeshInstance3D.new()

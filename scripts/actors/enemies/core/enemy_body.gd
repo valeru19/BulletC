@@ -11,6 +11,7 @@ const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
 
 ## Вид особого врага.
 var kind: StringName = &"swarm"
@@ -567,6 +568,7 @@ func _build_body() -> void:
 		mesh_node.mesh = body_mesh
 	mesh_node.material_override = material
 	add_child(mesh_node)
+	EnemySilhouette.attach(mesh_node, color)
 
 
 ## Звук появления этой роли.
