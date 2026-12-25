@@ -80,6 +80,9 @@ func enter_room() -> void:
 		return
 	var room_type := StringName(node["type"])
 	var map_rng: RandomNumberGenerator = flow.get("streams").get("map")
+	var hz := 0
+	if room_type == Layout.ROOM_COMBAT or room_type == Layout.ROOM_ELITE:
+		hz = 1 if bool(node.get("want_hazard", false)) else 0
 	host.layout = Layout.make_arena(
 		arena_rng,
 		int(flow.call(&"current_biome")),
@@ -87,6 +90,7 @@ func enter_room() -> void:
 		maxi(1, nxt.size()),
 		room_type,
 		map_rng,
+		hz,
 	)
 	var night := host.get_tree().get_first_node_in_group(&"night")
 	if night != null:
@@ -189,14 +193,9 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	host.lights_on = lit
 	apply_look(biome, host.layout)
 	host.free_group(&"gates")
-	calm_turrets()
-	for node in host.get_tree().get_nodes_in_group(&"hazards"):
-		if not is_instance_valid(node):
-			continue
-		var hazard_kind: Variant = node.get(&"kind")
-		if hazard_kind == &"plate":
-			if node.has_method(&"disarm"):
-				node.call(&"disarm")
+	for node in host.get_tree().get_nodes_in_group(&"fixtures"):
+		if is_instance_valid(node) and node.has_method(&"capture"):
+			node.call(&"capture")
 	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
 	var gun := &"rifle"
 	if weapon != null:
@@ -207,11 +206,11 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		SceneContext.current.loot.spawn_pickup(drop, spot, Config.SWITCH_AMMO, 0.0, gun)
 	var hud := host.get_tree().get_first_node_in_group(&"hud")
 	if hud != null:
-		var note := "Турель охраны отключена. Ворота открыты."
+		var note := "Турель охраны перехвачена."
 		if night_on and lit:
-			note = "Турель охраны отключена. Свет включён."
+			note = "Турель охраны перехвачена. Свет включён."
 		elif night_on:
-			note = "Турель охраны отключена."
+			note = "Турель охраны перехвачена."
 		hud.call(&"show_event", note)
 
 

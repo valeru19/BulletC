@@ -139,7 +139,81 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 		var layer: int = int(nodes[index]["layer"])
 		nodes[index]["type"] = _roll_type(rng, layer)
 		nodes[index]["hidden"] = false
+	_mark_hazard_rooms(rng, nodes)
 	return { "biome": biome, "name": Config.BIOME_NAMES[biome], "nodes": nodes }
+
+
+## Обычное боевое помещение: Зачистка или Усиленная зачистка.
+static func ordinary_fight(room_type: StringName) -> bool:
+	return room_type == ROOM_COMBAT or room_type == ROOM_ELITE
+
+
+## ~50% обычных боёв с «Опасной зоной» и хотя бы одно на любом пути до командира.
+static func _mark_hazard_rooms(rng: RandomNumberGenerator, nodes: Array) -> void:
+	var ordinary: Array[int] = []
+	for i: int in nodes.size():
+		nodes[i]["want_hazard"] = false
+		if ordinary_fight(StringName(nodes[i]["type"])):
+			ordinary.append(i)
+	if ordinary.is_empty():
+		return
+	var paths := _floor_paths(nodes)
+	var marked: Dictionary = { }
+	while true:
+		var need: Array = []
+		for path: Array in paths:
+			var covered := false
+			for idx: Variant in path:
+				if marked.has(int(idx)):
+					covered = true
+					break
+			if not covered:
+				need.append(path)
+		if need.is_empty():
+			break
+		var cand: Array[int] = []
+		var seen: Dictionary = { }
+		for path: Array in need:
+			for idx: Variant in path:
+				var i := int(idx)
+				if ordinary.has(i) and not marked.has(i) and not seen.has(i):
+					seen[i] = true
+					cand.append(i)
+		if cand.is_empty():
+			break
+		marked[cand[rng.randi() % cand.size()]] = true
+	var want := maxi(1, int(round(float(ordinary.size()) * Config.HAZARD_ZONE_SHARE)))
+	var left: Array[int] = []
+	for i: int in ordinary:
+		if not marked.has(i):
+			left.append(i)
+	while marked.size() < want and not left.is_empty():
+		var pick := rng.randi() % left.size()
+		marked[left[pick]] = true
+		left.remove_at(pick)
+	for i: Variant in marked.keys():
+		nodes[int(i)]["want_hazard"] = true
+
+
+## Все простые пути от старта до командира объекта.
+static func _floor_paths(nodes: Array) -> Array:
+	var last := nodes.size() - 1
+	var out: Array = []
+	var stack: Array = [[0]]
+	while not stack.is_empty():
+		var path: Array = stack.pop_back()
+		var cur := int(path.back())
+		if cur == last:
+			out.append(path)
+			continue
+		for nxt: Variant in nodes[cur]["next"]:
+			var i := int(nxt)
+			if path.has(i):
+				continue
+			var copy: Array = path.duplicate()
+			copy.append(i)
+			stack.append(copy)
+	return out
 
 
 ## Случайный тип помещения. Ближние слои проще, дальние чаще с элитой и тайником.

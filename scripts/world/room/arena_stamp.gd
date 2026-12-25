@@ -27,6 +27,7 @@ static func make_arena(
 	exits: int,
 	room_type: StringName = &"combat",
 	map_rng: RandomNumberGenerator = null,
+	want_hazard: int = -1,
 ) -> Dictionary:
 	var map_stream: RandomNumberGenerator = map_rng if map_rng != null else rng
 	var built := {
@@ -47,6 +48,7 @@ static func make_arena(
 		"cores": { },
 	}
 	Archetypes.apply(built, biome, room_type, map_stream)
+	_flag_hazard(built, rng, room_type, want_hazard)
 	RoomGraph.apply(built, rng, room_type)
 	RoomShape.snap_covers(built)
 	var all_doors: Array = (built.get("player_doors", []) as Array) + (
@@ -137,6 +139,24 @@ static func _overlay(built: Dictionary, biome: int, radius: int, exits: int) -> 
 
 static func _pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 	return StampCover.pick_template(rng, biome)
+
+
+## Флаг «Опасной зоны» с карты или, без карты, от кода без лишнего броска rng.
+static func _flag_hazard(
+	built: Dictionary,
+	rng: RandomNumberGenerator,
+	room_type: StringName,
+	want_hazard: int,
+) -> void:
+	var ordinary := room_type == &"combat" or room_type == &"elite"
+	if not ordinary:
+		built["want_hazard"] = false
+		return
+	if want_hazard >= 0:
+		built["want_hazard"] = want_hazard != 0
+		return
+	var mix := int(rng.seed) ^ (int(built.get("biome", 0)) * 10007)
+	built["want_hazard"] = (mix & 1) == 0
 
 
 static func _spread(built: Dictionary, rng: RandomNumberGenerator) -> void:

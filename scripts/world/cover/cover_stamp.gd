@@ -439,19 +439,26 @@ static func _roles(
 ) -> void:
 	var rooms: Array = built.get("rooms", [])
 	var out: Dictionary = { }
-	var ordinary := room_type == &"combat"
+	var ordinary := room_type == &"combat" or room_type == &"elite"
 	if not ordinary:
 		built["room_roles"] = out
 		return
 	var hint: Array = Archetypes.role_hint(id)
 	var rest_used := false
+	var want_hz := bool(built.get("want_hazard", false))
 	var hazard_room := -1
 	if rooms.size() >= 2:
-		hazard_room = 1 + rng.randi() % maxi(1, rooms.size() - 1)
+		var rolled := 1 + rng.randi() % maxi(1, rooms.size() - 1)
+		if want_hz:
+			hazard_room = rolled
 	for room: Dictionary in rooms:
 		var rid := int(room["id"])
 		var a: StringName = hint[0] if hint.size() > 0 else ROLE_FIRE
 		var b: StringName = hint[1] if hint.size() > 1 else ROLE_MELEE
+		if a == ROLE_HAZARD:
+			a = ROLE_FIRE
+		if b == ROLE_HAZARD:
+			b = ROLE_MELEE
 		if rid == hazard_room:
 			b = ROLE_HAZARD
 			if a == b:

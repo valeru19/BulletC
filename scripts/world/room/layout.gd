@@ -44,5 +44,6 @@ static func make_arena(
 	exits: int,
 	room_type: StringName = ROOM_COMBAT,
 	map_rng: RandomNumberGenerator = null,
+	want_hazard: int = -1,
 ) -> Dictionary:
-	return ArenaStamp.make_arena(rng, biome, radius, exits, room_type, map_rng)
+	return ArenaStamp.make_arena(rng, biome, radius, exits, room_type, map_rng, want_hazard)

@@ -781,6 +781,12 @@ static func _biome_materials(covers: Array, biome: int, room_type: StringName) -
 
 
 static func _hazards(built: Dictionary, _room_type: StringName) -> void:
+	if int(built.get("layout_ver", 0)) >= 2:
+		built["hazards"] = []
+		built["gate"] = { }
+		built["switch"] = { }
+		built["turret"] = { }
+		return
 	var id := StringName(built.get("archetype", &""))
 	var list: Array = Archetypes.plan(id).get("hazards", [])
 	var start := int(built.get("start_room", 0))
