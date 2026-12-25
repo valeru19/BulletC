@@ -184,9 +184,22 @@ func _row(row: Dictionary) -> int:
 			need += 2 if StringName(room.get("kind", &"")) == &"large" else 1
 		if (built.get("covers", []) as Array).size() < need:
 			return _fail("%s укрытий мало" % String(id))
-		var plan: Dictionary = Archetypes.plan(id)
-		if (built.get("hazards", []) as Array).size() != (plan.get("hazards", []) as Array).size():
-			return _fail("%s опасности" % String(id))
+		var units := 0
+		var debris := 0
+		for hz: Dictionary in built.get("hazards", []):
+			if StringName(hz.get("kind", &"")) == &"debris":
+				debris += 1
+			else:
+				units += 1
+		if debris > 0:
+			units += 1
+		if not (built.get("turret", { }) as Dictionary).is_empty():
+			units += 1
+		if bool(built.get("want_hazard", false)):
+			if units < 1 or units > 2:
+				return _fail("%s опасности" % String(id))
+		elif units != 0:
+			return _fail("%s опасности вне зоны" % String(id))
 	return 0
 
 
