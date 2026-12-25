@@ -7,6 +7,8 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 
 var kind: StringName = &"plate"
 var armed: bool = true
+## Топливная лужа зажжена. Плита и прочие виды не читают.
+var lit: bool = false
 var _clock: float = 0.0
 var _fuse: float = 0.0
 var _fusing: bool = false
@@ -14,6 +16,7 @@ var _scan: float = 0.0
 var _mesh: MeshInstance3D
 var _material: StandardMaterial3D
 var _shadow: MeshInstance3D
+var _on_tick: float = 0.0
 
 
 ## Собирает ловушку объекта и включает её вид.
@@ -31,10 +34,46 @@ func disarm() -> void:
 		_material.emission_energy_multiplier = 0.15
 
 
-## Ловушка принимает урон и может погаснуть.
+## Ловушка принимает урон и может погаснуть. Взрыв зажигает лужу.
 func take_damage(_amount: int) -> void:
 	if kind == &"gas":
 		_burst()
+	elif kind == &"fire":
+		ignite()
+
+
+## Зажигает топливную лужу до конца боя.
+func ignite() -> void:
+	if kind != &"fire" or lit:
+		return
+	lit = true
+	_clock = 0.0
+	_paint(Color(0.95, 0.35, 0.08), 1.4)
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null and tactics.has_method(&"note_hazard"):
+		tactics.call(&"note_hazard")
+
+
+## Фаза плиты: покой, искры, удар.
+func plate_phase() -> StringName:
+	var cycle := Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN + Config.HAZARD_PLATE_ON
+	var at := fmod(_clock, cycle)
+	if at < Config.HAZARD_PLATE_OFF:
+		return &"off"
+	if at < Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN:
+		return &"warn"
+	return &"on"
+
+
+## Доп. стоимость клетки в карте пути G7. 0 — обычный пол.
+func nav_penalty() -> float:
+	if not armed:
+		return 0.0
+	if kind == &"plate":
+		return Config.HAZARD_NAV_COST if plate_phase() != &"off" else 0.0
+	if kind == &"fire" and lit:
+		return Config.HAZARD_NAV_COST
+	return 0.0
 
 
 ## Крутит плиту, газ, лужу или обломок.
@@ -44,9 +83,9 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	match kind:
 		&"plate":
-			_plate()
+			_plate(delta)
 		&"fire":
-			if _clock >= Config.HAZARD_FIRE_TICK:
+			if lit and _clock >= Config.HAZARD_FIRE_TICK:
 				_clock = 0.0
 				_hurt(Config.HAZARD_FIRE_DAMAGE, "лужа")
 				_ignite_near()
@@ -56,11 +95,22 @@ func _physics_process(delta: float) -> void:
 			_debris()
 
 
-## Плита бьёт того, кто на ней стоит. Всегда активна.
-func _plate() -> void:
-	_paint(Color(0.2, 0.85, 1.0), 2.0)
-	if _clock >= 1.0:
-		_clock = 0.0
+## Плита: 1,7 с покой, 0,3 с искры, 2,0 с удар 8/с. Укрытиям не бьёт.
+func _plate(delta: float) -> void:
+	var phase := plate_phase()
+	if phase == &"off":
+		_paint(Color(0.28, 0.32, 0.38), 0.35)
+		_on_tick = 0.0
+		return
+	if phase == &"warn":
+		var blink := fmod(_clock * 12.0, 1.0) > 0.5
+		_paint(Color(0.85, 0.9, 1.0) if blink else Color(0.35, 0.55, 0.75), 2.4 if blink else 0.5)
+		_on_tick = 0.0
+		return
+	_paint(Color(0.2, 0.85, 1.0), 2.2)
+	_on_tick += delta
+	if _on_tick >= 1.0:
+		_on_tick -= 1.0
 		_hurt(Config.HAZARD_PLATE_DAMAGE, "плита")
 
 
@@ -129,9 +179,12 @@ func _hurt(amount: int, source: String) -> void:
 			continue
 		if not cover.has_method(&"take_damage"):
 			continue
-		if source == "лужа" and StringName(cover.get(&"plate_kind")) != &"":
+		if source == "плита" or source == "лужа":
 			continue
 		if source == "обломок" and StringName(cover.get(&"plate_kind")) == &"roof":
+			cover.call(&"take_damage", Config.HAZARD_DEBRIS_DAMAGE)
+			continue
+		if source == "обломок":
 			cover.call(&"take_damage", Config.HAZARD_DEBRIS_DAMAGE)
 			continue
 		cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE, source)
@@ -216,13 +269,52 @@ func _build() -> void:
 		disc.height = 0.06
 		_mesh.mesh = disc
 		_mesh.position.y = 0.04
-		_paint(Color(0.95, 0.35, 0.08), 1.4)
+		lit = false
+		_paint(Color(0.08, 0.07, 0.06), 0.08)
+		_fuel_sensor()
 	else:
 		var box := BoxMesh.new()
-		box.size = Vector3(1.3, 0.08, 1.3)
+		box.size = Vector3(1.6, 0.08, 1.6)
 		_mesh.mesh = box
 		_mesh.position.y = 0.05
-		_paint(Color(0.15, 0.25, 0.35), 0.4)
+		_paint(Color(0.22, 0.26, 0.32), 0.45)
+		var rim := MeshInstance3D.new()
+		var rim_mesh := BoxMesh.new()
+		rim_mesh.size = Vector3(1.72, 0.02, 1.72)
+		rim.mesh = rim_mesh
+		rim.position.y = 0.09
+		var rim_mat := StandardMaterial3D.new()
+		rim_mat.albedo_color = Color(0.55, 0.62, 0.72)
+		rim_mat.emission_enabled = true
+		rim_mat.emission = Color(0.35, 0.45, 0.55)
+		rim_mat.emission_energy_multiplier = 0.4
+		rim.material_override = rim_mat
+		add_child(rim)
+
+
+## Объём над лужей: зажигательная пуля на высоте 0,8 м зажигает, обычная нет.
+func _fuel_sensor() -> void:
+	var area := Area3D.new()
+	area.collision_layer = 0
+	area.collision_mask = Config.LAYER_PLAYER_BULLET
+	area.monitoring = true
+	area.monitorable = false
+	var shape_node := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.85
+	shape.height = Config.HAZARD_PUDDLE_SENSOR_H
+	shape_node.shape = shape
+	shape_node.position.y = Config.HAZARD_PUDDLE_SENSOR_H * 0.5
+	area.add_child(shape_node)
+	area.body_entered.connect(_on_fuel_bullet)
+	add_child(area)
+
+
+func _on_fuel_bullet(body: Node) -> void:
+	if lit or body == null:
+		return
+	if bool(body.get_meta(&"incendiary", false)):
+		ignite()
 
 
 ## Красит ловушку.

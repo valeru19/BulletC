@@ -357,7 +357,7 @@ static func fixture(mode: StringName) -> Dictionary:
 		return { "title": "Ворота", "verb": "" }
 	if mode == &"turret":
 		return { "title": "Турель охраны", "verb": "" }
-	return { "title": "Рубильник", "verb": "Отключить" }
+	return { "title": "Рубильник", "verb": "Перехватить" }
 
 
 ## Группы подсказок для панели.
