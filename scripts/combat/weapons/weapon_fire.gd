@@ -334,6 +334,13 @@ func abort_arm() -> void:
 	_reload_mod.abort_arm(self)
 
 
+## Срывает перезарядку без потери патронов (прыжок, смена слота).
+func abort_reload() -> void:
+	_reload_mod.abort_arm(self)
+	_reload_mod.refund_pending(self)
+	_transition(State.READY)
+
+
 ## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.
 func _stop_burst() -> void:
 	_burst_mod.stop_burst(self)

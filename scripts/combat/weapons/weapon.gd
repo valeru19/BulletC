@@ -27,6 +27,8 @@ func _physics_process(delta: float) -> void:
 	var host := get_parent()
 	if host != null and host.has_method(&"healing"):
 		healing = bool(host.call(&"healing"))
+	if host != null and host.has_method(&"vaulting"):
+		healing = healing or bool(host.call(&"vaulting"))
 	_draw_left = maxf(_draw_left - delta, 0.0)
 	if _draw_left <= 0.0:
 		if not Input.is_action_pressed(&"fire"):

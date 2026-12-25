@@ -13,6 +13,7 @@ const GrenadeScript := preload("res://scripts/combat/grenade.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const PlayerHeal := preload("res://scripts/actors/player_heal.gd")
+const PlayerVault := preload("res://scripts/actors/player_vault.gd")
 
 ## Текущее здоровье.
 var hp: int = 0
@@ -34,6 +35,7 @@ var _gun_tween: Tween
 var _step_wait: float = 0.0
 var _melee_left: float = 0.0
 var _heal := PlayerHeal.new()
+var _vault := PlayerVault.new()
 
 
 ## Колесо и клавиша X меняют вид патрона у ствола в руках.
@@ -109,11 +111,20 @@ func _physics_process(delta: float) -> void:
 		and InputMap.has_action(&"heal")
 		and Input.is_action_just_pressed(&"heal")
 		and board != null
+		and not _vault.busy()
 	):
 		_heal.begin(self, board)
 	if (
+		focus_free
+		and InputMap.has_action(&"vault")
+		and Input.is_action_just_pressed(&"vault")
+		and board != null
+	):
+		_vault.try_begin(self, input, board)
+	if (
 		focus_free and Input.is_action_just_pressed(&"dodge")
 		and not _heal.busy()
+		and not _vault.busy()
 		and board != null and bool(board.call(&"try_dodge"))
 	):
 		_dodge = dash_time()
@@ -133,9 +144,19 @@ func _physics_process(delta: float) -> void:
 			weapon.call("toggle_weapon")
 		elif InputMap.has_action(&"fire_mode") and Input.is_action_just_pressed(&"fire_mode"):
 			weapon.call(&"toggle_fire_mode")
-	if focus_free and InputMap.has_action(&"melee") and Input.is_action_just_pressed(&"melee"):
+	if (
+		focus_free
+		and not _vault.busy()
+		and InputMap.has_action(&"melee")
+		and Input.is_action_just_pressed(&"melee")
+	):
 		_punch()
-	if focus_free and InputMap.has_action(&"throw") and Input.is_action_just_pressed(&"throw"):
+	if (
+		focus_free
+		and not _vault.busy()
+		and InputMap.has_action(&"throw")
+		and Input.is_action_just_pressed(&"throw")
+	):
 		_throw()
 	if weapon != null:
 		_show_carried_weapon(weapon)
@@ -150,8 +171,15 @@ func _physics_process(delta: float) -> void:
 		move.y = 0.0
 		if move.length_squared() > 0.01:
 			move = move.normalized()
-	velocity = move * speed
-	move_and_slide()
+	if _vault.busy():
+		_vault.tick(self, delta)
+		move = Vector3.ZERO
+		velocity = Vector3.ZERO
+	else:
+		velocity = move * speed
+		move_and_slide()
+	_vault.paint_hints(self, input)
+	_tick_fog()
 	if night != null and _dodge <= 0.0:
 		var running := move.length() > 0.5 and speed >= Config.PLAYER_SPEED * 0.85
 		night.call(&"hear_run", self, running)
@@ -169,7 +197,7 @@ func _physics_process(delta: float) -> void:
 
 ## Удар V перед собой. Повтор не раньше, чем кончится замах.
 func _punch() -> void:
-	if _melee_left > 0.0 or hp <= 0:
+	if _melee_left > 0.0 or hp <= 0 or _vault.busy():
 		return
 	_melee_left = Config.PLAYER_MELEE_WAIT
 	swing_gun()
@@ -246,6 +274,7 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 	if hp > 0:
 		return
 	hp = 0
+	_vault.restore(self)
 	var weapon := get_node_or_null("Weapon")
 	if weapon != null:
 		weapon.call(&"abort_arm")
@@ -302,6 +331,31 @@ func heal(amount: int) -> void:
 ## Идёт применение аптечки (ствол и рывок смотрят сюда).
 func healing() -> bool:
 	return _heal.busy()
+
+
+## Идёт прыжок через укрытие: ствол, удар и уклонение ждут приземления.
+func vaulting() -> bool:
+	return _vault.busy()
+
+
+func vault_save_pos() -> Vector3:
+	return _vault.save_pos(self)
+
+
+func reset_vault() -> void:
+	_vault.restore(self)
+
+
+func on_cover_gone(cover: Node) -> void:
+	_vault.on_cover_gone(self, cover)
+
+
+func _tick_fog() -> void:
+	if SceneContext.current == null or SceneContext.current.room_run == null:
+		return
+	var run: Variant = SceneContext.current.room_run
+	if run.get(&"fog") != null:
+		run.fog.tick(self)
 
 
 ## Потолок здоровья.

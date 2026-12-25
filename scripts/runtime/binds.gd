@@ -45,6 +45,7 @@ static func register() -> void:
 	_bind_key(&"select_heavy", KEY_3)
 	_bind_key(&"magnet", KEY_Q)
 	_bind_key(&"heal", KEY_H)
+	_bind_key(&"vault", KEY_SHIFT)
 	reset_listed()
 	apply_file()
 

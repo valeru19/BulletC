@@ -49,6 +49,8 @@ func _ready() -> void:
 		position.y = _box_size().y * 0.5
 	force_update_transform()
 	_refresh()
+	if is_low_cover() and _material != null:
+		_material.render_priority = 2
 	var tactics := get_tree().get_first_node_in_group(&"tactics")
 	if tactics != null:
 		set_meta(&"tactics", tactics)
@@ -57,6 +59,9 @@ func _ready() -> void:
 
 ## Сообщает тактике, что этой клетки больше нет.
 func _exit_tree() -> void:
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player != null and player.has_method(&"on_cover_gone"):
+		player.call(&"on_cover_gone", self)
 	if not has_meta(&"tactics"):
 		return
 	var tactics: Variant = get_meta(&"tactics")
@@ -185,6 +190,9 @@ func _refresh() -> void:
 
 ## Плоские обломки: без коллизии и без защиты. Карта пути — через cover_gone.
 func _to_debris() -> void:
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player != null and player.has_method(&"on_cover_gone"):
+		player.call(&"on_cover_gone", self)
 	hp = 0
 	collision_layer = 0
 	collision_mask = 0
@@ -270,6 +278,26 @@ func _build_plate() -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	_add_mesh(mesh)
+
+
+## Через это укрытие можно перепрыгнуть: дерево 0,9 м, лафет, низкая плита. Бочка и металл — нет.
+func can_vault() -> bool:
+	if hp <= 0 or prop or explosive or is_column:
+		return false
+	if has_meta(&"partition"):
+		return false
+	if plate_kind == &"roof":
+		return false
+	var kit := StringName(get_meta(&"kit_template", &""))
+	if kit == &"wall" or kit == &"roof":
+		return false
+	if kit == &"carriage":
+		return true
+	if plate_kind == &"vertical":
+		return cover_height() <= Config.LOW_COVER_HEIGHT + 0.05
+	if material_id == &"wood":
+		return cover_height() <= Config.LOW_COVER_HEIGHT + 0.05
+	return false
 
 
 ## Низкое укрытие: лафет, деревянный ящик, низкая плита, бочка. Перегородка и крыша — нет.

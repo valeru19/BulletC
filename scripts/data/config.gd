@@ -234,6 +234,20 @@ const PLAYER_EMISSION_ENERGY: float = 2.0
 const PLAYER_NOSE_SIZE: Vector3 = Vector3(0.16, 0.16, 0.45)
 const PLAYER_NOSE_OFFSET: float = 0.55
 const CAMERA_FOLLOW_SPEED: float = 8.0
+## Доля ширины экрана: камера уходит к прицелу, курсор у края.
+const CAMERA_LEAD_SHARE: float = 1.0 / 6.0
+## Прыжок через низкое укрытие: длительность, высота дуги модели, запас за укрытием.
+const VAULT_TIME: float = 0.5
+const VAULT_ARC: float = 0.55
+const VAULT_LAND_PAD: float = 0.25
+## Обзор неоткрытой комнаты: лучей через проём, не чаще смены клетки.
+const FOG_RAYS: int = 3
+const FOG_EYE_Y: float = 1.2
+const FOG_FLOOR_Y: float = 0.04
+const FOG_PLANE_Y: float = 0.03
+## Силуэт за стеной: приглушение цвета, без лучей на тело.
+const SILHOUETTE_ALPHA: float = 0.42
+const SILHOUETTE_BIAS: float = 0.002
 
 
 ## Шаг зума внутри массива, без выхода за края.

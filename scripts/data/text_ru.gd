@@ -187,6 +187,8 @@ static func bind_title(action: StringName) -> String:
 			return "Режим огня"
 		&"dodge":
 			return "Уклонение"
+		&"vault":
+			return "Перепрыгнуть"
 		&"interact":
 			return "Взаимодействие"
 		&"map":
@@ -420,6 +422,8 @@ static func _move_keys() -> String:
 
 ## Буква на клавише.
 static func _key_label(code: Key) -> String:
+	if code == KEY_SHIFT:
+		return "Shift"
 	if code == KEY_SPACE:
 		return "Пробел"
 	if code == KEY_ESCAPE:

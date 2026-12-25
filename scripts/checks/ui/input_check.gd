@@ -119,6 +119,13 @@ func _defaults() -> void:
 		_fail("нет колеса патрона")
 	if _has_key(&"flashlight_charge", int(KEY_CAPSLOCK)):
 		_fail("зарядка на Caps Lock")
+	if not InputMap.has_action(&"vault"):
+		_fail("нет vault")
+	if not _has_key(&"vault", int(KEY_SHIFT)):
+		_fail("vault не Shift")
+	for row: Dictionary in Binds.LIST:
+		if StringName(row[&"id"]) == &"vault":
+			_fail("vault в таблице I")
 
 
 func _capture(shell: Node) -> void:
