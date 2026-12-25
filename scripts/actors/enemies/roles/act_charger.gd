@@ -85,14 +85,14 @@ func _chase(body: CharacterBody3D, player: Node3D, offset: Vector3) -> void:
 	var to_pred: Vector3 = predicted - body.global_position
 	to_pred.y = 0.0
 	body.face(to_pred)
-	if Squad.may_melee(body) and _lane(body, player, offset):
+	if not Steer.rush_mode(body, player) and Squad.may_melee(body) and _lane(body, player, offset):
 		body.aim = body.dir(to_pred)
 		body.wind = Config.attack_warn(&"charger_dash")
 		body.velocity = Vector3.ZERO
 		body.show_dash_line(predicted, true)
 		return
 	var dest: Vector3 = Squad.goal(body, predicted)
-	if not _lane(body, player, offset):
+	if not Steer.rush_mode(body, player) and not _lane(body, player, offset):
 		dest = _flank(body, player)
 	var step: Vector3 = Steer.move_target(body, dest) - body.global_position
 	step.y = 0.0

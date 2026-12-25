@@ -337,8 +337,7 @@ func _physics_process(delta: float) -> void:
 		or _hang > 0.0 or _gun_reload > 0.0 or distance <= melee_range
 	)
 	if far:
-		if offset.length() > Config.AIM_RAY_EPSILON:
-			velocity = offset.normalized() * _pace()
+		Steer.rush_chase(self, player)
 		Steer.finish_move(self, true, true, distance, false)
 		_lock_y()
 		return

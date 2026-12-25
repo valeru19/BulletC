@@ -25,7 +25,8 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	var distance: float = player_offset.length()
 	var far: bool = Steer.is_far(body, player)
 	var urgent: bool = body.wind > 0.0 or body.peel > 0.0
-	if far:
+	if far or (Steer.rush_mode(body, player) and body.wind <= 0.0):
+		_go(body, &"chase")
 		var dest := Squad.goal(body, player.global_position)
 		var steered := Steer.move_target(body, dest)
 		var chase := steered - body.global_position
@@ -38,7 +39,7 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 				body,
 			)
 			body.face(dir)
-		Steer.finish_move(body, true, true, distance, false)
+		Steer.finish_move(body, true, far, distance, false)
 		Steer.unstick(body)
 		Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		return

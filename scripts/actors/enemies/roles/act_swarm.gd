@@ -30,33 +30,24 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 			var side := 1.0 if (Steer.nid(body) % 2) == 0 else -1.0
 			Squad.shift_slot(body, side * 0.9)
 		return
-	if distance <= Config.SWARM_NOTICE * 4.0:
+	if distance <= body.melee_range:
 		body.face(offset)
-		if distance <= body.melee_range:
-			_go(body, &"bite")
-			body.velocity = Vector3.ZERO
-			body.wait -= Steer.cool_delta(body, delta)
-			if body.wait <= 0.0:
-				body.wait = body.melee_cooldown
-				try_bite(body, player, offset)
-			return
-		_go(body, &"chase")
-		var dest: Vector3 = player.global_position
-		if distance > 8.0:
-			dest = Squad.goal(body, player.global_position)
-		walk_arc(body, dest)
+		_go(body, &"bite")
+		body.velocity = Vector3.ZERO
+		body.wait -= Steer.cool_delta(body, delta)
+		if body.wait <= 0.0:
+			body.wait = body.melee_cooldown
+			try_bite(body, player, offset)
 		return
-	_go(body, &"search")
-	body.search_left -= delta
-	if body.search_left <= 0.0:
-		body.search_left = RngTap.rr(0.45, 1.05)
-		var bearing := atan2(offset.x, offset.z)
-		var fan := 1.15 if distance > Config.SWARM_NOTICE else 0.55
-		var self_bias := float(Steer.nid(body) % 5) - 2.0
-		body.search_yaw = bearing + RngTap.rr(-fan, fan) + self_bias * 0.22
-	var heading := Vector3(sin(body.search_yaw), 0.0, cos(body.search_yaw))
-	body.face(heading)
-	walk_arc(body, body.global_position + heading * 3.5)
+	_go(body, &"chase")
+	var dest: Vector3 = Squad.goal(body, player.global_position)
+	if Steer.rush_mode(body, player):
+		body.face(offset)
+		var steered := Steer.move_target(body, dest)
+		body.walk(steered)
+		return
+	body.face(offset)
+	walk_arc(body, dest)
 
 
 ## Укус и отскок. Тело зовёт обёртку _try_bite, проверки — её же.

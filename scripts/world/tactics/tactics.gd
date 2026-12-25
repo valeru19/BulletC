@@ -16,6 +16,7 @@ var _nav: RefCounted
 var _opening_posts: Array[Vector3] = []
 var _nav_rebuilds := 0
 var _hold_goal: Dictionary = {}
+var _zones: Dictionary = {}
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -45,6 +46,7 @@ func bind(layout: Dictionary) -> void:
 	_low_posts.clear()
 	_flank.clear()
 	_hold_goal.clear()
+	_zones = layout.get("zone_of", { }) as Dictionary
 	var radius := int(layout.get("radius", 12))
 	var span := int(layout.get("span", 0))
 	if span <= 0:
@@ -328,6 +330,20 @@ func goal(body: Node) -> Variant:
 		wish = _keep_goal(id, wish)
 	var spot := (body as Node3D).global_position
 	var player := _player_node()
+	if (
+		kind == &"swarm"
+		and player != null
+		and not Steer.rush_mode(body as Node3D, player as Node3D)
+	):
+		wish = _swarm_ring(wish, (player as Node3D).global_position, body)
+	if (
+		player != null
+		and Steer.rush_mode(body as Node3D, player as Node3D)
+		and not Steer.slot_ok(body as Node3D, player as Node3D)
+	):
+		if _nav != null:
+			return _flow_goal(body, spot)
+		return (player as Node3D).global_position
 	if _night_lost(body, player):
 		var last := _hunt_origin(body, player)
 		if _nav != null:
@@ -339,8 +355,6 @@ func goal(body: Node) -> Variant:
 	if role == &"pressure":
 		if gap <= Config.NAV_FAR:
 			var strike := wish
-			if kind == &"swarm":
-				strike = origin
 			if _nav != null and not _line_open(spot, strike):
 				return _flow_goal(body, spot)
 			return strike
@@ -519,6 +533,31 @@ func passage_at(world: Vector3) -> float:
 	return float(_nav.passage_at(world))
 
 
+## Одна комната по зоне графа. Коридор (зона < 0) — не «та же комната», что и помещение.
+func same_room(a: Node, b: Node) -> bool:
+	if a == null or b == null or not (a is Node3D) or not (b is Node3D):
+		return true
+	if _zones.is_empty():
+		return true
+	var za := _zone_at((a as Node3D).global_position)
+	var zb := _zone_at((b as Node3D).global_position)
+	if za < 0 or zb < 0:
+		return false
+	return za == zb
+
+
+func has_zones() -> bool:
+	return not _zones.is_empty()
+
+
+func _zone_at(world: Vector3) -> int:
+	var cell := Vector2i(
+		int(round(world.x / Config.GRID_STEP)),
+		int(round(world.z / Config.GRID_STEP)),
+	)
+	return int(_zones.get(cell, -1))
+
+
 ## Смотрит, как двигается игрок: стоит, кружит или прячется.
 func _observe() -> void:
 	var player := _player_node()
@@ -605,6 +644,11 @@ func _mark_flank(origin: Vector3) -> void:
 
 ## Куда это тело хочет встать относительно игрока и своей роли.
 func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node) -> Vector3:
+	if (
+		player is Node3D
+		and not Steer.slot_ok(body as Node3D, player as Node3D)
+	):
+		return origin
 	var role := _role(body)
 	var id: int = Steer.nid(body)
 	if role == &"pressure":
@@ -660,6 +704,8 @@ func _assign_slots(player: Node) -> void:
 	var chargers: Array = []
 	for body: Variant in _bodies:
 		if not _alive(body) or _role(body) != &"pressure":
+			continue
+		if player is Node3D and not Steer.slot_ok(body as Node3D, player as Node3D):
 			continue
 		var kind := _kind(body)
 		if kind == &"swarm":
@@ -860,7 +906,24 @@ func _slot_post(body: Node, player: Node) -> Vector3:
 	if not _melee.has(id):
 		var tangent := Vector3(dir.z, 0.0, -dir.x)
 		post += tangent * Config.SLOT_TANGENT
-	return _snap_floor(post, kind)
+	post = _snap_floor(post, kind)
+	if kind == &"swarm":
+		post = _swarm_ring(post, origin, body)
+	return post
+
+
+## Слот собаки всегда на кольце 1,5–3 м по выданному углу, не по клетке snap.
+func _swarm_ring(post: Vector3, origin: Vector3, body: Node) -> Vector3:
+	var id := Steer.nid(body)
+	var yaw := float(_slot_ang.get(id, 0.0))
+	if not _slot_ang.has(id):
+		var off := post - origin
+		yaw = atan2(off.x, off.z)
+	var ring := Config.SWARM_SLOT_MIN
+	if body.has_meta(&"slot_radius"):
+		ring = float(body.get_meta(&"slot_radius"))
+	ring = clampf(ring, Config.SWARM_SLOT_MIN, Config.SWARM_SLOT_MAX)
+	return origin + Vector3(sin(yaw), 0.0, cos(yaw)) * ring
 
 
 ## Кэш точек за низким укрытием. Без лучей: только координаты при генерации и при сломе.
@@ -1287,8 +1350,9 @@ func _flow_goal(body: Node, spot: Vector3) -> Vector3:
 	var kind := _kind(body)
 	var id := Steer.nid(body)
 	var wide := Config.nav_wide(kind)
-	var flank := _flank.has(id) and bool(_nav.flank_ok(spot))
 	var player := _player_node()
+	var rushing := player != null and Steer.rush_mode(body as Node3D, player as Node3D)
+	var flank := (not rushing) and _flank.has(id) and bool(_nav.flank_ok(spot))
 	var hunt := player.global_position if player != null else spot
 	if wide:
 		if bool(_nav.reachable(spot, true)):

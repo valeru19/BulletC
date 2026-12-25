@@ -70,11 +70,8 @@ func _physics_process(delta: float) -> void:
 	var far := Steer.is_far(self, player)
 	var urgent := _wind > 0.0 or _wait < 0.05
 	if far:
-		var pull: Vector3 = player.global_position - global_position
-		pull.y = 0.0
-		if pull.length() > Config.AIM_RAY_EPSILON:
-			velocity = pull.normalized() * Steer.pace(get_tree(), speed, self)
-		Steer.finish_move(self, true, true, pull.length(), false)
+		Steer.rush_chase(self, player)
+		Steer.finish_move(self, true, true, global_position.distance_to(player.global_position), false)
 		_lock_y()
 		return
 	if not Steer.think_now(self, urgent):

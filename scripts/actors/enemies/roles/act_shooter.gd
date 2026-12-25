@@ -47,7 +47,12 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	var shot_gap: float = body.fire_interval + danger * (body.hunt_interval - body.fire_interval)
 	var dist_sq := body.global_position.distance_squared_to(player.global_position)
 	var far := dist_sq > Config.LOD_FAR * Config.LOD_FAR
-	if far:
+	if far or (
+		Steer.rush_mode(body, player)
+		and not Steer.fight_space(body, player)
+		and body.line <= 0.0
+	):
+		_go(body, &"hunt")
 		var dest := Squad.goal(body, player.global_position)
 		var steered := Steer.move_target(body, dest)
 		var pull: Vector3 = steered - body.global_position
@@ -55,7 +60,7 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 		if pull.length() > Config.AIM_RAY_EPSILON:
 			body.velocity = pull.normalized() * Steer.pace(body.get_tree(), body.speed, body)
 			body.face(pull.normalized())
-		Steer.finish_move(body, true, true, sqrt(dist_sq), false)
+		Steer.finish_move(body, true, far, sqrt(dist_sq), false)
 		Steer.unstick(body)
 		Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		return
@@ -214,4 +219,15 @@ func posted(body: CharacterBody3D, delta: float, player: Node3D, shot_gap: float
 
 
 func _go(body: CharacterBody3D, next: StringName) -> void:
+	if next == fsm.id:
+		return
+	if body.line > 0.0 and next != &"line" and next != &"reload":
+		return
+	var now := Time.get_ticks_msec()
+	var hold := int(body.get_meta(&"ai_hold", 0))
+	var hurt := bool(body.get_meta(&"ai_hurt", false))
+	if not hurt and now < hold and fsm.id != &"" and next != &"reload" and next != &"line":
+		return
 	fsm.change(body, next)
+	body.set_meta(&"ai_hold", now + int(Config.SHOOTER_HOLD * 1000.0))
+	body.set_meta(&"ai_hurt", false)

@@ -230,6 +230,7 @@ func take_damage(amount: int) -> void:
 		return
 	hp -= amount
 	_retreat = Config.SHOOTER_RETREAT_TIME
+	set_meta(&"ai_hurt", true)
 	Steer.wake(self)
 	Squad.told_hit(self)
 	if hp <= 0:
@@ -413,6 +414,14 @@ func _face(direction: Vector3) -> void:
 	aim.y = global_position.y
 	if global_position.distance_squared_to(aim) < Config.AIM_RAY_EPSILON:
 		return
+	if _line > 0.0:
+		var now := -transform.basis.z
+		now.y = 0.0
+		var want := direction
+		want.y = 0.0
+		if now.length_squared() > 0.01 and want.length_squared() > 0.01:
+			if now.normalized().dot(want.normalized()) < 0.25:
+				return
 	look_at(aim, Vector3.UP)
 
 ## Собирает тело стрелка и линию прицела.
