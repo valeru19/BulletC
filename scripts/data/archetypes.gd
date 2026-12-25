@@ -40,18 +40,18 @@ const LAYOUT_NAMES: Dictionary = {
 
 ## Число комнат и схемы G1 (по умолчанию). Калибруется.
 const ROOM_SPEC: Dictionary = {
-	&"wh_dock": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"row", &"L"] },
-	&"wh_maze": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"grid_loops", &"L_loop"] },
+	&"wh_dock": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"row", &"L"] },
+	&"wh_maze": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"grid_loops", &"L_loop"] },
 	&"wh_office": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] },
-	&"wh_cold": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"U", &"center_sides"] },
-	&"sh_line": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"row", &"T"] },
-	&"sh_hall": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"row", &"Z"] },
+	&"wh_cold": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"U", &"center_sides"] },
+	&"sh_line": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"row", &"T"] },
+	&"sh_hall": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"row", &"Z"] },
 	&"sh_booth": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] },
-	&"sh_tools": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"cross", &"center_sides"] },
-	&"yd_load": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"cross", &"ring"] },
-	&"yd_park": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"U", &"ring"] },
-	&"yd_fence": { "rooms_min": 4, "rooms_max": 5, "schemes": [&"L", &"U"] },
-	&"yd_ruin": { "rooms_min": 5, "rooms_max": 6, "schemes": [&"irregular_loops", &"ring"] },
+	&"sh_tools": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"cross", &"center_sides"] },
+	&"yd_load": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"cross", &"ring"] },
+	&"yd_park": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"U", &"ring"] },
+	&"yd_fence": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"U"] },
+	&"yd_ruin": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"irregular_loops", &"ring"] },
 }
 
 ## Было в коде до G2a: клетка 2 м, малая сетка радиус 6 (пролёт ~26 м), средняя 8 (~34 м).

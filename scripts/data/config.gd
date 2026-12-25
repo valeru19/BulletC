@@ -110,10 +110,16 @@ const BARREL_HEIGHT: float = 0.9
 const COVER_COLOR: Color = Color(0.45, 0.52, 0.62)
 const COVER_COLOR_BROKEN: Color = Color(0.22, 0.16, 0.14)
 const COVER_MIN_SCALE: float = 1.0
-## Расстановка G3 (стартовые, калибруются). Бочки в счёт не входят.
-const COVER_LARGE_N: Vector2i = Vector2i(8, 10)
-const COVER_SMALL_N: Vector2i = Vector2i(4, 5)
-const COVER_HALL_N: Vector2i = Vector2i(0, 1)
+## Расстановка G-fix2. Бочки в счёт не входят.
+const COVER_LARGE_N: Vector2i = Vector2i(5, 7)
+const COVER_SMALL_N: Vector2i = Vector2i(2, 4)
+const COVER_HALL_N: Vector2i = Vector2i(0, 0)
+## Зазор между укрытиями и стеной: вплотную или не меньше этого.
+const COVER_GAP_M: float = 2.6
+## Укрытий, бочек и опасностей нет ближе этого к дверям и устьям коридоров.
+const COVER_DOOR_CLEAR_M: float = 3.0
+## Диаметр свободного круга в центре арены командира.
+const ARENA_CENTER_M: float = 16.0
 const COVER_PROP_HP: int = 600
 const COVER_CRACK_RATIO: float = 0.66
 const COVER_WRECK_RATIO: float = 0.33
@@ -186,24 +192,26 @@ const MASK_ENEMY_BULLET: int = LAYER_WORLD | LAYER_PLAYER | LAYER_COVER
 ## Запас для осады, меню и систем без маски. Помещение считает границы по маске клеток.
 const ARENA_HALF_EXTENT: float = 20.0
 const LANE_CELLS: int = 3
-## Проход на сетке 2 м. Светлый 3,2 м (2 клетки, стены внутрь 0,4). Тех 2,4 м (1 клетка, стены наружу 0,2).
+## Проход на сетке 2 м. Коридор 4 м (2 клетки, стены по сетке). HALL_CLEAR_M — порог узкого для карты пути, не ширина коридора.
 const LANE_CELLS_CORRIDOR: int = 2
-const CORRIDOR_CLEAR_M: float = 3.2
+const CORRIDOR_CLEAR_M: float = 4.0
 const HALL_CLEAR_M: float = 2.4
-## Комнаты G1+G2 (калибруется). Стороны большой 16–22 м, малой 10–14 м.
-const LAYOUT_VER: int = 2
-const ROOM_LARGE_M: Array[float] = [16.0, 18.0, 20.0, 22.0]
-const ROOM_SMALL_M: Array[float] = [10.0, 12.0, 14.0]
-const ROOM_SERVICE_M: Array[float] = [10.0, 12.0, 14.0]
+## Комнаты G-fix2. Большая 22–28 м, малая и небоевая 14–18 м, арена командира 28–34 м.
+const LAYOUT_VER: int = 3
+const ROOM_LARGE_M: Array[float] = [22.0, 24.0, 26.0, 28.0]
+const ROOM_SMALL_M: Array[float] = [14.0, 16.0, 18.0]
+const ROOM_SERVICE_M: Array[float] = [14.0, 16.0, 18.0]
+const ROOM_ARENA_M: Array[float] = [28.0, 30.0, 32.0, 34.0]
 const ROOM_LARGE_MIN: int = 1
 const ROOM_LARGE_MAX: int = 2
-const CORRIDOR_LEN_M: Vector2 = Vector2(6.0, 12.0)
-const CORRIDOR_LONG_M: Vector2 = Vector2(26.0, 30.0)
+const CORRIDOR_LEN_M: Vector2 = Vector2(4.0, 10.0)
+const CORRIDOR_LONG_M: Vector2 = Vector2(4.0, 10.0)
 const CORRIDOR_WIDE_CELLS: int = 2
-const CORRIDOR_TECH_CELLS: int = 1
-const CORRIDOR_WIDE_INSET_M: float = 0.4
-const CORRIDOR_TECH_OUTSET_M: float = 0.2
+const CORRIDOR_TECH_CELLS: int = 2
+const CORRIDOR_WIDE_INSET_M: float = 0.0
+const CORRIDOR_TECH_OUTSET_M: float = 0.0
 const CORRIDOR_WIDE_SLACK_M: float = 0.05
+const BOSS_KIT_N: int = 2
 const FLANK_SHARE: float = 0.33
 const NAV_FAR: float = 10.0
 const WALL_HEIGHT: float = 3.0
@@ -1072,7 +1080,7 @@ const SHAKE_SCALE_DEFAULT: float = 1.0
 # Карта объекта и генератор арен. Размеры помещений в клетках, шаг клетки 2 м.
 const GRID_STEP: float = 2.0
 const MIN_LANE_WIDTH: float = 3.0
-const DOOR_CLEARANCE: float = 2.0
+const DOOR_CLEARANCE: float = 3.0
 const COVER_DENSITY_MIN: float = 0.035
 const COVER_DENSITY_MAX: float = 0.22
 const ARENA_SCORE_MIN: float = 2.0
