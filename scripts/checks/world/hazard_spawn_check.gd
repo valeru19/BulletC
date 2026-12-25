@@ -51,25 +51,26 @@ func _process(_delta: float) -> bool:
 
 func _table() -> int:
 	var expect := {
-		&"wh_dock": [],
+		&"wh_dock": [&"fire", &"gas"],
+		&"wh_maze": [&"plate", &"gas"],
+		&"wh_office": [&"plate"],
 		&"sh_line": [&"plate", &"fire"],
-		&"sh_hall": [&"gas", &"gas"],
-		&"sh_booth": [],
-		&"sh_tools": [&"fire"],
-		&"yd_fence": [],
-		&"yd_ruin": [&"gas", &"debris", &"debris", &"debris"],
+		&"sh_hall": [&"gas", &"plate"],
+		&"sh_booth": [&"turret", &"plate"],
+		&"sh_tools": [&"fire", &"gas"],
+		&"yd_fence": [&"turret", &"plate"],
+		&"yd_ruin": [&"debris", &"gas"],
 	}
 	for id: StringName in expect.keys():
-		var got: Array = Archetypes.plan(id).get("hazards", [])
+		var got: Array = Archetypes.hazard_pool(id)
 		if str(got) != str(expect[id]):
 			return _fail("%s опасности %s" % [String(id), str(got)])
-		if id == &"sh_booth" or id == &"yd_fence":
-			if not bool(Archetypes.plan(id).get("turret", false)):
-				return _fail("%s нет турели" % String(id))
 	if Config.HAZARD_PLATE_DAMAGE != 8 or Config.HAZARD_DEBRIS_DAMAGE != 20:
 		return _fail("урон опасностей не по таблице")
 	if Config.HAZARD_GAS_DAMAGE != 60 or Config.TURRET_DAMAGE != 6:
 		return _fail("баллон или турель не по таблице")
+	if absf(Config.HAZARD_PLATE_OFF - 1.7) > 0.01 or absf(Config.TURRET_CAPTURE - 15.0) > 0.01:
+		return _fail("цикл плиты или перехват не по таблице")
 	print("HAZARD_SPAWN table ok")
 	return 0
 
@@ -80,8 +81,9 @@ func _hits() -> int:
 	var enemy := _probe(Config.LAYER_ENEMY, false)
 	player.global_position = Vector3(0.0, 0.9, 0.0)
 	enemy.global_position = Vector3(0.0, 0.9, 0.0)
-	plate.set(&"_clock", 1.0)
-	plate.call(&"_plate")
+	plate.set(&"_clock", Config.HAZARD_PLATE_OFF + Config.HAZARD_PLATE_WARN + 0.2)
+	plate.set(&"_on_tick", 1.0)
+	plate.call(&"_plate", 0.0)
 	print("HAZARD_SPAWN plate player=%d enemy=%d" % [player.taken, enemy.taken])
 	if player.taken != enemy.taken or player.taken != Config.HAZARD_PLATE_DAMAGE:
 		plate.free()
@@ -95,14 +97,15 @@ func _hits() -> int:
 	cover.set(&"_max_hp", 90)
 	_world.add_child(cover)
 	cover.global_position = Vector3(0.0, 0.7, 0.0)
+	cover.add_to_group(&"covers")
 	plate.call(&"_hurt", 8, "плита")
 	var hp := int(cover.get(&"hp"))
 	plate.free()
 	player.free()
 	enemy.free()
 	cover.free()
-	if hp >= 90:
-		return _fail("плита не бьёт укрытие")
+	if hp < 90:
+		return _fail("плита бьёт укрытие")
 	return 0
 
 
@@ -131,11 +134,11 @@ func _switch() -> int:
 	sw.set_script(FixtureScript)
 	sw.set(&"mode", &"switch")
 	_world.add_child(sw)
-	turret.call(&"calm")
-	if not bool(turret.get(&"_calm")):
+	turret.call(&"capture")
+	if StringName(turret.get(&"_phase")) != &"captured":
 		turret.free()
 		sw.free()
-		return _fail("рубильник не гасит турель")
+		return _fail("рубильник не перехватывает турель")
 	turret.free()
 	sw.free()
 	return 0

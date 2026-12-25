@@ -158,7 +158,8 @@ func _measure(built: Dictionary, tall: Dictionary) -> Dictionary:
 			has_hz = true
 	if rest_n > 1:
 		out["rest"] = 1
-	if not has_hz:
+	var want_hz := bool(built.get("want_hazard", false))
+	if want_hz != has_hz:
 		out["hazard"] = 1
 	for door: Dictionary in (
 		built.get("player_doors", [])
@@ -174,8 +175,12 @@ func _measure(built: Dictionary, tall: Dictionary) -> Dictionary:
 		var kind := StringName(row.get("kind", &""))
 		if kind != &"ammo" and kind != &"box" and kind != &"cache" and kind != &"kit":
 			out["gear"] = 1
-	var plan_hz: Array = Archetypes.plan(StringName(built.get("archetype", &""))).get("hazards", [])
-	if (built.get("hazards", []) as Array).size() > plan_hz.size():
+	var units := _hazard_units(built)
+	var want_hz2 := bool(built.get("want_hazard", false))
+	if want_hz2:
+		if units < 1 or units > 2:
+			out["extra_hz"] = 1
+	elif units != 0:
 		out["extra_hz"] = 1
 	return out
 
@@ -240,6 +245,21 @@ func _sig(built: Dictionary) -> String:
 		]
 	s += str(built.get("stub_loot", []))
 	return s
+
+
+func _hazard_units(built: Dictionary) -> int:
+	var n := 0
+	var debris := 0
+	for row: Dictionary in built.get("hazards", []):
+		if StringName(row.get("kind", &"")) == &"debris":
+			debris += 1
+		else:
+			n += 1
+	if debris > 0:
+		n += 1
+	if not (built.get("turret", { }) as Dictionary).is_empty():
+		n += 1
+	return n
 
 
 func _fail(text: String) -> int:

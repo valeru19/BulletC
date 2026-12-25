@@ -35,8 +35,9 @@ godot --headless --path . --script res://scripts/checks/combat/ammo_check.gd
 | `feel_check.gd` | Отдача, разброс, смена ствола |
 | `fight_check.gd` | Щит, огонь, командир `boss_0`/`mini_0` штатным `hurt` |
 | `gore_check.gd` | Кровь и куски не копятся без лимита |
-| `hazard_check.gd` | Опасности по архетипу |
-| `hazard_spawn_check.gd` | Урон плиты, баллон, рубильник |
+| `hazard_check.gd` | Фазы плиты, лужа, турель 15 с, баллон, обломки, штраф пути |
+| `hazard_gen_check.gd` | 1000×3: зона, пул архетипа, путь до командира, повтор кода |
+| `hazard_spawn_check.gd` | Таблица пулов, урон плиты, баллон, перехват |
 | `door_spawn_check.gd` | Двери в стенах, две комнаты, 8 м, лампа, верёвка |
 | `swarm_hp_check.gd` | Собаки 10 HP, урон ПП на 1 / 5 / 10 м |
 | `heal_check.gd` | Запас аптечек, H, хилка, сейв, InputMap |
