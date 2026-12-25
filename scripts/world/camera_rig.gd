@@ -19,6 +19,8 @@ var hit_stop_until: int = 0
 var slow_until: int = 0
 var stop_left: float = 0.0
 var glow_until: int = 0
+## Сдвиг к прицелу в XZ. В паузе и окнах не меняется.
+var lead: Vector3 = Vector3.ZERO
 
 
 func setup(p_host: Node3D) -> void:
@@ -41,7 +43,13 @@ func tick(delta: float, running: bool) -> void:
 		camera.global_position = orbit
 		camera.look_at(Vector3.ZERO, Vector3.UP)
 		return
-	var target: Vector3 = player.global_position + offset
+	var siege := host.get_tree().get_first_node_in_group(&"siege")
+	if siege != null and bool(siege.call(&"active")):
+		lead = Vector3.ZERO
+	elif not _lead_frozen():
+		_update_lead(delta)
+	var look := player.global_position + lead
+	var target: Vector3 = look + offset
 	var blend: float = 1.0 - exp(-Config.CAMERA_FOLLOW_SPEED * delta)
 	var now := Time.get_ticks_msec()
 	if now >= hit_stop_until:
@@ -62,9 +70,10 @@ func tick(delta: float, running: bool) -> void:
 		shake = move_toward(shake, 0.0, Config.SHAKE_DECAY * delta)
 	push = push.move_toward(Vector3.ZERO, Config.SHAKE_DECAY * 3.0 * delta)
 	var cam_at := camera.global_position.lerp(target + kick + push, blend)
-	cam_at = clamp_camera(cam_at, player.global_position)
+	cam_at = clamp_camera(cam_at, look)
 	camera.global_position = cam_at
-	camera.look_at(player.global_position, Vector3.UP)
+	camera.look_at(look, Vector3.UP)
+	_keep_player_in_frame(look)
 
 
 func add_shake(amount: float) -> void:
@@ -151,8 +160,9 @@ func apply_zoom(snap: bool) -> void:
 	if not snap or camera == null:
 		return
 	if player != null and is_instance_valid(player):
-		camera.global_position = player.global_position + offset
-		camera.look_at(player.global_position, Vector3.UP)
+		var look := player.global_position + lead
+		camera.global_position = look + offset
+		camera.look_at(look, Vector3.UP)
 	else:
 		camera.global_position = Config.PLAYER_SPAWN + offset
 		camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
@@ -171,3 +181,79 @@ func clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
 	cam.z = clampf(cam.z, box.position.y - pad, box.end.y + pad)
 	var _look := look
 	return cam
+
+
+func _lead_frozen() -> bool:
+	if host == null:
+		return true
+	if host.get_tree().paused:
+		return true
+	var siege := host.get_tree().get_first_node_in_group(&"siege")
+	if siege != null and bool(siege.call(&"active")):
+		return true
+	var flow := host.get_tree().get_first_node_in_group(&"flow")
+	if flow == null:
+		return true
+	var state := int(flow.get(&"state"))
+	if state != flow.State.ROOM and state != flow.State.CLEARED:
+		return true
+	var shell := host.get_tree().get_first_node_in_group(&"shell")
+	if shell != null:
+		var stage: Control = shell.get(&"_stage") as Control
+		if stage != null and stage.visible:
+			return true
+	return false
+
+
+func _update_lead(delta: float) -> void:
+	if camera == null or player == null:
+		return
+	var size: Vector2 = camera.get_viewport().get_visible_rect().size
+	if size.x < 1.0:
+		return
+	var mouse: Vector2 = camera.get_viewport().get_mouse_position()
+	var center := size * 0.5
+	var want := Vector3.ZERO
+	var from := mouse - center
+	var t := clampf(from.length() / (size.x * 0.5), 0.0, 1.0)
+	if t > 0.001:
+		var cap := _ground_at(center + Vector2(size.x * Config.CAMERA_LEAD_SHARE, 0.0))
+		var mid := _ground_at(center)
+		var max_len := Vector3(cap.x - mid.x, 0.0, cap.z - mid.z).length()
+		var aim := _ground_at(mouse)
+		var dir := Vector3(aim.x - player.global_position.x, 0.0, aim.z - player.global_position.z)
+		if dir.length_squared() > 0.0001:
+			want = dir.normalized() * max_len * t
+	var blend: float = 1.0 - exp(-Config.CAMERA_FOLLOW_SPEED * delta)
+	lead = lead.lerp(want, blend)
+
+
+func _ground_at(screen: Vector2) -> Vector3:
+	var origin := camera.project_ray_origin(screen)
+	var ray := camera.project_ray_normal(screen)
+	if absf(ray.y) < Config.AIM_RAY_EPSILON:
+		return player.global_position
+	var flight := (Config.AIM_PLANE_Y - origin.y) / ray.y
+	if flight < 0.0:
+		return player.global_position
+	var hit := origin + ray * flight
+	return Vector3(hit.x, 0.0, hit.z)
+
+
+func _keep_player_in_frame(look: Vector3) -> void:
+	if camera == null or player == null:
+		return
+	if camera.is_position_behind(player.global_position):
+		lead = Vector3.ZERO
+		return
+	var size: Vector2 = camera.get_viewport().get_visible_rect().size
+	var screen: Vector2 = camera.unproject_position(player.global_position)
+	var pad := 24.0
+	if screen.x >= pad and screen.y >= pad and screen.x <= size.x - pad and screen.y <= size.y - pad:
+		return
+	lead *= 0.5
+	var nxt := player.global_position + lead
+	camera.global_position = clamp_camera(nxt + offset, nxt)
+	camera.look_at(nxt, Vector3.UP)
+	var _look := look
+
