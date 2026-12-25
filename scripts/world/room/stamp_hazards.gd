@@ -154,16 +154,37 @@ static func _candidates(built: Dictionary, rid: int, solid: bool) -> Array:
 	var cores: Dictionary = built.get("cores", { })
 	var zone_of: Dictionary = built.get("zone_of", { })
 	var mouths := _mouths(built)
+	var keep: Dictionary = CoverStamp.keepout(built)
+	var room := _room_row(built, rid)
+	var arena := _arena_layout(built)
 	var out: Array = []
 	for cell: Vector2i in mask.keys():
 		if int(zone_of.get(cell, -1)) != rid:
 			continue
 		if blocked.has(cell) or cores.has(cell) or mouths.has(cell):
 			continue
+		if keep.has(cell):
+			continue
+		if arena and not room.is_empty() and CoverStamp.center_cell(room, cell):
+			continue
 		if solid and not CoverStamp.aisle_ok(mask, _with(blocked, cell), mouths):
 			continue
 		out.append(cell)
 	return out
+
+
+static func _room_row(built: Dictionary, rid: int) -> Dictionary:
+	for room: Dictionary in built.get("rooms", []):
+		if int(room.get("id", -1)) == rid:
+			return room
+	var rooms: Array = built.get("rooms", [])
+	if rid >= 0 and rid < rooms.size():
+		return rooms[rid]
+	return { }
+
+
+static func _arena_layout(built: Dictionary) -> bool:
+	return StringName(built.get("scheme", &"")) == &"arena"
 
 
 static func _mouths(built: Dictionary) -> Dictionary:

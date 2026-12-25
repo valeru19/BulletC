@@ -72,6 +72,8 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 	var service := SERVICE.has(room_type)
 	if service:
 		_one_room(built, rng)
+	elif room_type == &"boss" or room_type == &"miniboss" or room_type == &"elite":
+		_one_arena(built, rng)
 	else:
 		_combat(built, rng, room_type)
 	_center(built)
@@ -102,11 +104,25 @@ static func _one_room(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["lane_cells"] = Config.CORRIDOR_WIDE_CELLS
 
 
+## Одна комната 28–34 м: командир объекта, командир группы, элита.
+static func _one_arena(built: Dictionary, rng: RandomNumberGenerator) -> void:
+	var side := _m_to_cells(_pick_m(Config.ROOM_ARENA_M, rng))
+	var other := _m_to_cells(_pick_m(Config.ROOM_ARENA_M, rng))
+	var room := _make_room(0, 0, 0, side, other, &"large", rng)
+	room["shape"] = &"rect"
+	built["rooms"] = [room]
+	built["corridors"] = []
+	built["scheme"] = &"arena"
+	built["shape_kind"] = &"arena"
+	_paint(built)
+	built["lane_cells"] = Config.CORRIDOR_WIDE_CELLS
+
+
 static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
 	var spec: Dictionary = Archetypes.room_spec(StringName(built.get("archetype", &"")))
 	var nmin := int(spec.get("rooms_min", 3))
-	var nmax := int(spec.get("rooms_max", 6))
-	var n := clampi(rng.randi_range(nmin, nmax), 3, 6)
+	var nmax := int(spec.get("rooms_max", 4))
+	var n := clampi(rng.randi_range(nmin, nmax), 3, 4)
 	var schemes: Array = spec.get("schemes", [&"row"])
 	var scheme: StringName = schemes[rng.randi() % schemes.size()]
 	var graph: Dictionary = GRAPHS.get(scheme, GRAPHS[&"row"])
@@ -131,16 +147,11 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 		sizes.append(
 			Vector2i(_m_to_cells(_pick_m(pool, rng)), _m_to_cells(_pick_m(pool, rng)))
 		)
-	var tech := StringName(built.get("archetype", &"")) == &"sh_hall"
+	var tech := false
 	var gap_short := clampi(
 		int(round(rng.randf_range(Config.CORRIDOR_LEN_M.x, Config.CORRIDOR_LEN_M.y) / Config.GRID_STEP)),
-		3,
-		6
-	)
-	var gap_long := clampi(
-		int(round(rng.randf_range(Config.CORRIDOR_LONG_M.x, Config.CORRIDOR_LONG_M.y) / Config.GRID_STEP)),
-		13,
-		15
+		2,
+		5
 	)
 	var origin: Array[Vector2i] = []
 	origin.resize(n)
@@ -148,7 +159,6 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 	var seen: Dictionary = { 0: true }
 	var q: Array[int] = [0]
 	var tree: Array = []
-	var long_left := rng.randf() < 0.35
 	while not q.is_empty():
 		var u: int = q.pop_front()
 		for e: Variant in edges:
@@ -161,13 +171,9 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 			var dz := int((nodes[v] as Array)[1]) - int((nodes[u] as Array)[1])
 			if absi(dx) + absi(dz) != 1:
 				continue
-			var gap := gap_short
-			if long_left:
-				gap = gap_long
-				long_left = false
-			origin[v] = _offset(origin[u], sizes[u], sizes[v], dx, dz, gap)
+			origin[v] = _offset(origin[u], sizes[u], sizes[v], dx, dz, gap_short, rng)
 			seen[v] = true
-			tree.append([u, v, dx, dz, gap])
+			tree.append([u, v, dx, dz, gap_short])
 			q.append(v)
 	var guard := 0
 	while seen.size() < n and guard < 16:
@@ -183,7 +189,7 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 				var dz2 := int((nodes[i] as Array)[1]) - int((nodes[j] as Array)[1])
 				if absi(dx2) + absi(dz2) != 1:
 					continue
-				origin[i] = _offset(origin[j], sizes[j], sizes[i], dx2, dz2, gap_short)
+				origin[i] = _offset(origin[j], sizes[j], sizes[i], dx2, dz2, gap_short, rng)
 				seen[i] = true
 				tree.append([j, i, dx2, dz2, gap_short])
 				progressed = true
@@ -195,7 +201,7 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 		for i: int in n:
 			if seen.has(i):
 				continue
-			origin[i] = _offset(origin[0], sizes[0], sizes[i], 1, 0, gap_short)
+			origin[i] = _offset(origin[0], sizes[0], sizes[i], 1, 0, gap_short, rng)
 			seen[i] = true
 			tree.append([0, i, 1, 0, gap_short])
 			break
@@ -207,7 +213,7 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 	built["scheme"] = scheme
 	built["shape_kind"] = scheme
 	var halls: Array = []
-	var cw := Config.CORRIDOR_TECH_CELLS if tech else Config.CORRIDOR_WIDE_CELLS
+	var cw := Config.CORRIDOR_WIDE_CELLS
 	for row: Variant in tree:
 		var t: Array = row
 		halls.append(_link(rooms[int(t[0])], rooms[int(t[1])], int(t[2]), int(t[3]), cw, tech))
@@ -231,9 +237,7 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 		var hall: Dictionary = _link(rooms[a], rooms[b], dx, dz, cw, tech)
 		var ncells: int = (hall.get("cells", { }) as Dictionary).size()
 		var length := ncells / maxi(1, cw)
-		if length >= 3 and length <= 6:
-			halls.append(hall)
-		elif length >= 13 and length <= 15 and not _has_long(halls, cw):
+		if length >= 2 and length <= 5:
 			halls.append(hall)
 	built["corridors"] = halls
 	built["lane_cells"] = cw
@@ -247,14 +251,19 @@ static func _offset(
 	dx: int,
 	dz: int,
 	gap: int,
+	rng: RandomNumberGenerator,
 ) -> Vector2i:
+	var span := mini(su.y, sv.y) if absi(dx) > 0 else mini(su.x, sv.x)
+	var shift := rng.randi_range(1, maxi(1, span / 3))
+	if rng.randi() % 2 == 0:
+		shift = -shift
 	if dx > 0:
-		return Vector2i(from.x + su.x + gap, from.y + (su.y - sv.y) / 2)
+		return Vector2i(from.x + su.x + gap, from.y + (su.y - sv.y) / 2 + shift)
 	if dx < 0:
-		return Vector2i(from.x - gap - sv.x, from.y + (su.y - sv.y) / 2)
+		return Vector2i(from.x - gap - sv.x, from.y + (su.y - sv.y) / 2 + shift)
 	if dz > 0:
-		return Vector2i(from.x + (su.x - sv.x) / 2, from.y + su.y + gap)
-	return Vector2i(from.x + (su.x - sv.x) / 2, from.y - gap - sv.y)
+		return Vector2i(from.x + (su.x - sv.x) / 2 + shift, from.y + su.y + gap)
+	return Vector2i(from.x + (su.x - sv.x) / 2 + shift, from.y - gap - sv.y)
 
 
 static func _make_room(
@@ -345,9 +354,9 @@ static func _link(
 		"tech": tech,
 		"axis": axis,
 		"cells": cells,
-		"clear_m": Config.HALL_CLEAR_M if tech else Config.CORRIDOR_CLEAR_M,
-		"inset_m": Config.CORRIDOR_TECH_OUTSET_M if tech else Config.CORRIDOR_WIDE_INSET_M,
-		"outset": tech,
+		"clear_m": Config.CORRIDOR_CLEAR_M,
+		"inset_m": Config.CORRIDOR_WIDE_INSET_M,
+		"outset": false,
 	}
 
 
@@ -517,6 +526,9 @@ static func _doors(built: Dictionary, rng: RandomNumberGenerator, room_type: Str
 		return
 	var start_i := _start_index(built)
 	_number_from(built, start_i)
+	if rooms.size() == 1:
+		_doors_arena(built, rng, rooms[0], room_type)
+		return
 	var start: Dictionary = rooms[start_i]
 	var entry := _pick_outer(mask, start, &"s", rng)
 	if entry.is_empty():
@@ -614,6 +626,102 @@ static func _doors(built: Dictionary, rng: RandomNumberGenerator, room_type: Str
 		var cell := _room_floor_spot(mask, start, 2)
 		spawns.append({ "x": cell.x, "z": cell.y, "via": &"rope" })
 	built["spawns"] = spawns
+	_kit_crate(built, room_type)
+
+
+## Двери одной арены: вход с одной стены, свита с других.
+static func _doors_arena(
+	built: Dictionary,
+	rng: RandomNumberGenerator,
+	room: Dictionary,
+	room_type: StringName,
+) -> void:
+	var mask: Dictionary = built.get("mask", { })
+	var entry := _pick_outer(mask, room, &"s", rng)
+	if entry.is_empty():
+		entry = _pick_outer(mask, room, &"", rng)
+	entry["role"] = &"entry"
+	entry["slot"] = 0
+	var opp := &"n"
+	match StringName(entry.get("wall", &"s")):
+		&"n":
+			opp = &"s"
+		&"e":
+			opp = &"w"
+		&"w":
+			opp = &"e"
+		_:
+			opp = &"n"
+	var exit_d := _pick_outer(mask, room, opp, rng)
+	exit_d["role"] = &"player"
+	exit_d["slot"] = 0
+	var enemy: Array = []
+	var used: Dictionary = { StringName(entry.get("wall", &"s")): true, opp: true }
+	for wall: StringName in [&"e", &"w", &"n", &"s"]:
+		if used.has(wall):
+			continue
+		var door := _pick_outer(mask, room, wall, rng)
+		if door.is_empty():
+			continue
+		if StringName(door.get("wall", &"")) == StringName(entry.get("wall", &"")):
+			continue
+		door["role"] = &"enemy"
+		door["slot"] = enemy.size()
+		enemy.append(door)
+		used[StringName(door.get("wall", wall))] = true
+		if enemy.size() >= 2:
+			break
+	if enemy.size() < 2:
+		for wall2: StringName in [&"e", &"w", &"n", &"s"]:
+			if used.has(wall2):
+				continue
+			var door2 := _pick_outer(mask, room, wall2, rng)
+			if door2.is_empty():
+				continue
+			door2["role"] = &"enemy"
+			door2["slot"] = enemy.size()
+			enemy.append(door2)
+			if enemy.size() >= 2:
+				break
+	built["entry_door"] = entry
+	built["player_doors"] = [exit_d]
+	built["enemy_doors"] = enemy
+	built["doors"] = built["player_doors"]
+	built["entry_zone"] = 0
+	built["exit_zone"] = 0
+	built["start_room"] = 0
+	var player := _inward(entry)
+	built["player"] = { "x": player.x, "z": player.y }
+	built["reward"] = {
+		"x": int(room["x"]) + int(room["w"]) / 2,
+		"z": int(room["z"]) + int(room["h"]) / 2,
+	}
+	if room_type == &"boss" or room_type == &"miniboss":
+		built["boss_cell"] = {
+			"x": int(room["x"]) + int(room["w"]) / 2,
+			"z": int(room["z"]) + int(room["h"]) / 2,
+		}
+	var spawns: Array = []
+	for door3: Dictionary in enemy:
+		var inner := _inward(door3)
+		spawns.append({ "x": inner.x, "z": inner.y, "via": &"door" })
+	built["spawns"] = spawns
+	_kit_crate(built, room_type)
+
+
+## Ящик с двумя аптечками у входа игрока. Только командир объекта.
+static func _kit_crate(built: Dictionary, room_type: StringName) -> void:
+	built["kit_crate"] = { }
+	if room_type != &"boss":
+		return
+	var entry: Dictionary = built.get("entry_door", { })
+	if entry.is_empty():
+		return
+	var cell := _inward(entry)
+	var mask: Dictionary = built.get("mask", { })
+	if not mask.has(cell):
+		return
+	built["kit_crate"] = { "x": cell.x, "z": cell.y, "n": Config.BOSS_KIT_N }
 
 
 static func _start_index(built: Dictionary) -> int:
@@ -831,7 +939,7 @@ static func _hazards(built: Dictionary, _room_type: StringName) -> void:
 	built["hazards"] = out
 
 
-## Стены коридора в метрах: обычный внутрь 0,4, технический наружу 0,2.
+## Стены коридора по сетке, без выступов.
 static func corridor_walls(built: Dictionary) -> Array:
 	var out: Array = []
 	var step := Config.GRID_STEP

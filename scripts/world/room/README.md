@@ -16,6 +16,7 @@
 | `room_fog.gd` | room_run | затемнение неоткрытых комнат и коридоров |
 | `room_fill.gd` + `pedestal.gd` + `merchant.gd` | сцена / тумба / снабженец | награды и покупки |
 | `room_loot.gd` + `pickup.gd` | сцена / коробка | дроп на полу |
+| `kit_crate.gd` | сцена / ящик | 2 аптечки у входа командира объекта, подбор [E] |
 | `room_bench.gd` | только проверки | стенд для peak |
 
 Подробнее — `scripts/world/README.md`.
