@@ -162,14 +162,20 @@ func _turret() -> int:
 	bait.global_position = Vector3(0.0, Config.SWARM_STAND, -2.0)
 	turret.set(&"_clock", 2.0)
 	turret.call(&"_physics_process", 0.0)
+	if bool(turret.get(&"_aiming")):
+		push_error("враждебная турель целится во врага")
+		return 1
+	turret.call(&"capture")
+	turret.set(&"_clock", 2.0)
+	turret.call(&"_physics_process", 0.0)
 	if not bool(turret.get(&"_aiming")):
-		push_error("турель не взяла цель")
+		push_error("перехваченная турель не взяла врага")
 		return 1
 	turret.call(&"calm")
 	turret.set(&"_clock", 5.0)
 	turret.call(&"_physics_process", 0.0)
 	if bool(turret.get(&"_aiming")) or bool(turret.get(&"_aim_player")):
-		push_error("после рубильника турель снова целится")
+		push_error("после выключения турель снова целится")
 		return 1
 	return 0
 
