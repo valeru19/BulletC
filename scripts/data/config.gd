@@ -1069,9 +1069,10 @@ const BIOME_COLORS: Array[Color] = [
 	Color(0.08, 0.1, 0.13),
 ]
 const HAZARD_RADIUS: float = 0.85
-const HAZARD_PLATE_WARN: float = 0.35
-const HAZARD_PLATE_ON: float = 0.45
-const HAZARD_PLATE_OFF: float = 0.85
+## Стартовые, калибруются. Цикл плиты 4,0 с: покой / искры / удар.
+const HAZARD_PLATE_OFF: float = 1.7
+const HAZARD_PLATE_WARN: float = 0.3
+const HAZARD_PLATE_ON: float = 2.0
 const HAZARD_PLATE_DAMAGE: int = 8
 const HAZARD_FIRE_TICK: float = 0.5
 const HAZARD_FIRE_DAMAGE: int = 5
@@ -1082,12 +1083,28 @@ const HAZARD_GAS_RADIUS: float = 4.0
 const HAZARD_DEBRIS_WARN: float = 2.5
 const HAZARD_DEBRIS_GAP: float = 6.0
 const HAZARD_DEBRIS_DAMAGE: int = 20
+## Стартовые, калибруются. Сенсор лужи по высоте, чтобы зажигательная на 0,8 м зажигала.
+const HAZARD_PUDDLE_SENSOR_H: float = 1.2
+## Стартовые, калибруются. Доп. стоимость клетки активной плиты / горящей лужи (как 5 клеток).
+const HAZARD_NAV_COST: float = 5.0
+## Стартовые, калибруются. Доля обычных боевых помещений с комнатой «Опасная зона».
+const HAZARD_ZONE_SHARE: float = 0.5
+## Стартовые, калибруются. Особых опасностей в одной «Опасной зоне».
+const HAZARD_ZONE_MIN: int = 1
+const HAZARD_ZONE_MAX: int = 2
+## Стартовые, калибруются. Точек обвала в одном очаге.
+const HAZARD_DEBRIS_POINTS_MIN: int = 2
+const HAZARD_DEBRIS_POINTS_MAX: int = 3
 const TURRET_WARN: float = 0.2
 const TURRET_PLAYER_WARN: float = 0.2
 const TURRET_GAP: float = 0.5
 const TURRET_DAMAGE: int = 6
 const TURRET_PLAYER_DAMAGE: int = 6
 const TURRET_HP: int = 4
+## Стартовые, калибруются. Перехват турели рубильником, затем вечное выключение.
+const TURRET_CAPTURE: float = 15.0
+const TURRET_SWITCH_MIN_M: float = 4.0
+const TURRET_SWITCH_MAX_M: float = 10.0
 const ROPE_SPAWN_SHARE: float = 0.25
 const ROPE_TIME_MIN: float = 1.5
 const ROPE_TIME_MAX: float = 2.0

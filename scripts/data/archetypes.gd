@@ -412,7 +412,23 @@ const BY_BIOME: Array = [
 	[&"yd_load", &"yd_park", &"yd_fence", &"yd_ruin"],
 ]
 
-## Укрытия §3 и опасности §2.3. Клетки внутри радиуса 6, коридор x=0,1 свободен.
+## Особые опасности «Опасной зоны» по архетипу (стартовые, калибруются). Бочки не входят.
+const HAZARD_POOLS: Dictionary = {
+	&"wh_dock": [&"fire", &"gas"],
+	&"wh_maze": [&"plate", &"gas"],
+	&"wh_office": [&"plate"],
+	&"wh_cold": [&"plate", &"gas"],
+	&"sh_line": [&"plate", &"fire"],
+	&"sh_hall": [&"gas", &"plate"],
+	&"sh_booth": [&"turret", &"plate"],
+	&"sh_tools": [&"fire", &"gas"],
+	&"yd_load": [&"fire", &"gas"],
+	&"yd_park": [&"fire", &"gas"],
+	&"yd_fence": [&"turret", &"plate"],
+	&"yd_ruin": [&"debris", &"gas"],
+}
+
+## Укрытия §3. Опасности — HAZARD_POOLS, не этот список.
 const PLANS: Dictionary = {
 	&"wh_dock": {
 		"cells": [
@@ -478,7 +494,7 @@ const PLANS: Dictionary = {
 			{ "kind": &"box", "x": 5, "z": 4 },
 			{ "kind": &"column", "x": -4, "z": 4 },
 		],
-		"hazards": [&"plate", &"fire"],
+		"hazards": [],
 		"rope": false,
 		"turret": false,
 	},
@@ -489,7 +505,7 @@ const PLANS: Dictionary = {
 			{ "kind": &"column", "x": -5, "z": 3 },
 			{ "kind": &"barrel", "x": -5, "z": 4 },
 		],
-		"hazards": [&"gas", &"gas"],
+		"hazards": [],
 		"rope": false,
 		"turret": false,
 	},
@@ -504,7 +520,7 @@ const PLANS: Dictionary = {
 		],
 		"hazards": [],
 		"rope": false,
-		"turret": true,
+		"turret": false,
 	},
 	&"sh_tools": {
 		"cells": [
@@ -515,7 +531,7 @@ const PLANS: Dictionary = {
 			{ "kind": &"box", "x": -4, "z": 1 },
 			{ "kind": &"barrel", "x": 6, "z": -4 },
 		],
-		"hazards": [&"fire"],
+		"hazards": [],
 		"rope": false,
 		"turret": false,
 	},
@@ -554,7 +570,7 @@ const PLANS: Dictionary = {
 		],
 		"hazards": [],
 		"rope": false,
-		"turret": true,
+		"turret": false,
 	},
 	&"yd_ruin": {
 		"cells": [
@@ -569,7 +585,7 @@ const PLANS: Dictionary = {
 			{ "kind": &"column", "x": 4, "z": 4 },
 			{ "kind": &"barrel", "x": -6, "z": 4 },
 		],
-		"hazards": [&"gas", &"debris", &"debris", &"debris"],
+		"hazards": [],
 		"rope": true,
 		"turret": false,
 	},
@@ -606,6 +622,11 @@ static func pick(biome: int, rng: RandomNumberGenerator, room_type: StringName) 
 ## Карточка расстановки архетипа.
 static func plan(id: StringName) -> Dictionary:
 	return PLANS.get(id, { })
+
+
+## Допустимые особые опасности архетипа в «Опасной зоне».
+static func hazard_pool(id: StringName) -> Array:
+	return HAZARD_POOLS.get(id, [])
 
 
 ## Число и схемы комнат архетипа.
