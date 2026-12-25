@@ -214,6 +214,15 @@ const CORRIDOR_WIDE_SLACK_M: float = 0.05
 const BOSS_KIT_N: int = 2
 const FLANK_SHARE: float = 0.33
 const NAV_FAR: float = 10.0
+## Транзит, если дальше 7 м или другая комната/коридор. Бой — та же комната, взгляд и ≤ 6 м.
+const TRANSIT_DIST: float = 7.0
+const ENGAGE_DIST: float = 6.0
+## Стрелок не меняет пост/состояние чаще, если нет урона и игрок на виду.
+const SHOOTER_HOLD: float = 0.8
+## Зазор точки пути от угла стены у проёма.
+const NAV_CORNER_MARGIN: float = 0.4
+## Уже «узко»: расталкивание только вдоль прохода, не в борт.
+const HALL_SIDE_M: float = 3.0
 const WALL_HEIGHT: float = 3.0
 const PARTITION_HEIGHT: float = 1.15
 const PARTITION_THICK: float = 0.28

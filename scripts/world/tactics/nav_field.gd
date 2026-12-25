@@ -219,9 +219,7 @@ func step_to(from: Vector3, target: Vector3) -> Vector3:
 				pick = nxt
 	if pick == here:
 		return target
-	var at := _world(pick)
-	at.y = from.y
-	return at
+	return _nudge_open(from, pick)
 
 
 ## Ближайшая открытая клетка: слот и пост не ставим в ящик и стену.
@@ -485,9 +483,7 @@ func _step_field(from: Vector3, field: PackedFloat32Array) -> Vector3:
 				pick = nxt
 	if pick == here:
 		return from
-	var at := _world(pick)
-	at.y = from.y
-	return at
+	return _nudge_open(from, pick)
 
 
 func _is_opening(i: int) -> bool:
@@ -549,6 +545,20 @@ func _world(cell: Vector2i) -> Vector3:
 		0.0,
 		float(cell.y - _shift) * Config.GRID_STEP,
 	)
+
+
+## Сдвигает точку пути от стены на NAV_CORNER_MARGIN, чтобы капсула не липла к косяку.
+func _nudge_open(from: Vector3, cell: Vector2i) -> Vector3:
+	var at := _world(cell)
+	at.y = from.y
+	var pad := Config.NAV_CORNER_MARGIN
+	var shift := Vector3.ZERO
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var j := _idx(Vector2i(cell.x + d.x, cell.y + d.y))
+		if j < 0 or _solid[j] != 0:
+			shift -= Vector3(float(d.x), 0.0, float(d.y)) * pad
+	at += shift
+	return at
 
 
 func _idx(cell: Vector2i) -> int:
