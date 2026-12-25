@@ -16,6 +16,7 @@ var _width: PackedFloat32Array = PackedFloat32Array()
 var _dist: PackedFloat32Array = PackedFloat32Array()
 var _dist_wide: PackedFloat32Array = PackedFloat32Array()
 var _dist_flank: PackedFloat32Array = PackedFloat32Array()
+var _hazard: PackedFloat32Array = PackedFloat32Array()
 var _fine_w := 0
 var _fine_shift := 0
 var _fine_solid: PackedByteArray = PackedByteArray()
@@ -37,6 +38,8 @@ func bind(span: int, shift: int, mask: Dictionary, cores: Dictionary) -> void:
 	_dist.resize(n)
 	_dist_wide.resize(n)
 	_dist_flank.resize(n)
+	_hazard.resize(n)
+	_hazard.fill(0.0)
 	_main_mark.resize(n)
 	var step := Config.NAV_CLEARANCE_STEP
 	_fine_shift = int(round(float(span) * Config.GRID_STEP / step))
@@ -98,6 +101,22 @@ func paint_rect(min_xz: Vector2, max_xz: Vector2, blocked: bool) -> void:
 func note_cover_change() -> void:
 	_dirty = true
 	_solids_dirty = true
+
+
+## Сброс штрафа опасностей. Плиты и лужи просвет не сужают.
+func clear_hazard_cost() -> void:
+	if _hazard.size() > 0:
+		_hazard.fill(0.0)
+	_dirty = true
+
+
+func add_hazard_world(world: Vector3, extra: float) -> void:
+	var i := _idx(_cell(world))
+	if i < 0:
+		return
+	if extra > _hazard[i]:
+		_hazard[i] = extra
+	_dirty = true
 
 
 ## Для стенда: просвет открытых клеток, без пересчёта с шага 0,4 м.
@@ -272,6 +291,8 @@ func _bfs(field: PackedFloat32Array, src: int, wide_only: bool, penal: bool) -> 
 				if wide_only and _width[j] + 0.001 < Config.NAV_NARROW_M:
 					continue
 				var step := 1.414 if dx != 0 and dz != 0 else 1.0
+				if _hazard.size() > j:
+					step += _hazard[j]
 				if penal and _main_mark[j] != 0:
 					step += Config.NAV_FLANK_PENALTY
 				var nxt := base + step

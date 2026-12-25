@@ -1179,7 +1179,30 @@ func _tick_nav(delta: float) -> void:
 	var player := _player_node()
 	if player == null:
 		return
+	_paint_hazard_cost()
 	_nav.tick(delta, player.global_position)
+
+
+## Штраф активной плиты и горящей лужи. Вызов на тике 0,3 с, не каждый кадр.
+func note_hazard() -> void:
+	if _nav == null:
+		return
+	_paint_hazard_cost()
+	_nav.tick(0.0, _player_node().global_position if _player_node() != null else Vector3.ZERO)
+
+
+func _paint_hazard_cost() -> void:
+	_nav.clear_hazard_cost()
+	var tree := get_tree()
+	if tree == null:
+		return
+	for node in tree.get_nodes_in_group(&"hazards"):
+		if node == null or not node.has_method(&"nav_penalty"):
+			continue
+		var extra: float = float(node.call(&"nav_penalty"))
+		if extra <= 0.0:
+			continue
+		_nav.add_hazard_world((node as Node3D).global_position, extra)
 
 
 func _hunt_origin(body: Node, player: Node) -> Vector3:
