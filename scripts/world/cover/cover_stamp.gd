@@ -41,6 +41,7 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 	var names: Array = Archetypes.layout_names(id)
 	var pal: Dictionary = PALETTE.get(id, PALETTE[&"wh_dock"])
 	var elite := room_type == &"elite" or room_type == &"boss" or room_type == &"miniboss"
+	var keep := keepout(built)
 	for room: Dictionary in built.get("rooms", []):
 		var rot := rng.randi() % 4
 		var layout_name: StringName = names[rng.randi() % names.size()]
@@ -48,16 +49,16 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 		var want := _want(room, rng, elite)
 		var props := _prop_want(room, rng, pal)
 		var put := _fill_room(
-			built, room, rng, layout_name, rot, pal, want, props, elite, mouths, mask, blocked, covers
+			built, room, rng, layout_name, rot, pal, want, props, elite, mouths, mask, blocked, covers, keep
 		)
 		if put < want:
 			trimmed += 1
-		_barrels(room, rng, pal, mouths, mask, blocked, covers)
+		_barrels(room, rng, pal, mouths, mask, blocked, covers, keep, elite)
 	for hall: Dictionary in built.get("corridors", []):
 		var want_h := rng.randi_range(Config.COVER_HALL_N.x, Config.COVER_HALL_N.y)
 		var put_h := 0
 		if want_h > 0:
-			put_h = _fill_hall(hall, rng, pal, mouths, mask, blocked, covers)
+			put_h = _fill_hall(hall, rng, pal, mouths, mask, blocked, covers, keep)
 		if put_h < want_h:
 			trimmed += 1
 	_biome(covers, int(built.get("biome", 0)), room_type)
@@ -114,6 +115,88 @@ static func _wide_cell(mask: Dictionary, blocked: Dictionary, cell: Vector2i) ->
 	return false
 
 
+## Клетки ближе COVER_DOOR_CLEAR_M к дверям и устьям коридоров.
+static func keepout(built: Dictionary) -> Dictionary:
+	var out: Dictionary = { }
+	var step := Config.GRID_STEP
+	var lim := Config.COVER_DOOR_CLEAR_M
+	var anchors: Array[Vector2] = []
+	for door: Dictionary in (
+		built.get("player_doors", [])
+		+ built.get("enemy_doors", [])
+		+ ([built.get("entry_door", { })] if not (built.get("entry_door", { }) as Dictionary).is_empty() else [])
+	):
+		anchors.append(Vector2(float(int(door.get("x", 0))) * step, float(int(door.get("z", 0))) * step))
+	var zone_of: Dictionary = built.get("zone_of", { })
+	for hall: Dictionary in built.get("corridors", []):
+		var cells: Dictionary = hall.get("cells", { })
+		for cell: Vector2i in cells.keys():
+			for dir: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nxt := cell + dir
+				if int(zone_of.get(nxt, -1)) < 0:
+					continue
+				if cells.has(nxt):
+					continue
+				anchors.append(Vector2(float(cell.x) * step, float(cell.y) * step))
+				anchors.append(Vector2(float(nxt.x) * step, float(nxt.y) * step))
+	var crate: Dictionary = built.get("kit_crate", { })
+	if not crate.is_empty():
+		anchors.append(Vector2(float(int(crate.get("x", 0))) * step, float(int(crate.get("z", 0))) * step))
+	var reach := int(ceili(lim / step)) + 1
+	var lim2 := lim * lim
+	var seen: Dictionary = { }
+	for a: Vector2 in anchors:
+		var cx := int(round(a.x / step))
+		var cz := int(round(a.y / step))
+		for dz: int in range(-reach, reach + 1):
+			for dx: int in range(-reach, reach + 1):
+				var cell := Vector2i(cx + dx, cz + dz)
+				if seen.has(cell):
+					continue
+				var p := Vector2(float(cell.x) * step, float(cell.y) * step)
+				if p.distance_squared_to(a) < lim2:
+					out[cell] = true
+					seen[cell] = true
+	return out
+
+
+## Клетка в круге диаметром ARENA_CENTER_M от центра комнаты.
+static func center_cell(room: Dictionary, cell: Vector2i) -> bool:
+	var cx := float(int(room["x"])) + float(int(room["w"])) * 0.5
+	var cz := float(int(room["z"])) + float(int(room["h"])) * 0.5
+	var dx := (float(cell.x) + 0.5 - cx) * Config.GRID_STEP
+	var dz := (float(cell.y) + 0.5 - cz) * Config.GRID_STEP
+	var r := Config.ARENA_CENTER_M * 0.5
+	return dx * dx + dz * dz < r * r
+
+
+static func gap_ok(room: Dictionary, cell: Vector2i, blocked: Dictionary, keep: Dictionary) -> bool:
+	if keep.has(cell):
+		return false
+	var foot := Config.COVER_BOX_SIZE.x
+	var step := Config.GRID_STEP
+	for other: Vector2i in blocked.keys():
+		var dx := absi(cell.x - other.x)
+		var dz := absi(cell.y - other.y)
+		if dx == 0 and dz == 0:
+			return false
+		var dist := Vector2(float(dx), float(dz)).length() * step
+		var gap := dist - foot
+		if gap < 0.05:
+			if dx + dz != 1:
+				return false
+		elif gap < Config.COVER_GAP_M:
+			return false
+	var left := float(cell.x - int(room["x"])) * step
+	var right := float(int(room["x"]) + int(room["w"]) - 1 - cell.x) * step
+	var north := float(cell.y - int(room["z"])) * step
+	var south := float(int(room["z"]) + int(room["h"]) - 1 - cell.y) * step
+	for g: float in [left, right, north, south]:
+		if g > 0.05 and g < Config.COVER_GAP_M:
+			return false
+	return true
+
+
 static func _want(room: Dictionary, rng: RandomNumberGenerator, elite: bool) -> int:
 	if StringName(room.get("kind", &"")) == &"large" or elite:
 		return rng.randi_range(Config.COVER_LARGE_N.x, Config.COVER_LARGE_N.y)
@@ -142,6 +225,7 @@ static func _fill_room(
 	mask: Dictionary,
 	blocked: Dictionary,
 	covers: Array,
+	keep: Dictionary,
 ) -> int:
 	var slots: Array = _slots(layout_name, rot)
 	var put := 0
@@ -152,26 +236,26 @@ static func _fill_room(
 		if put >= want:
 			break
 		var cell := _uv_cell(room, float(slot["u"]), float(slot["v"]))
-		if elite and _center_cell(room, cell):
+		if elite and center_cell(room, cell):
 			continue
 		if not _try_place(
-			cell, mouths, mask, blocked, room, covers, pal, slot, low_bias, props_left > 0
+			cell, mouths, mask, blocked, room, covers, pal, slot, low_bias, props_left > 0, keep
 		):
 			continue
 		if bool(covers[covers.size() - 1].get("prop", false)):
 			props_left -= 1
 		put += 1
-	for _n: int in 40:
+	for _n: int in 80:
 		if put >= want:
 			break
 		var cell := Vector2i(
-			int(room["x"]) + 1 + rng.randi() % maxi(1, int(room["w"]) - 2),
-			int(room["z"]) + 1 + rng.randi() % maxi(1, int(room["h"]) - 2),
+			int(room["x"]) + rng.randi() % maxi(1, int(room["w"])),
+			int(room["z"]) + rng.randi() % maxi(1, int(room["h"])),
 		)
 		var slot := { "low": low_bias, "purpose": &"post", "prop": false }
-		if elite and _center_cell(room, cell):
+		if elite and center_cell(room, cell):
 			continue
-		if not _try_place(cell, mouths, mask, blocked, room, covers, pal, slot, low_bias, false):
+		if not _try_place(cell, mouths, mask, blocked, room, covers, pal, slot, low_bias, false, keep):
 			continue
 		put += 1
 	return put
@@ -185,6 +269,7 @@ static func _fill_hall(
 	mask: Dictionary,
 	blocked: Dictionary,
 	covers: Array,
+	keep: Dictionary,
 ) -> int:
 	var cells: Array = (hall.get("cells", { }) as Dictionary).keys()
 	if cells.is_empty():
@@ -193,7 +278,7 @@ static func _fill_hall(
 		var cell: Vector2i = cells[rng.randi() % cells.size()]
 		if _try_place(
 			cell, mouths, mask, blocked, { "id": -1, "x": 0, "z": 0, "w": 99, "h": 99 }, covers, pal,
-			{ "low": true, "purpose": &"aisle", "prop": false }, true, false
+			{ "low": true, "purpose": &"aisle", "prop": false }, true, false, keep
 		):
 			return 1
 	return 0
@@ -210,8 +295,11 @@ static func _try_place(
 	slot: Dictionary,
 	low_bias: bool,
 	allow_prop: bool,
+	keep: Dictionary,
 ) -> bool:
 	if not mask.has(cell) or blocked.has(cell) or mouths.has(cell):
+		return false
+	if not gap_ok(room, cell, blocked, keep):
 		return false
 	if _spans(room, blocked, cell):
 		return false
@@ -273,9 +361,7 @@ static func _spans(room: Dictionary, blocked: Dictionary, add: Vector2i) -> bool
 
 
 static func _center_cell(room: Dictionary, cell: Vector2i) -> bool:
-	var u := (float(cell.x - int(room["x"])) + 0.5) / float(maxi(1, int(room["w"])))
-	var v := (float(cell.y - int(room["z"])) + 0.5) / float(maxi(1, int(room["h"])))
-	return u > 0.35 and u < 0.65 and v > 0.35 and v < 0.65
+	return center_cell(room, cell)
 
 
 static func _uv_cell(room: Dictionary, u: float, v: float) -> Vector2i:
@@ -394,6 +480,8 @@ static func _barrels(
 	mask: Dictionary,
 	blocked: Dictionary,
 	covers: Array,
+	keep: Dictionary,
+	elite: bool,
 ) -> void:
 	if not bool(pal.get("barrel", false)):
 		return
@@ -403,6 +491,10 @@ static func _barrels(
 		var p: Vector2 = corners[i % corners.size()]
 		var cell := _uv_cell(room, p.x, p.y)
 		if not mask.has(cell) or blocked.has(cell) or mouths.has(cell):
+			continue
+		if elite and center_cell(room, cell):
+			continue
+		if not gap_ok(room, cell, blocked, keep):
 			continue
 		var trial := blocked.duplicate()
 		trial[cell] = true

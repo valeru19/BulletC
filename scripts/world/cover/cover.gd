@@ -223,15 +223,30 @@ func _sync_overlays(state: StringName) -> void:
 	_clear_overlays()
 	if state == &"intact" or state == &"gone":
 		return
-	_add_overlay(&"Crack", Vector3(0.04, cover_height() * 0.92, 0.55), Vector3(0.18, 0.02, 0.0), Color(0.12, 0.08, 0.06))
-	_add_overlay(&"Crack", Vector3(0.55, cover_height() * 0.7, 0.04), Vector3(-0.1, 0.12, 0.2), Color(0.1, 0.07, 0.05))
+	var half := _overlay_half()
+	_add_overlay(&"Crack", Vector3(0.04, cover_height() * 0.92, 0.55), Vector3(0.18, 0.02, 0.0), Color(0.12, 0.08, 0.06), half)
+	_add_overlay(&"Crack", Vector3(0.55, cover_height() * 0.7, 0.04), Vector3(-0.1, 0.12, 0.2), Color(0.1, 0.07, 0.05), half)
 	if state != &"wreck":
 		return
-	_add_overlay(&"Wreck", Vector3(0.28, cover_height() * 0.22, 0.22), Vector3(0.35, cover_height() * 0.18, 0.28), Color(0.18, 0.12, 0.1))
-	_add_overlay(&"Wreck", Vector3(0.22, cover_height() * 0.18, 0.28), Vector3(-0.4, cover_height() * 0.25, -0.32), Color(0.16, 0.1, 0.08))
+	_add_overlay(&"Wreck", Vector3(0.28, cover_height() * 0.22, 0.22), Vector3(0.35, cover_height() * 0.18, 0.28), Color(0.18, 0.12, 0.1), half)
+	_add_overlay(&"Wreck", Vector3(0.22, cover_height() * 0.18, 0.28), Vector3(-0.4, cover_height() * 0.25, -0.32), Color(0.16, 0.1, 0.08), half)
 
 
-func _add_overlay(kind: StringName, size: Vector3, offset: Vector3, color: Color) -> void:
+func _overlay_half() -> Vector3:
+	if is_column:
+		var r := Config.COVER_COLUMN_RADIUS
+		return Vector3(r, _column_height() * 0.5, r)
+	if plate_kind != &"":
+		var s := plate_size if plate_size.length_squared() > 0.01 else Vector3(Config.PLATE_WIDTH, Config.PLATE_HEIGHT, Config.PLATE_THICK)
+		return s * 0.5
+	return _box_size() * 0.5
+
+
+func _add_overlay(kind: StringName, size: Vector3, offset: Vector3, color: Color, half: Vector3 = Vector3.ZERO) -> void:
+	if half.length_squared() > 0.01:
+		offset.x = clampf(offset.x, -half.x + size.x * 0.5, half.x - size.x * 0.5)
+		offset.y = clampf(offset.y, -half.y + size.y * 0.5, half.y - size.y * 0.5)
+		offset.z = clampf(offset.z, -half.z + size.z * 0.5, half.z - size.z * 0.5)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	var mesh := BoxMesh.new()
@@ -242,11 +257,20 @@ func _add_overlay(kind: StringName, size: Vector3, offset: Vector3, color: Color
 	node.material_override = mat
 	node.position = offset
 	add_child(node)
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	shape_node.shape = shape
+	shape_node.position = offset
+	shape_node.name = String(kind) + "Hit"
+	add_child(shape_node)
 
 
 func _clear_overlays() -> void:
 	for child in get_children():
 		if child is MeshInstance3D and (child.name == "Crack" or child.name == "Wreck"):
+			child.queue_free()
+		if child is CollisionShape3D and (child.name == "CrackHit" or child.name == "WreckHit"):
 			child.queue_free()
 
 

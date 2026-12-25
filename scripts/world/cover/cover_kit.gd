@@ -49,11 +49,13 @@ static func pieces(template: StringName) -> Array:
 	var t := Config.PLATE_THICK
 	var wall := Vector3(w, h, t)
 	var side := Vector3(t, h, w)
+	var thick := Vector3(0.9, h, 2.0)
+	var back := Vector3(2.0, h, 0.9)
 	if template == &"wall":
 		return [
-			{ "kind": &"vertical", "size": wall, "offset": Vector3(0.0, h * 0.5, 0.70) },
-			{ "kind": &"vertical", "size": side, "offset": Vector3(-0.70, h * 0.5, 0.0) },
-			{ "kind": &"vertical", "size": side, "offset": Vector3(0.70, h * 0.5, 0.0) },
+			{ "kind": &"vertical", "size": back, "offset": Vector3(0.0, h * 0.5, 0.55) },
+			{ "kind": &"vertical", "size": thick, "offset": Vector3(-0.55, h * 0.5, 0.0) },
+			{ "kind": &"vertical", "size": thick, "offset": Vector3(0.55, h * 0.5, 0.0) },
 		]
 	if template == &"roof":
 		return [
@@ -66,10 +68,9 @@ static func pieces(template: StringName) -> Array:
 			},
 		]
 	return [
-		{ "kind": &"vertical", "size": side, "offset": Vector3(-0.65, h * 0.5, 0.10) },
-		{ "kind": &"vertical", "size": wall, "offset": Vector3(0.10, h * 0.5, 0.65) },
-		{ "kind": &"vertical", "size": Vector3(t, h, 1.2), "offset": Vector3(0.65, h * 0.5,
-			-0.20) },
+		{ "kind": &"vertical", "size": thick, "offset": Vector3(-0.50, h * 0.5, 0.10) },
+		{ "kind": &"vertical", "size": back, "offset": Vector3(0.05, h * 0.5, 0.50) },
+		{ "kind": &"vertical", "size": Vector3(0.9, h, 1.6), "offset": Vector3(0.50, h * 0.5, 0.05) },
 	]
 
 
