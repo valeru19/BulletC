@@ -10,6 +10,7 @@ const Archetypes := preload("res://scripts/data/archetypes.gd")
 const Biomes := preload("res://scripts/data/biomes.gd")
 const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
 const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+const KitCrate := preload("res://scripts/world/room/kit_crate.gd")
 const RoomFloor := preload("res://scripts/world/room/room_floor.gd")
 const RoomShell := preload("res://scripts/world/room/room_shell.gd")
 const RoomPortals := preload("res://scripts/world/room/room_portals.gd")
@@ -39,6 +40,7 @@ func enter_room() -> void:
 	host.free_group(&"charges")
 	host.free_group(&"enemies")
 	host.free_group(&"pickups")
+	host.free_group(&"kit_crates")
 	host.free_group(&"gadgets")
 	host.free_group(&"hazards")
 	host.free_group(&"gates")
@@ -162,6 +164,8 @@ func resume_fight(fight: Dictionary, waves: Node) -> void:
 		fog.restore_ids(fight.get("fog", []))
 	else:
 		fog.open_all()
+	if fight.has("bk"):
+		_kit_crate(host.layout, int(fight.get("bk", 0)))
 
 
 func _grant_boss_grenades() -> void:
@@ -262,6 +266,7 @@ func apply_layout(layout: Dictionary) -> void:
 			continue
 		add_cover(spot, row)
 	_stub_loot(layout)
+	_kit_crate(layout, Config.BOSS_KIT_N)
 	FixtureScript.place(host, layout)
 	var siege := host.get_tree().get_first_node_in_group(&"siege")
 	if siege == null or not bool(siege.call(&"active")):
@@ -415,6 +420,19 @@ func _stub_loot(layout: Dictionary) -> void:
 			ctx.loot.call(&"spawn_pickup", &"box", spot, 6, 0.0)
 		else:
 			ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner"), 0.0)
+
+
+## Ящик аптечек у входа командира объекта. n — сколько ещё лежит.
+func _kit_crate(layout: Dictionary, n: int) -> void:
+	host.free_group(&"kit_crates")
+	var row: Dictionary = layout.get("kit_crate", { })
+	if row.is_empty():
+		return
+	var crate := StaticBody3D.new()
+	crate.set_script(KitCrate)
+	crate.set(&"left", maxi(0, n))
+	crate.position = grid_at(row)
+	host.add_child(crate)
 
 
 func rebuild_floor(layout: Dictionary) -> void:

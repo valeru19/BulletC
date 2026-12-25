@@ -13,6 +13,7 @@ const Harm := preload("res://scripts/combat/harm.gd")
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+const Text := preload("res://scripts/data/text_ru.gd")
 
 ## Какой это босс объекта.
 var kind: StringName = &"boss_0"
@@ -88,7 +89,7 @@ func _mortar(player: Node3D) -> void:
 func _strike(player: Node, amount: int) -> void:
 	if player == null or amount <= 0 or not player.has_method(&"take_damage"):
 		return
-	player.call(&"take_damage", amount, title, false)
+	player.call(&"take_damage", amount, Text.enemy_name(kind), false)
 
 
 ## Дистанция до игрока по полу, без высоты.

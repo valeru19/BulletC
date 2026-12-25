@@ -107,7 +107,7 @@ func _physics_process(delta: float) -> void:
 			velocity = _aim * Config.CHARGER_DASH
 			if not _hurt and _flat_distance(player) <= Config.BOSS_CHARGE_REACH:
 				_hurt = true
-				player.call(&"take_damage", Config.BOSS_CHARGE, title, false)
+				player.call(&"take_damage", Config.BOSS_CHARGE, Text.enemy_name(kind), false)
 		elif _burst_left > 0:
 			var gun := player.global_position - global_position
 			gun.y = 0.0

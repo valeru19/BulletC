@@ -306,6 +306,12 @@ func pack_fight() -> Dictionary:
 		covers.append(int(node.get(&"hp")))
 	pack["cv"] = covers
 	pack["lv"] = Config.LAYOUT_VER
+	var crate_n := -1
+	for node in get_tree().get_nodes_in_group(&"kit_crates"):
+		crate_n = int(node.get(&"left"))
+		break
+	if crate_n >= 0:
+		pack["bk"] = crate_n
 	return pack
 
 

@@ -689,6 +689,10 @@ static func source_label(raw: String) -> String:
 			return enemy_name(&"medic")
 		"рывок":
 			return enemy_name(&"charger")
+		"босс":
+			return _live_boss_name()
+		"Командир объекта":
+			return _live_boss_name()
 		"арена":
 			return ""
 		"свой взрыв":
@@ -696,3 +700,14 @@ static func source_label(raw: String) -> String:
 	if raw == "":
 		return ""
 	return raw
+
+
+## Имя командира на арене, иначе начальник охраны.
+static func _live_boss_name() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		for node in tree.get_nodes_in_group(&"bosses"):
+			var kind := StringName(str(node.get(&"kind")))
+			if kind != &"":
+				return enemy_name(kind)
+	return enemy_name(&"boss_0")
