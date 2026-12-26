@@ -256,6 +256,45 @@ func clear_wall(world: Vector3, pad: float) -> Vector3:
 	return at
 
 
+## Две ортогональные стены сразу: угол комнаты, не дверь и не одна стена.
+func is_corner(world: Vector3) -> bool:
+	var walls := _wall_dirs(world)
+	var axis_x := false
+	var axis_z := false
+	for d: Vector2i in walls:
+		if d.x != 0:
+			axis_x = true
+		if d.y != 0:
+			axis_z = true
+	return axis_x and axis_z
+
+
+## Сдвиг из угла: от двух стен на pad, клетка остаётся на полу.
+func uncorner(world: Vector3, pad: float) -> Vector3:
+	var at := clear_wall(world, pad)
+	var walls := _wall_dirs(at)
+	if walls.size() < 2:
+		return at
+	var away := Vector3.ZERO
+	for d: Vector2i in walls:
+		away -= Vector3(float(d.x), 0.0, float(d.y))
+	if away.length_squared() < 0.01:
+		return at
+	at += away.normalized() * pad
+	at.y = world.y
+	return clear_wall(at, pad)
+
+
+func _wall_dirs(world: Vector3) -> Array[Vector2i]:
+	var cell := _cell(world)
+	var out: Array[Vector2i] = []
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var j := _idx(Vector2i(cell.x + d.x, cell.y + d.y))
+		if j < 0 or _solid[j] != 0:
+			out.append(d)
+	return out
+
+
 ## Соседняя клетка с большим просветом: обход, когда тела нет продвижения 1 с.
 func wider_step(from: Vector3) -> Vector3:
 	var here := _cell(from)

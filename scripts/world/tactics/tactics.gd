@@ -4,6 +4,7 @@
 ## Учёт тел — Steer.nid: в игре адрес объекта, в стенде fsm_trace мета trace_id.
 ## Пересчёт ролей не чаще чем раз в 0,4 с. Карта пути — раз в 0,3 с и при смене клетки игрока.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
+## Выстрел игрока: враги помещения знают точку выстрела; ночь без ПНВ — только слух G7.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics/tactics_grid.gd"
 
@@ -11,6 +12,7 @@ const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const NavField := preload("res://scripts/world/tactics/nav_field.gd")
 const RoomControl := preload("res://scripts/world/tactics/room_control.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const Catalog := preload("res://scripts/data/catalog.gd")
 
 var _low_covers: Array = []
 var _low_posts: Array = []
@@ -31,6 +33,10 @@ var _orbit_dir: Dictionary = {}
 var _orbit_cool: Dictionary = {}
 var _melee_wait: Dictionary = {}
 var _world_half: float = 0.0
+## nid → точка, куда идти после выстрела/взрыва игрока (не живая слежка).
+var _heard_pos: Dictionary = {}
+## nid → true: цель — текущий игрок (ПНВ / живой натиск после вспышки).
+var _heard_live: Dictionary = {}
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -39,6 +45,8 @@ func _ready() -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.connect(&"cover_destroyed", Callable(self, &"_on_cover_destroyed"))
+		if not bus.is_connected(&"shot_fired", Callable(self, &"_on_player_shot")):
+			bus.connect(&"shot_fired", Callable(self, &"_on_player_shot"))
 
 
 ## По таймеру пересчитывает роли. Карта пути тикает каждый кадр у владельца.
@@ -55,6 +63,8 @@ func _process(delta: float) -> void:
 ## Принимает сетку помещения: где стены и ящики. В осаде span из layout, не квадрат арены.
 func bind(layout: Dictionary) -> void:
 	reset_roster()
+	_heard_pos.clear()
+	_heard_live.clear()
 	_covers.clear()
 	_low_covers.clear()
 	_low_posts.clear()
@@ -445,6 +455,15 @@ func goal(body: Variant) -> Variant:
 		if _nav != null:
 			return _nav.step_to(spot, last)
 		return last
+	var heard := _heard_hunt(body, player)
+	if heard.y < 9000.0:
+		if in_corridor(spot):
+			return hall_goal(body as Node3D, heard)
+		if _nav != null:
+			if bool(_heard_live.get(id, false)):
+				return _flow_goal(body, spot)
+			return _nav.step_to(spot, heard)
+		return heard
 	if player != null and _on_hall_duty(body as Node3D, (player as Node3D).global_position):
 		return hall_goal(body as Node3D, (player as Node3D).global_position)
 	var zone := _zone_at(spot)
@@ -460,9 +479,9 @@ func goal(body: Variant) -> Variant:
 				)
 			if not fighting:
 				if _nav != null:
-					if bool(_nav.reachable(spot, false)):
-						return _flow_goal(body, spot)
-					return _patrol_post(body, zone)
+					return _flow_goal(body, spot)
+				if player != null:
+					return (player as Node3D).global_position
 	if _in_push(body) and player != null and not same_room(body, player):
 		return hall_goal(body as Node3D, (player as Node3D).global_position)
 	if (
@@ -570,16 +589,16 @@ func _keep_goal(id: int, wish: Vector3, body: Node = null) -> Vector3:
 	return wish
 
 
-## Слот и пост только на свободной клетке, не ближе радиус + NAV_SLOT_WALL_PAD к стене.
+## Слот и пост только на свободной клетке, не ближе радиус + POST_WALL_PAD к стене, не в углу.
 func _snap_floor(at: Vector3, kind: StringName) -> Vector3:
-	var pad := Config.body_radius(kind) + Config.NAV_SLOT_WALL_PAD
+	var pad := Config.body_radius(kind) + Config.POST_WALL_PAD
 	var held := Steer.inside(at, pad)
 	if _nav == null:
 		return held
 	var open: Vector3 = _nav.snap_open(held)
 	if _nav.has_method(&"clear_wall"):
-		return _nav.clear_wall(open, pad)
-	return open
+		open = _nav.clear_wall(open, pad)
+	return _open_post(open, kind)
 
 
 ## Выдать ли жетон ближнего удара.
@@ -1124,7 +1143,7 @@ func _door_post(body: Node, zone: int) -> Vector3:
 		if d < best_d:
 			best_d = d
 			best = post
-	return _snap_floor(best, _kind(body))
+	return _open_post(_snap_floor(best, _kind(body)), _kind(body))
 
 
 func _patrol_post(body: Node, zone: int) -> Vector3:
@@ -1138,7 +1157,7 @@ func _patrol_post(body: Node, zone: int) -> Vector3:
 			return _flow_goal(body, (body as Node3D).global_position)
 		return (body as Node3D).global_position
 	var pick := Steer.nid(body) % posts.size()
-	return _snap_floor(posts[pick], _kind(body))
+	return _open_post(_snap_floor(posts[pick], _kind(body)), _kind(body))
 
 
 func _zone_at(world: Vector3) -> int:
@@ -2118,6 +2137,76 @@ func _flow_goal(body: Variant, spot: Vector3) -> Vector3:
 			return hunt
 		return _nav.step_to(spot, hunt)
 	return nxt
+
+
+## Слышанный выстрел игрока: шина shot_fired только у ствола игрока.
+func _on_player_shot(_is_ap: bool, place: Vector3, _direction: Vector3) -> void:
+	note_player_shot(place)
+
+
+## Выстрел игрока в этом помещении: цель — позиция на кадр выстрела, не точка звука.
+func note_player_shot(place: Vector3) -> void:
+	_mark_heard(place, -1.0)
+
+
+## Взрыв игрока: те же правила, только в радиусе HEAR_BLAST.
+func note_player_blast(place: Vector3) -> void:
+	_mark_heard(place, Config.HEAR_BLAST)
+
+
+## Точка, которую тактика считает известной этому телу. Нет записи — далёкий маркер.
+func heard_at(body: Variant) -> Vector3:
+	if not _alive_spatial(body):
+		return Vector3(0.0, 9999.0, 0.0)
+	return _heard_hunt(body, _player_node())
+
+
+func heard_known(body: Variant) -> bool:
+	if not _alive_spatial(body):
+		return false
+	return _heard_pos.has(Steer.nid(body))
+
+
+func _mark_heard(place: Vector3, radius: float) -> void:
+	var player := _player_node()
+	var pos := player.global_position if player != null else place
+	var night := _night()
+	var night_on := night != null and bool(night.call(&"active"))
+	for item: Variant in _bodies:
+		if not _alive_spatial(item):
+			continue
+		var body := item as Node3D
+		if radius >= 0.0 and body.global_position.distance_to(place) > radius:
+			continue
+		var id: int = Steer.nid(body)
+		var kind := _kind(body)
+		if night_on and not Catalog.nvg(kind):
+			continue
+		_heard_pos[id] = pos
+		_heard_live[id] = night_on and Catalog.nvg(kind)
+
+
+func _heard_hunt(body: Variant, player: Node) -> Vector3:
+	if not _alive_spatial(body):
+		return Vector3(0.0, 9999.0, 0.0)
+	var id: int = Steer.nid(body)
+	if not _heard_pos.has(id):
+		return Vector3(0.0, 9999.0, 0.0)
+	if bool(_heard_live.get(id, false)) and player != null:
+		return (player as Node3D).global_position
+	return _heard_pos[id] as Vector3
+
+
+## Пост не в углу и не впритык к стене.
+func _open_post(at: Vector3, kind: StringName) -> Vector3:
+	if _nav == null:
+		return at
+	var pad := Config.body_radius(kind) + Config.POST_WALL_PAD
+	if _nav.has_method(&"uncorner"):
+		return _nav.uncorner(at, pad)
+	if _nav.has_method(&"clear_wall"):
+		return _nav.clear_wall(at, pad)
+	return at
 
 
 ## Транзит без слотов: цель — игрок, тела чуть в стороне, чтобы не схлопнуться в одну точку.

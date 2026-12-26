@@ -242,6 +242,8 @@ const SHOOTER_HOLD: float = 0.8
 const NAV_CORNER_MARGIN: float = 0.4
 ## Слот и пост не ближе радиус тела + этот зазор к стене или укрытию.
 const NAV_SLOT_WALL_PAD: float = 0.3
+## Пост и ожидание: не ближе радиус тела + этот зазор; две стены сразу — угол.
+const POST_WALL_PAD: float = 0.6
 ## После выхода игрока отряд ждёт столько, затем идёт в соседнюю (CONSOLIDATE).
 const ROOM_ADVANCE_DELAY: float = 2.5
 ## Максимум тел в одном отряде натиска через коридор.

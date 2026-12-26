@@ -764,6 +764,7 @@ static func unstick(body: CharacterBody3D) -> void:
 	if (phys_frame(body) + nid(body)) % stride != 0:
 		return
 	_release(body)
+	_leave_corner(body)
 	if float(body.get_meta(&"buried", 0.0)) > 0.0:
 		return
 	var wanted := body.velocity
@@ -789,6 +790,27 @@ static func unstick(body: CharacterBody3D) -> void:
 	if best_clear < 0.45:
 		return
 	body.velocity = best * wanted.length()
+
+
+## Угол двух стен: скорость к свободной клетке, координату не пишем.
+static func _leave_corner(body: CharacterBody3D) -> void:
+	if in_corridor(body):
+		return
+	var tactics := _tactics_of(body)
+	if tactics == null or not tactics.has_method(&"nav_field"):
+		return
+	var nav: Variant = tactics.call(&"nav_field")
+	if nav == null or not nav.has_method(&"is_corner"):
+		return
+	if not bool(nav.is_corner(body.global_position)):
+		return
+	var pad := Config.ENEMY_RADIUS + Config.POST_WALL_PAD
+	var nxt: Vector3 = nav.uncorner(body.global_position, pad)
+	var pull := Vector3(nxt.x - body.global_position.x, 0.0, nxt.z - body.global_position.z)
+	if pull.length_squared() < 0.04:
+		return
+	var cap := maxf(_pace_cap(body), 1.2)
+	body.velocity = pull.normalized() * cap
 
 
 ## Отпускает тело после выталкивания.

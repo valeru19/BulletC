@@ -105,10 +105,23 @@ func explode(place: Vector3, source: Node, scale: float = 1.0, player_override: 
 
 
 ## Шум взрыва для ночного слуха.
-func _hear_blast(place: Vector3) -> void:
+func _is_player_noise(source: Node) -> bool:
+	if source == null or not is_instance_valid(source):
+		return false
+	if source.is_in_group(&"player"):
+		return true
+	return source.has_meta(&"from_player") and bool(source.get_meta(&"from_player"))
+
+
+func _hear_blast(place: Vector3, from_player: bool = false) -> void:
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"hear_blast", place)
+	if not from_player:
+		return
+	var tactics := get_tree().get_first_node_in_group(&"tactics")
+	if tactics != null and tactics.has_method(&"note_player_blast"):
+		tactics.call(&"note_player_blast", place)
 
 
 ## Создаёт пул вспышек заранее.
@@ -456,7 +469,7 @@ func _detonate(
 	var hud := get_tree().get_first_node_in_group(&"hud")
 	if hud != null and hud.has_method(&"flash_chroma"):
 		hud.call(&"flash_chroma")
-	_hear_blast(place)
+	_hear_blast(place, _is_player_noise(source))
 
 
 ## Тела слоя в сфере. Ближние первые. Без групп.

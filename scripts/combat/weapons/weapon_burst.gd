@@ -165,6 +165,7 @@ func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 	var shell := Node3D.new()
 	shell.set_script(GrenadeScript)
 	w.get_tree().current_scene.add_child(shell)
+	shell.set_meta(&"from_player", true)
 	var origin: Vector3 = from + Vector3(0.0, 1.1, 0.0)
 	var damage: int = int(prof.get("damage", 12))
 	var radius: float = float(prof.get("radius", 4.8))
