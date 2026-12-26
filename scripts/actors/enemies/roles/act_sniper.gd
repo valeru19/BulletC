@@ -65,6 +65,10 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 
 
 func _go(body: CharacterBody3D, next: StringName) -> void:
+	if next == fsm.id:
+		return
+	if body.wind > 0.0 and next != &"laser" and next != &"lock":
+		return
 	fsm.change(body, next)
 
 
@@ -73,7 +77,7 @@ func _walk_post(body: CharacterBody3D, player: Node3D) -> bool:
 	var to_post: Vector3 = dest - body.global_position
 	to_post.y = 0.0
 	if not Steer.sees(body, player.global_position):
-		var open: Vector3 = Steer.move_target(body, player.global_position) - body.global_position
+		var open: Vector3 = Steer.move_target(body, dest) - body.global_position
 		open.y = 0.0
 		if open.length_squared() > 0.01:
 			body.velocity = Steer.pace(body.get_tree(), body.speed, body) * open.normalized()

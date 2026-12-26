@@ -30,11 +30,15 @@ func run(
 	distance: float,
 ) -> void:
 	fsm.tick(body, delta)
-	if Squad.bound(body):
+	var in_band := (
+		distance >= Config.GRENADE_POST_MIN - 1.5 and distance <= Config.GRENADE_POST_MAX + 1.5
+	)
+	var can_lob := Squad.may_shoot(body) and Steer.sees(body, player.global_position) and in_band
+	if Squad.bound(body) and not can_lob:
 		var dest: Vector3 = Squad.goal(body, player.global_position)
 		var to_post: Vector3 = dest - body.global_position
 		to_post.y = 0.0
-		if to_post.length() > 2.2 or not Squad.may_shoot(body):
+		if to_post.length() > 0.4 or not in_band:
 			_go(body, &"post")
 			var goal: Vector3 = Steer.move_target(body, dest)
 			var step: Vector3 = goal - body.global_position
@@ -46,7 +50,9 @@ func run(
 			else:
 				body.velocity = Vector3.ZERO
 			return
-	elif distance > Config.SHOOTER_RANGE:
+		body.velocity = Vector3.ZERO
+		return
+	elif (not Squad.bound(body)) and distance > Config.GRENADE_POST_MAX:
 		_go(body, &"chase")
 		var chase: Vector3 = Steer.move_target(body, player.global_position)
 		var step: Vector3 = chase - body.global_position

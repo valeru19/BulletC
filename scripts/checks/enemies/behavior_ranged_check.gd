@@ -228,6 +228,8 @@ func _begin_grenade() -> void:
 
 
 func _begin_posts() -> void:
+	_mode = &"posts"
+	_elapsed = 0.0
 	_drop(_body)
 	Predict.clear()
 	_reset_player()
@@ -236,8 +238,6 @@ func _begin_posts() -> void:
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
 	_body = _spawn_shooter(true, Vector3(0.4, 0.7, 9.0))
 	_other = _spawn_shooter(true, Vector3(-0.4, 0.7, 9.2))
-	_mode = &"posts"
-	_elapsed = 0.0
 	_tactics.call(&"step")
 	_snap(_body)
 	_snap(_other)
@@ -548,6 +548,8 @@ func _spawn_kind(kind: StringName, at: Vector3) -> CharacterBody3D:
 func _hold_body() -> void:
 	if _mode == &"posts" or _mode == &"boot":
 		return
+	if _body == null or not is_instance_valid(_body):
+		return
 	_snap(_body)
 
 
@@ -569,10 +571,10 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
-func _drop(body: Node) -> void:
+func _drop(body: Variant) -> void:
 	if body == null or not is_instance_valid(body):
 		return
-	body.queue_free()
+	(body as Node).queue_free()
 
 
 ## 500 стендов Predict.intercept с замахом 0,45 с. Попадания — сцена lead/direct.

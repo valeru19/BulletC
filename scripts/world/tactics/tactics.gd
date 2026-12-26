@@ -16,6 +16,7 @@ var _nav: RefCounted
 var _opening_posts: Array[Vector3] = []
 var _nav_rebuilds := 0
 var _hold_goal: Dictionary = {}
+var _hold_at: Dictionary = {}
 var _zones: Dictionary = {}
 
 
@@ -46,6 +47,7 @@ func bind(layout: Dictionary) -> void:
 	_low_posts.clear()
 	_flank.clear()
 	_hold_goal.clear()
+	_hold_at.clear()
 	_zones = layout.get("zone_of", { }) as Dictionary
 	var radius := int(layout.get("radius", 12))
 	var span := int(layout.get("span", 0))
@@ -188,6 +190,7 @@ func unregister_body(body: Node) -> void:
 	_fire_ang.erase(id)
 	_fire_rad.erase(id)
 	_hold_goal.erase(id)
+	_hold_at.erase(id)
 
 
 ## Берёт укрытие как твёрдую клетку.
@@ -325,11 +328,17 @@ func goal(body: Node) -> Variant:
 	if not _wish.has(id):
 		return null
 	var kind := _kind(body)
+	var role := _role(body)
 	var wish := _snap_floor(_wish[id], kind)
-	if _role(body) == &"fire" or _role(body) == &"grenade":
-		wish = _keep_goal(id, wish)
+	if role == &"fire" or role == &"grenade":
+		wish = _keep_goal(id, wish, body)
 	var spot := (body as Node3D).global_position
 	var player := _player_node()
+	if role == &"fire" or role == &"grenade" or role == &"support":
+		if has_zones() and _nav != null and spot.distance_to(wish) > Config.GRID_STEP * 0.5:
+			if not _line_open(spot, wish):
+				return _nav.step_to(spot, wish)
+		return wish
 	if (
 		kind == &"swarm"
 		and player != null
@@ -343,16 +352,17 @@ func goal(body: Node) -> Variant:
 	):
 		if _nav != null:
 			return _flow_goal(body, spot)
-		return (player as Node3D).global_position
+		return _approach_spread(body, (player as Node3D).global_position)
 	if _night_lost(body, player):
 		var last := _hunt_origin(body, player)
 		if _nav != null:
 			return _nav.step_to(spot, last)
 		return last
-	var role := _role(body)
 	var origin := player.global_position if player != null else wish
 	var gap := spot.distance_to(origin)
 	if role == &"pressure":
+		if kind == &"swarm":
+			return wish
 		if gap <= Config.NAV_FAR:
 			var strike := wish
 			if _nav != null and not _line_open(spot, strike):
@@ -361,7 +371,7 @@ func goal(body: Node) -> Variant:
 		if _nav == null:
 			return wish
 		return _flow_goal(body, spot)
-	if role == &"fire" or role == &"grenade" or role == &"support" or role == &"tank":
+	if role == &"tank":
 		if _nav != null and spot.distance_to(wish) > Config.GRID_STEP * 0.5:
 			if not _line_open(spot, wish):
 				return _nav.step_to(spot, wish)
@@ -376,15 +386,32 @@ func goal(body: Node) -> Variant:
 	return _flow_goal(body, spot)
 
 
-## Старая цель, пока новая не выигрывает заметно. Иначе слот скачет каждый тик.
-func _keep_goal(id: int, wish: Vector3) -> Vector3:
+## Пост держит SHOOTER_HOLD, пока нет урона, потери взгляда или слома укрытия.
+func _keep_goal(id: int, wish: Vector3, body: Node = null) -> Vector3:
+	var now := Time.get_ticks_msec()
 	if not _hold_goal.has(id):
 		_hold_goal[id] = wish
+		_hold_at[id] = now
 		return wish
 	var old: Vector3 = _hold_goal[id]
-	if old.distance_to(wish) < Config.NAV_GOAL_GAIN:
+	var force := _post_dirty.has(id)
+	if body != null and bool(body.get_meta(&"ai_hurt", false)):
+		force = true
+	var player := _player_node()
+	if (
+		not force
+		and body is Node3D
+		and player != null
+		and not Steer.sees_from(body as Node3D, old, player.global_position)
+	):
+		force = true
+	var age := now - int(_hold_at.get(id, 0))
+	if not force and age < int(Config.SHOOTER_HOLD * 1000.0):
+		return old
+	if not force and old.distance_to(wish) < Config.NAV_GOAL_GAIN:
 		return old
 	_hold_goal[id] = wish
+	_hold_at[id] = now
 	return wish
 
 
@@ -515,12 +542,29 @@ func cover_gone(place: Vector3) -> void:
 	if _nav != null:
 		_nav.mark_world(place, false)
 		_refresh_openings_near(place)
+	_dirty_posts_near(place)
 
 
 ## Слушает сигнал сломанного укрытия.
 func _on_cover_destroyed(place: Vector3) -> void:
 	cover_gone(place)
 	_try_break_skip()
+
+
+## Дальние у сломанного укрытия сразу ищут новый пост.
+func _dirty_posts_near(place: Vector3) -> void:
+	for body: Variant in _bodies:
+		if not _alive(body) or not (body is Node3D):
+			continue
+		var role := _role(body)
+		if role != &"fire" and role != &"grenade":
+			continue
+		if (body as Node3D).global_position.distance_to(place) > 10.0:
+			continue
+		var id := Steer.nid(body)
+		_post_dirty[id] = true
+		_hold_goal.erase(id)
+		_hold_at.erase(id)
 
 
 func nav_field() -> RefCounted:
@@ -644,12 +688,13 @@ func _mark_flank(origin: Vector3) -> void:
 
 ## Куда это тело хочет встать относительно игрока и своей роли.
 func _wish_for(body: Node, origin: Vector3, slot: int, total: int, player: Node) -> Vector3:
+	var role := _role(body)
 	if (
-		player is Node3D
+		role == &"pressure"
+		and player is Node3D
 		and not Steer.slot_ok(body as Node3D, player as Node3D)
 	):
 		return origin
-	var role := _role(body)
 	var id: int = Steer.nid(body)
 	if role == &"pressure":
 		return _slot_post(body, player)
@@ -1354,6 +1399,11 @@ func _flow_goal(body: Node, spot: Vector3) -> Vector3:
 	var rushing := player != null and Steer.rush_mode(body as Node3D, player as Node3D)
 	var flank := (not rushing) and _flank.has(id) and bool(_nav.flank_ok(spot))
 	var hunt := player.global_position if player != null else spot
+	if rushing and player != null:
+		hunt = _approach_spread(body, hunt)
+		# Арена без зон: слотов нет, поле тянет в одну клетку игрока — идём к игроку с разносом.
+		if not has_zones():
+			return hunt
 	if wide:
 		if bool(_nav.reachable(spot, true)):
 			return _nav.step_toward(spot, true, false)
@@ -1373,8 +1423,26 @@ func _flow_goal(body: Node, spot: Vector3) -> Vector3:
 		return side
 	var nxt: Vector3 = _nav.step_toward(spot, false, false) as Vector3
 	if nxt.distance_to(spot) < 0.25:
+		if spot.distance_to(hunt) > 1.0:
+			return hunt
 		return _nav.step_to(spot, hunt)
 	return nxt
+
+
+## Транзит без слотов: цель — игрок, тела чуть в стороне, чтобы не схлопнуться в одну точку.
+func _approach_spread(body: Node, hunt: Vector3) -> Vector3:
+	if not (body is Node3D):
+		return hunt
+	var here := (body as Node3D).global_position
+	var to := hunt - here
+	to.y = 0.0
+	if to.length_squared() < 0.04:
+		return hunt
+	var fwd := to.normalized()
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	var k := (Steer.nid(body) % 7) - 3
+	var span := 1.15 if not has_zones() else 0.65
+	return hunt + side * float(k) * span
 
 
 func _refresh_openings_near(place: Vector3) -> void:

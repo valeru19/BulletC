@@ -343,7 +343,31 @@ static func is_far(body: Node3D, player: Node3D) -> bool:
 	return body.global_position.distance_squared_to(player.global_position) > far_sq
 
 
-## Одна комната и прямой взгляд: можно слоты. Коридор и чужая комната — нет.
+## Вид тела: свойство kind, иначе мета.
+static func kind_of(body: Object) -> StringName:
+	if body == null:
+		return &""
+	var value: Variant = body.get(&"kind")
+	if value != null:
+		return StringName(value)
+	if body.has_meta(&"kind"):
+		return StringName(body.get_meta(&"kind"))
+	return &""
+
+
+## Стрелок, снайпер, гранатомётчик, ветеран, пулемёт: к посту, не к 6 м.
+static func is_ranged(body: Object) -> bool:
+	var kind := kind_of(body)
+	return (
+		kind == &"shooter"
+		or kind == &"sniper"
+		or kind == &"grenadier"
+		or kind == &"heavy"
+		or kind == &"elite"
+	)
+
+
+## Одна комната и прямой взгляд. Коридор и чужая комната — нет.
 static func fight_space(body: Node3D, player: Node3D) -> bool:
 	if body != null and body.has_meta(&"rush"):
 		return not bool(body.get_meta(&"rush"))
@@ -356,26 +380,27 @@ static func fight_space(body: Node3D, player: Node3D) -> bool:
 	return same and sees(body, player.global_position)
 
 
-## Слоты: в открытой арене всегда при взгляде; на карте комнат — только ближе TRANSIT_DIST.
+## Слоты только у контактных в бою (та же комната, взгляд, ≤ TRANSIT). Дальние — посты, не слоты.
 static func slot_ok(body: Node3D, player: Node3D) -> bool:
+	if is_ranged(body):
+		return false
 	if not fight_space(body, player):
 		return false
-	var tactics := _tactics_of(body)
-	if tactics != null and tactics.has_method(&"has_zones") and bool(tactics.call(&"has_zones")):
-		return body.global_position.distance_to(player.global_position) <= Config.TRANSIT_DIST
-	return true
+	return body.global_position.distance_to(player.global_position) <= Config.TRANSIT_DIST
 
 
-## Транзит: чужая комната/коридор, нет взгляда или дальше TRANSIT_DIST.
-## Бой (дуги, ланж, пост) — та же комната, взгляд и не дальше ENGAGE_DIST.
-## Слоты в fight_space даже на беге: иначе в открытой комнате все схлопываются в одну точку.
+## Контактные: транзит в чужой комнате / без взгляда / дальше 7 м; бой ≤ 6 м.
+## Дальние: транзит, пока нет взгляда в той же комнате; 7 м пост не запрещает.
 static func rush_mode(body: Node3D, player: Node3D) -> bool:
 	if body != null and body.has_meta(&"rush"):
 		return bool(body.get_meta(&"rush"))
 	if body == null or player == null:
 		return false
-	var dist := body.global_position.distance_to(player.global_position)
 	var space := fight_space(body, player)
+	if is_ranged(body):
+		body.set_meta(&"rush_on", not space)
+		return not space
+	var dist := body.global_position.distance_to(player.global_position)
 	var prev := bool(body.get_meta(&"rush_on", true))
 	var rush := prev
 	if dist > Config.TRANSIT_DIST or not space:

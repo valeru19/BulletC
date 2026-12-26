@@ -1,4 +1,4 @@
-## Стрелок: перезарядка, пост, линия, очередь. Тело зовёт tick, своего _process нет.
+## Стрелок: перезарядка, пост, линия, очередь. Транзит — к посту, не к 6 м. Тело зовёт tick.
 ## Ветви те же, что были в _physics_process. Док: docs/ENEMIES.md › Состояния
 extends RefCounted
 
@@ -47,11 +47,7 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	var shot_gap: float = body.fire_interval + danger * (body.hunt_interval - body.fire_interval)
 	var dist_sq := body.global_position.distance_squared_to(player.global_position)
 	var far := dist_sq > Config.LOD_FAR * Config.LOD_FAR
-	if far or (
-		Steer.rush_mode(body, player)
-		and not Steer.fight_space(body, player)
-		and body.line <= 0.0
-	):
+	if far:
 		_go(body, &"hunt")
 		var dest := Squad.goal(body, player.global_position)
 		var steered := Steer.move_target(body, dest)
@@ -61,6 +57,23 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 			body.velocity = pull.normalized() * Steer.pace(body.get_tree(), body.speed, body)
 			body.face(pull.normalized())
 		Steer.finish_move(body, true, far, sqrt(dist_sq), false)
+		Steer.unstick(body)
+		Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		return
+	if (
+		Steer.rush_mode(body, player)
+		and not Steer.fight_space(body, player)
+		and body.line <= 0.0
+		and Squad.bound(body)
+	):
+		posted(body, delta, player, shot_gap)
+		Steer.finish_move(
+			body,
+			body.velocity.length_squared() > 0.0004,
+			false,
+			sqrt(dist_sq),
+			Squad.may_shoot(body),
+		)
 		Steer.unstick(body)
 		Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		return
@@ -182,6 +195,7 @@ func posted(body: CharacterBody3D, delta: float, player: Node3D, shot_gap: float
 		body.face(direction)
 		return
 	var at_post := to_post.length() <= 1.15
+	body.set_meta(&"post_rest", at_post and body.line > 0.0)
 	if body.line <= 0.0 and (not at_post or not Squad.may_shoot(body)):
 		_go(body, &"post")
 		var steered := Steer.move_target(body, dest)
@@ -223,11 +237,4 @@ func _go(body: CharacterBody3D, next: StringName) -> void:
 		return
 	if body.line > 0.0 and next != &"line" and next != &"reload":
 		return
-	var now := Time.get_ticks_msec()
-	var hold := int(body.get_meta(&"ai_hold", 0))
-	var hurt := bool(body.get_meta(&"ai_hurt", false))
-	if not hurt and now < hold and fsm.id != &"" and next != &"reload" and next != &"line":
-		return
 	fsm.change(body, next)
-	body.set_meta(&"ai_hold", now + int(Config.SHOOTER_HOLD * 1000.0))
-	body.set_meta(&"ai_hurt", false)

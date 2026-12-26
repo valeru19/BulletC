@@ -47,6 +47,12 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 		body.walk(steered)
 		return
 	body.face(offset)
+	if Squad.may_melee(body) or distance <= body.melee_range * 2.2:
+		body.walk(player.global_position)
+		return
+	if distance <= Config.SWARM_SLOT_MAX + 0.4:
+		body.walk(dest)
+		return
 	walk_arc(body, dest)
 
 
