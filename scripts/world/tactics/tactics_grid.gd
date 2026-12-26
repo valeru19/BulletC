@@ -61,7 +61,7 @@ func reset_roster() -> void:
 func _refresh_paths() -> void:
 	var pending: Array = []
 	for body: Variant in _bodies:
-		if not _alive(body):
+		if not _alive_spatial(body):
 			continue
 		var id: int = Steer.nid(body)
 		if not _wish.has(id):
@@ -185,14 +185,29 @@ func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 	return cells
 
 
-## У тела ещё есть здоровье.
-func _alive(body: Node) -> bool:
-	if body == null or not is_instance_valid(body):
+## Ссылка ещё в дереве. До `is` / `as` / полей.
+func _ok(body: Variant) -> bool:
+	return body != null and is_instance_valid(body)
+
+
+## У тела ещё есть здоровье. Variant: освобождённый Object нельзя передать как Node.
+func _alive(body: Variant) -> bool:
+	if not _ok(body):
 		return false
-	var value = body.get("hp")
+	var node := body as Object
+	var value = node.get("hp")
+	if value == null and body is Node:
+		value = (body as Node).get_meta(&"hp", 1)
 	if value == null:
-		value = body.get_meta(&"hp", 1)
+		return false
 	return int(value) > 0
+
+
+## Живое тело в мире: сначала здоровье, потом `is Node3D`.
+func _alive_spatial(body: Variant) -> bool:
+	if not _alive(body):
+		return false
+	return body is Node3D
 
 
 ## Помечает клетку непроходимой.

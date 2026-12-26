@@ -8,25 +8,28 @@ const Config := preload("res://scripts/data/config.gd")
 
 
 ## Отдаёт тело тактике, чтобы ему выдавали цель и жетон.
-static func attach(body: Node) -> void:
-	var tree := body.get_tree()
+static func attach(body: Variant) -> void:
+	if body == null or not is_instance_valid(body) or not (body is Node):
+		return
+	var enemy := body as Node
+	var tree := enemy.get_tree()
 	if tree == null:
 		return
-	var node := tree.get_first_node_in_group(&"tactics")
-	if node == null:
+	var tactics := tree.get_first_node_in_group(&"tactics")
+	if tactics == null:
 		return
-	body.set_meta(&"tactics", node)
-	node.call(&"register_body", body)
+	enemy.set_meta(&"tactics", tactics)
+	tactics.call(&"register_body", enemy)
 
 
 ## Снимает тело с тактики.
-static func detach(body: Node) -> void:
-	var node := _node(body)
-	if node == null:
+static func detach(body: Variant) -> void:
+	var tactics := _node(body)
+	if tactics == null:
 		return
-	node.call(&"unregister_body", body)
-	if body.has_meta(&"tactics"):
-		body.remove_meta(&"tactics")
+	tactics.call(&"unregister_body", body)
+	if is_instance_valid(body) and (body as Object).has_meta(&"tactics"):
+		(body as Object).remove_meta(&"tactics")
 
 
 ## Тело уже стоит на учёте тактики.
@@ -49,15 +52,13 @@ static func reset_cache() -> void:
 
 ## Живые тела с учёта тактики. Пусто, если координатора нет.
 ## Кадр кэша: trace_frame стенда, иначе кадры физики движка.
-static func living(body: Node) -> Array:
+static func living(body: Variant) -> Array:
 	var node := _node(body)
 	if node == null:
 		return []
-	var frame := (
-		int(body.get_meta(&"trace_frame"))
-		if body.has_meta(&"trace_frame")
-		else Engine.get_physics_frames()
-	)
+	var frame := Engine.get_physics_frames()
+	if is_instance_valid(body) and (body as Object).has_meta(&"trace_frame"):
+		frame = int((body as Object).get_meta(&"trace_frame"))
 	if frame == _live_frame:
 		return _live_cache
 	_live_frame = frame
@@ -73,7 +74,7 @@ static func shift_slot(body: Node, delta: float) -> void:
 
 
 ## Точка, куда тактика просит это тело идти.
-static func goal(body: Node, fallback: Vector3) -> Vector3:
+static func goal(body: Variant, fallback: Vector3) -> Vector3:
 	var node := _node(body)
 	if node == null:
 		return fallback
@@ -189,10 +190,13 @@ static func _scan_officer(body: Node, spatial: Node3D) -> Node3D:
 
 
 ## Узел тактики на сцене. Без него тело ходит само.
-static func _node(body: Node) -> Node:
-	if body == null or not is_instance_valid(body) or not body.has_meta(&"tactics"):
+static func _node(body: Variant) -> Node:
+	if body == null or not is_instance_valid(body):
 		return null
-	var node: Variant = body.get_meta(&"tactics")
+	var obj := body as Object
+	if not obj.has_meta(&"tactics"):
+		return null
+	var node: Variant = obj.get_meta(&"tactics")
 	if node == null or not is_instance_valid(node):
 		return null
 	return node

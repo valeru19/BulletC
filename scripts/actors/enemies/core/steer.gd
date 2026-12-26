@@ -38,12 +38,13 @@ static func _now() -> int:
 
 
 ## Идентификатор для шага ИИ и фланга. Стенд может задать trace_id.
-static func nid(body: Object) -> int:
-	if body != null and body.has_meta(&"trace_id"):
-		return int(body.get_meta(&"trace_id"))
-	if body == null:
+static func nid(body: Variant) -> int:
+	if body == null or not is_instance_valid(body):
 		return 0
-	return body.get_instance_id()
+	var obj := body as Object
+	if obj.has_meta(&"trace_id"):
+		return int(obj.get_meta(&"trace_id"))
+	return obj.get_instance_id()
 
 
 ## Кадр физики. Стенд задаёт trace_frame, иначе Engine.
@@ -88,13 +89,14 @@ static func wake(body: CharacterBody3D) -> void:
 
 
 ## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
-static func in_corridor(body: Node3D) -> bool:
-	if body == null:
+static func in_corridor(body: Variant) -> bool:
+	if body == null or not is_instance_valid(body) or not (body is Node3D):
 		return false
-	var tactics := _tactics_of(body)
+	var spatial := body as Node3D
+	var tactics := _tactics_of(spatial)
 	if tactics == null or not tactics.has_method(&"in_corridor"):
 		return false
-	return bool(tactics.call(&"in_corridor", body.global_position))
+	return bool(tactics.call(&"in_corridor", spatial.global_position))
 
 
 static func _slide(body: CharacterBody3D) -> void:
@@ -155,98 +157,100 @@ static func _slide_along_wall(body: CharacterBody3D) -> void:
 
 
 ## move_and_slide, либо покой если тело стоит на посту и не сдвигается.
-static func slide(body: CharacterBody3D, moving: bool) -> void:
-	if body == null or not is_instance_valid(body):
+static func slide(body: Variant, moving: bool) -> void:
+	if body == null or not is_instance_valid(body) or not (body is CharacterBody3D):
 		return
+	var spatial := body as CharacterBody3D
 	var stagger := 0.0
-	if "_stagger" in body:
-		stagger = float(body.get(&"_stagger"))
+	if "_stagger" in spatial:
+		stagger = float(spatial.get(&"_stagger"))
 	if moving or stagger > 0.0:
-		wake(body)
-		_slide(body)
+		wake(spatial)
+		_slide(spatial)
 		return
-	if bool(body.get_meta(&"post_rest", false)):
-		body.velocity = Vector3.ZERO
+	if bool(spatial.get_meta(&"post_rest", false)):
+		spatial.velocity = Vector3.ZERO
 		return
-	_slide(body)
+	_slide(spatial)
 	var real: Vector3
-	if body.has_meta(&"trace_id"):
-		real = body.velocity
+	if spatial.has_meta(&"trace_id"):
+		real = spatial.velocity
 	else:
-		real = body.get_real_velocity()
+		real = spatial.get_real_velocity()
 	real.y = 0.0
 	if real.length() < 0.12:
-		body.set_meta(&"post_rest", true)
+		spatial.set_meta(&"post_rest", true)
 
 
 ## Слабое расталкивание по соседям в ячейке, не по всей комнате.
-static func apart(body: CharacterBody3D) -> void:
-	if body == null or not is_instance_valid(body):
+static func apart(body: Variant) -> void:
+	if body == null or not is_instance_valid(body) or not (body is CharacterBody3D):
 		return
+	var spatial: CharacterBody3D = body as CharacterBody3D
 	var weight := Config.SEPARATION_WEIGHT
 	if weight <= 0.0:
 		return
 	var stride := maxi(1, Config.APART_STRIDE)
-	if (phys_frame(body) + nid(body)) % stride != 0:
+	if (phys_frame(spatial) + nid(spatial)) % stride != 0:
 		return
-	var kind := StringName(str(body.get(&"kind")))
+	var kind := StringName(str(spatial.get(&"kind")))
 	if kind == &"medic" or kind == &"summoner":
 		return
-	_fill_apart(body)
+	_fill_apart(spatial)
 	var self_r := Config.body_radius(kind)
-	var cell := _apart_cell(body.global_position)
+	var cell := _apart_cell(spatial.global_position)
 	var push := Vector3.ZERO
-	var hall := in_corridor(body)
-	var axis := _hall_axis(body) if hall else Vector3.ZERO
+	var hall := in_corridor(spatial)
+	var axis := _hall_axis(spatial) if hall else Vector3.ZERO
 	var ahead := false
 	for dx: int in [-1, 0, 1]:
 		for dz: int in [-1, 0, 1]:
 			var bucket: Variant = _apart_grid.get(Vector2i(cell.x + dx, cell.y + dz), [])
 			for other: Variant in bucket:
-				if other == body or other == null or not is_instance_valid(other):
+				if other == spatial or other == null or not is_instance_valid(other):
 					continue
 				if not (other is Node3D):
 					continue
 				var mate := other as Node3D
-				var gap: Vector3 = body.global_position - mate.global_position
+				var gap: Vector3 = spatial.global_position - mate.global_position
 				gap.y = 0.0
 				var his := Config.body_radius(StringName(str(mate.get(&"kind"))))
 				var need := self_r + his + 0.08
 				if hall and axis.length_squared() > 0.01:
-					var along_m := (mate.global_position - body.global_position).dot(axis)
+					var along_m: float = (mate.global_position - spatial.global_position).dot(axis)
 					if along_m > 0.05 and along_m < Config.CORRIDOR_AHEAD_M:
 						ahead = true
 				var dist := gap.length()
 				if dist >= need or dist < 0.0001:
 					continue
-				if not hall and _yield_narrow(body, mate):
+				if not hall and _yield_narrow(spatial, mate):
 					return
 				push += gap.normalized() * (need - dist) / need
 	if hall:
 		if axis.length_squared() < 0.01:
 			return
 		if ahead:
-			var fwd := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
+			var fwd := Vector3(spatial.velocity.x, 0.0, spatial.velocity.z).dot(axis)
 			if fwd > 0.0:
-				body.velocity -= axis * fwd
+				spatial.velocity -= axis * fwd
 		if push.length_squared() < 0.0001:
 			return
-		var along := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
+		var along := Vector3(spatial.velocity.x, 0.0, spatial.velocity.z).dot(axis)
 		push = axis * push.dot(axis)
-		body.velocity += push * weight
-		var now := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
+		spatial.velocity += push * weight
+		var now := Vector3(spatial.velocity.x, 0.0, spatial.velocity.z).dot(axis)
 		if absf(now) < absf(along):
-			body.velocity += axis * (along - now)
+			spatial.velocity += axis * (along - now)
 		return
 	if push.length_squared() < 0.0001:
 		return
-	if not is_instance_valid(body):
+	if not is_instance_valid(spatial):
 		return
-	push = _apart_along(body, push)
-	push = _apart_from_wall(body, push)
+	push = _apart_along(spatial, push)
+	push = _apart_from_wall(spatial, push)
 	if push.length_squared() < 0.0001:
 		return
-	body.velocity += push * weight
+	spatial.velocity += push * weight
 
 
 ## Поперечную составляющую в стену обнуляет, вдоль стены оставляет.
@@ -549,32 +553,48 @@ static func _hall_axis(body: Node3D) -> Vector3:
 
 
 ## В коридоре или в очереди у входа: только ось, без поста и слотов.
-static func hall_duty(body: Node3D, player: Node3D) -> bool:
-	if body == null or player == null:
+static func hall_duty(body: Variant, player: Variant) -> bool:
+	if body == null or not is_instance_valid(body) or not (body is Node3D):
 		return false
-	var tactics := _tactics_of(body)
+	if player == null or not is_instance_valid(player) or not (player is Node3D):
+		return false
+	var spatial := body as Node3D
+	var hunter := player as Node3D
+	var tactics := _tactics_of(spatial)
 	if tactics != null and tactics.has_method(&"_on_hall_duty"):
-		return bool(tactics.call(&"_on_hall_duty", body, player.global_position))
-	return in_corridor(body)
+		return bool(tactics.call(&"_on_hall_duty", spatial, hunter.global_position))
+	return in_corridor(spatial)
 
 
 ## Шаг по оси коридора. true — этот кадр уже закрыт, стрелять нельзя.
-static func chase_hall(body: CharacterBody3D, player: Node3D) -> bool:
+static func chase_hall(body: Variant, player: Variant) -> bool:
 	if not hall_duty(body, player):
 		return false
-	wake(body)
-	var dest := Squad.goal(body, player.global_position)
-	var steered := move_target(body, dest)
-	var pull: Vector3 = steered - body.global_position
+	if not (body is CharacterBody3D) or not (player is Node3D):
+		return false
+	var spatial: CharacterBody3D = body as CharacterBody3D
+	var hunter: Node3D = player as Node3D
+	wake(spatial)
+	var dest := Squad.goal(spatial, hunter.global_position)
+	var steered := move_target(spatial, dest)
+	var pull: Vector3 = steered - spatial.global_position
 	pull.y = 0.0
 	if pull.length() > Config.AIM_RAY_EPSILON:
-		body.velocity = pull.normalized() * pace(body.get_tree(), float(body.get(&"speed")), body)
-		if body.has_method(&"face"):
-			body.call(&"face", pull.normalized())
+		spatial.velocity = pull.normalized() * pace(
+			spatial.get_tree(), float(spatial.get(&"speed")), spatial
+		)
+		if spatial.has_method(&"face"):
+			spatial.call(&"face", pull.normalized())
 	else:
-		body.velocity = Vector3.ZERO
-	finish_move(body, pull.length() > 0.05, false, body.global_position.distance_to(player.global_position), false)
-	keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+		spatial.velocity = Vector3.ZERO
+	finish_move(
+		spatial,
+		pull.length() > 0.05,
+		false,
+		spatial.global_position.distance_to(hunter.global_position),
+		false,
+	)
+	keep_height(spatial, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 	return true
 
 
@@ -957,11 +977,14 @@ static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
 	return true
 
 
-static func _tactics_of(body: Node) -> Node:
+static func _tactics_of(body: Variant) -> Node:
 	if SceneContext.current != null and SceneContext.current.tactics != null:
 		return SceneContext.current.tactics
-	if body.has_meta(&"tactics"):
-		return body.get_meta(&"tactics") as Node
+	if body == null or not is_instance_valid(body):
+		return null
+	var node := body as Object
+	if node.has_meta(&"tactics"):
+		return node.get_meta(&"tactics") as Node
 	return null
 
 

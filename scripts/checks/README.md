@@ -54,6 +54,7 @@ Headless (`godot --headless --script`) не требует открытый ре
 | `transit_rush_check.gd` | Короткая: транзит через два коридора; стая в проёме; веер слотов собак вблизи |
 | `transit_route_check.gd` | G-fix3a: 20 кодов × 6 форм, 3 комнаты / 2 коридора, физика; боевик, собаки, стрелок |
 | `corridor_ladder_check.gd` | G-fix3c: лестница L1–L6, живая физика, прямые коридоры |
+| `freed_body_check.gd` | Удалённые враги: free/queue_free, тактика и ход 5 с без SCRIPT ERROR |
 | `g4_corner_check.gd` | G-fix4: 20 карт Склад/Цех, углы, касание стены, застревание |
 | `g4_room_check.gd` | G-fix4: HOSTILE/CONTESTED/PLAYER/CONSOLIDATE, отряд, тихий ход |
 | `g7_move_check.gd` | Склад ×5 кодов плюс командир объекта: метания, застревание, тела в укрытии, кадры >33/100 мс |
