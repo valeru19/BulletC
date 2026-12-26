@@ -1,5 +1,6 @@
 ## Жетоны ближнего и дальнего удара. Дальний ход — поле расстояний nav_field, не личный A*.
 ## Коридор — AABB отрезка: цель на оси, без поста и выстрела, очередь у входа.
+## Комната: HOSTILE / CONTESTED / PLAYER / CONSOLIDATE (room_control). Натиск — отряд до 5 тел.
 ## Учёт тел — Steer.nid: в игре адрес объекта, в стенде fsm_trace мета trace_id.
 ## Пересчёт ролей не чаще чем раз в 0,4 с. Карта пути — раз в 0,3 с и при смене клетки игрока.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
@@ -8,6 +9,7 @@ extends "res://scripts/world/tactics/tactics_grid.gd"
 
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const NavField := preload("res://scripts/world/tactics/nav_field.gd")
+const RoomControl := preload("res://scripts/world/tactics/room_control.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var _low_covers: Array = []
@@ -22,6 +24,8 @@ var _zones: Dictionary = {}
 var _hall_cells: Dictionary = {}
 var _hall_axis: Dictionary = {}
 var _hall_boxes: Array = []
+var _rooms_ctl: RefCounted
+var _push: Dictionary = {}
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -88,6 +92,9 @@ func bind(layout: Dictionary) -> void:
 	_hall_cells.clear()
 	_hall_axis.clear()
 	_hall_boxes.clear()
+	_push.clear()
+	_rooms_ctl = RoomControl.new()
+	_rooms_ctl.bind_zones(_zones)
 	var step := Config.GRID_STEP
 	for hall: Dictionary in layout.get("corridors", []):
 		var axis := StringName(hall.get("axis", &"x"))
@@ -111,7 +118,15 @@ func bind(layout: Dictionary) -> void:
 		var minz := float(min_z) * step - step * 0.5
 		var maxz := float(max_z) * step + step * 0.5
 		_hall_boxes.append(
-			{"minx": minx, "maxx": maxx, "minz": minz, "maxz": maxz, "axis": dir}
+			{
+				"minx": minx,
+				"maxx": maxx,
+				"minz": minz,
+				"maxz": maxz,
+				"axis": dir,
+				"a": int(hall.get("a", 0)),
+				"b": int(hall.get("b", 1)),
+			}
 		)
 
 
@@ -271,6 +286,8 @@ func step() -> void:
 	_spin += Config.TACTICS_TICK * 0.8
 	_observe()
 	_prune()
+	_tick_rooms()
+	_tick_push()
 	var mark := Time.get_ticks_usec()
 	var prune_ms := float(mark - started) / 1000.0
 	var player := _player_node()
@@ -363,7 +380,24 @@ func goal(body: Node) -> Variant:
 	var role := _role(body)
 	var spot := (body as Node3D).global_position
 	var player := _player_node()
+	if _night_lost(body, player):
+		var last := _hunt_origin(body, player)
+		if _nav != null:
+			return _nav.step_to(spot, last)
+		return last
 	if player != null and _on_hall_duty(body as Node3D, (player as Node3D).global_position):
+		return hall_goal(body as Node3D, (player as Node3D).global_position)
+	var zone := _zone_at(spot)
+	if _rooms_ctl != null and zone >= 0 and not in_corridor(spot):
+		var rst := _rooms_ctl.state_of(zone) as StringName
+		if rst == Config.ROOM_ST_CONSOLIDATE and not _in_push(body):
+			return _door_post(body, zone)
+		if rst == Config.ROOM_ST_HOSTILE:
+			if _nav != null:
+				if bool(_nav.reachable(spot, false)):
+					return _flow_goal(body, spot)
+				return _patrol_post(body, zone)
+	if _in_push(body) and player != null and not same_room(body, player):
 		return hall_goal(body as Node3D, (player as Node3D).global_position)
 	if (
 		player != null
@@ -399,11 +433,6 @@ func goal(body: Node) -> Variant:
 		if _nav != null:
 			return _flow_goal(body, spot)
 		return _approach_spread(body, (player as Node3D).global_position)
-	if _night_lost(body, player):
-		var last := _hunt_origin(body, player)
-		if _nav != null:
-			return _nav.step_to(spot, last)
-		return last
 	var origin := player.global_position if player != null else wish
 	var gap := spot.distance_to(origin)
 	if role == &"pressure":
@@ -461,12 +490,16 @@ func _keep_goal(id: int, wish: Vector3, body: Node = null) -> Vector3:
 	return wish
 
 
-## Слот и пост только на свободной клетке с путём.
+## Слот и пост только на свободной клетке, не ближе радиус + NAV_SLOT_WALL_PAD к стене.
 func _snap_floor(at: Vector3, kind: StringName) -> Vector3:
-	var held := Steer.inside(at, Config.body_radius(kind) + 0.4)
+	var pad := Config.body_radius(kind) + Config.NAV_SLOT_WALL_PAD
+	var held := Steer.inside(at, pad)
 	if _nav == null:
 		return held
-	return _nav.snap_open(held)
+	var open: Vector3 = _nav.snap_open(held)
+	if _nav.has_method(&"clear_wall"):
+		return _nav.clear_wall(open, pad)
+	return open
 
 
 ## Выдать ли жетон ближнего удара.
@@ -813,6 +846,202 @@ func same_room(a: Node, b: Node) -> bool:
 
 func has_zones() -> bool:
 	return not _zones.is_empty()
+
+
+func room_state(zone: int) -> StringName:
+	if _rooms_ctl == null:
+		return Config.ROOM_ST_HOSTILE
+	return _rooms_ctl.state_of(zone)
+
+
+func room_states() -> Dictionary:
+	if _rooms_ctl == null:
+		return {}
+	return _rooms_ctl.states()
+
+
+func push_squad_n() -> int:
+	var n := 0
+	for pack: Variant in _push.values():
+		n += (pack.get("ids", []) as Array).size()
+	return n
+
+
+func _tick_rooms() -> void:
+	if _rooms_ctl == null:
+		return
+	var player := _player_node()
+	var pz := _zone_at(player.global_position) if player != null else -1
+	var alive: Dictionary = {}
+	for item: Variant in _bodies:
+		if not _alive(item) or not (item is Node3D):
+			continue
+		if in_corridor((item as Node3D).global_position):
+			continue
+		var z := _zone_at((item as Node3D).global_position)
+		if z < 0:
+			continue
+		alive[z] = int(alive.get(z, 0)) + 1
+	_rooms_ctl.tick(pz, alive, Config.TACTICS_TICK)
+
+
+func _tick_push() -> void:
+	_prune_push()
+	if _rooms_ctl == null:
+		return
+	var pz: int = int(_rooms_ctl.player_room())
+	if pz < 0:
+		return
+	for hi: int in _hall_boxes.size():
+		if _push.has(hi):
+			continue
+		var box: Dictionary = _hall_boxes[hi]
+		var a := int(box.get("a", -1))
+		var b := int(box.get("b", -1))
+		var from_z := -1
+		var to_z := -1
+		if pz == a:
+			from_z = b
+			to_z = a
+		elif pz == b:
+			from_z = a
+			to_z = b
+		else:
+			continue
+		var st := _rooms_ctl.state_of(from_z) as StringName
+		var go := st == Config.ROOM_ST_CONTESTED
+		if st == Config.ROOM_ST_CONSOLIDATE:
+			go = bool(_rooms_ctl.ready_to_advance(from_z))
+		if not go:
+			continue
+		if _push_hall_busy(box, hi):
+			continue
+		var squad := _pick_push(from_z)
+		if squad.is_empty():
+			continue
+		_push[hi] = {"ids": squad, "from": from_z, "to": to_z}
+
+
+func _prune_push() -> void:
+	var drop: Array = []
+	for hi: Variant in _push.keys():
+		var pack: Dictionary = _push[hi]
+		var kept: Array = []
+		var in_hall := 0
+		var in_to := 0
+		var to_z := int(pack.get("to", -1))
+		for item: Variant in pack.get("ids", []):
+			if not _alive(item) or not (item is Node3D):
+				continue
+			kept.append(item)
+			if in_corridor((item as Node3D).global_position):
+				in_hall += 1
+			elif _zone_at((item as Node3D).global_position) == to_z:
+				in_to += 1
+		if kept.is_empty() or (in_hall == 0 and in_to == kept.size()):
+			drop.append(hi)
+		else:
+			pack["ids"] = kept
+	for hi: Variant in drop:
+		_push.erase(hi)
+
+
+func _push_hall_busy(box: Dictionary, self_hi: int) -> bool:
+	for hi: Variant in _push.keys():
+		if int(hi) == self_hi:
+			continue
+		var pack: Dictionary = _push[hi]
+		for item: Variant in pack.get("ids", []):
+			if not _alive(item) or not (item is Node3D):
+				continue
+			if _point_in_box(box, (item as Node3D).global_position):
+				return true
+	return false
+
+
+func _pick_push(from_z: int) -> Array:
+	var melee: Array = []
+	var ranged: Array = []
+	for item: Variant in _bodies:
+		if not _alive(item) or not (item is Node3D):
+			continue
+		if in_corridor((item as Node3D).global_position):
+			continue
+		if _zone_at((item as Node3D).global_position) != from_z:
+			continue
+		if _in_push(item):
+			continue
+		if Steer.is_ranged(item):
+			ranged.append(item)
+		else:
+			melee.append(item)
+	var out: Array = []
+	var i := 0
+	var j := 0
+	while out.size() < Config.PUSH_SQUAD_N and (i < melee.size() or j < ranged.size()):
+		if i < melee.size() and (out.size() % 2 == 0 or j >= ranged.size()):
+			out.append(melee[i])
+			i += 1
+		elif j < ranged.size():
+			out.append(ranged[j])
+			j += 1
+		else:
+			out.append(melee[i])
+			i += 1
+	return out
+
+
+func _in_push(body: Node) -> bool:
+	if body == null or not is_instance_valid(body):
+		return false
+	var id := Steer.nid(body)
+	for pack: Variant in _push.values():
+		for item: Variant in pack.get("ids", []):
+			if item == null or not is_instance_valid(item):
+				continue
+			if item == body:
+				return true
+			if item is Object and Steer.nid(item) == id:
+				return true
+	return false
+
+
+func _door_post(body: Node, zone: int) -> Vector3:
+	var here := (body as Node3D).global_position
+	var look := -1
+	if _rooms_ctl != null:
+		look = int(_rooms_ctl.look_of(zone))
+	var best := here
+	var best_d := 1.0e9
+	for post: Vector3 in _opening_posts:
+		if _zone_at(post) != zone:
+			continue
+		var d := here.distance_to(post)
+		if look >= 0:
+			for box: Dictionary in _hall_boxes:
+				var a := int(box.get("a", -1))
+				var b := int(box.get("b", -1))
+				if (a == zone and b == look) or (b == zone and a == look):
+					d = post.distance_to(_mouth(box, here))
+					break
+		if d < best_d:
+			best_d = d
+			best = post
+	return _snap_floor(best, _kind(body))
+
+
+func _patrol_post(body: Node, zone: int) -> Vector3:
+	var posts: Array[Vector3] = []
+	for post: Vector3 in _opening_posts:
+		if _zone_at(post) == zone:
+			posts.append(post)
+	if posts.is_empty():
+		var player := _player_node()
+		if player != null and _nav != null:
+			return _flow_goal(body, (body as Node3D).global_position)
+		return (body as Node3D).global_position
+	var pick := Steer.nid(body) % posts.size()
+	return _snap_floor(posts[pick], _kind(body))
 
 
 func _zone_at(world: Vector3) -> int:
