@@ -187,9 +187,7 @@ func boss_body() -> Node:
 func living() -> Array:
 	var out: Array = []
 	for body: Variant in _bodies:
-		if body == null or not is_instance_valid(body):
-			continue
-		if not _alive(body):
+		if not _alive(body) or not (body is Node3D):
 			continue
 		if (
 			body is CharacterBody3D
@@ -541,9 +539,9 @@ func _snap_floor(at: Vector3, kind: StringName) -> Vector3:
 
 ## Выдать ли жетон ближнего удара.
 func allow_melee(body: Variant) -> bool:
-	if not _ok(body):
+	if not _alive(body) or not (body is Node3D):
 		return false
-	if body is Node3D and in_corridor((body as Node3D).global_position):
+	if in_corridor((body as Node3D).global_position):
 		var hunter := _player_node()
 		if hunter == null or not in_corridor(hunter.global_position):
 			return false
@@ -564,9 +562,9 @@ func allow_melee(body: Variant) -> bool:
 
 ## Выдать ли жетон выстрела.
 func allow_shot(body: Variant) -> bool:
-	if not _ok(body):
+	if not _alive(body) or not (body is Node3D):
 		return false
-	if body is Node3D and in_corridor((body as Node3D).global_position):
+	if in_corridor((body as Node3D).global_position):
 		return false
 	var id: int = Steer.nid(body)
 	if not _known.has(id) or not _rated.has(id):
@@ -581,7 +579,7 @@ func allow_shot(body: Variant) -> bool:
 		return false
 	if role == &"grenade":
 		return _grenade_sees(body, player.global_position)
-	if not (body is Node3D):
+	if not _alive(body) or not (body is Node3D):
 		return false
 	return Steer.sees(body as Node3D, player.global_position)
 
@@ -820,9 +818,7 @@ func _point_in_box(box: Dictionary, world: Vector3) -> bool:
 func _count_in_box(box: Dictionary) -> int:
 	var n := 0
 	for item: Variant in _bodies:
-		if item == null or not is_instance_valid(item) or not (item is Node3D):
-			continue
-		if int((item as Object).get(&"hp")) <= 0:
+		if not _alive(item) or not (item is Node3D):
 			continue
 		if _point_in_box(box, (item as Node3D).global_position):
 			n += 1
@@ -884,8 +880,8 @@ func _zone_cell(world: Vector3) -> Vector2i:
 
 
 ## Одна комната по зоне графа. Коридор (зона < 0) — не «та же комната», что и помещение.
-func same_room(a: Node, b: Node) -> bool:
-	if a == null or b == null or not (a is Node3D) or not (b is Node3D):
+func same_room(a: Variant, b: Variant) -> bool:
+	if not _ok(a) or not _ok(b) or not (a is Node3D) or not (b is Node3D):
 		return true
 	if _zones.is_empty():
 		return true
@@ -1431,7 +1427,9 @@ func _bearing_of(body: Node, player: Node) -> float:
 
 
 ## Точка слота: предсказанный игрок, кольцо вида, без жетона — по касательной.
-func _slot_post(body: Node, player: Node) -> Vector3:
+func _slot_post(body: Variant, player: Node) -> Vector3:
+	if not _alive(body) or not (body is Node3D) or player == null or not (player is Node3D):
+		return Vector3.ZERO
 	var id: int = Steer.nid(body)
 	var kind := _kind(body)
 	var here: Vector3 = (body as Node3D).global_position
@@ -1458,8 +1456,8 @@ func _slot_post(body: Node, player: Node) -> Vector3:
 		radius *= float(Config.TACTIC_REACT[&"still"][&"ring"])
 	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 	var post := origin + dir * radius
+	var tangent := Vector3(dir.z, 0.0, -dir.x)
 	if not _melee.has(id):
-		var tangent := Vector3(dir.z, 0.0, -dir.x)
 		post += tangent * Config.SLOT_TANGENT
 	post = _snap_floor(post, kind)
 	if kind == &"swarm":
@@ -1920,7 +1918,9 @@ func _night() -> Node:
 	return tree.get_first_node_in_group(&"night")
 
 
-func _flow_goal(body: Node, spot: Vector3) -> Vector3:
+func _flow_goal(body: Variant, spot: Vector3) -> Vector3:
+	if not _alive_spatial(body):
+		return spot
 	if in_corridor(spot):
 		var hunter := _player_node()
 		var hunt := hunter.global_position if hunter != null else spot
@@ -1936,6 +1936,9 @@ func _flow_goal(body: Node, spot: Vector3) -> Vector3:
 		hunt = _approach_spread(body, hunt)
 		# Арена без зон: слотов нет, поле тянет в одну клетку игрока — идём к игроку с разносом.
 		if not has_zones():
+			if _nav != null and not bool(_nav.reachable(spot, false)):
+				_try_break_cover(body)
+				return _nav.step_to(_nav.snap_open(spot), hunt)
 			return hunt
 	if wide:
 		if bool(_nav.reachable(spot, true)):
@@ -1963,8 +1966,8 @@ func _flow_goal(body: Node, spot: Vector3) -> Vector3:
 
 
 ## Транзит без слотов: цель — игрок, тела чуть в стороне, чтобы не схлопнуться в одну точку.
-func _approach_spread(body: Node, hunt: Vector3) -> Vector3:
-	if not (body is Node3D):
+func _approach_spread(body: Variant, hunt: Vector3) -> Vector3:
+	if not _alive(body) or not (body is Node3D):
 		return hunt
 	var here := (body as Node3D).global_position
 	var to := hunt - here
@@ -1995,8 +1998,8 @@ func _try_break_skip() -> void:
 
 
 ## Ломает только дерево, если другого пути нет. Бочки и металл не бьют.
-func _try_break_cover(body: Node) -> void:
-	if not (body is Node3D):
+func _try_break_cover(body: Variant) -> void:
+	if not _alive(body) or not (body is Node3D):
 		return
 	var spot := (body as Node3D).global_position
 	var best: Node3D = null

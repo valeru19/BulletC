@@ -196,6 +196,7 @@ func step_toward(from: Vector3, wide: bool = false, flank: bool = false) -> Vect
 
 
 ## Шаг к точке без поля игрока: ночной поиск к последнему месту.
+## Нет открытого соседа — остаёмся, не прыгаем на цель сквозь стену.
 func step_to(from: Vector3, target: Vector3) -> Vector3:
 	var here := _cell(from)
 	var want := _cell(target)
@@ -219,7 +220,7 @@ func step_to(from: Vector3, target: Vector3) -> Vector3:
 				best = score
 				pick = nxt
 	if pick == here:
-		return target
+		return from
 	return _nudge_open(from, pick)
 
 
