@@ -498,12 +498,9 @@ func goal(body: Variant) -> Variant:
 	if role == &"pressure":
 		if kind == &"swarm":
 			return wish
-		if (
-			player != null
-			and _melee.has(id)
-			and Steer.slot_ok(body as Node3D, player as Node3D)
-		):
-			return (player as Node3D).global_position
+		if player != null and same_room(body, player):
+			if _melee.has(id) or not Steer.slot_ok(body as Node3D, player as Node3D):
+				return (player as Node3D).global_position
 		if gap <= Config.NAV_FAR:
 			var strike := wish
 			if _nav != null and not _line_open(spot, strike):
@@ -2057,8 +2054,8 @@ func _night() -> Node:
 func _flow_goal(body: Variant, spot: Vector3) -> Vector3:
 	if not _alive_spatial(body):
 		return spot
-	if in_corridor(spot):
-		var hunter := _player_node()
+	var hunter := _player_node()
+	if in_corridor(spot) and (hunter == null or not same_room(body, hunter)):
 		var hunt := hunter.global_position if hunter != null else spot
 		return hall_goal(body as Node3D, hunt)
 	var kind := _kind(body)

@@ -448,8 +448,8 @@ static func slot_ok(body: Node3D, player: Node3D) -> bool:
 	return body.global_position.distance_to(player.global_position) <= Config.TRANSIT_DIST
 
 
-## Контактные: транзит в чужой комнате / без взгляда / дальше 7 м; бой ≤ 6 м.
-## Дальние: транзит, пока нет взгляда в той же комнате; 7 м пост не запрещает.
+## Контактные: транзит — чужая комната или нет взгляда. Бой — та же комната и взгляд.
+## Дальние: транзит, пока нет взгляда в той же комнате.
 static func rush_mode(body: Node3D, player: Node3D) -> bool:
 	if body != null and body.has_meta(&"rush"):
 		return bool(body.get_meta(&"rush"))
@@ -459,13 +459,7 @@ static func rush_mode(body: Node3D, player: Node3D) -> bool:
 	if is_ranged(body):
 		body.set_meta(&"rush_on", not space)
 		return not space
-	var dist := body.global_position.distance_to(player.global_position)
-	var prev := bool(body.get_meta(&"rush_on", true))
-	var rush := prev
-	if dist > Config.TRANSIT_DIST or not space:
-		rush = true
-	elif space:
-		rush = false
+	var rush := not space
 	body.set_meta(&"rush_on", rush)
 	return rush
 
@@ -599,8 +593,10 @@ static func chase_hall(body: Variant, player: Variant) -> bool:
 
 
 ## Куда шагнуть в этот кадр: к цели или вдоль стены, не в неё.
+## Ось коридора — только hall_duty (очередь / чужая комната), не голый AABB:
+## AABB часто заходит в комнату игрока и тогда удар не начинается.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
-	if in_corridor(body) or hall_duty(body, _player_of()):
+	if hall_duty(body, _player_of()):
 		var tactics := _tactics_of(body)
 		if tactics != null and tactics.has_method(&"hall_goal"):
 			return tactics.call(&"hall_goal", body, goal)
@@ -994,7 +990,11 @@ static func _tactics_of(_body: Variant) -> Node:
 	return tree.get_first_node_in_group(&"tactics")
 
 
+## Игрок из сцены или группы. Стенды без SceneContext тоже видят тело.
 static func _player_of() -> Node3D:
-	if SceneContext.current != null:
-		return SceneContext.current.player
-	return null
+	if SceneContext.current != null and SceneContext.current.player != null:
+		return SceneContext.current.player as Node3D
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group(&"player") as Node3D

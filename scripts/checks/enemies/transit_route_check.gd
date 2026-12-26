@@ -306,15 +306,11 @@ func _num(body: Object, key: StringName) -> float:
 func _drive_body(body: CharacterBody3D, delta: float) -> void:
 	if body == null or not is_instance_valid(body) or _player == null:
 		return
-	var dist := body.global_position.distance_to(_player.global_position)
-	var contact_far := (
-		(not Steer.is_ranged(body))
-		and Steer.rush_mode(body, _player)
-	)
+	var contact_far := (not Steer.is_ranged(body)) and Steer.rush_mode(body, _player)
 	if contact_far:
-		var dest := Squad.goal(body, _player.global_position)
-		var steered := Steer.move_target(body, dest)
-		steered.y = body.global_position.y
+		var dest := Steer.move_target(body, Squad.goal(body, _player.global_position))
+		dest.y = body.global_position.y
+		var steered := dest
 		var pull := steered - body.global_position
 		pull.y = 0.0
 		if pull.length() > 0.05:
@@ -468,7 +464,7 @@ func _dump_fail() -> void:
 		los = Steer.sees(_body, _player.global_position)
 		rush = Steer.rush_mode(_body, _player)
 	print(
-		"TRANSIT_ROUTE FAIL form=%s code=%d kind=%s eroom=%d proom=%d rst=%s dist=%.2f los=%s rush=%s melee=%s goal=%s engage=%.2f atk=%d"
+		"TRANSIT_ROUTE FAIL form=%s code=%d kind=%s eroom=%d proom=%d rst=%s dist=%.2f los=%s rush=%s melee=%s goal=%s player=%s engage=%.2f atk=%d"
 		% [
 			String(job["form"]),
 			int(job["code"]),
@@ -481,6 +477,7 @@ func _dump_fail() -> void:
 			str(rush),
 			str(melee),
 			goal_s,
+			str(_player.global_position) if _player != null else "null",
 			_engage_s,
 			_attacks,
 		]
