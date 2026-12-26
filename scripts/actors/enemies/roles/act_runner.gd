@@ -74,7 +74,10 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 			var lunge_dir := lunge / lunge.length()
 			body.velocity = Vector3(lunge_dir.x, 0.0, lunge_dir.z) * pace * 1.45
 			body.face(lunge_dir)
-		if body.wind <= 0.0 and distance <= body.melee_range * 1.35:
+		if body.wind <= 0.0 and (
+			distance <= body.melee_range * 1.35
+			or (Squad.may_melee(body) and distance <= Config.RUNNER_DIRECT_RANGE)
+		):
 			var before: int = int(player.get("hp"))
 			player.call("take_damage", body.melee_damage, "бегун")
 			if int(player.get("hp")) != before:
@@ -83,12 +86,11 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 			body.peel = Config.RUNNER_PEEL_TIME
 			var side := 1.0 if (Steer.nid(body) % 2) == 0 else -1.0
 			Squad.shift_slot(body, side * Config.RUNNER_SHIFT_ANGLE)
-	elif (
-		not Squad.may_melee(body)
-		or (distance > body.melee_range and distance > Config.AIM_RAY_EPSILON)
-	):
+	elif not Squad.may_melee(body) or distance > Config.RUNNER_DIRECT_RANGE:
 		_go(body, &"chase")
-		var goal := Steer.move_target(body, dest)
+		var goal := dest
+		if not Squad.may_melee(body):
+			goal = Steer.move_target(body, dest)
 		var step := goal - body.global_position
 		step.y = 0.0
 		if step.length() > Config.AIM_RAY_EPSILON:

@@ -464,7 +464,7 @@ static func rush_mode(body: Node3D, player: Node3D) -> bool:
 	var rush := prev
 	if dist > Config.TRANSIT_DIST or not space:
 		rush = true
-	elif dist <= Config.ENGAGE_DIST and space:
+	elif space:
 		rush = false
 	body.set_meta(&"rush_on", rush)
 	return rush
