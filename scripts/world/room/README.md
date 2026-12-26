@@ -10,7 +10,7 @@
 | `stamp_cover.gd` / `stamp_doors.gd` / `stamp_hazards.gd` / `stamp_validate.gd` | штамп | куда ящики, двери, ловушки; проверка прохода |
 | `room_graph.gd` | штамп | комнаты и коридоры, без внутренних перегородок; коридор прямой по оси сетки; укрытия через `cover_stamp.gd` |
 | `room_shape.gd` / `room_zones.gd` / `room_floor.gd` | форма | маска пола, зоны (номер комнаты), меш пола |
-| `room_shell.gd` | сцена `walls` | стены |
+| `room_shell.gd` | сцена `walls` | стены; `clamp_inside` по маске пола, квадрат 20 м только без маски |
 | `room_portals.gd` + `door.gd` | сцена / узел двери | проёмы |
 | `room_run.gd` | сцена | войти, расставить, зачистить |
 | `room_fog.gd` | room_run | затемнение неоткрытых комнат и коридоров |

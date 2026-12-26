@@ -30,6 +30,7 @@ var _orbit_yaw: Dictionary = {}
 var _orbit_dir: Dictionary = {}
 var _orbit_cool: Dictionary = {}
 var _melee_wait: Dictionary = {}
+var _world_half: float = 0.0
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -91,6 +92,13 @@ func bind(layout: Dictionary) -> void:
 	_nav = NavField.new()
 	_nav.bind(span, _shift, mask, cores)
 	_nav.apply_layout_walls(layout)
+	_world_half = float(span) * Config.GRID_STEP
+	if not mask.is_empty():
+		for key: Variant in mask.keys():
+			if key is Vector2i:
+				var cell: Vector2i = key
+				_world_half = maxf(_world_half, absf(float(cell.x)) * Config.GRID_STEP)
+				_world_half = maxf(_world_half, absf(float(cell.y)) * Config.GRID_STEP)
 	_opening_posts = _nav.opening_posts()
 	_nav_rebuilds = 0
 	_hall_cells.clear()
@@ -475,12 +483,11 @@ func goal(body: Variant) -> Variant:
 			if not _line_open(spot, wish):
 				return _nav.step_to(spot, wish)
 		return wish
-	## Без жетона собака держит кольцо; с жетоном в той же комнате — к игроку, иначе укус не достаёт.
+	## Собака на кольце слота; к игроку её ведёт act_swarm при укусе, не goal.
 	if (
 		kind == &"swarm"
 		and player != null
 		and not Steer.rush_mode(body as Node3D, player as Node3D)
-		and not _melee.has(id)
 	):
 		wish = _swarm_ring(wish, (player as Node3D).global_position, body)
 	if (
@@ -491,18 +498,26 @@ func goal(body: Variant) -> Variant:
 		if in_corridor(spot) and _nav != null:
 			return project_hall(_nav.step_to(spot, (player as Node3D).global_position))
 		if same_room(body, player):
-			return (player as Node3D).global_position
+			var hunt := (player as Node3D).global_position
+			if _nav != null and not _line_open(spot, hunt):
+				return _flow_goal(body, spot)
+			if _melee.has(id):
+				return hunt
+			return _approach_spread(body, hunt)
 		if _nav != null:
 			return _flow_goal(body, spot)
 		return _approach_spread(body, (player as Node3D).global_position)
 	var origin := player.global_position if player != null else wish
 	var gap := spot.distance_to(origin)
 	if role == &"pressure":
-		if player != null and same_room(body, player):
-			if _melee.has(id) or not Steer.slot_ok(body as Node3D, player as Node3D):
-				return (player as Node3D).global_position
 		if kind == &"swarm":
 			return wish
+		if player != null and same_room(body, player):
+			var hunt := (player as Node3D).global_position
+			if _nav != null and not _line_open(spot, hunt):
+				return _flow_goal(body, spot)
+			if _melee.has(id) or not Steer.slot_ok(body as Node3D, player as Node3D):
+				return hunt
 		if gap <= Config.NAV_FAR:
 			var strike := wish
 			if _nav != null and not _line_open(spot, strike):
@@ -745,11 +760,11 @@ func passage_at(world: Vector3) -> float:
 	return float(_nav.passage_at(world))
 
 
-## Полуплоскость карты с коридорами: не квадрат арены 20 м, а span штампа.
+## Граница помещения по маске / span штампа. Квадрат 20 м — только если маски нет.
 func clamp_world(at: Vector3, pad: float) -> Vector3:
 	var h := Config.ARENA_HALF_EXTENT - pad
-	if not _hall_boxes.is_empty() or not _hall_cells.is_empty():
-		h = maxf(h, float(_shift) * Config.GRID_STEP - pad)
+	if _world_half > 0.0:
+		h = maxf(h, _world_half - pad)
 	return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
 
 
@@ -1481,8 +1496,13 @@ func _slot_post(body: Variant, player: Node) -> Vector3:
 		radius = float(body.get_meta(&"slot_radius"))
 	if kind == &"runner" and _is_true(body, &"intercept"):
 		radius = 1.25
-	if _melee.has(id):
-		return now
+	if _melee.has(id) and kind != &"swarm":
+		if not (
+			kind == &"runner"
+			and _is_true(body, &"intercept")
+			and gap > Config.RUNNER_MELEE_RANGE
+		):
+			return now
 	elif _mode == &"still" and kind != &"swarm":
 		radius *= float(Config.TACTIC_REACT[&"still"][&"ring"])
 	var dir := Vector3(sin(yaw), 0.0, cos(yaw))

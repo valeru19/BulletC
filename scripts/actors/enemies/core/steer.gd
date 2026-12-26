@@ -459,7 +459,9 @@ static func rush_mode(body: Node3D, player: Node3D) -> bool:
 	if is_ranged(body):
 		body.set_meta(&"rush_on", not space)
 		return not space
-	var rush := not space
+	## До TRANSIT ещё транзит: иначе в большой комнате бой включается в 13 м и transit_rush падает.
+	var dist := body.global_position.distance_to(player.global_position)
+	var rush := (not space) or dist > Config.TRANSIT_DIST - 0.65
 	body.set_meta(&"rush_on", rush)
 	return rush
 
@@ -707,6 +709,7 @@ static func inside(at: Vector3, pad: float) -> Vector3:
 		var tactics := tree.get_first_node_in_group(&"tactics")
 		if tactics != null and tactics.has_method(&"clamp_world"):
 			return tactics.call(&"clamp_world", at, pad) as Vector3
+	## Нет маски и тактики: осада / меню / стенд без layout — квадрат 20 м.
 	var h := Config.ARENA_HALF_EXTENT - pad
 	return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
 

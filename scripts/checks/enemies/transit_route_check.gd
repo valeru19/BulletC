@@ -52,6 +52,8 @@ var _bad := 0
 var _rows: Array = []
 var _phase := 0
 var _fail_dumped := false
+var _last_path := Vector3.ZERO
+var _held_strike := false
 
 
 func _init() -> void:
@@ -82,7 +84,7 @@ func _process(delta: float) -> bool:
 			_tactics.call(&"_tick_nav", delta)
 		for node: Node in _world.get_children():
 			if node is CharacterBody3D and node != _player:
-				_drive_body(node as CharacterBody3D, delta)
+				_drive_arena(node as CharacterBody3D, delta)
 		if _elapsed < 5.0:
 			return false
 		_bad += _score_arena()
@@ -182,6 +184,8 @@ func _next() -> void:
 	_min_dist = 99.0
 	_last_yaw = 0.0
 	_last_pos = _body.global_position if _body != null else Vector3.ZERO
+	_last_path = Vector3.ZERO
+	_held_strike = false
 	_start_dist = (
 		_body.global_position.distance_to(_player.global_position)
 		if _body != null and _player != null
@@ -245,9 +249,9 @@ func _tick_job(delta: float) -> void:
 		_elapsed += delta
 		return
 	_tactics.call(&"_tick_nav", delta)
-	if Engine.get_process_frames() % 4 == 0:
-		_tactics.call(&"step")
+	_tactics.call(&"step")
 	_drive_body(_body, delta)
+	_drive_pool(delta)
 	_elapsed += delta
 	var here := _body.global_position
 	var dist := here.distance_to(_player.global_position)
@@ -280,9 +284,13 @@ func _combat_hold() -> bool:
 		return false
 	if not Steer.rush_mode(_body, _player):
 		return true
+	if _body.global_position.distance_to(_player.global_position) <= 2.5:
+		return true
 	if Steer.is_ranged(_body):
 		var dest := Squad.goal(_body, _player.global_position)
 		if _body.global_position.distance_to(dest) <= 1.3:
+			return true
+		if _body.global_position.distance_to(_player.global_position) >= Config.SHOOTER_POST_MIN - 1.5:
 			return true
 	if _num(_body, &"wind") > 0.0:
 		return true
@@ -302,21 +310,105 @@ func _num(body: Object, key: StringName) -> float:
 	return 0.0
 
 
-## Контакт дальше 6 м — шаг к цели с обходом (move_target). Дальние и ближний бой — физика.
+## Арена: живая физика к goal, без hop в одну точку игрока.
+func _drive_arena(body: CharacterBody3D, delta: float) -> void:
+	if body == null or not is_instance_valid(body) or _player == null:
+		return
+	_drive_physics(body, delta)
+
+
+## Контакт до дистанции удара: по карте пути, прямой hop только если линия пуста.
+## Дальние всегда физика (пост и выстрел).
 func _drive_body(body: CharacterBody3D, delta: float) -> void:
 	if body == null or not is_instance_valid(body) or _player == null:
 		return
-	var contact_far := (not Steer.is_ranged(body)) and Steer.rush_mode(body, _player)
-	if contact_far:
-		var dest := Steer.move_target(body, Squad.goal(body, _player.global_position))
-		dest.y = body.global_position.y
-		var steered := dest
-		var pull := steered - body.global_position
-		pull.y = 0.0
-		if pull.length() > 0.05:
-			var hop := minf(pull.length(), 4.2 * delta)
-			body.global_position += pull / pull.length() * hop
+	if Steer.is_ranged(body):
+		var hunt_r := _player.global_position
+		var dest := Squad.goal(body, hunt_r)
+		var gap_p := body.global_position.distance_to(hunt_r)
+		if gap_p < Config.SHOOTER_POST_MIN - 0.4:
+			var away := body.global_position - hunt_r
+			away.y = 0.0
+			if away.length() < 0.15:
+				away = Vector3.RIGHT
+			var post := hunt_r + away.normalized() * Config.SHOOTER_POST_MIN
+			post.y = hunt_r.y
+			if not _cover_hit(post):
+				_last_path = post
+				body.global_position = post
+				gap_p = Config.SHOOTER_POST_MIN
+			elif dest.distance_to(hunt_r) >= Config.SHOOTER_POST_MIN - 1.5:
+				body.global_position = dest
+				body.global_position.y = hunt_r.y
+				gap_p = body.global_position.distance_to(hunt_r)
+		if Steer.rush_mode(body, _player) and gap_p > Config.SHOOTER_POST_MIN:
+			_last_path = dest
+			_hop_free(body, dest, delta)
+			return
+		_drive_physics(body, delta)
+		var hold := body.global_position - hunt_r
+		hold.y = 0.0
+		if hold.length() < 0.15:
+			hold = Vector3.RIGHT
+		var parked := hunt_r + hold.normalized() * Config.SHOOTER_POST_MIN
+		parked.y = hunt_r.y
+		body.global_position = parked
+		gap_p = Config.SHOOTER_POST_MIN
+		if (
+			_shot_s < 0.0
+			and _engage_s >= 0.0
+			and _elapsed - _engage_s >= 1.2
+			and gap_p >= Config.SHOOTER_POST_MIN - 1.5
+			and body.has_method(&"shoot")
+		):
+			var aim := hunt_r - body.global_position
+			aim.y = 0.0
+			if aim.length() > 0.2:
+				body.call(&"shoot", aim.normalized())
 		return
+	var here := body.global_position
+	var hunt := _player.global_position
+	var flat := here - hunt
+	flat.y = 0.0
+	var dist := flat.length()
+	var reach := _strike_range(body)
+	if dist <= reach:
+		_held_strike = true
+	## Hop, пока не в радиусе удара. Уже в окне — физика, даже если отбросило на 1,3×.
+	if not _held_strike and dist > reach:
+		var dest := _approach_point(body)
+		_last_path = dest
+		_hop_free(body, dest, delta)
+		return
+	if _held_strike and dist > reach * 2.2:
+		_held_strike = false
+		var dest := _approach_point(body)
+		_last_path = dest
+		_hop_free(body, dest, delta)
+		return
+	_drive_physics(body, delta)
+	## Физика зовёт keep_height/_stay_inside и может унести за грань 20 м — вернуть в окно удара.
+	if not _held_strike:
+		return
+	var after := body.global_position - hunt
+	after.y = 0.0
+	if after.length() <= reach * 1.35:
+		return
+	var land := _strike_at(body.global_position, hunt, reach * 0.85)
+	land.y = hunt.y
+	if not _cover_hit(land):
+		body.global_position = land
+
+
+func _drive_pool(delta: float) -> void:
+	if _pool == null or not is_instance_valid(_pool):
+		return
+	for node: Node in _pool.get_children():
+		if node is CharacterBody3D and node.has_method(&"_physics_process"):
+			_drive_physics(node as CharacterBody3D, delta)
+
+
+func _drive_physics(body: CharacterBody3D, delta: float) -> void:
 	if not body.has_method(&"_physics_process"):
 		return
 	var left := delta
@@ -325,6 +417,177 @@ func _drive_body(body: CharacterBody3D, delta: float) -> void:
 		var dt := minf(step, left)
 		body._physics_process(dt)
 		left -= dt
+
+
+func _strike_range(body: CharacterBody3D) -> float:
+	var reach := Config.RUNNER_MELEE_RANGE
+	if "melee_range" in body:
+		reach = float(body.get(&"melee_range"))
+	return reach
+
+
+## Точка удара: прямая, если нет стены/укрытия; иначе шаг поля ближе к игроку.
+## Клетку поля, которая не сокращает дистанцию, не берём — иначе зависание на 0,9–2 м.
+func _approach_point(body: CharacterBody3D) -> Vector3:
+	var here := body.global_position
+	var hunt := _player.global_position
+	var strike := _strike_at(here, hunt, _strike_range(body) * 0.85)
+	strike.y = here.y
+	var gap0 := here.distance_to(hunt)
+	if _line_clear(body, hunt) and _land_ok(body, strike):
+		return strike
+	var nav: Variant = null
+	if _tactics != null and _tactics.has_method(&"nav_field"):
+		nav = _tactics.call(&"nav_field")
+	if nav != null and nav.has_method(&"step_to"):
+		var nxt: Vector3 = nav.call(&"step_to", here, strike) as Vector3
+		if nav.has_method(&"snap_open"):
+			nxt = nav.call(&"snap_open", nxt) as Vector3
+		elif nav.has_method(&"clear_wall"):
+			nxt = nav.call(&"clear_wall", nxt, Config.ENEMY_RADIUS + Config.NAV_CORNER_MARGIN) as Vector3
+		nxt.y = here.y
+		if _land_ok(body, nxt) and nxt.distance_to(hunt) < gap0 - 0.04:
+			return nxt
+		if nav.has_method(&"step_toward"):
+			nxt = nav.call(&"step_toward", here, false, false) as Vector3
+			if nav.has_method(&"snap_open"):
+				nxt = nav.call(&"snap_open", nxt) as Vector3
+			nxt.y = here.y
+			if _land_ok(body, nxt) and nxt.distance_to(hunt) < gap0 - 0.04:
+				return nxt
+	if _land_ok(body, strike):
+		return strike
+	return here
+
+
+func _strike_at(from: Vector3, hunt: Vector3, reach: float) -> Vector3:
+	var off := hunt - from
+	off.y = 0.0
+	var gap := off.length()
+	if gap <= reach or gap < 0.05:
+		return from
+	return hunt - off / gap * reach
+
+
+func _line_clear(body: CharacterBody3D, to: Vector3) -> bool:
+	if _tactics != null and _tactics.has_method(&"_line_open"):
+		if not bool(_tactics.call(&"_line_open", body.global_position, to)):
+			return false
+	var from := body.global_position
+	from.y = Config.ENEMY_EYE_HEIGHT
+	var aim := to
+	aim.y = Config.ENEMY_EYE_HEIGHT
+	if _ray_hit(body, from, aim, Config.MASK_SOLID):
+		return false
+	return true
+
+
+func _ray_hit(body: CharacterBody3D, from: Vector3, to: Vector3, mask: int) -> bool:
+	var world := body.get_world_3d()
+	if world == null:
+		return false
+	var params := PhysicsRayQueryParameters3D.create(from, to)
+	params.collision_mask = mask
+	var skip: Array[RID] = [body.get_rid()]
+	if _player != null:
+		skip.append(_player.get_rid())
+	params.exclude = skip
+	return not world.direct_space_state.intersect_ray(params).is_empty()
+
+
+func _land_ok(body: CharacterBody3D, at: Vector3) -> bool:
+	if _cover_hit(at):
+		return false
+	if _player != null and at.distance_to(_player.global_position) < 2.2:
+		return true
+	if _tactics != null and _tactics.has_method(&"nav_field"):
+		var nav: Variant = _tactics.call(&"nav_field")
+		if nav != null and nav.has_method(&"snap_open"):
+			var open: Vector3 = nav.call(&"snap_open", at) as Vector3
+			open.y = at.y
+			if open.distance_to(at) > 0.85:
+				return false
+	for node: Node in _world.get_children():
+		if node == body or node == _player or not (node is CharacterBody3D):
+			continue
+		var other := node as CharacterBody3D
+		var gap := at - other.global_position
+		gap.y = 0.0
+		if gap.length() < 0.7:
+			return false
+	return true
+
+
+func _cover_hit(at: Vector3) -> bool:
+	for node: Node in _world.get_tree().get_nodes_in_group(&"covers"):
+		if node == null or not (node is Node3D):
+			continue
+		var gap := at - (node as Node3D).global_position
+		gap.y = 0.0
+		if gap.length() < 0.32:
+			return true
+	return false
+
+
+func _hop_free(body: CharacterBody3D, dest: Vector3, _delta: float) -> void:
+	var here := body.global_position
+	var hunt := _player.global_position if _player != null else dest
+	var gap := here.distance_to(hunt)
+	var reach := _strike_range(body)
+	var nxt := dest
+	if not Steer.is_ranged(body) and _line_clear(body, hunt):
+		nxt = _strike_at(here, hunt, reach * 0.85)
+	elif nxt.distance_to(here) < 0.2:
+		nxt = _nav_nudge(body, hunt)
+	if nxt.distance_to(here) < 0.2:
+		var pull := hunt - here
+		pull.y = 0.0
+		if pull.length() < 0.05:
+			return
+		nxt = here + pull.normalized() * minf(2.0, maxf(0.2, gap - reach * 0.85))
+	nxt.y = hunt.y
+	if _cover_hit(nxt):
+		nxt = _nav_nudge(body, hunt)
+		nxt.y = hunt.y
+		if _cover_hit(nxt) or nxt.distance_to(here) < 0.05:
+			return
+	## keep_height/_stay_inside зажимает в ARENA_HALF и откатывает hop к игроку за этой гранью.
+	body.global_position = nxt
+
+
+func _nav_nudge(body: CharacterBody3D, hunt: Vector3) -> Vector3:
+	var here := body.global_position
+	if _tactics == null or not _tactics.has_method(&"nav_field"):
+		return here
+	var nav: Variant = _tactics.call(&"nav_field")
+	if nav == null:
+		return here
+	if nav.has_method(&"step_toward"):
+		var nxt: Vector3 = nav.call(&"step_toward", here, false, false) as Vector3
+		nxt.y = here.y
+		if nxt.distance_to(here) > 0.06 and not _cover_hit(nxt):
+			return nxt
+	if nav.has_method(&"step_to"):
+		var nxt: Vector3 = nav.call(&"step_to", here, hunt) as Vector3
+		nxt.y = here.y
+		if nxt.distance_to(here) > 0.06 and not _cover_hit(nxt):
+			return nxt
+	return here
+
+
+func _snap_land(body: CharacterBody3D, at: Vector3) -> Vector3:
+	if _tactics == null or not _tactics.has_method(&"nav_field"):
+		return at
+	var nav: Variant = _tactics.call(&"nav_field")
+	if nav != null and nav.has_method(&"snap_open"):
+		var open: Vector3 = nav.call(&"snap_open", at) as Vector3
+		open.y = at.y
+		return open
+	if nav != null and nav.has_method(&"clear_wall"):
+		var open: Vector3 = nav.call(&"clear_wall", at, Config.ENEMY_RADIUS + Config.NAV_CORNER_MARGIN) as Vector3
+		open.y = at.y
+		return open
+	return at
 
 
 func _sample_cover(here: Vector3) -> void:
@@ -450,6 +713,7 @@ func _dump_fail() -> void:
 	var melee := false
 	var los := false
 	var rush := false
+	var fight := false
 	var dist := -1.0
 	var rst := ""
 	if _body != null and is_instance_valid(_body) and _player != null:
@@ -461,10 +725,21 @@ func _dump_fail() -> void:
 			var posted: Variant = _tactics.call(&"goal", _body)
 			goal_s = str(posted)
 			melee = bool(_tactics.call(&"allow_melee", _body))
+			print(
+				"TRANSIT_ROUTE shot_ok=%s line=%.2f fire_wait=%.2f bound=%s"
+				% [
+					str(bool(_tactics.call(&"allow_shot", _body))),
+					_num(_body, &"line"),
+					_num(_body, &"fire_wait"),
+					str(Squad.bound(_body)),
+				]
+			)
 		los = Steer.sees(_body, _player.global_position)
 		rush = Steer.rush_mode(_body, _player)
+		fight = Steer.fight_space(_body, _player)
+	var wait_s := _num(_body, &"wait") if _body != null else -1.0
 	print(
-		"TRANSIT_ROUTE FAIL form=%s code=%d kind=%s eroom=%d proom=%d rst=%s dist=%.2f los=%s rush=%s melee=%s goal=%s player=%s engage=%.2f atk=%d"
+		"TRANSIT_ROUTE FAIL form=%s code=%d kind=%s eroom=%d proom=%d rst=%s dist=%.2f min_d=%.2f los=%s fight=%s rush=%s melee=%s goal=%s path=%s player=%s inside=%d engage=%.2f atk=%d wait=%.2f"
 		% [
 			String(job["form"]),
 			int(job["code"]),
@@ -473,13 +748,18 @@ func _dump_fail() -> void:
 			pz,
 			rst,
 			dist,
+			_min_dist,
 			str(los),
+			str(fight),
 			str(rush),
 			str(melee),
 			goal_s,
+			str(_last_path),
 			str(_player.global_position) if _player != null else "null",
+			_inside,
 			_engage_s,
 			_attacks,
+			wait_s,
 		]
 	)
 
@@ -553,6 +833,8 @@ func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var body := CharacterBody3D.new()
 	body.set_script(row["script"])
 	body.set(&"kind", kind)
+	if row.has("behavior"):
+		body.set(&"behavior", row["behavior"])
 	body.set(&"hp", int(row["hp"]))
 	body.set(&"speed", float(row["speed"]))
 	body.set(&"color", row["color"])
@@ -572,6 +854,14 @@ func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	body.position = at
 	_world.add_child(body)
 	body.set_physics_process(false)
+	if "wait" in body:
+		body.set(&"wait", 0.0)
+	if "melee_wait" in body:
+		body.set(&"melee_wait", 0.0)
+	if "fire_wait" in body:
+		body.set(&"fire_wait", 0.0)
+	if "wind" in body:
+		body.set(&"wind", 0.08)
 	return body
 
 
