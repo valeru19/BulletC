@@ -22,6 +22,8 @@ var fsm: RefCounted = Fsm.new()
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
+	if Steer.chase_hall(body, player):
+		return
 	if Squad.bound(body) and body.wind <= 0.0:
 		_go(body, &"post")
 		if _walk_post(body, player):

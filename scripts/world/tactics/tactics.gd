@@ -1,4 +1,5 @@
 ## Жетоны ближнего и дальнего удара. Дальний ход — поле расстояний nav_field, не личный A*.
+## Коридор — AABB отрезка: цель на оси, без поста и выстрела, очередь у входа.
 ## Учёт тел — Steer.nid: в игре адрес объекта, в стенде fsm_trace мета trace_id.
 ## Пересчёт ролей не чаще чем раз в 0,4 с. Карта пути — раз в 0,3 с и при смене клетки игрока.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
@@ -20,6 +21,7 @@ var _hold_at: Dictionary = {}
 var _zones: Dictionary = {}
 var _hall_cells: Dictionary = {}
 var _hall_axis: Dictionary = {}
+var _hall_boxes: Array = []
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -85,12 +87,32 @@ func bind(layout: Dictionary) -> void:
 	_nav_rebuilds = 0
 	_hall_cells.clear()
 	_hall_axis.clear()
+	_hall_boxes.clear()
+	var step := Config.GRID_STEP
 	for hall: Dictionary in layout.get("corridors", []):
 		var axis := StringName(hall.get("axis", &"x"))
 		var dir := Vector3.RIGHT if axis == &"x" else Vector3.FORWARD
-		for cell: Vector2i in (hall.get("cells", { }) as Dictionary).keys():
+		var cells: Dictionary = hall.get("cells", { }) as Dictionary
+		if cells.is_empty():
+			continue
+		var min_x := 99
+		var max_x := -99
+		var min_z := 99
+		var max_z := -99
+		for cell: Vector2i in cells.keys():
 			_hall_cells[cell] = true
 			_hall_axis[cell] = dir
+			min_x = mini(min_x, cell.x)
+			max_x = maxi(max_x, cell.x)
+			min_z = mini(min_z, cell.y)
+			max_z = maxi(max_z, cell.y)
+		var minx := float(min_x) * step - step * 0.5
+		var maxx := float(max_x) * step + step * 0.5
+		var minz := float(min_z) * step - step * 0.5
+		var maxz := float(max_z) * step + step * 0.5
+		_hall_boxes.append(
+			{"minx": minx, "maxx": maxx, "minz": minz, "maxz": maxz, "axis": dir}
+		)
 
 
 ## Считает карту после расстановки ящиков, до первого боевого кадра.
@@ -339,11 +361,23 @@ func goal(body: Node) -> Variant:
 		return null
 	var kind := _kind(body)
 	var role := _role(body)
+	var spot := (body as Node3D).global_position
+	var player := _player_node()
+	if player != null and _on_hall_duty(body as Node3D, (player as Node3D).global_position):
+		return hall_goal(body as Node3D, (player as Node3D).global_position)
+	if (
+		player != null
+		and (role == &"fire" or role == &"grenade" or role == &"support")
+		and not same_room(body, player)
+	):
+		if in_corridor(spot):
+			return hall_goal(body as Node3D, (player as Node3D).global_position)
+		if _nav != null:
+			return _flow_goal(body, spot)
+		return (player as Node3D).global_position
 	var wish := _snap_floor(_wish[id], kind)
 	if role == &"fire" or role == &"grenade":
 		wish = _keep_goal(id, wish, body)
-	var spot := (body as Node3D).global_position
-	var player := _player_node()
 	if role == &"fire" or role == &"grenade" or role == &"support":
 		if has_zones() and _nav != null and spot.distance_to(wish) > Config.GRID_STEP * 0.5:
 			if not _line_open(spot, wish):
@@ -437,6 +471,16 @@ func _snap_floor(at: Vector3, kind: StringName) -> Vector3:
 
 ## Выдать ли жетон ближнего удара.
 func allow_melee(body: Node) -> bool:
+	if body is Node3D and in_corridor((body as Node3D).global_position):
+		var hunter := _player_node()
+		if hunter == null or not in_corridor(hunter.global_position):
+			return false
+		var reach := 1.6
+		if "melee_range" in body:
+			reach = float(body.get(&"melee_range"))
+		return (
+			(body as Node3D).global_position.distance_to(hunter.global_position) <= reach * 1.35
+		)
 	var id: int = Steer.nid(body)
 	if not _known.has(id) or not _rated.has(id):
 		return true
@@ -448,6 +492,8 @@ func allow_melee(body: Node) -> bool:
 
 ## Выдать ли жетон выстрела.
 func allow_shot(body: Node) -> bool:
+	if body is Node3D and in_corridor((body as Node3D).global_position):
+		return false
 	var id: int = Steer.nid(body)
 	if not _known.has(id) or not _rated.has(id):
 		return true
@@ -592,48 +638,157 @@ func passage_at(world: Vector3) -> float:
 ## Полуплоскость карты с коридорами: не квадрат арены 20 м, а span штампа.
 func clamp_world(at: Vector3, pad: float) -> Vector3:
 	var h := Config.ARENA_HALF_EXTENT - pad
-	if not _hall_cells.is_empty():
+	if not _hall_boxes.is_empty() or not _hall_cells.is_empty():
 		h = maxf(h, float(_shift) * Config.GRID_STEP - pad)
 	return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
 
 
-## Тело стоит в клетке прямого коридора (не в комнате).
+## Тело внутри AABB прямого коридора (отрезка), не полосы и не колонны.
 func in_corridor(world: Vector3) -> bool:
-	return _hall_cells.has(_zone_cell(world))
+	return not _box_at(world).is_empty()
 
 
 ## Ось коридора в этой точке. Вне коридора — нуль.
 func corridor_axis(world: Vector3) -> Vector3:
-	var raw: Variant = _hall_axis.get(_zone_cell(world), Vector3.ZERO)
+	var box := _box_at(world)
+	if box.is_empty():
+		return Vector3.ZERO
+	var raw: Variant = box.get("axis", Vector3.ZERO)
 	if raw is Vector3:
-		return raw
+		return (raw as Vector3).normalized()
 	return Vector3.ZERO
 
 
-## Центр клетки, сдвинутый на середину полосы коридора (без поперечного смещения).
+## Точка на центральной оси того AABB, где стоит world.
 func project_hall(world: Vector3) -> Vector3:
-	var cell := _zone_cell(world)
-	if not _hall_cells.has(cell):
+	var box := _box_at(world)
+	if box.is_empty():
 		return world
-	var axis: Vector3 = corridor_axis(world)
-	var mid := Vector3(float(cell.x) * Config.GRID_STEP, world.y, float(cell.y) * Config.GRID_STEP)
-	if axis.x != 0.0:
-		var zs: Array = []
-		for key: Vector2i in _hall_cells.keys():
-			if key.x == cell.x:
-				zs.append(float(key.y) * Config.GRID_STEP)
-		if not zs.is_empty():
-			zs.sort()
-			mid.z = (float(zs[0]) + float(zs[zs.size() - 1])) * 0.5
+	var axis: Vector3 = box.get("axis", Vector3.RIGHT)
+	axis.y = 0.0
+	if axis.length_squared() < 0.01:
+		axis = Vector3.RIGHT
 	else:
-		var xs: Array = []
-		for key: Vector2i in _hall_cells.keys():
-			if key.y == cell.y:
-				xs.append(float(key.x) * Config.GRID_STEP)
-		if not xs.is_empty():
-			xs.sort()
-			mid.x = (float(xs[0]) + float(xs[xs.size() - 1])) * 0.5
-	return mid
+		axis = axis.normalized()
+	var mid := _axis_point(box, 0.5)
+	mid.y = world.y
+	var at := mid + axis * (world - mid).dot(axis)
+	at.y = world.y
+	return at
+
+
+## Идти по оси; если коридор занят — ждать у входа со своей стороны.
+func hall_goal(body: Node3D, hunt: Vector3) -> Vector3:
+	var spot := hunt
+	if body != null:
+		spot = body.global_position
+	var box := _box_at(spot)
+	if box.is_empty():
+		box = _box_between(spot, hunt)
+	if box.is_empty():
+		return hunt
+	if not _point_in_box(box, spot) and _count_in_box(box) >= Config.CORRIDOR_CAP:
+		return _mouth(box, spot)
+	return _next_on_axis(spot, hunt, box)
+
+
+func _on_hall_duty(body: Node3D, hunt: Vector3) -> bool:
+	if in_corridor(body.global_position):
+		return true
+	var box := _box_between(body.global_position, hunt)
+	if box.is_empty():
+		return false
+	return _count_in_box(box) >= Config.CORRIDOR_CAP
+
+
+func _box_at(world: Vector3) -> Dictionary:
+	for box: Dictionary in _hall_boxes:
+		if _point_in_box(box, world):
+			return box
+	return { }
+
+
+func _box_between(from: Vector3, to: Vector3) -> Dictionary:
+	var hit := _box_at(from)
+	if not hit.is_empty():
+		return hit
+	var best := { }
+	var best_d := 1.0e9
+	for box: Dictionary in _hall_boxes:
+		var mid := _axis_point(box, 0.5)
+		var d := from.distance_squared_to(mid) + to.distance_squared_to(mid)
+		if d < best_d:
+			best_d = d
+			best = box
+	return best
+
+
+func _point_in_box(box: Dictionary, world: Vector3) -> bool:
+	return (
+		world.x >= float(box["minx"])
+		and world.x <= float(box["maxx"])
+		and world.z >= float(box["minz"])
+		and world.z <= float(box["maxz"])
+	)
+
+
+func _count_in_box(box: Dictionary) -> int:
+	var n := 0
+	for item: Variant in _bodies:
+		if item == null or not is_instance_valid(item) or not (item is Node3D):
+			continue
+		if int((item as Object).get(&"hp")) <= 0:
+			continue
+		if _point_in_box(box, (item as Node3D).global_position):
+			n += 1
+	return n
+
+
+func _axis_point(box: Dictionary, t: float) -> Vector3:
+	var axis: Vector3 = box.get("axis", Vector3.RIGHT)
+	if absf(axis.x) > absf(axis.z):
+		var x := lerpf(float(box["minx"]), float(box["maxx"]), t)
+		var z := (float(box["minz"]) + float(box["maxz"])) * 0.5
+		return Vector3(x, 0.0, z)
+	var z2 := lerpf(float(box["minz"]), float(box["maxz"]), t)
+	var x2 := (float(box["minx"]) + float(box["maxx"])) * 0.5
+	return Vector3(x2, 0.0, z2)
+
+
+func _mouth(box: Dictionary, from: Vector3) -> Vector3:
+	var a := _axis_point(box, 0.0)
+	var b := _axis_point(box, 1.0)
+	var axis: Vector3 = box.get("axis", Vector3.RIGHT)
+	axis.y = 0.0
+	if axis.length_squared() < 0.01:
+		axis = Vector3.RIGHT
+	else:
+		axis = axis.normalized()
+	var use_a := from.distance_squared_to(a) <= from.distance_squared_to(b)
+	var mouth := a if use_a else b
+	var out := -axis if use_a else axis
+	return mouth + out * 0.45
+
+
+func _next_on_axis(from: Vector3, hunt: Vector3, box: Dictionary) -> Vector3:
+	var axis: Vector3 = box.get("axis", Vector3.RIGHT)
+	axis.y = 0.0
+	if axis.length_squared() < 0.01:
+		axis = Vector3.RIGHT
+	else:
+		axis = axis.normalized()
+	var mid := _axis_point(box, 0.5)
+	mid.y = from.y
+	var along := (from - mid).dot(axis)
+	var at := mid + axis * along
+	var to_hunt := hunt - at
+	to_hunt.y = 0.0
+	var sign := 1.0 if to_hunt.dot(axis) >= 0.0 else -1.0
+	var nxt := at + axis * sign * Config.GRID_STEP
+	if not _point_in_box(box, nxt):
+		return hunt
+	nxt.y = from.y
+	return nxt
 
 
 func _zone_cell(world: Vector3) -> Vector2i:
@@ -1458,10 +1613,10 @@ func _night() -> Node:
 
 
 func _flow_goal(body: Node, spot: Vector3) -> Vector3:
-	if in_corridor(spot) and _nav != null:
-		var player := _player_node()
-		var hunt := player.global_position if player != null else spot
-		return project_hall(_nav.step_to(spot, hunt))
+	if in_corridor(spot):
+		var hunter := _player_node()
+		var hunt := hunter.global_position if hunter != null else spot
+		return hall_goal(body as Node3D, hunt)
 	var kind := _kind(body)
 	var id := Steer.nid(body)
 	var wide := Config.nav_wide(kind)

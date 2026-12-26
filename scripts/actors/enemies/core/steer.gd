@@ -189,6 +189,9 @@ static func apart(body: CharacterBody3D) -> void:
 	var self_r := Config.body_radius(kind)
 	var cell := _apart_cell(body.global_position)
 	var push := Vector3.ZERO
+	var hall := in_corridor(body)
+	var axis := _hall_axis(body) if hall else Vector3.ZERO
+	var ahead := false
 	for dx: int in [-1, 0, 1]:
 		for dz: int in [-1, 0, 1]:
 			var bucket: Variant = _apart_grid.get(Vector2i(cell.x + dx, cell.y + dz), [])
@@ -202,19 +205,24 @@ static func apart(body: CharacterBody3D) -> void:
 				gap.y = 0.0
 				var his := Config.body_radius(StringName(str(mate.get(&"kind"))))
 				var need := self_r + his + 0.08
+				if hall and axis.length_squared() > 0.01:
+					var along_m := (mate.global_position - body.global_position).dot(axis)
+					if along_m > 0.05 and along_m < Config.CORRIDOR_AHEAD_M:
+						ahead = true
 				var dist := gap.length()
 				if dist >= need or dist < 0.0001:
 					continue
-				if not in_corridor(body) and _yield_narrow(body, mate):
+				if not hall and _yield_narrow(body, mate):
 					return
 				push += gap.normalized() * (need - dist) / need
-	if push.length_squared() < 0.0001:
-		return
-	if not is_instance_valid(body):
-		return
-	if in_corridor(body):
-		var axis := _hall_axis(body)
+	if hall:
 		if axis.length_squared() < 0.01:
+			return
+		if ahead:
+			var fwd := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
+			if fwd > 0.0:
+				body.velocity -= axis * fwd
+		if push.length_squared() < 0.0001:
 			return
 		var along := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
 		push = axis * push.dot(axis)
@@ -222,6 +230,10 @@ static func apart(body: CharacterBody3D) -> void:
 		var now := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
 		if absf(now) < absf(along):
 			body.velocity += axis * (along - now)
+		return
+	if push.length_squared() < 0.0001:
+		return
+	if not is_instance_valid(body):
 		return
 	push = _apart_along(body, push)
 	if push.length_squared() < 0.0001:
@@ -514,19 +526,42 @@ static func _hall_axis(body: Node3D) -> Vector3:
 	return axis.normalized()
 
 
+## В коридоре или в очереди у входа: только ось, без поста и слотов.
+static func hall_duty(body: Node3D, player: Node3D) -> bool:
+	if body == null or player == null:
+		return false
+	var tactics := _tactics_of(body)
+	if tactics != null and tactics.has_method(&"_on_hall_duty"):
+		return bool(tactics.call(&"_on_hall_duty", body, player.global_position))
+	return in_corridor(body)
+
+
+## Шаг по оси коридора. true — этот кадр уже закрыт, стрелять нельзя.
+static func chase_hall(body: CharacterBody3D, player: Node3D) -> bool:
+	if not hall_duty(body, player):
+		return false
+	wake(body)
+	var dest := Squad.goal(body, player.global_position)
+	var steered := move_target(body, dest)
+	var pull: Vector3 = steered - body.global_position
+	pull.y = 0.0
+	if pull.length() > Config.AIM_RAY_EPSILON:
+		body.velocity = pull.normalized() * pace(body.get_tree(), float(body.get(&"speed")), body)
+		if body.has_method(&"face"):
+			body.call(&"face", pull.normalized())
+	else:
+		body.velocity = Vector3.ZERO
+	finish_move(body, pull.length() > 0.05, false, body.global_position.distance_to(player.global_position), false)
+	keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+	return true
+
+
 ## Куда шагнуть в этот кадр: к цели или вдоль стены, не в неё.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
-	if in_corridor(body):
+	if in_corridor(body) or hall_duty(body, _player_of()):
 		var tactics := _tactics_of(body)
-		var from := body.global_position
-		if tactics != null and tactics.has_method(&"nav_field"):
-			var nav: Variant = tactics.call(&"nav_field")
-			if nav != null:
-				goal = nav.step_to(from, goal)
-		if tactics != null and tactics.has_method(&"project_hall"):
-			var projected: Vector3 = Vector3.ZERO
-			projected = tactics.call(&"project_hall", goal)
-			return projected
+		if tactics != null and tactics.has_method(&"hall_goal"):
+			return tactics.call(&"hall_goal", body, goal)
 		return goal
 	if body.has_meta(&"nav_detour"):
 		var detour: Vector3 = body.get_meta(&"nav_detour")

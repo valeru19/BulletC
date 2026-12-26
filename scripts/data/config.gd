@@ -225,6 +225,10 @@ const CORRIDOR_TECH_CELLS: int = 2
 const CORRIDOR_WIDE_INSET_M: float = 0.0
 const CORRIDOR_TECH_OUTSET_M: float = 0.0
 const CORRIDOR_WIDE_SLACK_M: float = 0.05
+## Одновременно в коридоре не больше стольких тел; остальные ждут у входа.
+const CORRIDOR_CAP: int = 3
+## Впереди по оси ближе этого — не обгонять.
+const CORRIDOR_AHEAD_M: float = 1.4
 const BOSS_KIT_N: int = 2
 const FLANK_SHARE: float = 0.33
 const NAV_FAR: float = 10.0

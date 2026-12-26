@@ -11,6 +11,8 @@ const RoomGraph := preload("res://scripts/world/room/room_graph.gd")
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 const PlayerScript := preload("res://scripts/actors/player.gd")
+const PoolScript := preload("res://scripts/combat/pool.gd")
+const BulletScript := preload("res://scripts/combat/bullet.gd")
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 const STEP := 1.0 / 60.0
@@ -48,6 +50,11 @@ var _l6_stuck := 0
 var _l6_inside := 0
 var _l6_turns := 0
 var _l6_maps := 0
+var _need_shot := false
+var _shot_hall := false
+var _shot_room := false
+var _mag0: PackedInt32Array = PackedInt32Array()
+var _pool: Node
 
 
 func _init() -> void:
@@ -122,8 +129,9 @@ func _bent(hall: Dictionary) -> bool:
 
 func _start_l1() -> void:
 	_tag = &"L1"
-	_limit = 15.0
-	_need_bite = false
+	_limit = 13.0
+	_need_bite = true
+	_need_shot = false
 	_frac = 1.0
 	_want_n = 1
 	_boot(_pair(false), [&"runner"], 1)
@@ -133,9 +141,21 @@ func _start_l1() -> void:
 
 func _next_level() -> bool:
 	if _phase == 1:
+		_tag = &"L1b"
+		_limit = 18.0
+		_need_bite = false
+		_need_shot = true
+		_frac = 1.0
+		_want_n = 1
+		_boot(_pair(false), [&"shooter"], 1)
+		_arm_sim()
+		_phase = 10
+		return false
+	if _phase == 10:
 		_tag = &"L2"
 		_limit = 25.0
 		_need_bite = false
+		_need_shot = false
 		_frac = 1.0
 		_want_n = 3
 		_boot(_pair(false), [&"runner"], 3)
@@ -256,6 +276,12 @@ func _arm_sim() -> void:
 		_stuck_flag[i] = 0
 		_reached[i] = 0
 	_hp0 = int(_player.hp) if _player != null else 0
+	_shot_hall = false
+	_shot_room = false
+	_mag0.resize(_bodies.size())
+	for i: int in _bodies.size():
+		var body: Object = _bodies[i]
+		_mag0[i] = int(body.get(&"mag")) if "mag" in body else 0
 
 
 func _tick_sim(delta: float) -> void:
@@ -296,15 +322,30 @@ func _tick_sim(delta: float) -> void:
 			_reach_n += 1
 		if _stuck_log and _elapsed < 3.2:
 			_trace_body(body, _elapsed)
+		if _need_shot:
+			var hall := Steer.in_corridor(body)
+			var mag := int(body.get(&"mag")) if "mag" in body else _mag0[i]
+			var lining := float(body.get(&"line")) if "line" in body else 0.0
+			if hall and (mag < _mag0[i] or lining > 0.0):
+				_shot_hall = true
+			if (not hall) and (mag < _mag0[i] or lining > 0.0):
+				_shot_room = true
+			if (not hall) and here.x >= 24.0 and _reached[i] == 0:
+				_reached[i] = 1
+				_reach_n += 1
 		_last[i] = here
 	if _player != null and int(_player.hp) < _hp0:
 		_bite = true
+		if _need_shot:
+			_shot_room = true
 	_elapsed += delta
 
 
 func _sim_done() -> bool:
 	if _elapsed >= _limit:
 		return true
+	if _need_shot:
+		return _shot_room and not _shot_hall
 	if _reach_n >= _bodies.size() and (not _need_bite or _bite):
 		return true
 	return false
@@ -332,7 +373,7 @@ func _collect() -> Dictionary:
 
 func _print_row(row: Dictionary) -> void:
 	print(
-		"CORRIDOR_LADDER %s reached=%d/%d t=%.2f stuck=%d inside=%d turns=%d still=%.2f wall_s=%.2f"
+		"CORRIDOR_LADDER %s reached=%d/%d t=%.2f stuck=%d inside=%d turns=%d still=%.2f wall_s=%.2f hall_shot=%s room_shot=%s bite=%s"
 		% [
 			String(_tag),
 			int(row["reach_n"]),
@@ -343,6 +384,9 @@ func _print_row(row: Dictionary) -> void:
 			int(row["turns"]),
 			float(row["still"]),
 			float(row["wall"]),
+			str(_shot_hall),
+			str(_shot_room),
+			str(_bite),
 		]
 	)
 
@@ -372,6 +416,9 @@ func _accept(row: Dictionary) -> bool:
 		if int(row["reach_n"]) < 1:
 			push_error("L1 не дошёл")
 			return false
+		if not _bite:
+			push_error("L1 не ударил")
+			return false
 		if float(row["still"]) > STOP_S:
 			push_error("L1 остановка")
 			return false
@@ -380,6 +427,20 @@ func _accept(row: Dictionary) -> bool:
 			return false
 		if float(row["wall"]) > WALL_S:
 			push_error("L1 касание стен")
+			return false
+		return true
+	if _tag == &"L1b":
+		if _shot_hall:
+			push_error("L1b выстрел в коридоре")
+			return false
+		if not _shot_room:
+			for body: Variant in _bodies:
+				if body is CharacterBody3D:
+					_trace_body(body as CharacterBody3D, _elapsed)
+			push_error("L1b нет выстрела в комнате")
+			return false
+		if int(row["stuck"]) > 0:
+			push_error("L1b застревание")
 			return false
 		return true
 	if int(row["reach_n"]) < int(ceil(float(_want_n) * _frac)):
@@ -523,6 +584,10 @@ func _boot_built(
 	_player.hp = 900
 	_player.global_position = RoomShape.world_cell(dest, 0.9)
 	_tactics.call(&"set_player", _player)
+	_pool = Node.new()
+	_pool.set_script(PoolScript)
+	_world.add_child(_pool)
+	_pool.call(&"setup", 24, _make_bullet.bind(_pool))
 	_tactics.call(&"_tick_nav", 1.0)
 	if _tactics.has_method(&"warm_nav"):
 		_tactics.call(&"warm_nav")
@@ -557,10 +622,25 @@ func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 		body.set(&"melee_damage", int(row["melee_damage"]))
 		body.set(&"melee_range", float(row["melee_range"]))
 		body.set(&"melee_cooldown", float(row["melee_cooldown"]))
+	if row.has("fire_interval"):
+		body.set(&"fire_range", float(row["fire_range"]))
+		body.set(&"fire_interval", float(row["fire_interval"]))
+		body.set(&"hunt_interval", float(row["hunt_interval"]))
+		body.set(&"shot_damage", int(row["shot_damage"]))
+		body.set(&"retarget_interval", float(row["retarget_interval"]))
+		body.set(&"bullet_pool", _pool)
 	body.position = at
 	_world.add_child(body)
 	body.set_physics_process(false)
 	return body
+
+
+func _make_bullet(pool: Node) -> Node:
+	var bullet := CharacterBody3D.new()
+	bullet.set_script(BulletScript)
+	bullet.set(&"pool", pool)
+	pool.add_child(bullet)
+	return bullet
 
 
 func _open(built: Dictionary, room: Dictionary) -> Vector2i:

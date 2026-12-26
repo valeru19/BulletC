@@ -21,6 +21,12 @@ var fsm: RefCounted = Fsm.new()
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
+	if Steer.chase_hall(body, player):
+		_go(body, &"hunt")
+		body.line = 0.0
+		if body.aim_line != null:
+			body.aim_line.visible = false
+		return
 	if body.own_reload > 0.0:
 		_go(body, &"reload")
 		body.own_reload -= delta
