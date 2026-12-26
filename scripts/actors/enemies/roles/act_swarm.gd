@@ -30,10 +30,7 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 			var side := 1.0 if (Steer.nid(body) % 2) == 0 else -1.0
 			Squad.shift_slot(body, side * 0.9)
 		return
-	var reach: float = float(body.melee_range)
-	if Squad.may_melee(body):
-		reach = maxf(reach, Config.SWARM_SLOT_MAX + 0.4)
-	if distance <= reach:
+	if distance <= body.melee_range:
 		body.face(offset)
 		_go(body, &"bite")
 		body.velocity = Vector3.ZERO

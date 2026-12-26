@@ -200,14 +200,7 @@ func posted(body: CharacterBody3D, delta: float, player: Node3D, shot_gap: float
 		body.velocity = Vector3(-direction.x, 0.0, -direction.z) * pace
 		body.face(direction)
 		return
-	var shot_dist := offset.length()
 	var at_post := to_post.length() <= 1.15
-	if (
-		Squad.may_shoot(body)
-		and shot_dist + 0.05 >= Config.SHOOTER_POST_MIN
-		and Steer.sees(body, player.global_position)
-	):
-		at_post = true
 	body.set_meta(&"post_rest", at_post and body.line > 0.0)
 	if body.line <= 0.0 and (not at_post or not Squad.may_shoot(body)):
 		_go(body, &"post")
