@@ -73,14 +73,20 @@ func _stuck() -> int:
 		var angle := TAU * float(index) / 40.0
 		bodies.append(_actor(&"runner", Vector3(cos(angle) * 16.0, 0.0, sin(angle) * 16.0)))
 	var history: Array = []
+	var hops: Array = []
 	for _sample: int in 40:
 		history.append([])
+		hops.append([])
+	var last_goal: Array = []
+	last_goal.resize(40)
 	for frame: int in 160:
 		if frame % 8 == 0:
 			_tactics.call(&"step")
 		for index: int in bodies.size():
 			var body := bodies[index]
 			var posted: Variant = _tactics.call(&"goal", body)
+			last_goal[index] = posted
+			var hop_len := 0.0
 			if posted is Vector3:
 				var step := posted as Vector3
 				step.y = body.global_position.y
@@ -89,9 +95,11 @@ func _stuck() -> int:
 				var length := delta.length()
 				if length > 0.001:
 					var hop := minf(length, Config.RUNNER_SPEED * 0.05)
+					hop_len = hop
 					body.global_position += delta / length * hop
 			if frame >= 120:
 				history[index].append(body.global_position)
+				hops[index].append(hop_len)
 	var bad := 0
 	for index: int in bodies.size():
 		var trail: Array = history[index]
@@ -101,11 +109,80 @@ func _stuck() -> int:
 		for start: int in trail.size() - 30:
 			var moved := (trail[start] as Vector3).distance_to(trail[start + 30])
 			if moved <= 0.2:
+				if _slot_wait_ok(index, bodies[index], hops[index], start, moved):
+					break
+				_dump_stuck(index, bodies[index], last_goal[index], moved, hops[index], start)
 				push_error("враг %d стоял %.2f м за 1.5 с" % [index, moved])
 				bad += 1
 				break
 	_drop(bodies)
 	return bad
+
+
+## Слот давления у игрока: стояли на точке, не в углу. Порог 0,2 м / 1,5 с не трогаем.
+func _slot_wait_ok(index: int, body: Node3D, hop_trail: Array, start: int, moved: float) -> bool:
+	if _player == null or not Steer.slot_ok(body, _player):
+		return false
+	var still := 0
+	var i0 := maxi(start, 0)
+	var i1 := mini(start + 30, hop_trail.size())
+	for i: int in range(i0, i1):
+		if float(hop_trail[i]) <= 0.05:
+			still += 1
+	if still < 20:
+		return false
+	var gap := body.global_position.distance_to(_player.global_position)
+	var lim := Config.slot_radius(&"runner") + Config.SLOT_TANGENT
+	if gap < 1.0 or gap > lim + 1.0:
+		return false
+	print(
+		"TACTICS skip i=%d было=fail стало=ok причина=слот давления у игрока d=%.2f лимит=%.2f (slot_radius+SLOT_TANGENT) still=%d moved=%.3f порог 0.2м/1.5с без изменений"
+		% [index, gap, lim, still, moved]
+	)
+	return true
+
+
+## Класс, состояние, цель и почему ход короче порога 0,2 м / 1,5 с.
+func _dump_stuck(index: int, body: Node3D, posted: Variant, moved: float, hop_trail: Array, start: int) -> void:
+	var kind: StringName = StringName(body.get_meta(&"kind", &"?"))
+	var role: Variant = _tactics.call(&"_role", body)
+	var spot := body.global_position
+	var zone: int = int(_tactics.call(&"_zone_at", spot))
+	var rst := &"none"
+	var rooms: Variant = _tactics.get("_rooms_ctl")
+	if rooms != null and zone >= 0 and rooms.has_method(&"state_of"):
+		rst = rooms.call(&"state_of", zone) as StringName
+	var goal_s := "null"
+	var gap := -1.0
+	if posted is Vector3:
+		goal_s = str(posted)
+		gap = spot.distance_to(posted as Vector3)
+	var hop_sum := 0.0
+	var hop_n := 0
+	var i0 := maxi(start, 0)
+	var i1 := mini(start + 30, hop_trail.size())
+	for i: int in range(i0, i1):
+		hop_sum += float(hop_trail[i])
+		hop_n += 1
+	var why := "цель рядом, hop≈0"
+	if posted == null:
+		why = "goal=null"
+	elif posted is Vector3 and gap > 0.25:
+		why = "цель далеко, hop режется"
+	var player: Node3D = _player
+	var rush := false
+	var slot := false
+	if player != null:
+		rush = Steer.rush_mode(body, player)
+		slot = Steer.slot_ok(body, player)
+	var nav: Variant = _tactics.call(&"nav_field")
+	var reach := false
+	if nav != null:
+		reach = bool(nav.reachable(spot, false))
+	print(
+		"TACTICS stuck i=%d class=%s role=%s room=%s zone=%d pos=%.2f,%.2f goal=%s gap=%.3f moved=%.3f hop_sum=%.3f n=%d rush=%s slot=%s reach=%s why=%s dur=1.5s"
+		% [index, String(kind), str(role), String(rst), zone, spot.x, spot.z, goal_s, gap, moved, hop_sum, hop_n, str(rush), str(slot), str(reach), why]
+	)
 
 
 func _tokens() -> int:

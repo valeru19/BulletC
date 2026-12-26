@@ -66,8 +66,12 @@ func _corridor(width: float, expect_wide: bool) -> bool:
 func _cover_break() -> int:
 	var wood_ok := _one_cover(&"wood", true)
 	var metal_ok := _one_cover(&"metal", false)
-	print("G7_NAV_RULES wood_break=%s metal_hold=%s" % [str(wood_ok), str(metal_ok)])
-	if not wood_ok or not metal_ok:
+	var conc_ok := _one_cover(&"concrete", false)
+	print(
+		"G7_NAV_RULES wood_break=%s metal_hold=%s concrete_hold=%s"
+		% [str(wood_ok), str(metal_ok), str(conc_ok)]
+	)
+	if not wood_ok or not metal_ok or not conc_ok:
 		push_error("ломка дерева/металла")
 		return 1
 	return 0
@@ -93,6 +97,8 @@ func _one_cover(mat: StringName, should_break: bool) -> bool:
 	cover.set_script(CoverScript)
 	cover.set(&"material_id", mat)
 	var hp0 := Config.WOOD_HP if mat == &"wood" else Config.METAL_HP
+	if mat == &"concrete":
+		hp0 = int(Catalog.cover_hp(&"concrete"))
 	cover.set(&"hp", hp0)
 	cover.set(&"_max_hp", hp0)
 	world.add_child(cover)
@@ -103,6 +109,12 @@ func _one_cover(mat: StringName, should_break: bool) -> bool:
 	tactics.call(&"register_body", body)
 	var nav: Variant = tactics.call(&"nav_field")
 	nav.tick(1.0, player.global_position)
+	var reach0: bool = bool(nav.reachable(body.global_position, false))
+	var dist0 := body.global_position.distance_to(cover.global_position)
+	print(
+		"G7_NAV_RULES cover mat=%s reach=%s dist=%.2f hp0=%d"
+		% [String(mat), str(reach0), dist0, hp0]
+	)
 	for _i: int in 50:
 		tactics.call(&"step")
 		var posted: Variant = tactics.call(&"goal", body)
@@ -110,6 +122,11 @@ func _one_cover(mat: StringName, should_break: bool) -> bool:
 			body.global_position = posted
 	var hp := int(cover.get(&"hp"))
 	var broken := hp < hp0
+	var reach1: bool = bool(nav.reachable(Vector3(0.0, 0.0, -3.0), false))
+	print(
+		"G7_NAV_RULES cover mat=%s hp=%d broken=%s end_pos=%.2f,%.2f reach_start_cell=%s"
+		% [String(mat), hp, str(broken), body.global_position.x, body.global_position.z, str(reach1)]
+	)
 	world.free()
 	return broken == should_break
 

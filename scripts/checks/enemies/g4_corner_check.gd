@@ -178,7 +178,7 @@ func _tick(delta: float) -> void:
 	var near_wall: Array[int] = []
 	for i: int in _bodies.size():
 		var raw: Variant = _bodies[i]
-		if raw == null or not is_instance_valid(raw) or not (raw is CharacterBody3D):
+		if typeof(raw) != TYPE_OBJECT or not is_instance_valid(raw) or not (raw is CharacterBody3D):
 			continue
 		var body := raw as CharacterBody3D
 		if body.has_method(&"_physics_process"):
