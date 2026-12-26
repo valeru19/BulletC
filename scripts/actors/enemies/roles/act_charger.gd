@@ -23,6 +23,8 @@ var fsm: RefCounted = Fsm.new()
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
+	if body.dash <= 0.0 and body.wind <= 0.0 and Steer.try_corridor(body, player, delta):
+		return
 	var offset: Vector3 = body.flat(player)
 	if body.dash > 0.0:
 		_go(body, &"dash")

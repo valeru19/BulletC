@@ -18,6 +18,8 @@ var fsm: RefCounted = Fsm.new()
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
+	if Steer.try_corridor(body, player, delta):
+		return
 	var danger: float = body.reload_danger()
 	var hunting: bool = danger > 0.0
 	var player_offset: Vector3 = player.global_position - body.global_position
@@ -25,7 +27,10 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	var distance: float = player_offset.length()
 	var far: bool = Steer.is_far(body, player)
 	var urgent: bool = body.wind > 0.0 or body.peel > 0.0
-	if far or (Steer.rush_mode(body, player) and body.wind <= 0.0):
+	if (
+		not Steer.corridor_on(body)
+		and (far or (Steer.rush_mode(body, player) and body.wind <= 0.0))
+	):
 		_go(body, &"chase")
 		var dest := Squad.goal(body, player.global_position)
 		var steered := Steer.move_target(body, dest)

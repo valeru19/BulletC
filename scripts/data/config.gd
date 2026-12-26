@@ -238,6 +238,20 @@ const SHOOTER_HOLD: float = 0.8
 const NAV_CORNER_MARGIN: float = 0.4
 ## Уже «узко»: расталкивание только вдоль прохода, не в борт.
 const HALL_SIDE_M: float = 3.0
+## Коридор (калибруется). Режим движения по оси и полосам; геометрия комнат не меняется.
+const CORRIDOR_LANE_OFFSET: float = 0.9
+const CORRIDOR_LANE_MIN_M: float = 3.2
+const CORRIDOR_ENTRY_M: float = 1.5
+const CORRIDOR_JAMB_M: float = 0.6
+const CORRIDOR_LOOKAHEAD_M: float = 1.5
+const CORRIDOR_FOLLOW: float = 1.2
+const CORRIDOR_FOLLOW_DOG: float = 0.8
+const CORRIDOR_ADMIT: float = 0.35
+const CORRIDOR_OVERTAKE_M: float = 3.0
+const CORRIDOR_WAIT_BACK_M: float = 2.0
+const CORRIDOR_WAIT_CAP: int = 3
+const CORRIDOR_PASS_S: float = 6.0
+const CORRIDOR_STOP_S: float = 0.3
 const WALL_HEIGHT: float = 3.0
 const PARTITION_HEIGHT: float = 1.15
 const PARTITION_THICK: float = 0.28

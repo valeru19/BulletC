@@ -30,6 +30,8 @@ func run(
 	distance: float,
 ) -> void:
 	fsm.tick(body, delta)
+	if Steer.try_corridor(body, player, delta):
+		return
 	var in_band := (
 		distance >= Config.GRENADE_POST_MIN - 1.5 and distance <= Config.GRENADE_POST_MAX + 1.5
 	)
