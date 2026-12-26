@@ -69,6 +69,7 @@ func _boot() -> void:
 	_all[3].queue_free()
 	_live = [_all[4], _all[5]]
 	_tactics.call(&"step")
+	_reparent_live()
 	_ping_stale()
 	var after_free: int = int(_tactics.call(&"enrolled"))
 	if after_free > 4:
@@ -112,6 +113,25 @@ func _ping_stale() -> void:
 		Steer.hall_duty(item, _player)
 		Squad.goal(item, Vector3.ZERO)
 		Squad.living(item)
+
+
+## Живой вышел из сцены (смена родителя) и вернулся — снова на учёте.
+func _reparent_live() -> void:
+	if _live.is_empty() or _tactics == null:
+		return
+	var body: CharacterBody3D = _live[0]
+	var before: int = int(_tactics.call(&"enrolled"))
+	var holder := Node3D.new()
+	_world.add_child(holder)
+	var parent := body.get_parent()
+	parent.remove_child(body)
+	holder.add_child(body)
+	_tactics.call(&"step")
+	var after: int = int(_tactics.call(&"enrolled"))
+	if after != before:
+		push_error("после смены родителя учёт %d, ждали %d" % [after, before])
+		_bad += 1
+	print("FREED_BODY reparent enrolled=%d" % after)
 
 
 func _spawn(at: Vector3) -> CharacterBody3D:
