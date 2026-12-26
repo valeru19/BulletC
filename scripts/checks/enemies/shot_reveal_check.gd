@@ -1,0 +1,424 @@
+## G-fix5: выстрел игрока открывает цель, тихий натиск, не стоять в углу.
+## Живая физика. Проверка, в игру не входит.
+extends SceneTree
+
+const Config := preload("res://scripts/data/config.gd")
+const Catalog := preload("res://scripts/data/catalog.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
+const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+const PlayerScript := preload("res://scripts/actors/player.gd")
+const NightScript := preload("res://scripts/world/night/night.gd")
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+
+const STEP := 1.0 / 60.0
+const NEED := 6
+
+var _bad := 0
+var _phase := 0
+var _world: Node3D
+var _tactics: Node
+var _player: CharacterBody3D
+var _night: Node
+var _bodies: Array = []
+var _built: Dictionary = {}
+var _spawn: Vector2i
+var _dest: Vector2i
+var _elapsed := 0.0
+var _limit := 20.0
+var _scene := &""
+var _jobs: Array = []
+var _job_i := -1
+var _moved := 0.0
+var _alive_s := 0.0
+var _contact := -1.0
+var _corner_n := 0
+var _turns := 0
+var _last_yaw: PackedFloat32Array = PackedFloat32Array()
+var _last_pos: Array = []
+var _reach := 0
+var _heard_ok := 0
+var _shot_at := Vector3.ZERO
+var _blast_at := Vector3.ZERO
+
+
+func _init() -> void:
+	Engine.time_scale = 8.0
+
+
+func _process(_delta: float) -> bool:
+	if _phase != 0:
+		return false
+	_jobs = _collect()
+	_phase = 1
+	_next()
+	return false
+
+
+func _physics_process(delta: float) -> bool:
+	if _phase != 1:
+		return false
+	_tick(delta)
+	if _elapsed < _limit:
+		return false
+	_score()
+	_clear()
+	_next()
+	return _phase != 1
+
+
+func _collect() -> Array:
+	var jobs: Array = []
+	for biome: int in 2:
+		var n := 0
+		for code: int in 40:
+			if n >= 5:
+				break
+			var built := _map(biome, code)
+			if built.is_empty():
+				continue
+			n += 1
+			jobs.append({ "kind": &"diag_shot", "built": built, "biome": biome, "code": code })
+			jobs.append({ "kind": &"diag_silent", "built": built, "biome": biome, "code": code })
+	var acc: Dictionary = {}
+	var acc_code := 8
+	acc = _map(0, 8)
+	if acc.is_empty():
+		for code: int in 80:
+			acc = _map(0, code)
+			if not acc.is_empty():
+				acc_code = code
+				break
+	if not acc.is_empty():
+		jobs.append({ "kind": &"shot", "built": acc, "biome": 0, "code": acc_code })
+		jobs.append({ "kind": &"silent", "built": acc, "biome": 0, "code": acc_code })
+		jobs.append({ "kind": &"night", "built": acc, "biome": 0, "code": acc_code })
+		jobs.append({ "kind": &"nvg", "built": acc, "biome": 0, "code": acc_code })
+		jobs.append({ "kind": &"blast", "built": acc, "biome": 0, "code": acc_code })
+		jobs.append({ "kind": &"enemy", "built": acc, "biome": 0, "code": acc_code })
+	return jobs
+
+
+func _map(biome: int, code: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = code * 17 + biome * 1009 + 11
+	var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
+	var rooms: Array = built.get("rooms", [])
+	var halls: Array = built.get("corridors", [])
+	if rooms.size() < 2 or halls.is_empty():
+		return {}
+	var hall: Dictionary = halls[0]
+	var ia := clampi(int(hall.get("a", 0)), 0, rooms.size() - 1)
+	var ib := clampi(int(hall.get("b", 1)), 0, rooms.size() - 1)
+	if ia == ib:
+		return {}
+	var pa := RoomShape.world_cell(_open(built, rooms[ia]), 0.9)
+	var pb := RoomShape.world_cell(_open(built, rooms[ib]), 0.9)
+	if pa.distance_to(pb) < Config.TRANSIT_DIST + 6.0:
+		return {}
+	return built
+
+
+func _next() -> void:
+	_job_i += 1
+	if _job_i >= _jobs.size():
+		print("SHOT_REVEAL bad=%d" % _bad)
+		print("SHOT_REVEAL_EXIT %d" % (1 if _bad > 0 else 0))
+		quit(1 if _bad > 0 else 0)
+		_phase = 2
+		return
+	var job: Dictionary = _jobs[_job_i]
+	_scene = job["kind"] as StringName
+	_built = job["built"] as Dictionary
+	_boot(job)
+	_elapsed = 0.0
+	_moved = 0.0
+	_alive_s = 0.0
+	_contact = -1.0
+	_corner_n = 0
+	_turns = 0
+	_reach = 0
+	_heard_ok = 0
+	_limit = 25.0 if _scene == &"silent" or _scene == &"diag_silent" else 20.0
+	if _scene == &"night" or _scene == &"nvg" or _scene == &"blast" or _scene == &"enemy":
+		_limit = 4.0
+
+
+func _boot(job: Dictionary) -> void:
+	var rooms: Array = _built.get("rooms", [])
+	var hall: Dictionary = (_built.get("corridors", []) as Array)[0]
+	var ia := clampi(int(hall.get("a", 0)), 0, rooms.size() - 1)
+	var ib := clampi(int(hall.get("b", 1)), 0, rooms.size() - 1)
+	if ia == ib:
+		ib = (ia + 1) % rooms.size()
+	_spawn = _open(_built, rooms[ia])
+	_dest = _open(_built, rooms[ib])
+	_world = Node3D.new()
+	root.add_child(_world)
+	current_scene = _world
+	RoomBench.stamp(_world, _built, false)
+	_tactics = Node.new()
+	_tactics.set_script(TacticsScript)
+	_world.add_child(_tactics)
+	_tactics.set_process(true)
+	var span := maxi(14, int(_built.get("span", 14)))
+	_tactics.call(
+		&"bind",
+		{
+			"radius": span,
+			"span": span,
+			"mask": _built.get("mask", { }),
+			"cores": _built.get("cores", { }),
+			"corridor_walls": _built.get("corridor_walls", []),
+			"zone_of": _built.get("zone_of", { }),
+			"corridors": _built.get("corridors", []),
+			"rooms": _built.get("rooms", []),
+		}
+	)
+	_player = CharacterBody3D.new()
+	_player.set_script(PlayerScript)
+	_player.add_to_group(&"player")
+	_world.add_child(_player)
+	_player.set_physics_process(false)
+	_player.set_process(false)
+	var weapon := _player.get_node_or_null("Weapon")
+	if weapon != null:
+		weapon.set_physics_process(false)
+		weapon.set_process(false)
+	_player.hp = 900
+	_player.global_position = RoomShape.world_cell(_dest, 0.9)
+	_tactics.call(&"set_player", _player)
+	_tactics.call(&"_tick_nav", 1.0)
+	_bodies.clear()
+	var kind := &"runner"
+	if _scene == &"nvg":
+		kind = &"sniper"
+	for i: int in NEED:
+		var at := RoomShape.world_cell(_spawn, 0.9)
+		at.x += float(i % 3) * 0.45
+		at.z += float(i / 3) * 0.45
+		_bodies.append(_make(kind, at))
+	_tactics.call(&"step")
+	_shot_at = _player.global_position
+	_last_pos.clear()
+	_last_yaw.resize(_bodies.size())
+	for i: int in _bodies.size():
+		_last_pos.append((_bodies[i] as Node3D).global_position)
+		_last_yaw[i] = 0.0
+	_night = null
+	if _scene == &"night" or _scene == &"nvg":
+		_night = Node.new()
+		_night.set_script(NightScript)
+		_world.add_child(_night)
+		_night.set(&"test_on", true)
+		_night.call(&"begin")
+	match _scene:
+		&"shot", &"diag_shot":
+			_tactics.call(&"note_player_shot", _shot_at)
+		&"night":
+			_night.call(&"hear_shot", _shot_at)
+			_tactics.call(&"note_player_shot", _shot_at)
+		&"nvg":
+			_night.call(&"hear_shot", _shot_at)
+			_tactics.call(&"note_player_shot", _shot_at)
+		&"blast":
+			_blast_at = RoomShape.world_cell(_spawn, 0.9)
+			_tactics.call(&"note_player_blast", _blast_at)
+		&"enemy":
+			var foe: CharacterBody3D = _bodies[0] as CharacterBody3D
+			if foe.has_method(&"shoot"):
+				foe.call(&"shoot", Vector3.FORWARD)
+
+
+func _tick(delta: float) -> void:
+	_elapsed += delta
+	if _tactics != null:
+		_tactics.call(&"_tick_nav", delta)
+		if Engine.get_physics_frames() % 4 == 0:
+			_tactics.call(&"step")
+	var hunt := _player.global_position
+	for i: int in _bodies.size():
+		var raw: Variant = _bodies[i]
+		if typeof(raw) != TYPE_OBJECT or not is_instance_valid(raw):
+			continue
+		var body := raw as CharacterBody3D
+		if body.has_method(&"_physics_process"):
+			body._physics_process(delta)
+		_alive_s += delta
+		var here := body.global_position
+		var step: Vector3 = here - (_last_pos[i] as Vector3)
+		step.y = 0.0
+		if step.length() > 0.04:
+			_moved += delta
+		var yaw := atan2(step.x, step.z)
+		if _elapsed > 0.4 and step.length() > 0.05:
+			var d := absf(yaw - _last_yaw[i])
+			if d > PI:
+				d = TAU - d
+			if d > 2.4:
+				_turns += 1
+		_last_yaw[i] = yaw
+		_last_pos[i] = here
+		if here.distance_to(hunt) <= Config.ENGAGE_DIST:
+			if _contact < 0.0:
+				_contact = _elapsed
+
+
+func _score() -> void:
+	var n := maxi(_bodies.size(), 1)
+	var reach_n := 0
+	_heard_ok = 0
+	for i: int in _bodies.size():
+		if not is_instance_valid(_bodies[i]):
+			continue
+		var body := _bodies[i] as CharacterBody3D
+		var here := body.global_position
+		if here.distance_to(_player.global_position) <= Config.ENGAGE_DIST:
+			reach_n += 1
+		var heard: Vector3 = _tactics.call(&"heard_at", body) as Vector3
+		var know := bool(_tactics.call(&"heard_known", body))
+		match _scene:
+			&"shot", &"diag_shot":
+				if know and heard.distance_to(_shot_at) < 1.6:
+					_heard_ok += 1
+			&"nvg":
+				if know and heard.distance_to(_player.global_position) < 1.6:
+					_heard_ok += 1
+			&"night":
+				var posted: Variant = _tactics.call(&"goal", body)
+				if posted is Vector3:
+					var g := posted as Vector3
+					if g.distance_to(_shot_at) <= g.distance_to(_player.global_position) + 0.2:
+						_heard_ok += 1
+			&"blast":
+				if know:
+					_heard_ok += 1
+			&"enemy":
+				if not know:
+					_heard_ok += 1
+	var reach_share := float(reach_n) / float(n)
+	var move_share := 0.0
+	if _alive_s > 0.01:
+		move_share = _moved / _alive_s
+	var corner_now := 0
+	for i: int in _bodies.size():
+		if not is_instance_valid(_bodies[i]):
+			continue
+		var body := _bodies[i] as CharacterBody3D
+		if body.global_position.distance_to(_player.global_position) <= Config.ENGAGE_DIST:
+			continue
+		if _in_corner(body):
+			corner_now += 1
+	print(
+		(
+			"SHOT_REVEAL %s biome=%s code=%s reach=%.2f contact=%.2f move=%.2f corner=%d turns=%d heard=%d"
+			% [
+				String(_scene),
+				str(_jobs[_job_i].get("biome", -1)),
+				str(_jobs[_job_i].get("code", -1)),
+				reach_share,
+				_contact,
+				move_share,
+				corner_now,
+				_turns,
+				_heard_ok,
+			]
+		)
+	)
+	match _scene:
+		&"shot":
+			if _heard_ok < NEED:
+				_fail("выстрел не открыл цель всем")
+			if reach_share + 0.001 < 0.8:
+				_fail("после выстрела дошли %.0f%%" % (reach_share * 100.0))
+			if corner_now > 0:
+				_fail("после выстрела в углу %d" % corner_now)
+		&"silent":
+			if reach_share + 0.001 < 0.8:
+				_fail("тихо дошли %.0f%%" % (reach_share * 100.0))
+			if corner_now > 0:
+				_fail("тихо в углу %d" % corner_now)
+		&"diag_shot", &"diag_silent":
+			if corner_now > 0:
+				print("SHOT_REVEAL diag_corner n=%d" % corner_now)
+		&"night":
+			if _heard_ok < 1:
+				_fail("ночь без ПНВ не к точке выстрела")
+		&"nvg":
+			if _heard_ok < 1:
+				_fail("ночь с ПНВ не к игроку")
+		&"blast":
+			if _heard_ok < 1:
+				_fail("взрыв не открыл ближних")
+		&"enemy":
+			if _heard_ok < NEED:
+				_fail("выстрел врага открыл цель")
+
+
+func _fail(why: String) -> void:
+	push_error(why)
+	_bad += 1
+
+
+func _in_corner(body: CharacterBody3D) -> bool:
+	if _tactics == null or not _tactics.has_method(&"nav_field"):
+		return false
+	if Steer.in_corridor(body):
+		return false
+	var nav: Variant = _tactics.call(&"nav_field")
+	if nav == null or not nav.has_method(&"is_corner"):
+		return false
+	return bool(nav.is_corner(body.global_position))
+
+
+func _open(built: Dictionary, room: Dictionary) -> Vector2i:
+	var mask: Dictionary = built.get("mask", { })
+	var cx := int(room.get("x", 0)) + int(room.get("w", 4)) / 2
+	var cz := int(room.get("y", 0)) + int(room.get("h", 4)) / 2
+	var cell := Vector2i(cx, cz)
+	if mask.has(cell):
+		return cell
+	for key: Variant in mask.keys():
+		if key is Vector2i:
+			return key
+	return cell
+
+
+func _make(kind: StringName, at: Vector3) -> CharacterBody3D:
+	var row: Dictionary = Catalog.enemies()[kind]
+	var body := CharacterBody3D.new()
+	body.set_script(row["script"])
+	body.set(&"kind", kind)
+	body.set(&"hp", int(row["hp"]))
+	body.set(&"speed", float(row["speed"]))
+	body.set(&"color", row["color"])
+	if row.has("hunt_speed"):
+		body.set(&"hunt_speed", float(row["hunt_speed"]))
+	if row.has("behavior"):
+		body.set(&"behavior", row["behavior"])
+	if row.has("melee_damage"):
+		body.set(&"melee_damage", int(row["melee_damage"]))
+		body.set(&"melee_range", float(row["melee_range"]))
+		body.set(&"melee_cooldown", float(row["melee_cooldown"]))
+	if row.has("fire_interval"):
+		body.set(&"fire_range", float(row["fire_range"]))
+		body.set(&"fire_interval", float(row["fire_interval"]))
+		body.set(&"shot_damage", int(row["shot_damage"]))
+	body.set_meta(&"intercept_set", true)
+	body.set(&"intercept", false)
+	body.position = at
+	_world.add_child(body)
+	body.set_physics_process(false)
+	_tactics.call(&"register_body", body)
+	return body
+
+
+func _clear() -> void:
+	if _world != null and is_instance_valid(_world):
+		_world.free()
+	_world = null
+	_tactics = null
+	_player = null
+	_night = null
+	_bodies.clear()
