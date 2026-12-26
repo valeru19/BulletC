@@ -51,6 +51,7 @@ var _hp0 := 0
 var _bad := 0
 var _rows: Array = []
 var _phase := 0
+var _fail_dumped := false
 
 
 func _init() -> void:
@@ -306,7 +307,10 @@ func _drive_body(body: CharacterBody3D, delta: float) -> void:
 	if body == null or not is_instance_valid(body) or _player == null:
 		return
 	var dist := body.global_position.distance_to(_player.global_position)
-	var contact_far := (not Steer.is_ranged(body)) and dist > Config.ENGAGE_DIST
+	var contact_far := (
+		(not Steer.is_ranged(body))
+		and Steer.rush_mode(body, _player)
+	)
 	if contact_far:
 		var dest := Squad.goal(body, _player.global_position)
 		var steered := Steer.move_target(body, dest)
@@ -402,6 +406,7 @@ func _score_job() -> void:
 			"engage": _engage_s,
 		}
 	)
+	var before := _bad
 	if _stops > 0:
 		push_error("%s остановка без боя" % String(kind))
 		_bad += 1
@@ -434,6 +439,52 @@ func _score_job() -> void:
 	if kind == &"runner" and _engage_s >= 0.0 and _attacks <= 0:
 		push_error("боевик в бою не ударил")
 		_bad += 1
+	if _bad > before:
+		_dump_fail()
+
+
+func _dump_fail() -> void:
+	if _fail_dumped:
+		return
+	_fail_dumped = true
+	var job: Dictionary = _jobs[_job_i]
+	var ez := -1
+	var pz := -1
+	var goal_s := "null"
+	var melee := false
+	var los := false
+	var rush := false
+	var dist := -1.0
+	var rst := ""
+	if _body != null and is_instance_valid(_body) and _player != null:
+		dist = _body.global_position.distance_to(_player.global_position)
+		if _tactics != null:
+			ez = int(_tactics.call(&"_zone_at", _body.global_position))
+			pz = int(_tactics.call(&"_zone_at", _player.global_position))
+			rst = str(_tactics.call(&"room_state", ez))
+			var posted: Variant = _tactics.call(&"goal", _body)
+			goal_s = str(posted)
+			melee = bool(_tactics.call(&"allow_melee", _body))
+		los = Steer.sees(_body, _player.global_position)
+		rush = Steer.rush_mode(_body, _player)
+	print(
+		"TRANSIT_ROUTE FAIL form=%s code=%d kind=%s eroom=%d proom=%d rst=%s dist=%.2f los=%s rush=%s melee=%s goal=%s engage=%.2f atk=%d"
+		% [
+			String(job["form"]),
+			int(job["code"]),
+			String(job["kind"]),
+			ez,
+			pz,
+			rst,
+			dist,
+			str(los),
+			str(rush),
+			str(melee),
+			goal_s,
+			_engage_s,
+			_attacks,
+		]
+	)
 
 
 func _boot_arena() -> void:
@@ -550,11 +601,33 @@ func _open_in_room(built: Dictionary, room: Dictionary) -> Vector2i:
 	var cx := int(room["x"]) + int(room["w"]) / 2
 	var cz := int(room["z"]) + int(room["h"]) / 2
 	var mid := Vector2i(cx, cz)
-	if mask.has(mid) and not cores.has(mid):
-		return mid
+	var fallback := Vector2i(999, 999)
+	if _cell_open(mask, cores, mid):
+		if _cell_pad(mask, cores, mid):
+			return mid
+		fallback = mid
 	for z: int in range(int(room["z"]), int(room["z"]) + int(room["h"])):
 		for x: int in range(int(room["x"]), int(room["x"]) + int(room["w"])):
 			var cell := Vector2i(x, z)
-			if mask.has(cell) and not cores.has(cell):
+			if not _cell_open(mask, cores, cell):
+				continue
+			if _cell_pad(mask, cores, cell):
 				return cell
-	return Vector2i(999, 999)
+			if fallback.x == 999:
+				fallback = cell
+	return fallback
+
+
+func _cell_open(mask: Dictionary, cores: Dictionary, cell: Vector2i) -> bool:
+	return mask.has(cell) and not cores.has(cell)
+
+
+func _cell_pad(mask: Dictionary, cores: Dictionary, cell: Vector2i) -> bool:
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if dx == 0 and dz == 0:
+				continue
+			var n := Vector2i(cell.x + dx, cell.y + dz)
+			if cores.has(n) or not mask.has(n):
+				return false
+	return true
