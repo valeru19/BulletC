@@ -227,10 +227,14 @@ func step_to(from: Vector3, target: Vector3) -> Vector3:
 func snap_open(world: Vector3) -> Vector3:
 	var cell := _cell(world)
 	var i := _idx(cell)
-	var at := world
-	if i < 0 or _solid[i] != 0:
-		at = _world(_nearest_open(cell))
-		at.y = world.y
+	if i >= 0 and _solid[i] == 0:
+		return clear_wall(world, Config.ENEMY_RADIUS + Config.NAV_SLOT_WALL_PAD)
+	var open := _nearest_open(cell)
+	var j := _idx(open)
+	if j < 0 or _solid[j] != 0:
+		return world
+	var at := _world(open)
+	at.y = world.y
 	return clear_wall(at, Config.ENEMY_RADIUS + Config.NAV_SLOT_WALL_PAD)
 
 
