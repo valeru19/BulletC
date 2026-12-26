@@ -337,9 +337,6 @@ func _physics_process(delta: float) -> void:
 		_telegraph > 0.0 or _gun_left > 0 or _stagger > 0.0
 		or _hang > 0.0 or _gun_reload > 0.0 or distance <= melee_range
 	)
-	if Steer.try_corridor(self, player, delta):
-		_lock_y()
-		return
 	if far and not Steer.is_ranged(self):
 		Steer.rush_chase(self, player)
 		Steer.finish_move(self, true, true, distance, false)

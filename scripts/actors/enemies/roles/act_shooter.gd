@@ -21,8 +21,6 @@ var fsm: RefCounted = Fsm.new()
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
-	if body.own_reload <= 0.0 and body.stagger <= 0.0 and Steer.try_corridor(body, player, delta):
-		return
 	if body.own_reload > 0.0:
 		_go(body, &"reload")
 		body.own_reload -= delta

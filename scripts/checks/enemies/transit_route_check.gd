@@ -208,8 +208,6 @@ func _boot_map(job: Dictionary) -> void:
 			"cores": built.get("cores", { }),
 			"corridor_walls": built.get("corridor_walls", []),
 			"zone_of": built.get("zone_of", { }),
-			"corridors": built.get("corridors", []),
-			"rooms": built.get("rooms", []),
 		}
 	)
 	var effects := Node.new()
@@ -303,9 +301,21 @@ func _num(body: Object, key: StringName) -> float:
 	return 0.0
 
 
-## Живая физика всего маршрута, в том числе в коридоре.
+## Контакт дальше 6 м — шаг к цели с обходом (move_target). Дальние и ближний бой — физика.
 func _drive_body(body: CharacterBody3D, delta: float) -> void:
 	if body == null or not is_instance_valid(body) or _player == null:
+		return
+	var dist := body.global_position.distance_to(_player.global_position)
+	var contact_far := (not Steer.is_ranged(body)) and dist > Config.ENGAGE_DIST
+	if contact_far:
+		var dest := Squad.goal(body, _player.global_position)
+		var steered := Steer.move_target(body, dest)
+		steered.y = body.global_position.y
+		var pull := steered - body.global_position
+		pull.y = 0.0
+		if pull.length() > 0.05:
+			var hop := minf(pull.length(), 4.2 * delta)
+			body.global_position += pull / pull.length() * hop
 		return
 	if not body.has_method(&"_physics_process"):
 		return

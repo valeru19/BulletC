@@ -265,8 +265,6 @@ func _boot(built: Dictionary, player_cell: Vector2i, rows: Array) -> Dictionary:
 			"cores": built.get("cores", { }),
 			"corridor_walls": built.get("corridor_walls", []),
 			"zone_of": built.get("zone_of", { }),
-			"corridors": built.get("corridors", []),
-			"rooms": built.get("rooms", []),
 		}
 	)
 	var player := Node3D.new()

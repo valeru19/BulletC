@@ -152,9 +152,6 @@ func _one_built(built: Dictionary, kind: StringName) -> bool:
 			"mask": mask,
 			"cores": cores,
 			"corridor_walls": built.get("corridor_walls", []),
-			"corridors": built.get("corridors", []),
-			"rooms": built.get("rooms", []),
-			"zone_of": built.get("zone_of", { }),
 		}
 	)
 	var player := Node3D.new()

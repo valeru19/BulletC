@@ -8,8 +8,6 @@ extends "res://scripts/world/tactics/tactics_grid.gd"
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const NavField := preload("res://scripts/world/tactics/nav_field.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
-const CorridorMap := preload("res://scripts/world/tactics/corridor_map.gd")
-const CorridorMove := preload("res://scripts/world/tactics/corridor_move.gd")
 
 var _low_covers: Array = []
 var _low_posts: Array = []
@@ -20,8 +18,6 @@ var _nav_rebuilds := 0
 var _hold_goal: Dictionary = {}
 var _hold_at: Dictionary = {}
 var _zones: Dictionary = {}
-var _halls: CorridorMap
-var _hall_move: CorridorMove
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -85,10 +81,6 @@ func bind(layout: Dictionary) -> void:
 	_nav.apply_layout_walls(layout)
 	_opening_posts = _nav.opening_posts()
 	_nav_rebuilds = 0
-	_halls = CorridorMap.new()
-	_halls.build(layout)
-	_hall_move = CorridorMove.new()
-	_hall_move.setup(_halls)
 
 
 ## Считает карту после расстановки ящиков, до первого боевого кадра.
@@ -577,25 +569,6 @@ func _dirty_posts_near(place: Vector3) -> void:
 
 func nav_field() -> RefCounted:
 	return _nav
-
-
-## Режим коридора: ось и полосы. Данные не пересчитываются при сломе укрытия.
-func corridor_tick(body: CharacterBody3D, player: Node3D, delta: float) -> bool:
-	if _hall_move == null:
-		return false
-	return bool(_hall_move.call(&"tick", body, player, delta))
-
-
-func corridor_may_melee(body: CharacterBody3D, player: Node3D) -> bool:
-	if _hall_move == null:
-		return false
-	return bool(_hall_move.call(&"may_melee", body, player))
-
-
-func corridor_may_shoot(body: CharacterBody3D, player: Node3D) -> bool:
-	if _hall_move == null:
-		return false
-	return bool(_hall_move.call(&"may_shoot", body, player))
 
 
 func passage_at(world: Vector3) -> float:

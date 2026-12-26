@@ -88,11 +88,9 @@ static func wake(body: CharacterBody3D) -> void:
 
 
 ## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
-## В коридоре касание косяка проецирует скорость на ось проёма.
 static func _slide(body: CharacterBody3D) -> void:
 	_nav_rules(body)
-	if not corridor_on(body):
-		_slide_along_wall(body)
+	_slide_along_wall(body)
 	if body.has_meta(&"trace_id"):
 		var v: Vector3 = body.velocity
 		v.y = 0.0
@@ -100,16 +98,6 @@ static func _slide(body: CharacterBody3D) -> void:
 		return
 	var before := Vector3(body.velocity.x, 0.0, body.velocity.z)
 	body.move_and_slide()
-	if corridor_on(body) and body.get_slide_collision_count() > 0:
-		if not bool(body.get_meta(&"corridor_wait", false)):
-			_project_axis(body)
-			var axis: Vector3 = body.get_meta(&"corridor_axis", Vector3.ZERO)
-			axis.y = 0.0
-			if axis.length_squared() > 0.01 and Vector3(body.velocity.x, 0.0, body.velocity.z).length() < 0.35:
-				var spd := float(body.get(&"speed"))
-				body.velocity = axis.normalized() * spd
-			body.set_meta(&"steer_src", &"slide")
-		return
 	if before.length_squared() < 0.04:
 		return
 	var after := Vector3(body.velocity.x, 0.0, body.velocity.z)
@@ -130,18 +118,6 @@ static func _slide(body: CharacterBody3D) -> void:
 		return
 	body.velocity.x = keep.x
 	body.velocity.z = keep.z
-
-
-static func _project_axis(body: CharacterBody3D) -> void:
-	var axis: Vector3 = body.get_meta(&"corridor_axis", Vector3.ZERO)
-	axis.y = 0.0
-	if axis.length_squared() < 0.01:
-		return
-	axis = axis.normalized()
-	var v := Vector3(body.velocity.x, 0.0, body.velocity.z)
-	v = axis * v.dot(axis)
-	body.velocity.x = v.x
-	body.velocity.z = v.z
 
 
 ## Если слева или справа стена ближе 0,45 м — убирает шаг в неё.
@@ -188,8 +164,6 @@ static func slide(body: CharacterBody3D, moving: bool) -> void:
 
 ## Слабое расталкивание по соседям в ячейке, не по всей комнате.
 static func apart(body: CharacterBody3D) -> void:
-	if corridor_on(body):
-		return
 	if body == null or not is_instance_valid(body):
 		return
 	var weight := Config.SEPARATION_WEIGHT
@@ -232,7 +206,6 @@ static func apart(body: CharacterBody3D) -> void:
 	if push.length_squared() < 0.0001:
 		return
 	body.velocity += push * weight
-	body.set_meta(&"steer_src", &"apart")
 
 
 ## В узком проходе толкает только вдоль хода, не в стену слева/справа.
@@ -438,42 +411,9 @@ static func rush_mode(body: Node3D, player: Node3D) -> bool:
 	return rush
 
 
-## Тело в режиме коридора (ось, не клетки карты).
-static func corridor_on(body: Object) -> bool:
-	return body != null and bool(body.get_meta(&"corridor_on", false))
-
-
-## Движение по оси коридора. True — кадр уже закрыт (ход, пропуск, ожидание).
-static func try_corridor(body: CharacterBody3D, player: Node3D, delta: float) -> bool:
-	if body == null or player == null:
-		return false
-	var tactics := _tactics_of(body)
-	if tactics == null or not tactics.has_method(&"corridor_tick"):
-		return false
-	return bool(tactics.call(&"corridor_tick", body, player, delta))
-
-
-static func corridor_may_melee(body: CharacterBody3D, player: Node3D) -> bool:
-	var tactics := _tactics_of(body)
-	if tactics == null or not tactics.has_method(&"corridor_may_melee"):
-		return false
-	return bool(tactics.call(&"corridor_may_melee", body, player))
-
-
-static func corridor_may_shoot(body: CharacterBody3D, player: Node3D) -> bool:
-	var tactics := _tactics_of(body)
-	if tactics == null or not tactics.has_method(&"corridor_may_shoot"):
-		return false
-	return bool(tactics.call(&"corridor_may_shoot", body, player))
-
-
 ## Ход транзита: только шаг поля к игроку, без слотов.
 static func rush_chase(body: CharacterBody3D, player: Node3D) -> void:
 	if body == null or player == null:
-		return
-	if try_corridor(body, player, 1.0 / 60.0):
-		return
-	if corridor_on(body):
 		return
 	var dest := Squad.goal(body, player.global_position)
 	var steered := move_target(body, dest)
@@ -483,7 +423,6 @@ static func rush_chase(body: CharacterBody3D, player: Node3D) -> void:
 		return
 	var dir := pull / pull.length()
 	body.velocity = Vector3(dir.x, 0.0, dir.z) * pace(body.get_tree(), float(body.get(&"speed")), body)
-	body.set_meta(&"steer_src", &"nav")
 	if body.has_method(&"face"):
 		body.call(&"face", dir)
 
@@ -508,9 +447,6 @@ static func finish_move(
 		return
 	apply_lod(body, far)
 	if far:
-		slide(body, moving)
-		return
-	if corridor_on(body):
 		slide(body, moving)
 		return
 	if not token and dist > Config.TOKEN_REST and not moving:
@@ -548,8 +484,6 @@ static func _ray(
 
 ## Куда шагнуть в этот кадр: к цели или вдоль стены, не в неё.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
-	if corridor_on(body):
-		return goal
 	if body.has_meta(&"nav_detour"):
 		var detour: Vector3 = body.get_meta(&"nav_detour")
 		if body.global_position.distance_to(detour) < 0.55:
@@ -563,7 +497,6 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 		var far := Vector3(goal.x - from.x, 0.0, goal.z - from.z).length()
 		if nav != null and far > 2.0:
 			goal = nav.step_to(from, goal)
-			body.set_meta(&"steer_src", &"nav")
 	var flat_goal := goal
 	flat_goal.y = from.y
 	var wish := flat_goal - from
@@ -607,7 +540,6 @@ static func move_target(body: Node3D, goal: Vector3) -> Vector3:
 		pick_left = last_side > 0
 	body.set_meta(&"nav_side", 1 if pick_left else -1)
 	var side := left if pick_left else -left
-	body.set_meta(&"steer_src", &"unstick")
 	if ahead >= 0.0 and ahead < probe + 0.4:
 		return from + side * Config.ENEMY_FLANK_STEP
 	var step := minf(wish.length(), 1.6)
@@ -701,8 +633,6 @@ static func _stay_inside(body: CharacterBody3D) -> void:
 
 ## Выталкивает тело, которое застряло в ящике.
 static func unstick(body: CharacterBody3D) -> void:
-	if corridor_on(body):
-		return
 	if body != null and body.has_meta(&"trace_id"):
 		return
 	var stride := maxi(1, Config.APART_STRIDE)
@@ -734,7 +664,6 @@ static func unstick(body: CharacterBody3D) -> void:
 	if best_clear < 0.45:
 		return
 	body.velocity = best * wanted.length()
-	body.set_meta(&"steer_src", &"unstick")
 
 
 ## Отпускает тело после выталкивания.
@@ -835,8 +764,6 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 static func _nav_rules(body: CharacterBody3D) -> void:
 	if body.has_meta(&"trace_id"):
 		return
-	if corridor_on(body):
-		return
 	var tactics := _tactics_of(body)
 	var kind := StringName(str(body.get(&"kind")))
 	var passage := 8.0
@@ -881,8 +808,6 @@ static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 
 
 static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
-	if corridor_on(body):
-		return false
 	if not Config.NAV_YIELD_ENABLE:
 		return false
 	var tactics := _tactics_of(body)

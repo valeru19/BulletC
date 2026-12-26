@@ -69,9 +69,6 @@ func _physics_process(delta: float) -> void:
 		return
 	var far := Steer.is_far(self, player)
 	var urgent := _wind > 0.0 or _wait < 0.05
-	if Steer.try_corridor(self, player, delta):
-		_lock_y()
-		return
 	if far and not Steer.is_ranged(self):
 		Steer.rush_chase(self, player)
 		Steer.finish_move(self, true, true, global_position.distance_to(player.global_position), false)
