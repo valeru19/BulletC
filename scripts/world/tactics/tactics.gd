@@ -26,6 +26,10 @@ var _hall_axis: Dictionary = {}
 var _hall_boxes: Array = []
 var _rooms_ctl: RefCounted
 var _push: Dictionary = {}
+var _orbit_yaw: Dictionary = {}
+var _orbit_dir: Dictionary = {}
+var _orbit_cool: Dictionary = {}
+var _melee_wait: Dictionary = {}
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -248,11 +252,28 @@ func unregister_body(body: Variant) -> void:
 	_fire_rad.erase(id)
 	_hold_goal.erase(id)
 	_hold_at.erase(id)
+	_orbit_yaw.erase(id)
+	_orbit_dir.erase(id)
+	_orbit_cool.erase(id)
+	_melee_wait.erase(id)
 
 
-## Тело выходит из дерева: free / queue_free / смена сцены.
+## Тело выходит из дерева: free / queue_free / смена родителя.
+## Живой после возвращения в дерево снова встаёт на учёт (tree_entered).
 func _on_body_exiting(body: Variant) -> void:
 	unregister_body(body)
+	if not _ok(body) or not (body is Node):
+		return
+	var node := body as Node
+	var back := Callable(self, &"_on_body_entered").bind(node)
+	if not node.tree_entered.is_connected(back):
+		node.tree_entered.connect(back, CONNECT_ONE_SHOT)
+
+
+## Живой враг вернулся в дерево после смены родителя — снова на учёт.
+func _on_body_entered(body: Variant) -> void:
+	if _alive(body):
+		register_body(body)
 
 
 ## Убирает тело из отрядов натиска.
@@ -357,12 +378,8 @@ func step() -> void:
 			shot_list.append(body)
 	var melee_order := _by_distance(melee_list, origin, false)
 	var shot_order := _by_distance(shot_list, origin, _flag(&"sniper"))
-	var given := 0
-	for body: Variant in melee_order:
-		if given >= cap:
-			break
-		_melee[Steer.nid(body)] = true
-		given += 1
+	_assign_melee(melee_order, cap)
+	_advance_orbit()
 	var shots := 0
 	for body: Variant in shot_order:
 		if shots >= _token_cap(false):
@@ -428,10 +445,16 @@ func goal(body: Variant) -> Variant:
 		if rst == Config.ROOM_ST_CONSOLIDATE and not _in_push(body):
 			return _door_post(body, zone)
 		if rst == Config.ROOM_ST_HOSTILE:
-			if _nav != null:
-				if bool(_nav.reachable(spot, false)):
-					return _flow_goal(body, spot)
-				return _patrol_post(body, zone)
+			var fighting := false
+			if player != null:
+				fighting = same_room(body, player) and not Steer.rush_mode(
+					body as Node3D, player as Node3D
+				)
+			if not fighting:
+				if _nav != null:
+					if bool(_nav.reachable(spot, false)):
+						return _flow_goal(body, spot)
+					return _patrol_post(body, zone)
 	if _in_push(body) and player != null and not same_room(body, player):
 		return hall_goal(body as Node3D, (player as Node3D).global_position)
 	if (
@@ -465,6 +488,8 @@ func goal(body: Variant) -> Variant:
 	):
 		if in_corridor(spot) and _nav != null:
 			return project_hall(_nav.step_to(spot, (player as Node3D).global_position))
+		if same_room(body, player):
+			return (player as Node3D).global_position
 		if _nav != null:
 			return _flow_goal(body, spot)
 		return _approach_spread(body, (player as Node3D).global_position)
@@ -473,6 +498,12 @@ func goal(body: Variant) -> Variant:
 	if role == &"pressure":
 		if kind == &"swarm":
 			return wish
+		if (
+			player != null
+			and _melee.has(id)
+			and Steer.slot_ok(body as Node3D, player as Node3D)
+		):
+			return (player as Node3D).global_position
 		if gap <= Config.NAV_FAR:
 			var strike := wish
 			if _nav != null and not _line_open(spot, strike):
@@ -776,6 +807,10 @@ func _on_hall_duty(body: Variant, hunt: Vector3) -> bool:
 	if not _ok(body) or not (body is Node3D):
 		return false
 	var spatial := body as Node3D
+	var here := _zone_at(spatial.global_position)
+	var there := _zone_at(hunt)
+	if here >= 0 and here == there:
+		return false
 	if in_corridor(spatial.global_position):
 		return true
 	var box := _box_between(spatial.global_position, hunt)
@@ -1426,7 +1461,7 @@ func _bearing_of(body: Node, player: Node) -> float:
 	return atan2(offset.x, offset.z)
 
 
-## Точка слота: предсказанный игрок, кольцо вида, без жетона — по касательной.
+## Точка слота: с жетоном — ближе к игроку; без жетона — обход по кругу (SLOT_TANGENT).
 func _slot_post(body: Variant, player: Node) -> Vector3:
 	if not _alive(body) or not (body is Node3D) or player == null or not (player is Node3D):
 		return Vector3.ZERO
@@ -1435,11 +1470,8 @@ func _slot_post(body: Variant, player: Node) -> Vector3:
 	var here: Vector3 = (body as Node3D).global_position
 	var now: Vector3 = (player as Node3D).global_position
 	var gap := here.distance_to(now)
-	var peeling := _num(body, &"peel") > 0.0
-	if kind == &"runner" and not peeling:
-		var cut := gap <= Config.RUNNER_DIRECT_RANGE and _is_true(body, &"intercept")
-		if _is_false(body, &"intercept") or cut:
-			return now
+	if _num(body, &"peel") <= 0.0 and _melee.has(id) and kind == &"runner":
+		return now
 	var wait := Config.lead_time(kind)
 	var origin := Predict.point(self, player as Node3D, wait, id)
 	var yaw := float(_slot_ang.get(id, atan2(Predict.heading().x, Predict.heading().z)))
@@ -1451,18 +1483,122 @@ func _slot_post(body: Variant, player: Node) -> Vector3:
 	if kind == &"runner" and _is_true(body, &"intercept"):
 		radius = 1.25
 	if _melee.has(id) and kind != &"swarm":
-		radius = Config.SLOT_CLOSE_RADIUS
+		return now
 	elif _mode == &"still" and kind != &"swarm":
 		radius *= float(Config.TACTIC_REACT[&"still"][&"ring"])
 	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 	var post := origin + dir * radius
-	var tangent := Vector3(dir.z, 0.0, -dir.x)
-	if not _melee.has(id):
-		post += tangent * Config.SLOT_TANGENT
-	post = _snap_floor(post, kind)
+	if not _melee.has(id) and kind != &"swarm":
+		post = _orbit_point(body as Node3D, origin, radius, kind)
+	else:
+		if not _melee.has(id):
+			var tangent := Vector3(dir.z, 0.0, -dir.x)
+			post += tangent * Config.SLOT_TANGENT
+		post = _snap_floor(post, kind)
 	if kind == &"swarm":
 		post = _swarm_ring(post, origin, body)
 	return post
+
+
+## Освободившийся жетон — тому, кто ждал дольше. Дальше по дистанции.
+func _assign_melee(order: Array, cap: int) -> void:
+	var dt := Config.TACTICS_TICK
+	var ranked: Array = []
+	var i := 0
+	for body: Variant in order:
+		var id: int = Steer.nid(body)
+		_melee_wait[id] = float(_melee_wait.get(id, 0.0)) + dt
+		ranked.append({ "w": float(_melee_wait[id]), "i": i, "n": body })
+		i += 1
+	ranked.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			if float(a["w"]) == float(b["w"]):
+				return int(a["i"]) < int(b["i"])
+			return float(a["w"]) > float(b["w"]),
+	)
+	var given := 0
+	for row: Variant in ranked:
+		if given >= cap:
+			break
+		var body: Variant = row["n"]
+		var id: int = Steer.nid(body)
+		_melee[id] = true
+		_melee_wait[id] = 0.0
+		given += 1
+
+
+## Без жетона: точка на окружности, угол копится в step, не каждый кадр goal.
+func _advance_orbit() -> void:
+	var player := _player_node()
+	if player == null:
+		return
+	var origin := player.global_position
+	var dt := Config.TACTICS_TICK
+	for body: Variant in _bodies:
+		if not _alive_spatial(body):
+			continue
+		if _role(body) != &"pressure":
+			continue
+		var spatial := body as Node3D
+		if in_corridor(spatial.global_position):
+			continue
+		if not Steer.slot_ok(spatial, player as Node3D):
+			continue
+		var id: int = Steer.nid(body)
+		if _melee.has(id):
+			continue
+		var radius := Config.slot_radius(_kind(body))
+		_orbit_ensure(id, spatial, origin)
+		var cool := float(_orbit_cool.get(id, 0.0))
+		if cool > 0.0:
+			_orbit_cool[id] = maxf(0.0, cool - dt)
+		var dir_s := int(_orbit_dir.get(id, 1))
+		if dir_s != 1 and dir_s != -1:
+			dir_s = 1
+		var yaw := float(_orbit_yaw[id])
+		var omega := Config.SLOT_TANGENT / maxf(radius, 0.5)
+		var ahead_yaw := yaw + float(dir_s) * omega * dt * 2.0
+		var ahead := origin + Vector3(sin(ahead_yaw), 0.0, cos(ahead_yaw)) * radius
+		if float(_orbit_cool.get(id, 0.0)) <= 0.0 and _orbit_blocked(spatial.global_position, ahead, body):
+			dir_s = -dir_s
+			_orbit_cool[id] = 1.5
+		yaw += float(dir_s) * omega * dt
+		_orbit_yaw[id] = yaw
+		_orbit_dir[id] = dir_s
+
+
+func _orbit_ensure(id: int, spatial: Node3D, origin: Vector3) -> void:
+	if _orbit_yaw.has(id):
+		return
+	var off := spatial.global_position - origin
+	off.y = 0.0
+	_orbit_yaw[id] = atan2(off.x, off.z) if off.length_squared() > 0.01 else 0.0
+	_orbit_dir[id] = 1
+
+
+func _orbit_point(spatial: Node3D, origin: Vector3, radius: float, kind: StringName) -> Vector3:
+	var id: int = Steer.nid(spatial)
+	_orbit_ensure(id, spatial, origin)
+	var yaw := float(_orbit_yaw[id])
+	var raw := origin + Vector3(sin(yaw), 0.0, cos(yaw)) * radius
+	raw.y = spatial.global_position.y
+	var snapped := _snap_floor(raw, kind)
+	if snapped.distance_to(raw) > 0.85:
+		return raw
+	return snapped
+
+
+func _orbit_blocked(from: Vector3, to: Vector3, self_body: Variant) -> bool:
+	if not _line_open(from, to):
+		return true
+	for other: Variant in _bodies:
+		if other == self_body or not _alive_spatial(other):
+			continue
+		if not _melee.has(Steer.nid(other)):
+			continue
+		if (other as Node3D).global_position.distance_to(to) < 0.55:
+			return true
+	return false
 
 
 ## Слот собаки всегда на кольце 1,5–3 м по выданному углу, не по клетке snap.
