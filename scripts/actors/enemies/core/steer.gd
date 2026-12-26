@@ -88,9 +88,19 @@ static func wake(body: CharacterBody3D) -> void:
 
 
 ## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
+static func in_corridor(body: Node3D) -> bool:
+	if body == null:
+		return false
+	var tactics := _tactics_of(body)
+	if tactics == null or not tactics.has_method(&"in_corridor"):
+		return false
+	return bool(tactics.call(&"in_corridor", body.global_position))
+
+
 static func _slide(body: CharacterBody3D) -> void:
-	_nav_rules(body)
-	_slide_along_wall(body)
+	if not in_corridor(body):
+		_nav_rules(body)
+		_slide_along_wall(body)
 	if body.has_meta(&"trace_id"):
 		var v: Vector3 = body.velocity
 		v.y = 0.0
@@ -195,12 +205,23 @@ static func apart(body: CharacterBody3D) -> void:
 				var dist := gap.length()
 				if dist >= need or dist < 0.0001:
 					continue
-				if _yield_narrow(body, mate):
+				if not in_corridor(body) and _yield_narrow(body, mate):
 					return
 				push += gap.normalized() * (need - dist) / need
 	if push.length_squared() < 0.0001:
 		return
 	if not is_instance_valid(body):
+		return
+	if in_corridor(body):
+		var axis := _hall_axis(body)
+		if axis.length_squared() < 0.01:
+			return
+		var along := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
+		push = axis * push.dot(axis)
+		body.velocity += push * weight
+		var now := Vector3(body.velocity.x, 0.0, body.velocity.z).dot(axis)
+		if absf(now) < absf(along):
+			body.velocity += axis * (along - now)
 		return
 	push = _apart_along(body, push)
 	if push.length_squared() < 0.0001:
@@ -482,8 +503,31 @@ static func _ray(
 	return world.direct_space_state.intersect_ray(params)
 
 
+static func _hall_axis(body: Node3D) -> Vector3:
+	var tactics := _tactics_of(body)
+	if tactics == null or not tactics.has_method(&"corridor_axis"):
+		return Vector3.ZERO
+	var axis: Vector3 = tactics.call(&"corridor_axis", body.global_position)
+	axis.y = 0.0
+	if axis.length_squared() < 0.01:
+		return Vector3.ZERO
+	return axis.normalized()
+
+
 ## Куда шагнуть в этот кадр: к цели или вдоль стены, не в неё.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
+	if in_corridor(body):
+		var tactics := _tactics_of(body)
+		var from := body.global_position
+		if tactics != null and tactics.has_method(&"nav_field"):
+			var nav: Variant = tactics.call(&"nav_field")
+			if nav != null:
+				goal = nav.step_to(from, goal)
+		if tactics != null and tactics.has_method(&"project_hall"):
+			var projected: Vector3 = Vector3.ZERO
+			projected = tactics.call(&"project_hall", goal)
+			return projected
+		return goal
 	if body.has_meta(&"nav_detour"):
 		var detour: Vector3 = body.get_meta(&"nav_detour")
 		if body.global_position.distance_to(detour) < 0.55:
@@ -587,6 +631,9 @@ static func inside(at: Vector3, pad: float) -> Vector3:
 		var walls = null if SceneContext.current == null else SceneContext.current.walls
 		if walls != null:
 			return walls.clamp_inside(at, pad) as Vector3
+		var tactics := tree.get_first_node_in_group(&"tactics")
+		if tactics != null and tactics.has_method(&"clamp_world"):
+			return tactics.call(&"clamp_world", at, pad) as Vector3
 	var h := Config.ARENA_HALF_EXTENT - pad
 	return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
 
@@ -633,6 +680,8 @@ static func _stay_inside(body: CharacterBody3D) -> void:
 
 ## Выталкивает тело, которое застряло в ящике.
 static func unstick(body: CharacterBody3D) -> void:
+	if in_corridor(body):
+		return
 	if body != null and body.has_meta(&"trace_id"):
 		return
 	var stride := maxi(1, Config.APART_STRIDE)
@@ -764,6 +813,8 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 static func _nav_rules(body: CharacterBody3D) -> void:
 	if body.has_meta(&"trace_id"):
 		return
+	if in_corridor(body):
+		return
 	var tactics := _tactics_of(body)
 	var kind := StringName(str(body.get(&"kind")))
 	var passage := 8.0
@@ -808,6 +859,8 @@ static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 
 
 static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
+	if in_corridor(body):
+		return false
 	if not Config.NAV_YIELD_ENABLE:
 		return false
 	var tactics := _tactics_of(body)

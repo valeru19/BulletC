@@ -18,6 +18,8 @@ var _nav_rebuilds := 0
 var _hold_goal: Dictionary = {}
 var _hold_at: Dictionary = {}
 var _zones: Dictionary = {}
+var _hall_cells: Dictionary = {}
+var _hall_axis: Dictionary = {}
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -81,6 +83,14 @@ func bind(layout: Dictionary) -> void:
 	_nav.apply_layout_walls(layout)
 	_opening_posts = _nav.opening_posts()
 	_nav_rebuilds = 0
+	_hall_cells.clear()
+	_hall_axis.clear()
+	for hall: Dictionary in layout.get("corridors", []):
+		var axis := StringName(hall.get("axis", &"x"))
+		var dir := Vector3.RIGHT if axis == &"x" else Vector3.FORWARD
+		for cell: Vector2i in (hall.get("cells", { }) as Dictionary).keys():
+			_hall_cells[cell] = true
+			_hall_axis[cell] = dir
 
 
 ## Считает карту после расстановки ящиков, до первого боевого кадра.
@@ -350,6 +360,8 @@ func goal(body: Node) -> Variant:
 		and Steer.rush_mode(body as Node3D, player as Node3D)
 		and not Steer.slot_ok(body as Node3D, player as Node3D)
 	):
+		if in_corridor(spot) and _nav != null:
+			return project_hall(_nav.step_to(spot, (player as Node3D).global_position))
 		if _nav != null:
 			return _flow_goal(body, spot)
 		return _approach_spread(body, (player as Node3D).global_position)
@@ -575,6 +587,60 @@ func passage_at(world: Vector3) -> float:
 	if _nav == null:
 		return 8.0
 	return float(_nav.passage_at(world))
+
+
+## Полуплоскость карты с коридорами: не квадрат арены 20 м, а span штампа.
+func clamp_world(at: Vector3, pad: float) -> Vector3:
+	var h := Config.ARENA_HALF_EXTENT - pad
+	if not _hall_cells.is_empty():
+		h = maxf(h, float(_shift) * Config.GRID_STEP - pad)
+	return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
+
+
+## Тело стоит в клетке прямого коридора (не в комнате).
+func in_corridor(world: Vector3) -> bool:
+	return _hall_cells.has(_zone_cell(world))
+
+
+## Ось коридора в этой точке. Вне коридора — нуль.
+func corridor_axis(world: Vector3) -> Vector3:
+	var raw: Variant = _hall_axis.get(_zone_cell(world), Vector3.ZERO)
+	if raw is Vector3:
+		return raw
+	return Vector3.ZERO
+
+
+## Центр клетки, сдвинутый на середину полосы коридора (без поперечного смещения).
+func project_hall(world: Vector3) -> Vector3:
+	var cell := _zone_cell(world)
+	if not _hall_cells.has(cell):
+		return world
+	var axis: Vector3 = corridor_axis(world)
+	var mid := Vector3(float(cell.x) * Config.GRID_STEP, world.y, float(cell.y) * Config.GRID_STEP)
+	if axis.x != 0.0:
+		var zs: Array = []
+		for key: Vector2i in _hall_cells.keys():
+			if key.x == cell.x:
+				zs.append(float(key.y) * Config.GRID_STEP)
+		if not zs.is_empty():
+			zs.sort()
+			mid.z = (float(zs[0]) + float(zs[zs.size() - 1])) * 0.5
+	else:
+		var xs: Array = []
+		for key: Vector2i in _hall_cells.keys():
+			if key.y == cell.y:
+				xs.append(float(key.x) * Config.GRID_STEP)
+		if not xs.is_empty():
+			xs.sort()
+			mid.x = (float(xs[0]) + float(xs[xs.size() - 1])) * 0.5
+	return mid
+
+
+func _zone_cell(world: Vector3) -> Vector2i:
+	return Vector2i(
+		int(round(world.x / Config.GRID_STEP)),
+		int(round(world.z / Config.GRID_STEP)),
+	)
 
 
 ## Одна комната по зоне графа. Коридор (зона < 0) — не «та же комната», что и помещение.
@@ -1392,6 +1458,10 @@ func _night() -> Node:
 
 
 func _flow_goal(body: Node, spot: Vector3) -> Vector3:
+	if in_corridor(spot) and _nav != null:
+		var player := _player_node()
+		var hunt := player.global_position if player != null else spot
+		return project_hall(_nav.step_to(spot, hunt))
 	var kind := _kind(body)
 	var id := Steer.nid(body)
 	var wide := Config.nav_wide(kind)

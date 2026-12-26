@@ -253,10 +253,10 @@ static func _offset(
 	gap: int,
 	rng: RandomNumberGenerator,
 ) -> Vector2i:
-	var span := mini(su.y, sv.y) if absi(dx) > 0 else mini(su.x, sv.x)
-	var shift := rng.randi_range(1, maxi(1, span / 3))
-	if rng.randi() % 2 == 0:
-		shift = -shift
+	# Комнаты на одной оси сетки: коридор прямой, без поперечного сдвига устьев.
+	var shift := 0
+	if rng == null:
+		shift = 0
 	if dx > 0:
 		return Vector2i(from.x + su.x + gap, from.y + (su.y - sv.y) / 2 + shift)
 	if dx < 0:

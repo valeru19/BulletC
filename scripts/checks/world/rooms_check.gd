@@ -148,6 +148,8 @@ func _row(built: Dictionary, biome: int, code: int, why: Dictionary) -> int:
 		var length := float(ncells / maxi(1, cw)) * Config.GRID_STEP
 		if length + 0.01 < Config.CORRIDOR_LEN_M.x or length - 0.01 > Config.CORRIDOR_LEN_M.y:
 			return _fail("длина", why)
+		if _hall_bent(hall):
+			return _fail("изгиб", why)
 	if _gaps_bad(built):
 		return _fail("зазор", why)
 	if _overlap(built):
@@ -261,6 +263,30 @@ func _room_of_cell(built: Dictionary, cell: Vector2i) -> Dictionary:
 		):
 			return room
 	return { }
+
+
+func _hall_bent(hall: Dictionary) -> bool:
+	var cells: Dictionary = hall.get("cells", { })
+	if cells.is_empty():
+		return true
+	var min_x := 99
+	var max_x := -99
+	var min_z := 99
+	var max_z := -99
+	for cell: Vector2i in cells.keys():
+		min_x = mini(min_x, cell.x)
+		max_x = maxi(max_x, cell.x)
+		min_z = mini(min_z, cell.y)
+		max_z = maxi(max_z, cell.y)
+	var cw := Config.CORRIDOR_WIDE_CELLS
+	var axis := StringName(hall.get("axis", &"x"))
+	if axis == &"x":
+		if max_z - min_z + 1 != cw:
+			return true
+		return (max_x - min_x + 1) * cw != cells.size()
+	if max_x - min_x + 1 != cw:
+		return true
+	return (max_z - min_z + 1) * cw != cells.size()
 
 
 func _side_ok(meters: float, pool: Array[float]) -> bool:
