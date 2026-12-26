@@ -39,7 +39,7 @@ static func _now() -> int:
 
 ## Идентификатор для шага ИИ и фланга. Стенд может задать trace_id.
 static func nid(body: Variant) -> int:
-	if body == null or not is_instance_valid(body):
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body):
 		return 0
 	var obj := body as Object
 	if obj.has_meta(&"trace_id"):
@@ -90,7 +90,7 @@ static func wake(body: CharacterBody3D) -> void:
 
 ## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
 static func in_corridor(body: Variant) -> bool:
-	if body == null or not is_instance_valid(body) or not (body is Node3D):
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is Node3D):
 		return false
 	var spatial := body as Node3D
 	var tactics := _tactics_of(spatial)
@@ -158,7 +158,7 @@ static func _slide_along_wall(body: CharacterBody3D) -> void:
 
 ## move_and_slide, либо покой если тело стоит на посту и не сдвигается.
 static func slide(body: Variant, moving: bool) -> void:
-	if body == null or not is_instance_valid(body) or not (body is CharacterBody3D):
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is CharacterBody3D):
 		return
 	var spatial := body as CharacterBody3D
 	var stagger := 0.0
@@ -184,7 +184,7 @@ static func slide(body: Variant, moving: bool) -> void:
 
 ## Слабое расталкивание по соседям в ячейке, не по всей комнате.
 static func apart(body: Variant) -> void:
-	if body == null or not is_instance_valid(body) or not (body is CharacterBody3D):
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is CharacterBody3D):
 		return
 	var spatial: CharacterBody3D = body as CharacterBody3D
 	var weight := Config.SEPARATION_WEIGHT
@@ -554,9 +554,9 @@ static func _hall_axis(body: Node3D) -> Vector3:
 
 ## В коридоре или в очереди у входа: только ось, без поста и слотов.
 static func hall_duty(body: Variant, player: Variant) -> bool:
-	if body == null or not is_instance_valid(body) or not (body is Node3D):
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is Node3D):
 		return false
-	if player == null or not is_instance_valid(player) or not (player is Node3D):
+	if typeof(player) != TYPE_OBJECT or not is_instance_valid(player) or not (player is Node3D):
 		return false
 	var spatial := body as Node3D
 	var hunter := player as Node3D
@@ -901,7 +901,7 @@ static func _nav_rules(body: CharacterBody3D) -> void:
 		if not (Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M):
 			return
 	if Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M:
-		var cap := float(body.get(&"speed")) * Config.NAV_WIDE_SQUEEZE
+		var cap := _pace_cap(body) * Config.NAV_WIDE_SQUEEZE
 		if cap < 0.05:
 			cap = 1.2 * Config.NAV_WIDE_SQUEEZE
 		var xz := Vector3(body.velocity.x, 0.0, body.velocity.z)
@@ -936,9 +936,7 @@ static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 	var pull := Vector3(nxt.x - body.global_position.x, 0.0, nxt.z - body.global_position.z)
 	if pull.length_squared() < 0.04:
 		return
-	var cap := float(body.get(&"speed"))
-	if cap < 0.05:
-		cap = 2.4
+	var cap := _pace_cap(body)
 	body.velocity = pull.normalized() * cap
 
 
@@ -977,15 +975,23 @@ static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
 	return true
 
 
-static func _tactics_of(body: Variant) -> Node:
+## Скорость с тела; нет поля — 2,4. Не float(null).
+static func _pace_cap(body: Object) -> float:
+	var raw: Variant = body.get(&"speed")
+	if raw is float or raw is int:
+		var cap := float(raw)
+		if cap >= 0.05:
+			return cap
+	return 2.4
+
+
+static func _tactics_of(_body: Variant) -> Node:
 	if SceneContext.current != null and SceneContext.current.tactics != null:
 		return SceneContext.current.tactics
-	if body == null or not is_instance_valid(body):
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
 		return null
-	var node := body as Object
-	if node.has_meta(&"tactics"):
-		return node.get_meta(&"tactics") as Node
-	return null
+	return tree.get_first_node_in_group(&"tactics")
 
 
 static func _player_of() -> Node3D:
