@@ -475,10 +475,12 @@ func goal(body: Variant) -> Variant:
 			if not _line_open(spot, wish):
 				return _nav.step_to(spot, wish)
 		return wish
+	## Без жетона собака держит кольцо; с жетоном в той же комнате — к игроку, иначе укус не достаёт.
 	if (
 		kind == &"swarm"
 		and player != null
 		and not Steer.rush_mode(body as Node3D, player as Node3D)
+		and not _melee.has(id)
 	):
 		wish = _swarm_ring(wish, (player as Node3D).global_position, body)
 	if (
@@ -496,11 +498,11 @@ func goal(body: Variant) -> Variant:
 	var origin := player.global_position if player != null else wish
 	var gap := spot.distance_to(origin)
 	if role == &"pressure":
-		if kind == &"swarm":
-			return wish
 		if player != null and same_room(body, player):
 			if _melee.has(id) or not Steer.slot_ok(body as Node3D, player as Node3D):
 				return (player as Node3D).global_position
+		if kind == &"swarm":
+			return wish
 		if gap <= Config.NAV_FAR:
 			var strike := wish
 			if _nav != null and not _line_open(spot, strike):
@@ -1479,7 +1481,7 @@ func _slot_post(body: Variant, player: Node) -> Vector3:
 		radius = float(body.get_meta(&"slot_radius"))
 	if kind == &"runner" and _is_true(body, &"intercept"):
 		radius = 1.25
-	if _melee.has(id) and kind != &"swarm":
+	if _melee.has(id):
 		return now
 	elif _mode == &"still" and kind != &"swarm":
 		radius *= float(Config.TACTIC_REACT[&"still"][&"ring"])
