@@ -192,7 +192,7 @@ func _shop() -> int:
 	loot.seed = 7
 	var rows: Array = fill.call(&"_merchant_rows", loot)
 	host.free()
-	if rows.size() < 3 or rows.size() > 5:
+	if rows.size() < 3 or rows.size() > 7:
 		push_error("лавка даёт %d рядов" % rows.size())
 		return 1
 	var allowed: Dictionary = {
@@ -202,6 +202,8 @@ func _shop() -> int:
 		&"noop": true,
 		&"shell": true,
 		&"shotgun": true,
+		&"armor": true,
+		&"stim": true,
 	}
 	for row: Dictionary in rows:
 		var id := StringName(row.get("id", &""))

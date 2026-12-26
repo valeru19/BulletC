@@ -33,9 +33,10 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 		chase.y = 0.0
 		if chase.length() > Config.AIM_RAY_EPSILON:
 			var dir := chase / chase.length()
+			var rush_pace: float = body.speed + danger * (body.hunt_speed - body.speed)
 			body.velocity = Vector3(dir.x, 0.0, dir.z) * Steer.pace(
 				body.get_tree(),
-				body.speed,
+				rush_pace,
 				body,
 			)
 			body.face(dir)

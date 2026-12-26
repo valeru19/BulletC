@@ -80,7 +80,7 @@ func _cards() -> int:
 		{
 			"id": &"shotgun",
 			"damage": Config.SHOTGUN_AP_DAMAGE,
-			"interval": 0.75,
+			"interval": 0.375,
 			"mag": Config.SHOTGUN_TUBE,
 			"falloff_end": 10.0,
 			"falloff_min": 0.15,
@@ -381,8 +381,8 @@ func _shotgun_fmj(weapon: Node) -> int:
 	weapon.call(&"close_offer")
 	weapon.call(&"reset_slots")
 	weapon.call(&"apply_start", &"shotgun")
-	if String(weapon.call(&"chamber")) != "r".repeat(8):
-		return _bad("старт дробовика не 8 обычных")
+	if String(weapon.call(&"chamber")) != "r".repeat(Config.SHOTGUN_START_TUBE):
+		return _bad("старт дробовика не 10 обычных")
 	var pack: Vector2i = weapon.call(&"slot_rounds", 1)
 	if pack.y != Config.SHOTGUN_RESERVE:
 		return _bad("запас старта дробовика не 36")
@@ -402,8 +402,8 @@ func _shotgun_fmj(weapon: Node) -> int:
 					letters = bits[2]
 	if letters.contains("a"):
 		return _bad("находка дробовика получила AP вместо обычных")
-	if letters != "r".repeat(4) or loaded.x != 4:
-		return _bad("находка дробовика не 4 обычных")
+	if letters != "r".repeat(5) or loaded.x != 5:
+		return _bad("находка дробовика не 5 обычных")
 	return 0
 
 

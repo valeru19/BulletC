@@ -58,8 +58,8 @@ func _buy_gun(offer: Dictionary) -> bool:
 		letters = "a".repeat(loaded)
 		stock = Config.SHOTGUN_RESERVE - loaded
 	else:
-		letters = String(weapon.call(&"partial_rounds", gun))
-		stock = int(weapon.call(&"partial_stock", gun))
+		letters = String(weapon.call(&"full_rounds", gun))
+		stock = int(weapon.call(&"full_stock", gun))
 	var answer := String(
 		weapon.call(&"try_take_gun", gun, letters, stock, 0, 0, int(offer.get("price", 0)))
 	)
@@ -80,8 +80,16 @@ func _can_give(offer: Dictionary) -> bool:
 		return false
 	if offer_id == &"ammo" or offer_id == &"shell":
 		return weapon != null
+	if offer_id == &"stim":
+		var board_s := host.get_tree().get_first_node_in_group(&"loadout")
+		return board_s != null and not bool(board_s.call(&"stim_high"))
 	if offer_id == &"heal":
 		return player != null
+	if offer_id == &"armor":
+		if player == null:
+			return false
+		var cap := int(offer.get("cap", Config.PLAYER_ARMOR_MAX))
+		return int(player.get(&"armor")) < cap
 	if offer_id == &"kit":
 		var board := host.get_tree().get_first_node_in_group(&"loadout")
 		return board != null and int(board.get(&"kits")) < Config.KIT_CAP
@@ -108,6 +116,13 @@ func _give_offer(offer: Dictionary) -> bool:
 	if offer_id == &"ammo":
 		if weapon == null:
 			return false
+		var pool := StringName(offer.get("pool", &""))
+		var gun := StringName(offer.get("gun", &""))
+		if gun == &"":
+			gun = StringName(weapon.call(&"active_gun"))
+		if pool == &"ap" or pool == &"fire" or pool == &"shrap":
+			weapon.call(&"add_special", gun, pool, amount)
+			return true
 		weapon.call(&"add_reserve", amount)
 		return true
 	if offer_id == &"shell":
@@ -120,6 +135,9 @@ func _give_offer(offer: Dictionary) -> bool:
 			return false
 		player.call(&"heal", amount)
 		return true
+	if offer_id == &"armor":
+		var cap := int(offer.get("cap", Config.PLAYER_ARMOR_MAX))
+		return player != null and int(player.call(&"add_armor", amount, cap)) > 0
 	if offer_id == &"kit":
 		var board_kit := host.get_tree().get_first_node_in_group(&"loadout")
 		return board_kit != null and bool(board_kit.call(&"add_kit"))
@@ -143,6 +161,8 @@ func _give_offer(offer: Dictionary) -> bool:
 			return false
 		board.call(&"set_gadget", StringName(offer.get("gadget", &"")))
 		return true
+	if offer_id == &"stim":
+		return board != null and bool(board.call(&"take_stim"))
 	return false
 
 
@@ -225,75 +245,105 @@ func _reward_spot() -> Vector3:
 	)
 
 
-## Ряды после боя или сундука: патроны, лечение и ещё один выбор.
+## Ряды после боя: бронебойные, зажигательные, полный жилет, аптечка, ствол или первитин.
 func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = false) -> Array:
 	var scale := Config.ELITE_REWARD_MULT if rich else 1
-	var rows: Array = [
-		{
-			"id": &"ammo",
-			"amount": Config.REWARD_AMMO * scale,
-			"price": 0,
-			"text": "Патроны: +%d" % (Config.REWARD_AMMO * scale),
-		},
-		{
+	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
+	var gun := &"rifle"
+	if weapon != null:
+		gun = StringName(weapon.call(&"active_gun"))
+	var ap_n := Config.REWARD_AP * scale
+	var fire_n := Config.REWARD_FIRE * scale
+	var ap_pool: StringName = &"fire" if gun == &"launcher" else &"ap"
+	if gun == &"launcher":
+		ap_n = fire_n
+	var player := host.get_tree().get_first_node_in_group(&"player")
+	var armor_now := 0 if player == null else int(player.get(&"armor"))
+	var armor_row: Dictionary = {
+		"id": &"armor",
+		"amount": Config.PLAYER_ARMOR_OVER,
+		"cap": Config.PLAYER_ARMOR_OVER,
+		"price": 0,
+		"text": "Бронежилет: полный",
+	}
+	if armor_now >= Config.PLAYER_ARMOR_OVER:
+		armor_row = {
 			"id": &"heal",
 			"amount": Config.REWARD_HEAL * scale,
 			"price": 0,
 			"text": "Здоровье: +%d" % (Config.REWARD_HEAL * scale),
-		},
-	]
-	rows.append(
-		{
-			"id": &"shell",
-			"amount": Config.REWARD_SHELLS * scale,
-			"price": 0,
-			"text": "Патроны дробовика: +%d" % (Config.REWARD_SHELLS * scale),
 		}
-	)
-	var board := host.get_tree().get_first_node_in_group(&"loadout")
-	if board == null:
-		return rows
-	if item_choice:
-		var relic_row: Dictionary = board.call(&"offer_relic", loot)
-		if not relic_row.is_empty():
-			rows[rows.size() - 1] = relic_row
-		return rows
-	var roll := loot.randf()
-	if roll < 0.5:
-		var relic_row: Dictionary = board.call(&"offer_relic", loot)
-		if not relic_row.is_empty():
-			rows[rows.size() - 1] = relic_row
-	elif roll < 0.75:
-		rows[rows.size() - 1] = _gadget_row(loot)
+	var rows: Array = [
+		{
+			"id": &"ammo",
+			"amount": ap_n,
+			"price": 0,
+			"text": "Бронебойные: +%d" % ap_n if ap_pool == &"ap" else "Зажигательные: +%d" % ap_n,
+			"gun": gun,
+			"pool": ap_pool,
+		},
+		{
+			"id": &"ammo",
+			"amount": fire_n,
+			"price": 0,
+			"text": "Зажигательные: +%d" % fire_n,
+			"gun": gun,
+			"pool": &"fire",
+		},
+		armor_row,
+		_gadget_row(loot),
+	]
+	var gun_row := _gun_row(loot)
+	if not gun_row.is_empty():
+		rows.append(gun_row)
+	elif item_choice or loot.randf() < 0.7:
+		rows.append(_stim_row())
 	else:
-		var gun_row := _gun_row(loot)
-		if not gun_row.is_empty():
-			rows[rows.size() - 1] = gun_row
+		rows.append(_special_row(weapon, scale))
 	return rows
 
 
-## Ряд со стволом, которого ещё нет на поясе.
-func _gun_row(loot: RandomNumberGenerator) -> Dictionary:
+## Ещё спецпатроны, если ствола в ящике уже нет.
+func _special_row(weapon: Node, scale: int) -> Dictionary:
+	if weapon == null:
+		return _stim_row()
+	var gun := StringName(weapon.call(&"active_gun"))
+	var pool: StringName = &"fire" if gun == &"launcher" else &"ap"
+	var n := (Config.REWARD_FIRE if pool == &"fire" else Config.REWARD_AP) * scale
+	return {
+		"id": &"ammo",
+		"amount": n,
+		"price": 0,
+		"text": "Патроны: +%d" % n,
+		"gun": gun,
+		"pool": pool,
+	}
+
+
+## Первитин на текущий объект.
+func _stim_row() -> Dictionary:
+	return {
+		"id": &"stim",
+		"amount": 1,
+		"price": 0,
+		"text": "Первитин: +20% хода на объект",
+	}
+
+
+## Ряд со стволом, которого ещё нет на поясе. Обойма и запас полные.
+func _gun_row(_loot: RandomNumberGenerator) -> Dictionary:
 	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
-	var held: Array[StringName] = []
-	if weapon != null:
-		held.append(StringName(String(weapon.get("slot_a"))))
-		held.append(StringName(String(weapon.get("slot_b"))))
-		held.append(StringName(String(weapon.get("slot_c"))))
-		held.append(StringName(String(weapon.get("slot_d"))))
-	var pool: Array[StringName] = []
-	for id: StringName in [&"smg", &"revolver", &"machine_gun", &"shotgun", &"rifle", &"launcher"]:
-		if not held.has(id):
-			pool.append(id)
-	if pool.is_empty():
+	if weapon == null:
 		return { }
-	var pick: StringName = pool[loot.randi() % pool.size()]
+	var pick := StringName(weapon.call(&"missing_gun"))
+	if pick == &"":
+		return { }
 	return {
 		"id": &"gun",
 		"gun": pick,
 		"amount": 0,
 		"price": 0,
-		"text": "Взять оружие: %s." % Relics.gun_name(pick),
+		"text": "Взять оружие: %s. Полная обойма и запас." % Relics.gun_name(pick),
 	}
 
 
@@ -314,10 +364,11 @@ func _rest_rows(_loot: RandomNumberGenerator) -> Array:
 
 
 ## Ряды снабженца за Средства.
-func _merchant_rows(loot: RandomNumberGenerator) -> Array:
+func _merchant_rows(_loot: RandomNumberGenerator) -> Array:
 	var ammo_cost := _priced(Config.MERCHANT_AMMO_COST)
 	var heal_cost := _priced(Config.MERCHANT_HEAL_COST)
 	var shell_cost := _priced(Config.MERCHANT_SHELL_COST)
+	var armor_cost := _priced(Config.MERCHANT_ARMOR_COST)
 	var rows: Array = [
 		{
 			"id": &"ammo",
@@ -337,6 +388,19 @@ func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 			"price": shell_cost,
 			"text": "Патроны дробовика +%d — %d" % [Config.MERCHANT_PACK_SHELLS, shell_cost],
 		},
+		{
+			"id": &"armor",
+			"amount": Config.PLAYER_ARMOR_OVER,
+			"cap": Config.PLAYER_ARMOR_OVER,
+			"price": armor_cost,
+			"text": "Бронежилет полный — %d" % armor_cost,
+		},
+		{
+			"id": &"stim",
+			"amount": 1,
+			"price": _priced(Config.MERCHANT_HEAL_COST),
+			"text": "Первитин — %d" % _priced(Config.MERCHANT_HEAL_COST),
+		},
 	]
 	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null and not bool(weapon.get("has_shotgun")):
@@ -344,16 +408,10 @@ func _merchant_rows(loot: RandomNumberGenerator) -> Array:
 		rows.append(
 			{ "id": &"shotgun", "amount": 0, "price": gun_cost, "text": "Дробовик — %d" % gun_cost }
 		)
-	var board := host.get_tree().get_first_node_in_group(&"loadout")
-	if board != null:
-		var relic_row: Dictionary = board.call(&"offer_relic", loot)
-		if not relic_row.is_empty() and rows.size() < 5:
-			relic_row["price"] = _priced(Config.MERCHANT_HEAL_COST)
-			rows.append(relic_row)
 	return rows
 
 
-## Один раз: спецпатроны к носимому стволу или аптечка/снаряжение.
+## Один раз: спецпатроны к носимому стволу, аптечка, жилет или лечение.
 func _open_cache() -> bool:
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
 	var loot := RandomNumberGenerator.new()
@@ -381,6 +439,8 @@ func _open_cache() -> bool:
 		if bool(board.call(&"add_kit")):
 			return true
 	var player := host.get_tree().get_first_node_in_group(&"player")
+	if player != null and int(player.call(&"add_armor", Config.ARMOR_VEST)) > 0:
+		return true
 	if player != null:
 		player.call(&"heal", Config.MERCHANT_PACK_HEAL)
 		return true

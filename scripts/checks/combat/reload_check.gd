@@ -402,12 +402,12 @@ func _shotgun(weapon: Node) -> int:
 
 
 func _shotgun_times(weapon: Node) -> int:
-	if Config.SHOTGUN_TUBE != 8:
-		return _bad("ёмкость дробовика не 8")
-	if Config.fast_rounds(Config.SHOTGUN_TUBE) != 3:
-		return _bad("короткая порция дробовика не 3")
-	if not is_equal_approx(Config.SHOTGUN_SHELL_TIME * 8.0, 3.60):
-		return _bad("долгая с пустого не 3,60 с")
+	if Config.SHOTGUN_TUBE != 10:
+		return _bad("ёмкость дробовика не 10")
+	if Config.fast_rounds(Config.SHOTGUN_TUBE) != 4:
+		return _bad("короткая порция дробовика не 4")
+	if not is_equal_approx(Config.SHOTGUN_SHELL_TIME * 10.0, 4.50):
+		return _bad("долгая с пустого не 4,50 с")
 	if not is_equal_approx(Config.SHOTGUN_FAST_SHELL_TIME, 0.35):
 		return _bad("короткий патрон не 0,35 с")
 	if not is_equal_approx(Config.SHOTGUN_SHELL_TIME * 2.0, 0.90):
@@ -417,19 +417,19 @@ func _shotgun_times(weapon: Node) -> int:
 	) > 0.001:
 		return _bad("короткая ускорилась через коэффициент долгой")
 	_idle(weapon)
-	_load(weapon, &"shotgun", "", 8)
+	_load(weapon, &"shotgun", "", Config.SHOTGUN_TUBE)
 	_press_reload(true)
 	_step(weapon, 0.22)
-	if int(weapon.get("_pending")) != 8:
-		return _bad("долгая с пустого взяла не 8")
+	if int(weapon.get("_pending")) != Config.SHOTGUN_TUBE:
+		return _bad("долгая с пустого взяла не 10")
 	if absf(float(weapon.get("_frozen_step")) - Config.SHOTGUN_SHELL_TIME) > 0.001:
 		return _bad("долгий шаг дробовика не 0,45")
 	_idle(weapon)
-	_load(weapon, &"shotgun", "rrrrr", 8)
+	_load(weapon, &"shotgun", "rrrrr", Config.SHOTGUN_TUBE)
 	if _run_fast(weapon) != 0:
 		return 1
-	if int(weapon.get("_pending")) != 3:
-		return _bad("короткая не взяла 3")
+	if int(weapon.get("_pending")) != 4:
+		return _bad("короткая не взяла 4")
 	if absf(float(weapon.get("_frozen_step")) - Config.SHOTGUN_FAST_SHELL_TIME) > 0.001:
 		return _bad("короткий шаг не 0,35")
 	return 0

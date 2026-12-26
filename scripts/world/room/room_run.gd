@@ -417,7 +417,7 @@ func _stub_loot(layout: Dictionary) -> void:
 			else:
 				ctx.loot.call(&"spawn_pickup", &"kit", spot, 1, 0.0)
 		elif kind == &"box":
-			ctx.loot.call(&"spawn_pickup", &"box", spot, 6, 0.0)
+			ctx.loot.call(&"spawn_pickup", &"box", spot, Config.REWARD_SPECIAL, 0.0)
 		else:
 			ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner"), 0.0)
 

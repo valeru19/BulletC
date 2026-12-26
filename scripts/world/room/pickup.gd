@@ -1,5 +1,5 @@
 ## Коробка или ствол на полу. kind задаётся до add_child: патроны нужного ствола, спецзапас, подбор
-## оружия, аптечка.
+## оружия, аптечка, броня.
 ## Не тумба награды (pedestal) и не ящик осады (siege_crate). Ставит room_loot.
 ## Док: docs/DESIGN_BIBLE.md › 4. Патроны
 extends Node3D
@@ -41,7 +41,7 @@ func _mesh_size() -> Vector3:
 		return Vector3(0.16, 0.12, 0.42)
 	if kind == &"shotgun":
 		return Vector3(0.7, 0.18, 0.22)
-	if kind == &"heal" or kind == &"kit":
+	if kind == &"heal" or kind == &"kit" or kind == &"armor" or kind == &"stim":
 		return Vector3(0.32, 0.32, 0.32)
 	return Vector3(0.28, 0.18, 0.28)
 
@@ -56,6 +56,10 @@ func _mesh_color() -> Color:
 		return Color(0.3, 0.9, 0.45)
 	if kind == &"kit":
 		return Color(0.2, 0.78, 0.42)
+	if kind == &"armor":
+		return Color(0.42, 0.72, 0.95)
+	if kind == &"stim":
+		return Color(0.95, 0.55, 0.2)
 	if kind == &"shotgun":
 		return Config.SHOTGUN_COLOR
 	if kind == &"shell":
@@ -154,11 +158,18 @@ func _physics_process(delta: float) -> void:
 				return
 	elif kind == &"heal":
 		player.call("heal", amount)
+	elif kind == &"armor":
+		if int(player.call(&"add_armor", amount)) <= 0:
+			return
 	elif kind == &"kit":
 		if not Input.is_action_just_pressed(&"interact"):
 			return
 		var board := get_tree().get_first_node_in_group(&"loadout")
 		if board == null or not bool(board.call(&"add_kit")):
+			return
+	elif kind == &"stim":
+		var board_s := get_tree().get_first_node_in_group(&"loadout")
+		if board_s == null or not bool(board_s.call(&"take_stim")):
 			return
 	elif kind == &"grenade":
 		player.set(&"grenades", int(player.get(&"grenades")) + amount)

@@ -463,12 +463,12 @@ func carrying(id: StringName) -> bool:
 ## Ствол, которого ещё нет на поясе. Пусто, если все уже есть.
 func missing_gun() -> StringName:
 	var order: Array[StringName] = [
-		&"smg",
-		&"rifle",
 		&"shotgun",
+		&"rifle",
+		&"smg",
 		&"dmr",
-		&"sniper_rifle",
 		&"machine_gun",
+		&"sniper_rifle",
 		&"launcher",
 	]
 	for id: StringName in order:
@@ -486,6 +486,16 @@ func partial_rounds(id: StringName) -> String:
 ## Половина запаса для ствола с пола.
 func partial_stock(id: StringName) -> int:
 	return maxi(1, int(_fresh_stock(id) / 2))
+
+
+## Полная обойма обычными патронами.
+func full_rounds(id: StringName) -> String:
+	return "r".repeat(maxi(1, _cap(id)))
+
+
+## Полный запас ствола.
+func full_stock(id: StringName) -> int:
+	return maxi(1, _fresh_stock(id))
 
 ## Подбор с пола. Пустой слот принимает ствол любого класса и оставляет остальные.
 ## Полный пояс не забирает пушку: ответ {"full": true}, пока игрок не выберет замену.

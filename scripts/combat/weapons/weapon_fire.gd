@@ -608,7 +608,13 @@ func mag_cap() -> int:
 
 ## Длительность шага перезарядки.
 func _paced(duration: float) -> float:
-	return duration
+	var tree := get_tree()
+	if tree == null:
+		return duration
+	var board := tree.get_first_node_in_group(&"loadout")
+	if board == null or not board.has_method(&"stim_reload"):
+		return duration
+	return duration * float(board.call(&"stim_reload"))
 
 
 ## Запись ствола в словаре: буквы обоймы и запас.

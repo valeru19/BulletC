@@ -325,6 +325,7 @@ func _write_run() -> void:
 	cfg.set_value("run", "hp", Config.PLAYER_MAX_HP if player == null else int(player.get("hp")))
 	if player != null:
 		cfg.set_value("run", "grenades", int(player.get("grenades")))
+		cfg.set_value("run", "armor", int(player.get("armor")))
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		cfg.set_value("run", "mag", int(weapon.get("mag")))
@@ -370,7 +371,10 @@ func _write_run() -> void:
 			gadget = ""
 		cfg.set_value("run", "gadget", gadget)
 		cfg.set_value("run", "plates", int(pack.get("plates", 0)))
+		cfg.set_value("run", "armor", int(pack.get("armor", 0)))
 		cfg.set_value("run", "kits", int(pack.get("kits", 0)))
+		cfg.set_value("run", "stim_floor", int(pack.get("stim_floor", -1)))
+		cfg.set_value("run", "stim_crash", float(pack.get("stim_crash", 0.0)))
 	cfg.set_value("run", "start_gun", String(Relics.save_id(StringName(String(start_gun)))))
 	cfg.set_value("run", "start_solo", start_solo)
 	cfg.set_value("run", "node", node_id)

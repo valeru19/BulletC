@@ -100,15 +100,15 @@ func offer_gun() -> void:
 	var room := StringName(String(node.get("type", "")))
 	if room != &"combat" and room != &"elite":
 		return
-	if randf() > 0.45:
+	if randf() > Config.GUN_OFFER_CHANCE:
 		return
 	var id := StringName(weapon.call(&"missing_gun"))
 	if id == &"":
 		return
 	var spot := player.global_position + Vector3(1.4, 0.0, 0.6)
 	spot.y = 0.4
-	var rounds := String(weapon.call(&"partial_rounds", id))
-	var stock := int(weapon.call(&"partial_stock", id))
+	var rounds := String(weapon.call(&"full_rounds", id))
+	var stock := int(weapon.call(&"full_stock", id))
 	spawn_floor_gun(id, spot, rounds, stock)
 
 

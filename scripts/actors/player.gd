@@ -1,6 +1,6 @@
 ## Сущность: герой (группа player). Ходит, целится лучом камеры в пол, получает урон.
 ## На перезарядке ствола ход медленнее; смена слота сначала возвращает патрон из перезарядки.
-## Атрибуты: hp, grenades (ручные гранаты G), пластины живут на loadout / harm при ударе.
+## Атрибуты: hp, armor (пул брони как в Doom Eternal: 2/3 удара), grenades (ручные гранаты G).
 ## Ствол в руках — дочерний узел Weapon (combat/weapons/weapon.gd), не поля этого файла.
 ## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность; docs/IMPLEMENTED.md › Мир и состояния
 extends CharacterBody3D
@@ -17,6 +17,8 @@ const PlayerVault := preload("res://scripts/actors/player_vault.gd")
 
 ## Текущее здоровье.
 var hp: int = 0
+## Пул брони. Снимает долю удара, пока не кончится. Потолок PLAYER_ARMOR_MAX.
+var armor: int = 0
 ## Сколько гранат в кармане.
 var grenades: int = 0
 var _aim_shake: float = 0.0
@@ -58,6 +60,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _ready() -> void:
 	add_to_group(&"player")
 	hp = Config.PLAYER_MAX_HP
+	armor = 0
 	collision_layer = Config.LAYER_PLAYER
 	collision_mask = Config.MASK_BODY
 	motion_mode = MOTION_MODE_FLOATING
@@ -89,6 +92,8 @@ func _physics_process(delta: float) -> void:
 	var speed: float = Config.PLAYER_SPEED
 	var weapon := get_node_or_null("Weapon") as Node
 	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null and board.has_method(&"stim_speed"):
+		speed *= float(board.call(&"stim_speed"))
 	if weapon != null:
 		speed *= float(weapon.call(&"walk_scale"))
 		if bool(weapon.call("is_reloading")):
@@ -244,7 +249,7 @@ func _throw() -> void:
 	)
 
 
-## Входящий урон. Живая пластина съедает удар и здоровье не трогает.
+## Входящий урон. Броня снимает долю PLAYER_ARMOR_SHARE, остальное идёт в здоровье.
 func take_damage(amount: int, source_name: String = "арена", ranked: bool = true) -> void:
 	if hp <= 0 or _iframe > 0.0:
 		return
@@ -258,13 +263,10 @@ func take_damage(amount: int, source_name: String = "арена", ranked: bool =
 				rules.call(&"hard_damage_mult")
 			)
 			amount = maxi(1, int(round(float(amount) * mult)))
-	var board := get_tree().get_first_node_in_group(&"loadout")
 	var night := get_tree().get_first_node_in_group(&"night")
-	if board != null and bool(board.call(&"absorb_plate")):
-		if night != null:
-			night.call(&"interrupt_charge")
-		return
-	hp -= amount
+	var split: Vector2i = Config.split_player_hit(amount, armor)
+	armor = split.y
+	hp -= split.x
 	if night != null:
 		night.call(&"interrupt_charge")
 	var hud := get_tree().get_first_node_in_group(&"hud")
@@ -303,12 +305,19 @@ func dodge_ratio() -> float:
 	if board == null or Config.DODGE_COOLDOWN <= 0.0:
 		return 1.0
 	var left := float(board.get(&"dodge_left"))
-	return 1.0 - clampf(left / Config.DODGE_COOLDOWN, 0.0, 1.0)
+	var span := Config.DODGE_COOLDOWN
+	if board.has_method(&"dodge_span"):
+		span = maxf(0.05, float(board.call(&"dodge_span")))
+	return 1.0 - clampf(left / span, 0.0, 1.0)
 
 
 ## Скорость рывка. На перезарядке на 20% медленнее.
 func dash_speed() -> float:
-	return Config.DODGE_SPEED * _dash_reload_scale()
+	var scale := _dash_reload_scale()
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null and board.has_method(&"stim_speed"):
+		scale *= float(board.call(&"stim_speed"))
+	return Config.DODGE_SPEED * scale
 
 
 ## Длительность рывка. На перезарядке на 20% короче.
@@ -326,6 +335,19 @@ func _dash_reload_scale() -> float:
 ## Лечит и не поднимает здоровье выше потолка.
 func heal(amount: int) -> void:
 	hp = mini(max_hp(), hp + amount)
+
+
+## Кладёт броню до потолка. Возвращает, сколько реально добавилось.
+func add_armor(amount: int, cap: int = -1) -> int:
+	var limit := Config.PLAYER_ARMOR_MAX if cap < 0 else cap
+	var before := armor
+	armor = mini(limit, armor + maxi(0, amount))
+	return armor - before
+
+
+## Потолок брони для обычных подборов.
+func max_armor() -> int:
+	return Config.PLAYER_ARMOR_MAX
 
 
 ## Идёт применение аптечки (ствол и рывок смотрят сюда).

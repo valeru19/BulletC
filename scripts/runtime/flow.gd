@@ -193,6 +193,9 @@ func finish_floor() -> bool:
 		victory = true
 		reason = "Операция выполнена"
 		return change(State.RUN_END)
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null and board.has_method(&"stim_leave_floor"):
+		board.call(&"stim_leave_floor")
 	floor_index += 1
 	node_id = -1
 	return change(State.MAP)
@@ -437,6 +440,9 @@ static func take_run() -> Dictionary:
 		"kits": int(cfg.get_value("run", "kits", 0)),
 		"kit": bool(cfg.get_value("run", "kit", true)),
 		"plates": int(cfg.get_value("run", "plates", 0)),
+		"armor": int(cfg.get_value("run", "armor", -1)),
+		"stim_floor": int(cfg.get_value("run", "stim_floor", -1)),
+		"stim_crash": float(cfg.get_value("run", "stim_crash", 0.0)),
 		"mode": String(
 			Modes.migrate(StringName(String(cfg.get_value("run", "mode", "operation"))))
 		),

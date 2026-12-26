@@ -1,4 +1,4 @@
-## Старт героя на эту операцию: второй ствол с экрана новой операции, расходник, пластины.
+## Старт героя на эту операцию: второй ствол с экрана новой операции, расходник, броня.
 ## Узел на главной сцене, не autoload. Каталог снаряжения в relics.gd; боевых эффектов предметов
 ## сейчас нет.
 ## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки; docs/IMPLEMENTED.md › Прокачка
@@ -13,11 +13,15 @@ var owned: Array[StringName] = []
 ## Гаджет в единственном слоте.
 var gadget: StringName = &""
 var kit_chosen: bool = false
-## Живые пластины. Потолок в конфиге.
+## Устарело: пластины сейва переезжают в пул брони героя.
 var plates: int = 0
 ## Запас аптечек. Старт 0, потолок KIT_CAP.
 var kits: int = 0
 var dodge_left: float = 0.0
+## Объект, на котором действует первитин. −1 — нет.
+var stim_floor: int = -1
+## Секунды отхода после объекта с первитином.
+var stim_crash: float = 0.0
 var choices: Array = []
 
 
@@ -26,10 +30,12 @@ func _ready() -> void:
 	add_to_group(&"loadout")
 
 
-## Доигрывает откат кувырка игрока.
+## Доигрывает откат кувырка и отход первитина.
 func _process(delta: float) -> void:
 	if dodge_left > 0.0:
 		dodge_left = maxf(0.0, dodge_left - delta)
+	if stim_crash > 0.0:
+		stim_crash = maxf(0.0, stim_crash - delta)
 
 
 ## Пустой набор новой операции.
@@ -40,9 +46,12 @@ func reset_run() -> void:
 	plates = 0
 	kits = 0
 	dodge_left = 0.0
+	stim_floor = -1
+	stim_crash = 0.0
 	choices = Relics.KITS.duplicate(true)
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player != null:
+		player.set(&"armor", 0)
 		player.set(&"grenades", Config.START_GRENADES)
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null and weapon.has_method(&"apply_start"):
@@ -90,12 +99,71 @@ func set_gadget(id: StringName) -> void:
 	add_kit()
 
 
-## Кувырок от предмета, если заряд есть. Во время лечения герой не зовёт.
+## Кувырок, если заряд есть. Откат короче на первитине, длиннее на отходе.
 func try_dodge() -> bool:
 	if dodge_left > 0.0:
 		return false
-	dodge_left = Config.DODGE_COOLDOWN
+	dodge_left = dodge_span()
 	return true
+
+
+## Сколько секунд копится рывок при текущем первитине.
+func dodge_span() -> float:
+	return Config.DODGE_COOLDOWN / maxf(0.2, stim_speed())
+
+
+## Множитель хода, рывка и зарядки стамины: 1,2 на объекте, 0,8 на отходе.
+func stim_speed() -> float:
+	if stim_crash > 0.0:
+		return 1.0 - Config.STIM_CRASH
+	if stim_floor < 0:
+		return 1.0
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	var floor_n := 0 if rules == null else int(rules.get(&"floor_index"))
+	if floor_n == stim_floor:
+		return 1.0 + Config.STIM_BUFF
+	return 1.0
+
+
+## Длительность шага перезарядки: быстрее на первитине, медленнее на отходе.
+func stim_reload() -> float:
+	return 1.0 / maxf(0.2, stim_speed())
+
+
+## Берёт первитин на текущий объект. Снимает отход.
+func take_stim() -> bool:
+	if stim_high():
+		return false
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	stim_floor = 0 if rules == null else int(rules.get(&"floor_index"))
+	stim_crash = 0.0
+	return true
+
+
+## Уже под первитином на этом объекте.
+func stim_high() -> bool:
+	if stim_floor < 0 or stim_crash > 0.0:
+		return false
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	var floor_n := 0 if rules == null else int(rules.get(&"floor_index"))
+	return floor_n == stim_floor
+
+
+## Уход с объекта: если был первитин — две минуты отхода.
+func stim_leave_floor() -> void:
+	if stim_floor < 0:
+		return
+	stim_floor = -1
+	stim_crash = Config.STIM_CRASH_TIME
+
+
+## Подпись для HUD.
+func stim_label() -> String:
+	if stim_high():
+		return "Первитин"
+	if stim_crash > 0.0:
+		return "Отход %.0f с" % stim_crash
+	return ""
 
 
 ## Q больше не лечит: только магнит лута на коробках.
@@ -120,12 +188,17 @@ func spend_kit() -> bool:
 	return true
 
 
-## Съедает одну пластину и возвращает истину: здоровье не трогать.
-func absorb_plate() -> bool:
-	if plates <= 0:
+## Кладёт броню герою. Ложь, если пул уже полный.
+func add_armor(amount: int, cap: int = -1) -> bool:
+	var hero := get_tree().get_first_node_in_group(&"player")
+	if hero == null or not hero.has_method(&"add_armor"):
 		return false
-	plates -= 1
-	return true
+	return int(hero.call(&"add_armor", amount, cap)) > 0
+
+
+## Старый вызов пластин: больше не глотает удар целиком.
+func absorb_plate() -> bool:
+	return false
 
 
 ## Строка набора для экрана.
@@ -156,7 +229,10 @@ func export_state() -> Dictionary:
 		"gadget": packed,
 		"kit": kit_chosen,
 		"plates": plates,
+		"armor": _live_armor(),
 		"kits": kits,
+		"stim_floor": stim_floor,
+		"stim_crash": stim_crash,
 	}
 
 
@@ -170,5 +246,20 @@ func import_state(data: Dictionary) -> void:
 	kit_chosen = data.get("kit", true) != false
 	plates = int(data.get("plates", 0))
 	kits = int(data.get("kits", 0))
+	stim_floor = int(data.get("stim_floor", -1))
+	stim_crash = float(data.get("stim_crash", 0.0))
+	var armor_n := int(data.get("armor", -1))
+	if armor_n < 0:
+		armor_n = plates * Config.ARMOR_FROM_PLATE
+	var hero := get_tree().get_first_node_in_group(&"player")
+	if hero != null:
+		hero.set(&"armor", mini(Config.PLAYER_ARMOR_OVER, armor_n))
 	if packed == &"medkit":
 		add_kit()
+
+
+func _live_armor() -> int:
+	var hero := get_tree().get_first_node_in_group(&"player")
+	if hero == null:
+		return 0
+	return int(hero.get(&"armor"))

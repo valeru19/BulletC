@@ -250,7 +250,7 @@ func _tick_live(delta: float) -> void:
 	_tick_vitals()
 
 
-## Полоски здоровья, пластин, кувырка и гранат.
+## Полоски здоровья, брони, кувырка и гранат.
 func _tick_vitals() -> void:
 	if _player == null or not is_instance_valid(_player) or _hp_bar == null:
 		return
@@ -269,13 +269,10 @@ func _tick_vitals() -> void:
 		_hp_bar.blink = 0.5 + 0.5 * sin(_pulse * 8.0)
 		_hp_bar.queue_redraw()
 	if _armor_bar != null:
-		if _loadout == null or not is_instance_valid(_loadout):
-			_loadout = get_tree().get_first_node_in_group(&"loadout")
-		var plates := 0
-		if _loadout != null:
-			plates = int(_loadout.get(&"plates"))
-		_armor_bar.filled = plates
-		_armor_bar.slots = Config.PLATE_CAP
+		var armor := 0
+		if _player != null:
+			armor = int(_player.get(&"armor"))
+		_armor_bar.ratio = clampf(float(armor) / float(Config.PLAYER_ARMOR_OVER), 0.0, 1.0)
 		_armor_bar.queue_redraw()
 	if _kit_label != null:
 		if _loadout == null or not is_instance_valid(_loadout):
@@ -350,9 +347,11 @@ func _refresh_text() -> void:
 		shrap = int(weapon.call(&"special_stock", gun, &"shrap"))
 		scrap = int(weapon.get(&"scrap"))
 	var hp := Config.PLAYER_MAX_HP
+	var armor := 0
 	var grenades := 0
 	if player != null:
 		hp = int(player.get(&"hp"))
+		armor = int(player.get(&"armor"))
 		grenades = int(player.get(&"grenades"))
 	var enemies := 0
 	var wave := 0
@@ -387,7 +386,7 @@ func _refresh_text() -> void:
 		next_in = int(siege.get(&"next_in"))
 		room = int(siege.get(&"room"))
 		kind = "Осада"
-	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d|%d|%d" % [
+	var sign := "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%d|%d|%d|%s" % [
 		String(gun),
 		chosen,
 		mag,
@@ -398,6 +397,7 @@ func _refresh_text() -> void:
 		scrap,
 		active,
 		hp,
+		armor,
 		grenades,
 		enemies,
 		wave,
@@ -406,12 +406,13 @@ func _refresh_text() -> void:
 		_hint_state(),
 		bat,
 		next_in,
+		_stim_sign(),
 	]
 	if sign == _signature:
 		_show_boss_bar()
 		return
 	_signature = sign
-	_paint_status(floor_n, room, kind, enemies, wave, biome, hp, scrap, siege)
+	_paint_status(floor_n, room, kind, enemies, wave, biome, hp, scrap, siege, armor)
 	_paint_weapon(weapon, gun, mag, stock, ap, fire, shrap, scrap, active)
 	_grenade_label.text = "Расходник. Граната: %d" % grenades
 	_paint_battery(night, bat)
@@ -429,6 +430,7 @@ func _paint_status(
 	hp: int,
 	scrap: int = 0,
 	siege: Node = null,
+	armor: int = 0,
 ) -> void:
 	var place := biome if biome != "" else "—"
 	if siege != null and bool(siege.call(&"active")):
@@ -454,12 +456,32 @@ func _paint_status(
 			wave,
 			place,
 		]
-	_hp_label.text = "Здоровье: %d" % hp
+	var stim := ""
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board != null and board.has_method(&"stim_label"):
+		stim = String(board.call(&"stim_label"))
+	if stim != "":
+		_hp_label.text = "Здоровье: %d\nБроня: %d/%d\n%s" % [
+			hp,
+			armor,
+			Config.PLAYER_ARMOR_OVER,
+			stim,
+		]
+	else:
+		_hp_label.text = "Здоровье: %d\nБроня: %d/%d" % [hp, armor, Config.PLAYER_ARMOR_OVER]
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(
 		&"font_color",
 		Config.HUD_LOSS_COLOR if low else Config.HUD_TEXT_COLOR,
 	)
+
+
+## Подпись первитина, чтобы HUD перерисовывал отход каждую секунду.
+func _stim_sign() -> String:
+	var board := get_tree().get_first_node_in_group(&"loadout")
+	if board == null or not board.has_method(&"stim_label"):
+		return ""
+	return String(board.call(&"stim_label"))
 
 
 ## Процент и полоска батареи фонаря только в ночном сценарии.

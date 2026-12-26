@@ -6,6 +6,15 @@ extends Object
 
 ## Игрок
 const PLAYER_MAX_HP: int = 100
+## Пул брони героя. Удар делится: доля PLAYER_ARMOR_SHARE снимается с брони, остальное — со здоровья.
+const PLAYER_ARMOR_MAX: int = 50
+const PLAYER_ARMOR_OVER: int = 100
+const PLAYER_ARMOR_SHARE: float = 2.0 / 3.0
+const ARMOR_SHARD: int = 5
+const ARMOR_VEST: int = 25
+const ARMOR_BODY: int = 50
+## Старый сейв с пластинами: одна пластина = столько брони.
+const ARMOR_FROM_PLATE: int = 25
 const PLAYER_SPEED: float = 6.0
 const RELOAD_HOLD_THRESHOLD: float = 0.22
 const RELOAD_FAST_FRACTION: float = 1.0 / 3.0
@@ -17,6 +26,15 @@ const RELOAD_FAST_DANGER: float = 0.3
 ## Сколько патронов кладёт короткое R: треть обоймы, не меньше одного.
 static func fast_rounds(cap: int) -> int:
 	return maxi(1, (cap + 2) / 3)
+
+
+## Делит удар по герою: доля PLAYER_ARMOR_SHARE снимается с брони, остальное — со здоровья.
+## x — урон здоровью, y — броня после удара.
+static func split_player_hit(amount: int, armor_now: int) -> Vector2i:
+	var hit := maxi(0, amount)
+	var plate := maxi(0, armor_now)
+	var take := mini(plate, int(round(float(hit) * PLAYER_ARMOR_SHARE)))
+	return Vector2i(hit - take, plate - take)
 
 
 const RELOAD_LONG_DANGER: float = 1.0
@@ -850,14 +868,14 @@ static func slot_radius(kind: StringName) -> float:
 const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_RETREAT_TIME: float = 0.45
 
-# Дробовик: трубка 8, запас 36. Урон за дробину — docs/WEAPONS.md.
-const SHOTGUN_TUBE: int = 8
+# Дробовик: трубка 10, запас 36. Выстрел вдвое чаще. Шаг гильзы тот же.
+const SHOTGUN_TUBE: int = 10
 const SHOTGUN_RESERVE: int = 36
 const SHOTGUN_SHELL_TIME: float = 0.45
 const SHOTGUN_FAST_SHELL_TIME: float = 0.35
 const SHOTGUN_FAST_SHELL_SCALE: float = 0.35 / 0.45
-const SHOTGUN_FIRE_INTERVAL: float = 0.75
-const SHOTGUN_START_TUBE: int = 8
+const SHOTGUN_FIRE_INTERVAL: float = 0.375
+const SHOTGUN_START_TUBE: int = 10
 const SHOTGUN_PELLETS: int = 8
 const SHOTGUN_AP_PELLETS: int = 6
 const SHOTGUN_SPREAD: float = 0.13
@@ -896,13 +914,25 @@ const MERCHANT_AMMO_COST: int = 4
 const MERCHANT_HEAL_COST: int = 5
 const MERCHANT_SHELL_COST: int = 4
 const MERCHANT_SHOTGUN_COST: int = 8
+const MERCHANT_ARMOR_COST: int = 6
 const MERCHANT_PACK_AMMO: int = 8
 const MERCHANT_PACK_SHELLS: int = 6
 const MERCHANT_PACK_HEAL: int = 30
 const REWARD_AMMO: int = 6
 const REWARD_SHELLS: int = 4
 const REWARD_HEAL: int = 25
+## Ящик зачистки: бронебойные и зажигательные к стволу в руках.
+const REWARD_AP: int = 150
+const REWARD_FIRE: int = 100
+## Тупик: коробка спецпатронов. То же число, что бронебойные в ящике.
+const REWARD_SPECIAL: int = 150
 const ELITE_REWARD_MULT: int = 2
+## После боя на пол кладёт ещё не надетый ствол.
+const GUN_OFFER_CHANCE: float = 0.85
+## Первитин: +20% на объект, потом 2 мин −20% от базы.
+const STIM_BUFF: float = 0.20
+const STIM_CRASH: float = 0.20
+const STIM_CRASH_TIME: float = 120.0
 const REST_HEAL_FRACTION: float = 0.4
 const MAGNET_SPEED: float = 14.0
 const DODGE_COOLDOWN: float = 4.0

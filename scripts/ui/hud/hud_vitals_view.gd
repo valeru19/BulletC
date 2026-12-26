@@ -1,4 +1,4 @@
-## Здоровье, пластины, рывок, гранаты, батарея — через ui/widgets, без дублей.
+## Здоровье, броня, рывок, гранаты, батарея — через ui/widgets, без дублей.
 ## Вызывает владелец. Ссылка на HUD — аргумент v.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends RefCounted
@@ -8,7 +8,7 @@ const HpBar := preload("res://scripts/ui/widgets/hp_bar.gd")
 const PlateBar := preload("res://scripts/ui/widgets/plate_bar.gd")
 
 
-## Собирает жизнь, пластины, полоску рывка и гранаты.
+## Собирает жизнь, броню, полоску рывка и гранаты.
 func build(v: Node, panel: Panel) -> void:
 	panel.set_meta(&"hud_zone", &"vitals")
 	var box: VBoxContainer = v.column(panel)
@@ -23,7 +23,7 @@ func build(v: Node, panel: Panel) -> void:
 	v.hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(v.hp_bar)
 	v.armor_bar = PlateBar.new()
-	v.armor_bar.custom_minimum_size = Vector2(0, 8)
+	v.armor_bar.custom_minimum_size = Vector2(0, 12)
 	v.armor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(v.armor_bar)
 	var dodge_name: Label = v.make_label(Config.UI_TEXT_PX)

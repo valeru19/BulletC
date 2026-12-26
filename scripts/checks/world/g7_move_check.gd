@@ -44,6 +44,9 @@ var _min_runner := 99.0
 var _min_swarm := 99.0
 var _fight_age := 0.0
 var _boss_pass := false
+## Секунды ожидания сцены / врагов. Headless не зависит от открытого редактора.
+var _boot_wait := 0.0
+var _spawn_wait := 0.0
 
 
 func _process(delta: float) -> bool:
@@ -52,9 +55,21 @@ func _process(delta: float) -> bool:
 		_phase = 1
 		return false
 	if current_scene == null:
+		_boot_wait += delta
+		if _boot_wait > 20.0:
+			push_error("сцена main не встала за 20 с (headless)")
+			_bad += 1
+			_finish()
+			return true
 		return false
 	if _flow == null:
 		_flow = current_scene.get_node_or_null("Flow")
+		_boot_wait += delta
+		if _flow == null and _boot_wait > 20.0:
+			push_error("нет узла Flow за 20 с (headless)")
+			_bad += 1
+			_finish()
+			return true
 		return false
 	if _seed_i >= SEEDS.size():
 		_finish()
@@ -100,10 +115,15 @@ func _process(delta: float) -> bool:
 			if tactics.has_method(&"warm_nav"):
 				tactics.call(&"warm_nav")
 		print("G7_MOVE seed=%d" % SEEDS[_seed_i])
+		_spawn_wait = 0.0
 		return false
 	_drive_player(delta)
 	_sample(delta)
 	if not _spawned:
+		_spawn_wait += delta
+		if _spawn_wait > 20.0:
+			_fail("враги не вышли за 20 с seed=%d" % SEEDS[_seed_i])
+			_next_seed()
 		return false
 	_acc += delta
 	_clock += delta
