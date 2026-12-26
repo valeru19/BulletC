@@ -177,28 +177,7 @@ func reward_taken() -> bool:
 ## Помечает, что награду взяли.
 func mark_reward() -> void:
 	_mark_set(_rewarded)
-	_crate_left.erase(_crate_key())
-
-
-## Оставшиеся ряды ящика зачистки этого помещения.
-func crate_rows() -> Array:
-	var packed: Variant = _crate_left.get(_crate_key(), [])
-	if packed is Array:
-		return (packed as Array).duplicate(true)
-	return []
-
-
-## Пишет остаток ящика. Пустой список — ящик забран.
-func set_crate_rows(rows: Array) -> void:
-	var key := _crate_key()
-	if rows.is_empty():
-		_crate_left.erase(key)
-		return
-	_crate_left[key] = rows.duplicate(true)
-
-
-func _crate_key() -> String:
-	return "%d:%d" % [floor_index, node_id]
+	set_crate_rows([])
 
 
 ## Командир объекта убит: следующий объект или конец операции.
@@ -289,7 +268,7 @@ func _open_run(seed: int) -> void:
 	_visited.clear()
 	_done.clear()
 	_rewarded.clear()
-	_crate_left.clear()
+	_reset_crate()
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		board.call(&"reset_run")
@@ -434,7 +413,7 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	_visited = _read_blob(String(snap.get("visited", "")))
 	_done = _read_blob(String(snap.get("done", "")))
 	_rewarded = _read_blob(String(snap.get("rewarded", "")))
-	_crate_left = _read_crate(String(snap.get("crate_left", "")))
+	_load_crate(String(snap.get("crate_left", "")))
 
 
 ## Читает run.cfg и сразу удаляет файл.

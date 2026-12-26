@@ -77,6 +77,38 @@ func _has_set(book: Dictionary) -> bool:
 	return book.get(floor_index, { }).has(node_id)
 
 
+## Ключ ящика зачистки: объект и номер помещения.
+func _crate_key() -> String:
+	return "%d:%d" % [floor_index, node_id]
+
+
+## Оставшиеся ряды ящика зачистки этого помещения.
+func crate_rows() -> Array:
+	var packed: Variant = _crate_left.get(_crate_key(), [])
+	if packed is Array:
+		return (packed as Array).duplicate(true)
+	return []
+
+
+## Пишет остаток ящика. Пустой список — ящик забран.
+func set_crate_rows(rows: Array) -> void:
+	var key := _crate_key()
+	if rows.is_empty():
+		_crate_left.erase(key)
+		return
+	_crate_left[key] = rows.duplicate(true)
+
+
+## Стирает остаток ящика во всех помещениях (новая операция).
+func _reset_crate() -> void:
+	_crate_left.clear()
+
+
+## Читает остаток ящика из снимка сейва.
+func _load_crate(text: String) -> void:
+	_crate_left = _read_crate(text)
+
+
 ## Пишет объект и номер помещения в книгу.
 func _put(book: Dictionary, floor_key: int, room_key: int) -> void:
 	if room_key < 0:
