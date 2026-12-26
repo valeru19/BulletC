@@ -2,6 +2,7 @@
 ## Владелец tactics зовёт tick/rebuild. Своего _process нет, autoload нет.
 ## Просвет (ширина прохода = 2×дистанция до препятствия) считается шагом NAV_CLEARANCE_STEP,
 ## не клетками 2 м: иначе 2,4 м и 3,2 м не различить.
+## Точка пути сдвигается на радиус тела + NAV_CORNER_MARGIN от выпуклого угла.
 ## Док: docs/ENEMIES.md › Навигация
 extends RefCounted
 
@@ -226,11 +227,57 @@ func step_to(from: Vector3, target: Vector3) -> Vector3:
 func snap_open(world: Vector3) -> Vector3:
 	var cell := _cell(world)
 	var i := _idx(cell)
-	if i >= 0 and _solid[i] == 0:
-		return world
-	var at := _world(_nearest_open(cell))
+	var at := world
+	if i < 0 or _solid[i] != 0:
+		at = _world(_nearest_open(cell))
+		at.y = world.y
+	return clear_wall(at, Config.ENEMY_RADIUS + Config.NAV_SLOT_WALL_PAD)
+
+
+## Отодвигает точку от грани стены/укрытия на pad, клетку не телепортирует.
+func clear_wall(world: Vector3, pad: float) -> Vector3:
+	var cell := _cell(world)
+	var at := world
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var j := _idx(Vector2i(cell.x + d.x, cell.y + d.y))
+		if j < 0 or _solid[j] != 0:
+			var n := Vector3(float(d.x), 0.0, float(d.y))
+			var face := _world(Vector2i(cell.x + d.x, cell.y + d.y)) - n * (Config.GRID_STEP * 0.5)
+			face.y = world.y
+			var dist := (at - face).dot(-n)
+			if dist < pad:
+				at += (-n) * (pad - dist)
 	at.y = world.y
 	return at
+
+
+## Соседняя клетка с большим просветом: обход, когда тела нет продвижения 1 с.
+func wider_step(from: Vector3) -> Vector3:
+	var here := _cell(from)
+	var i := _idx(here)
+	if i < 0:
+		return from
+	var cur := _dist[i] if i < _dist.size() else Config.NAV_INF
+	var best_w := -1.0
+	var pick := here
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if dx == 0 and dz == 0:
+				continue
+			if not _diag_ok(here, dx, dz):
+				continue
+			var nxt := Vector2i(here.x + dx, here.y + dz)
+			var j := _idx(nxt)
+			if j < 0 or _solid[j] != 0:
+				continue
+			if _dist[j] > cur + 2.0:
+				continue
+			if _width[j] > best_w:
+				best_w = _width[j]
+				pick = nxt
+	if pick == here:
+		return from
+	return _nudge_open(from, pick)
 
 
 func nearest_wide(world: Vector3) -> Vector3:
@@ -547,17 +594,27 @@ func _world(cell: Vector2i) -> Vector3:
 	)
 
 
-## Сдвигает точку пути от стены на NAV_CORNER_MARGIN, чтобы капсула не липла к косяку.
+## Сдвигает точку пути на радиус тела + NAV_CORNER_MARGIN от выпуклого угла и стены.
 func _nudge_open(from: Vector3, cell: Vector2i) -> Vector3:
 	var at := _world(cell)
 	at.y = from.y
-	var pad := Config.NAV_CORNER_MARGIN
+	var pad := Config.ENEMY_RADIUS + Config.NAV_CORNER_MARGIN
 	var shift := Vector3.ZERO
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var j := _idx(Vector2i(cell.x + d.x, cell.y + d.y))
 		if j < 0 or _solid[j] != 0:
 			shift -= Vector3(float(d.x), 0.0, float(d.y)) * pad
 	at += shift
+	var from_cell := _cell(from)
+	var dx := cell.x - from_cell.x
+	var dz := cell.y - from_cell.y
+	if absi(dx) + absi(dz) == 1:
+		var sides: Array[Vector2i] = [Vector2i(-dz, dx), Vector2i(dz, -dx)]
+		for side: Vector2i in sides:
+			var behind := _idx(Vector2i(from_cell.x + side.x, from_cell.y + side.y))
+			var ahead := _idx(Vector2i(cell.x + side.x, cell.y + side.y))
+			if behind >= 0 and _solid[behind] != 0 and (ahead < 0 or _solid[ahead] == 0):
+				at -= Vector3(float(side.x), 0.0, float(side.y)) * pad
 	return at
 
 

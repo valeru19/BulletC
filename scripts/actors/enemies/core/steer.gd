@@ -110,10 +110,10 @@ static func _slide(body: CharacterBody3D) -> void:
 	body.move_and_slide()
 	if before.length_squared() < 0.04:
 		return
-	var after := Vector3(body.velocity.x, 0.0, body.velocity.z)
-	if after.length() >= before.length() * 0.35:
+	if body.get_slide_collision_count() <= 0:
 		return
 	var keep := before
+	var first_n := Vector3.ZERO
 	for i: int in body.get_slide_collision_count():
 		var hit := body.get_slide_collision(i)
 		var n: Vector3 = hit.get_normal()
@@ -121,9 +121,16 @@ static func _slide(body: CharacterBody3D) -> void:
 		if n.length_squared() < 0.01:
 			continue
 		n = n.normalized()
+		if first_n.length_squared() < 0.01:
+			first_n = n
 		if keep.dot(n) < 0.0:
 			keep -= n * keep.dot(n)
 	keep.y = 0.0
+	if keep.length_squared() < 0.01 and first_n.length_squared() > 0.01:
+		var tang := Vector3(-first_n.z, 0.0, first_n.x)
+		if before.dot(tang) < 0.0:
+			tang = -tang
+		keep = tang * before.length()
 	if keep.length_squared() < 0.01:
 		return
 	body.velocity.x = keep.x
@@ -236,9 +243,24 @@ static func apart(body: CharacterBody3D) -> void:
 	if not is_instance_valid(body):
 		return
 	push = _apart_along(body, push)
+	push = _apart_from_wall(body, push)
 	if push.length_squared() < 0.0001:
 		return
 	body.velocity += push * weight
+
+
+## Поперечную составляющую в стену обнуляет, вдоль стены оставляет.
+static func _apart_from_wall(body: CharacterBody3D, push: Vector3) -> Vector3:
+	if in_corridor(body):
+		return push
+	var pos := body.global_position
+	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var hit := _cast(body, pos, pos + d * 0.55)
+		if hit >= 0.0 and hit < 0.45:
+			var into := push.dot(d)
+			if into > 0.0:
+				push -= d * into
+	return push
 
 
 ## В узком проходе толкает только вдоль хода, не в стену слева/справа.
@@ -882,15 +904,22 @@ static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 	body.set_meta(&"nav_still", still)
 	if still < Config.NAV_NO_PROGRESS or tactics == null:
 		return
-	body.set_meta(&"nav_still", 0.0)
-	var nav: Variant = tactics.call(&"nav_field") if tactics.has_method(&"nav_field") else null
-	if nav == null:
+	if bool(body.get_meta(&"post_rest", false)):
 		return
-	var nxt: Vector3 = nav.step_toward(body.global_position, false, false)
-	var side := Vector3(-(nxt.z - body.global_position.z), 0.0, nxt.x - body.global_position.x)
-	if side.length_squared() < 0.01:
-		side = Vector3.RIGHT
-	body.set_meta(&"nav_detour", body.global_position + side.normalized() * Config.GRID_STEP)
+	body.set_meta(&"nav_still", 0.0)
+	if body.has_meta(&"nav_detour"):
+		body.remove_meta(&"nav_detour")
+	var nav: Variant = tactics.call(&"nav_field") if tactics.has_method(&"nav_field") else null
+	if nav == null or not nav.has_method(&"wider_step"):
+		return
+	var nxt: Vector3 = nav.wider_step(body.global_position)
+	var pull := Vector3(nxt.x - body.global_position.x, 0.0, nxt.z - body.global_position.z)
+	if pull.length_squared() < 0.04:
+		return
+	var cap := float(body.get(&"speed"))
+	if cap < 0.05:
+		cap = 2.4
+	body.velocity = pull.normalized() * cap
 
 
 static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:

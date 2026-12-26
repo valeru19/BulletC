@@ -238,8 +238,18 @@ const TRANSIT_DIST: float = 7.0
 const ENGAGE_DIST: float = 6.0
 ## Смена поста дальнего не чаще, кроме урона, потери взгляда и слома укрытия.
 const SHOOTER_HOLD: float = 0.8
-## Зазор точки пути от угла стены у проёма.
+## Зазор точки пути от выпуклого угла: плюс радиус тела.
 const NAV_CORNER_MARGIN: float = 0.4
+## Слот и пост не ближе радиус тела + этот зазор к стене или укрытию.
+const NAV_SLOT_WALL_PAD: float = 0.3
+## После выхода игрока отряд ждёт столько, затем идёт в соседнюю (CONSOLIDATE).
+const ROOM_ADVANCE_DELAY: float = 2.5
+## Максимум тел в одном отряде натиска через коридор.
+const PUSH_SQUAD_N: int = 5
+const ROOM_ST_HOSTILE := &"HOSTILE"
+const ROOM_ST_CONTESTED := &"CONTESTED"
+const ROOM_ST_PLAYER := &"PLAYER"
+const ROOM_ST_CONSOLIDATE := &"CONSOLIDATE"
 ## Уже «узко»: расталкивание только вдоль прохода, не в борт.
 const HALL_SIDE_M: float = 3.0
 const WALL_HEIGHT: float = 3.0
