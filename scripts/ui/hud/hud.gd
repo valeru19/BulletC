@@ -272,7 +272,8 @@ func _tick_vitals() -> void:
 		var armor := 0
 		if _player != null:
 			armor = int(_player.get(&"armor"))
-		_armor_bar.ratio = clampf(float(armor) / float(Config.PLAYER_ARMOR_OVER), 0.0, 1.0)
+		_armor_bar.ratio = clampf(float(armor) / float(Config.PLAYER_ARMOR_MAX), 0.0, 1.0)
+		_armor_bar.modulate = Color(1.0, 1.0, 1.0, 0.35) if armor <= 0 else Color.WHITE
 		_armor_bar.queue_redraw()
 	if _kit_label != null:
 		if _loadout == null or not is_instance_valid(_loadout):
@@ -464,11 +465,11 @@ func _paint_status(
 		_hp_label.text = "Здоровье: %d\nБроня: %d/%d\n%s" % [
 			hp,
 			armor,
-			Config.PLAYER_ARMOR_OVER,
+			Config.PLAYER_ARMOR_MAX,
 			stim,
 		]
 	else:
-		_hp_label.text = "Здоровье: %d\nБроня: %d/%d" % [hp, armor, Config.PLAYER_ARMOR_OVER]
+		_hp_label.text = "Здоровье: %d\nБроня: %d/%d" % [hp, armor, Config.PLAYER_ARMOR_MAX]
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(
 		&"font_color",

@@ -1,4 +1,4 @@
-## Тумба: награда зачистки, тайник или медпункт. E открывает список справа (side_panel), один раз.
+## Тумба: ящик зачистки, тайник или медпункт. E открывает список справа (side_panel).
 ## Какие ряды лежат — room_fill. Не снабженец (merchant).
 ## Док: docs/IMPLEMENTED.md › Прокачка
 extends Node3D
@@ -8,6 +8,7 @@ const RunState := preload("res://scripts/runtime/run_state.gd")
 
 var once: bool = true
 var offer_title: String = "Награда"
+var kind: StringName = &""
 var rows: Array = []
 
 
@@ -42,4 +43,20 @@ func _physics_process(_delta: float) -> void:
 		return
 	if distance > 2.0 or not Input.is_action_just_pressed(&"interact"):
 		return
+	if rows.is_empty():
+		return
 	panel.call(&"show_rows", offer_title, rows, self)
+
+
+## После взятия ряда: остаток остаётся, пустой ящик снимается.
+func consume_offer(index: int) -> void:
+	if index < 0 or index >= rows.size():
+		return
+	rows.remove_at(index)
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	if kind == &"clearance" and rules != null and rules.has_method(&"set_crate_rows"):
+		rules.call(&"set_crate_rows", rows)
+	if rows.is_empty():
+		if rules != null:
+			rules.call(&"mark_reward")
+		queue_free()

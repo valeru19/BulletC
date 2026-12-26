@@ -1,4 +1,4 @@
-## Броня героя: доля удара как в Doom Eternal, потолок, награда ящика, сейв пластин.
+## Бронежилет героя: пул 100, урон сначала по броне, второй жилет до 100, нет старых пластин.
 ## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Прокачка
 extends SceneTree
 
@@ -27,8 +27,10 @@ func _process(_delta: float) -> bool:
 
 
 func _split() -> int:
+	if Config.PLAYER_ARMOR_MAX != 100:
+		return _fail("потолок брони не 100")
 	var a: Vector2i = Config.split_player_hit(30, 30)
-	if a.x != 10 or a.y != 10:
+	if a.x != 0 or a.y != 0:
 		return _fail("30 по 30 брони: здоровье %d броня %d" % [a.x, a.y])
 	var b: Vector2i = Config.split_player_hit(30, 5)
 	if b.x != 25 or b.y != 0:
@@ -46,8 +48,13 @@ func _hit() -> int:
 	player.set(&"hp", 100)
 	player.set(&"armor", 30)
 	player.call(&"take_damage", 30, "арена", false)
-	if int(player.get(&"hp")) != 90 or int(player.get(&"armor")) != 10:
-		return _fail("удар не поделил броню и здоровье")
+	if int(player.get(&"hp")) != 100 or int(player.get(&"armor")) != 0:
+		return _fail("удар не снял броню целиком")
+	player.set(&"hp", 100)
+	player.set(&"armor", 10)
+	player.call(&"take_damage", 30, "арена", false)
+	if int(player.get(&"hp")) != 80 or int(player.get(&"armor")) != 0:
+		return _fail("остаток удара не пошёл в здоровье")
 	return 0
 
 
@@ -56,12 +63,15 @@ func _pickup() -> int:
 	player.set_script(PlayerScript)
 	root.add_child(player)
 	player.set(&"armor", 40)
-	if int(player.call(&"add_armor", Config.ARMOR_VEST)) != 10:
-		return _fail("жилет не упёрся в 50")
-	if int(player.call(&"add_armor", Config.ARMOR_SHARD)) != 0:
-		return _fail("осколок пролез сверх 50")
-	if int(player.call(&"add_armor", 20, Config.PLAYER_ARMOR_OVER)) != 20:
-		return _fail("богатый жилет не дал сверх 50")
+	if int(player.call(&"add_armor", Config.PLAYER_ARMOR_MAX)) != 60:
+		return _fail("полный жилет не довёл до 100")
+	if int(player.call(&"add_armor", Config.PLAYER_ARMOR_MAX)) != 0:
+		return _fail("второй жилет ушёл сверх 100")
+	player.set(&"armor", 55)
+	if int(player.call(&"add_armor", Config.PLAYER_ARMOR_MAX, Config.PLAYER_ARMOR_MAX)) != 45:
+		return _fail("второй жилет не восполнил до 100")
+	if int(player.get(&"armor")) != 100:
+		return _fail("пул после второго жилета не 100")
 	return 0
 
 
@@ -79,8 +89,8 @@ func _reward() -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2
 	var rows: Array = fill.call(&"_reward_rows", rng, false, false)
-	if rows.size() < 4:
-		return _fail("в ящике меньше четырёх рядов")
+	if rows.size() != 5:
+		return _fail("в ящике не пять рядов")
 	var ammo_n := int((rows[0] as Dictionary).get("amount", 0))
 	if ammo_n < 150:
 		return _fail("бронебойных в ящике %d" % ammo_n)
@@ -88,8 +98,10 @@ func _reward() -> int:
 	if fire_n < 100:
 		return _fail("зажигательных в ящике %d" % fire_n)
 	var third := StringName((rows[2] as Dictionary).get("id", &""))
-	if third != &"armor" and third != &"heal":
-		return _fail("третий ряд не броня")
+	if third != &"armor":
+		return _fail("третий ряд не бронежилет")
+	if int((rows[2] as Dictionary).get("amount", 0)) != Config.PLAYER_ARMOR_MAX:
+		return _fail("жилет ящика не полный")
 	var gun := Node.new()
 	gun.set_script(WeaponScript)
 	world.add_child(gun)
@@ -101,13 +113,26 @@ func _reward() -> int:
 
 
 func _save() -> int:
+	for node in root.get_children():
+		if node.is_in_group(&"player") or node.is_in_group(&"loadout"):
+			node.free()
 	var board := Node.new()
 	board.set_script(LoadoutScript)
 	root.add_child(board)
+	var hero := CharacterBody3D.new()
+	hero.set_script(PlayerScript)
+	root.add_child(hero)
 	board.call(&"import_state", { "relics": "", "gadget": "", "kit": true, "plates": 2 })
-	var hero := root.get_tree().get_first_node_in_group(&"player")
-	if hero == null or int(hero.get(&"armor")) != 50:
-		return _fail("две пластины сейва не стали жилетом")
+	if int(hero.get(&"armor")) != 0:
+		return _fail("старые пластины сейва снова стали бронёй")
+	board.call(&"import_state", { "relics": "", "gadget": "", "kit": true, "armor": 70 })
+	if int(hero.get(&"armor")) != 70:
+		return _fail("пул брони не прочитался из сейва")
+	var packed: Dictionary = board.call(&"export_state")
+	if packed.has("plates"):
+		return _fail("сейв снова пишет пластины")
+	if int(packed.get("armor", -1)) != 70:
+		return _fail("сейв не пишет пул брони")
 	return 0
 
 

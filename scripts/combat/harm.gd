@@ -42,7 +42,7 @@ static func plate_factor(kind: StringName) -> float:
 	return Config.PLATE_FMJ
 
 
-## Множитель урона от реликвий, не выше потолка.
+## Сумма бонусов карточек, не выше потолка. В бою сейчас не вызывается.
 static func relic_multiplier(parts: Array[float]) -> float:
 	if parts.is_empty():
 		return 1.0

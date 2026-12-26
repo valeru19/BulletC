@@ -90,11 +90,21 @@ func _pick(index: int) -> void:
 		return
 	if not bool(SceneContext.current.fill.apply_offer(_rows[index])):
 		return
-	call_deferred(&"_after_pick")
+	call_deferred(&"_after_pick", index)
 
 
-## После нажатия просит источник обновить ряды или закрывается.
-func _after_pick() -> void:
+## После нажатия снимает взятый ряд или закрывает одноразовую тумбу.
+func _after_pick(index: int = 0) -> void:
+	if source != null and is_instance_valid(source) and source.has_method(&"consume_offer"):
+		source.call(&"consume_offer", index)
+		if source != null and is_instance_valid(source):
+			var left: Array = source.get(&"rows")
+			if left is Array and not (left as Array).is_empty():
+				show_rows(String(source.get(&"offer_title")), left, source)
+				return
+		source = null
+		visible = false
+		return
 	if source != null and is_instance_valid(source) and source.has_method(&"refresh_rows"):
 		source.call(&"refresh_rows")
 		return

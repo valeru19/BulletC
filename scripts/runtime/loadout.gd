@@ -1,6 +1,5 @@
-## Старт героя на эту операцию: второй ствол с экрана новой операции, расходник, броня.
-## Узел на главной сцене, не autoload. Каталог снаряжения в relics.gd; боевых эффектов предметов
-## сейчас нет.
+## Старт героя на эту операцию: второй ствол с экрана новой операции, запас аптечек, бронежилет.
+## Узел на главной сцене, не autoload. Каталог карточек в relics.gd; боевых эффектов предметов нет.
 ## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки; docs/IMPLEMENTED.md › Прокачка
 extends Node
 
@@ -8,13 +7,11 @@ const Config = preload("res://scripts/data/config.gd")
 const Relics = preload("res://scripts/data/relics.gd")
 const Text = preload("res://scripts/data/text_ru.gd")
 
-## Снаряжение в этой операции. Каталог в данных, боевых эффектов нет.
+## Каталог карточек в этой операции. Боевых эффектов нет.
 var owned: Array[StringName] = []
 ## Гаджет в единственном слоте.
 var gadget: StringName = &""
 var kit_chosen: bool = false
-## Устарело: пластины сейва переезжают в пул брони героя.
-var plates: int = 0
 ## Запас аптечек. Старт 0, потолок KIT_CAP.
 var kits: int = 0
 var dodge_left: float = 0.0
@@ -43,7 +40,6 @@ func reset_run() -> void:
 	owned.clear()
 	gadget = &""
 	kit_chosen = true
-	plates = 0
 	kits = 0
 	dodge_left = 0.0
 	stim_floor = -1
@@ -81,7 +77,7 @@ func apply_kit(index: int) -> void:
 	kit_chosen = true
 
 
-## Кладёт реликвию. Второй источник слабее, дальше ещё слабее, есть потолок.
+## Кладёт карточку в каталог операции. В бою эффекта нет.
 func add_relic(id: StringName) -> bool:
 	if id == &"" or owned.has(id) or Relics.item(id).is_empty():
 		return false
@@ -130,8 +126,10 @@ func stim_reload() -> float:
 	return 1.0 / maxf(0.2, stim_speed())
 
 
-## Берёт первитин на текущий объект. Снимает отход.
+## Берёт первитин на текущий объект. Снимает отход. В «Осаде» не действует.
 func take_stim() -> bool:
+	if _in_siege():
+		return false
 	if stim_high():
 		return false
 	var rules := get_tree().get_first_node_in_group(&"flow")
@@ -196,11 +194,6 @@ func add_armor(amount: int, cap: int = -1) -> bool:
 	return int(hero.call(&"add_armor", amount, cap)) > 0
 
 
-## Старый вызов пластин: больше не глотает удар целиком.
-func absorb_plate() -> bool:
-	return false
-
-
 ## Строка набора для экрана.
 func preview(id: StringName) -> String:
 	var row := Relics.item(id)
@@ -228,7 +221,6 @@ func export_state() -> Dictionary:
 		"relics": ",".join(ids),
 		"gadget": packed,
 		"kit": kit_chosen,
-		"plates": plates,
 		"armor": _live_armor(),
 		"kits": kits,
 		"stim_floor": stim_floor,
@@ -244,16 +236,15 @@ func import_state(data: Dictionary) -> void:
 	var packed := StringName(String(data.get("gadget", "")))
 	gadget = &""
 	kit_chosen = data.get("kit", true) != false
-	plates = int(data.get("plates", 0))
 	kits = int(data.get("kits", 0))
 	stim_floor = int(data.get("stim_floor", -1))
 	stim_crash = float(data.get("stim_crash", 0.0))
-	var armor_n := int(data.get("armor", -1))
-	if armor_n < 0:
-		armor_n = plates * Config.ARMOR_FROM_PLATE
+	var armor_n := 0
+	if data.has("armor"):
+		armor_n = maxi(0, int(data.get("armor", 0)))
 	var hero := get_tree().get_first_node_in_group(&"player")
 	if hero != null:
-		hero.set(&"armor", mini(Config.PLAYER_ARMOR_OVER, armor_n))
+		hero.set(&"armor", mini(Config.PLAYER_ARMOR_MAX, armor_n))
 	if packed == &"medkit":
 		add_kit()
 
@@ -263,3 +254,14 @@ func _live_armor() -> int:
 	if hero == null:
 		return 0
 	return int(hero.get(&"armor"))
+
+
+## «Осада»: первитин не берётся.
+func _in_siege() -> bool:
+	if not is_inside_tree():
+		return false
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	if rules != null and rules.get(&"mode") == &"siege":
+		return true
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	return siege != null and bool(siege.call(&"active"))

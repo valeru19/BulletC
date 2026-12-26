@@ -1,6 +1,6 @@
 ## Сущность: герой (группа player). Ходит, целится лучом камеры в пол, получает урон.
 ## На перезарядке ствола ход медленнее; смена слота сначала возвращает патрон из перезарядки.
-## Атрибуты: hp, armor (пул брони как в Doom Eternal: 2/3 удара), grenades (ручные гранаты G).
+## Атрибуты: hp, armor (пул бронежилета 100), grenades (ручные гранаты G).
 ## Ствол в руках — дочерний узел Weapon (combat/weapons/weapon.gd), не поля этого файла.
 ## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность; docs/IMPLEMENTED.md › Мир и состояния
 extends CharacterBody3D
@@ -17,7 +17,7 @@ const PlayerVault := preload("res://scripts/actors/player_vault.gd")
 
 ## Текущее здоровье.
 var hp: int = 0
-## Пул брони. Снимает долю удара, пока не кончится. Потолок PLAYER_ARMOR_MAX.
+## Пул бронежилета. Снимает входящий урон, пока не кончится. Потолок PLAYER_ARMOR_MAX.
 var armor: int = 0
 ## Сколько гранат в кармане.
 var grenades: int = 0
@@ -249,7 +249,7 @@ func _throw() -> void:
 	)
 
 
-## Входящий урон. Броня снимает долю PLAYER_ARMOR_SHARE, остальное идёт в здоровье.
+## Входящий урон. Сначала пул бронежилета, остаток в здоровье.
 func take_damage(amount: int, source_name: String = "арена", ranked: bool = true) -> void:
 	if hp <= 0 or _iframe > 0.0:
 		return

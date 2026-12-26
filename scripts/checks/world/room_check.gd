@@ -81,8 +81,8 @@ func _check_doors() -> void:
 		quit(1)
 		return
 	var goods := get_nodes_in_group(&"goods").size()
-	print("GOODS %d" % goods)
-	if goods < 1:
+	print("GOODS %d node=%d" % [goods, int(_flow.get(&"node_id"))])
+	if int(_flow.get(&"node_id")) != 0 and goods < 1:
 		push_error("после боя нет награды")
 		quit(1)
 		return
@@ -92,7 +92,11 @@ func _check_doors() -> void:
 		quit(1)
 		return
 	print(
-		"NEXT state=%d covers=%d" % [int(_flow.get("state")), get_nodes_in_group(&"covers").size()]
+		"NEXT state=%d covers=%d goods=%d" % [
+			int(_flow.get("state")),
+			get_nodes_in_group(&"covers").size(),
+			get_nodes_in_group(&"goods").size(),
+		]
 	)
 	print("ROOM_EXIT 0")
 	quit(0)

@@ -110,6 +110,11 @@ func _bounds(weapon: Node) -> int:
 		return _bad("ПП вышел из границ 22 рад/с и хода 1")
 	if float(Relics.feel(&"rifle").get("draw", 1.0)) > 0.25:
 		return _bad("доставание штурмовой длиннее 0.25")
+	var shotgun: Dictionary = Relics.slot(&"shotgun")
+	if not is_equal_approx(float(shotgun.get("interval", 0.0)), Config.SHOTGUN_FIRE_INTERVAL):
+		return _bad("интервал дробовика не тестовые 0,375")
+	if Config.SHOTGUN_TUBE != 10:
+		return _bad("трубка дробовика не 10")
 	return 0
 
 

@@ -409,7 +409,7 @@ const GUNS: Dictionary = {
 }
 
 
-## Карточка реликвии.
+## Карточка каталога. В бою не применяется.
 static func item(id: StringName) -> Dictionary:
 	for row: Dictionary in ITEMS:
 		if StringName(row["id"]) == id:

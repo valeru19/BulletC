@@ -6,15 +6,11 @@ extends Object
 
 ## Игрок
 const PLAYER_MAX_HP: int = 100
-## Пул брони героя. Удар делится: доля PLAYER_ARMOR_SHARE снимается с брони, остальное — со здоровья.
-const PLAYER_ARMOR_MAX: int = 50
-const PLAYER_ARMOR_OVER: int = 100
-const PLAYER_ARMOR_SHARE: float = 2.0 / 3.0
+## Пул бронежилета героя. Входящий урон сначала снимает пул, остаток — здоровье.
+const PLAYER_ARMOR_MAX: int = 100
 const ARMOR_SHARD: int = 5
 const ARMOR_VEST: int = 25
 const ARMOR_BODY: int = 50
-## Старый сейв с пластинами: одна пластина = столько брони.
-const ARMOR_FROM_PLATE: int = 25
 const PLAYER_SPEED: float = 6.0
 const RELOAD_HOLD_THRESHOLD: float = 0.22
 const RELOAD_FAST_FRACTION: float = 1.0 / 3.0
@@ -28,13 +24,13 @@ static func fast_rounds(cap: int) -> int:
 	return maxi(1, (cap + 2) / 3)
 
 
-## Делит удар по герою: доля PLAYER_ARMOR_SHARE снимается с брони, остальное — со здоровья.
+## Делит удар по герою: сначала пул бронежилета, остаток в здоровье.
 ## x — урон здоровью, y — броня после удара.
 static func split_player_hit(amount: int, armor_now: int) -> Vector2i:
 	var hit := maxi(0, amount)
-	var plate := maxi(0, armor_now)
-	var take := mini(plate, int(round(float(hit) * PLAYER_ARMOR_SHARE)))
-	return Vector2i(hit - take, plate - take)
+	var pool := maxi(0, armor_now)
+	var take := mini(pool, hit)
+	return Vector2i(hit - take, pool - take)
 
 
 const RELOAD_LONG_DANGER: float = 1.0
@@ -869,7 +865,8 @@ static func slot_radius(kind: StringName) -> float:
 const AP_PIERCE_LIMIT: int = 8
 const SHOOTER_RETREAT_TIME: float = 0.45
 
-# Дробовик: трубка 10, запас 36. Выстрел вдвое чаще. Шаг гильзы тот же.
+# Дробовик: тестовое значение, калибруется после живой проверки.
+# Трубка 10, выстрел ×2 (0,375 с). Долгая гильза 0,45 с, короткая 0,35 с.
 const SHOTGUN_TUBE: int = 10
 const SHOTGUN_RESERVE: int = 36
 const SHOTGUN_SHELL_TIME: float = 0.45

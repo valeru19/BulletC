@@ -57,6 +57,8 @@ var _edges: Dictionary = { }
 var _visited: Dictionary = { }
 var _done: Dictionary = { }
 var _rewarded: Dictionary = { }
+## Остаток рядов ящика зачистки по «объект:помещение».
+var _crate_left: Dictionary = { }
 var _resume_state: int = State.ROOM
 
 
@@ -92,6 +94,16 @@ func _blob(book: Dictionary) -> String:
 		for room_key in rooms:
 			parts.append("%s:%s" % [floor_key, room_key])
 	return ",".join(parts)
+
+
+## Остаток ящика зачистки из сейва.
+func _read_crate(text: String) -> Dictionary:
+	if text == "":
+		return { }
+	var parsed: Variant = JSON.parse_string(text)
+	if parsed is Dictionary:
+		return (parsed as Dictionary).duplicate(true)
+	return { }
 
 
 ## Строка сейва в книгу.
@@ -370,7 +382,6 @@ func _write_run() -> void:
 		if gadget != "medkit":
 			gadget = ""
 		cfg.set_value("run", "gadget", gadget)
-		cfg.set_value("run", "plates", int(pack.get("plates", 0)))
 		cfg.set_value("run", "armor", int(pack.get("armor", 0)))
 		cfg.set_value("run", "kits", int(pack.get("kits", 0)))
 		cfg.set_value("run", "stim_floor", int(pack.get("stim_floor", -1)))
@@ -393,6 +404,7 @@ func _write_run() -> void:
 	cfg.set_value("run", "visited", _blob(_visited))
 	cfg.set_value("run", "done", _blob(_done))
 	cfg.set_value("run", "rewarded", _blob(_rewarded))
+	cfg.set_value("run", "crate_left", JSON.stringify(_crate_left))
 	cfg.set_value("run", "mode", String(Modes.migrate(mode)))
 	cfg.set_value("run", "difficulty", String(difficulty))
 	var waves := get_tree().get_first_node_in_group(&"waves")

@@ -177,6 +177,28 @@ func reward_taken() -> bool:
 ## Помечает, что награду взяли.
 func mark_reward() -> void:
 	_mark_set(_rewarded)
+	_crate_left.erase(_crate_key())
+
+
+## Оставшиеся ряды ящика зачистки этого помещения.
+func crate_rows() -> Array:
+	var packed: Variant = _crate_left.get(_crate_key(), [])
+	if packed is Array:
+		return (packed as Array).duplicate(true)
+	return []
+
+
+## Пишет остаток ящика. Пустой список — ящик забран.
+func set_crate_rows(rows: Array) -> void:
+	var key := _crate_key()
+	if rows.is_empty():
+		_crate_left.erase(key)
+		return
+	_crate_left[key] = rows.duplicate(true)
+
+
+func _crate_key() -> String:
+	return "%d:%d" % [floor_index, node_id]
 
 
 ## Командир объекта убит: следующий объект или конец операции.
@@ -216,7 +238,7 @@ func fighting() -> bool:
 	return state == State.ROOM
 
 
-## Магнит Q уже открыт реликвией.
+## Магнит Q доступен после зачистки помещения.
 func magnet_open() -> bool:
 	return state == State.CLEARED
 
@@ -267,6 +289,7 @@ func _open_run(seed: int) -> void:
 	_visited.clear()
 	_done.clear()
 	_rewarded.clear()
+	_crate_left.clear()
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null:
 		board.call(&"reset_run")
@@ -411,6 +434,7 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	_visited = _read_blob(String(snap.get("visited", "")))
 	_done = _read_blob(String(snap.get("done", "")))
 	_rewarded = _read_blob(String(snap.get("rewarded", "")))
+	_crate_left = _read_crate(String(snap.get("crate_left", "")))
 
 
 ## Читает run.cfg и сразу удаляет файл.
@@ -439,8 +463,7 @@ static func take_run() -> Dictionary:
 		"gadget": String(cfg.get_value("run", "gadget", "")),
 		"kits": int(cfg.get_value("run", "kits", 0)),
 		"kit": bool(cfg.get_value("run", "kit", true)),
-		"plates": int(cfg.get_value("run", "plates", 0)),
-		"armor": int(cfg.get_value("run", "armor", -1)),
+		"armor": int(cfg.get_value("run", "armor", 0)),
 		"stim_floor": int(cfg.get_value("run", "stim_floor", -1)),
 		"stim_crash": float(cfg.get_value("run", "stim_crash", 0.0)),
 		"mode": String(
@@ -452,6 +475,7 @@ static func take_run() -> Dictionary:
 		"visited": String(cfg.get_value("run", "visited", "")),
 		"done": String(cfg.get_value("run", "done", "")),
 		"rewarded": String(cfg.get_value("run", "rewarded", "")),
+		"crate_left": String(cfg.get_value("run", "crate_left", "")),
 		"kills": int(cfg.get_value("run", "kills", 0)),
 		"shots": int(cfg.get_value("run", "shots", 0)),
 		"hits": int(cfg.get_value("run", "hits", 0)),

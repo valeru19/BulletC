@@ -7,6 +7,9 @@ const Config := preload("res://scripts/data/config.gd")
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 const Binds := preload("res://scripts/runtime/binds.gd")
 const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
+const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+const FlowScript := preload("res://scripts/runtime/flow.gd")
+const Layout := preload("res://scripts/world/room/layout.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -16,6 +19,8 @@ func _process(_delta: float) -> bool:
 	bad += _rolls()
 	bad += _hint()
 	bad += _kill_drop()
+	bad += _crate()
+	bad += _gun_chance()
 	print("DROP bad=%d" % bad)
 	if bad > 0:
 		push_error("добыча или подсказка разошлись")
@@ -122,6 +127,60 @@ func _scan_dir(path: String, needles: PackedStringArray) -> int:
 					hits += 1
 		name = dir.get_next()
 	return hits
+
+
+func _crate() -> int:
+	var world := Node3D.new()
+	root.add_child(world)
+	var fill := RoomFill.new()
+	fill.setup(world)
+	var weapon := Node.new()
+	weapon.set_script(WeaponScript)
+	world.add_child(weapon)
+	weapon.call(&"reset_slots")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var rows: Array = fill.call(&"_reward_rows", rng)
+	if rows.size() != 5:
+		return _bad("ящик зачистки не пять рядов")
+	if int((rows[0] as Dictionary).get("amount", 0)) != Config.REWARD_AP:
+		return _bad("ящик без 150 бронебойных")
+	if int((rows[1] as Dictionary).get("amount", 0)) != Config.REWARD_FIRE:
+		return _bad("ящик без 100 зажигательных")
+	if StringName((rows[2] as Dictionary).get("id", &"")) != &"armor":
+		return _bad("ящик без полного жилета")
+	if StringName((rows[3] as Dictionary).get("id", &"")) != &"kit":
+		return _bad("ящик без аптечки")
+	var last := StringName((rows[4] as Dictionary).get("id", &""))
+	if last != &"gun" and last != &"stim":
+		return _bad("пятый ряд не ствол и не первитин")
+	if not Layout.fights(Layout.ROOM_COMBAT):
+		return _bad("боевое помещение не бой")
+	var flow := Node.new()
+	flow.set_script(FlowScript)
+	root.add_child(flow)
+	flow.set(&"floor_index", 0)
+	flow.set(&"node_id", 2)
+	flow.call(&"set_crate_rows", rows)
+	if (flow.call(&"crate_rows") as Array).size() != 5:
+		return _bad("остаток ящика не сохранился")
+	var sliced: Array = (rows as Array).duplicate()
+	sliced.remove_at(0)
+	flow.call(&"set_crate_rows", sliced)
+	if (flow.call(&"crate_rows") as Array).size() != 4:
+		return _bad("повторный забор не оставил ряды")
+	flow.call(&"mark_reward")
+	if not bool(flow.call(&"reward_taken")):
+		return _bad("пустой ящик не помечен")
+	if not (flow.call(&"crate_rows") as Array).is_empty():
+		return _bad("забранный ящик оставил ряды")
+	return 0
+
+
+func _gun_chance() -> int:
+	if not is_equal_approx(Config.GUN_OFFER_CHANCE, 0.85):
+		return _bad("шанс ствола с пола не 85%")
+	return 0
 
 
 func _bad(text: String) -> int:

@@ -1,4 +1,5 @@
-## Первитин: +20% на объект, затем 2 мин −20% от базы. Проверка, в игру не входит.
+## Первитин: +20% на объект, затем 2 мин −20% от базы. Новая доза снимает отход. В «Осаде» нет.
+## Проверка, в игру не входит.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
@@ -21,6 +22,8 @@ func _process(_delta: float) -> bool:
 	var span := float(board.call(&"dodge_span"))
 	if absf(span - Config.DODGE_COOLDOWN / 1.2) > 0.01:
 		bad += _fail("стамины рывка на дозе не короче")
+	if String(board.call(&"stim_label")) != "Первитин":
+		bad += _fail("подпись HUD не Первитин")
 	if bool(board.call(&"take_stim")):
 		bad += _fail("вторая доза на том же объекте")
 	board.call(&"stim_leave_floor")
@@ -28,6 +31,18 @@ func _process(_delta: float) -> bool:
 		bad += _fail("отход не −20% от базы")
 	if absf(float(board.get(&"stim_crash")) - Config.STIM_CRASH_TIME) > 0.01:
 		bad += _fail("отход не 2 минуты")
+	if not String(board.call(&"stim_label")).begins_with("Отход"):
+		bad += _fail("подпись HUD не Отход")
+	if not bool(board.call(&"take_stim")):
+		bad += _fail("новая доза не сняла отход")
+	if float(board.get(&"stim_crash")) > 0.0:
+		bad += _fail("отход остался после новой дозы")
+	if not is_equal_approx(float(board.call(&"stim_speed")), 1.2):
+		bad += _fail("после новой дозы не +20%")
+	var packed: Dictionary = board.call(&"export_state")
+	if int(packed.get("stim_floor", -2)) < 0:
+		bad += _fail("сейв не пишет объект первитина")
+	bad += _siege_ban()
 	print("STIM bad=%d" % bad)
 	if bad != 0:
 		print("STIM_EXIT 1")
@@ -38,6 +53,24 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+func _siege_ban() -> int:
+	var siege := Node.new()
+	siege.set_script(DummySiege)
+	siege.add_to_group(&"siege")
+	root.add_child(siege)
+	var board := Node.new()
+	board.set_script(LoadoutScript)
+	root.add_child(board)
+	if bool(board.call(&"take_stim")):
+		return _fail("первитин взялся в Осаде")
+	return 0
+
+
 func _fail(why: String) -> int:
 	push_error(why)
 	return 1
+
+
+class DummySiege extends Node:
+	func active() -> bool:
+		return true
