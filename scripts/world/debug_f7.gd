@@ -114,7 +114,8 @@ func preview_arena() -> void:
 
 
 func start_stress() -> void:
-	if not OS.is_debug_build() or not host.is_running() or host.player_body == null:
+	var hero: Node3D = null if SceneContext.current == null else SceneContext.current.player as Node3D
+	if not OS.is_debug_build() or not host.is_running() or hero == null:
 		return
 	var sizes: Array[int] = Config.STRESS_PACK
 	stress_slot = (stress_slot + 1) % sizes.size()
@@ -128,7 +129,8 @@ func drain_stress() -> void:
 	if not OS.is_debug_build() or not host.is_running():
 		stress_left = 0
 		return
-	if stress_left <= 0 or host.player_body == null:
+	var hero: Node3D = null if SceneContext.current == null else SceneContext.current.player as Node3D
+	if stress_left <= 0 or hero == null:
 		return
 	var waves := host.get_tree().get_first_node_in_group(&"waves")
 	if waves == null or not waves.has_method(&"debug_force_spawn"):
@@ -138,7 +140,7 @@ func drain_stress() -> void:
 	for index: int in burst:
 		var kind: StringName = stress_kinds[(stress_left + index) % stress_kinds.size()]
 		var yaw := TAU * float(stress_left) / 12.0
-		var at: Vector3 = host.player_body.global_position + Vector3(
+		var at: Vector3 = hero.global_position + Vector3(
 			cos(yaw) * 10.0,
 			0.0,
 			sin(yaw) * 10.0,

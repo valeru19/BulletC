@@ -41,10 +41,27 @@ func _store_layout(value: Dictionary) -> void:
 		ctx.layout = value
 
 
+## Герой из контекста. Без сцены — пусто, вход в комнату не падает.
+func _player() -> Node3D:
+	var ctx := SceneContext.current
+	if ctx == null:
+		return null
+	return ctx.player as Node3D
+
+
+## Склад пуль из контекста.
+func _pool() -> Node:
+	var ctx := SceneContext.current
+	if ctx == null:
+		return null
+	return ctx.pool
+
+
 ## Собирает помещение по узлу карты: сетка, враги, награды.
 func enter_room() -> void:
-	if host.player_body != null and host.player_body.has_method(&"reset_vault"):
-		host.player_body.call(&"reset_vault")
+	var hero := _player()
+	if hero != null and hero.has_method(&"reset_vault"):
+		hero.call(&"reset_vault")
 	fog.clear()
 	host.free_group(&"doors")
 	host.free_group(&"goods")
@@ -73,8 +90,9 @@ func enter_room() -> void:
 	var waves := host.get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		waves.call(&"stop_fight")
-	if host.pool != null:
-		host.pool.call(&"disarm")
+	var pool := _pool()
+	if pool != null:
+		pool.call(&"disarm")
 	var nxt: Array = node["next"]
 	var radius := Config.ARENA_SIZE_SMALL
 	if int(node["layer"]) >= 3 or StringName(node["type"]) == Layout.ROOM_BOSS:
@@ -152,7 +170,7 @@ func enter_room() -> void:
 func resume_fight(fight: Dictionary, waves: Node) -> void:
 	if SceneContext.current != null and SceneContext.current.loot != null:
 		SceneContext.current.loot.box_count = 0
-	var player: Node3D = host.player_body
+	var player: Node3D = _player()
 	if player != null and fight.has("px"):
 		player.global_position = Vector3(
 			float(fight.get("px", 0.0)),
@@ -351,7 +369,9 @@ func grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
 
 func move_player() -> void:
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
-	var player: Node3D = host.player_body
+	var player: Node3D = _player()
+	if player == null:
+		return
 	var entry: Dictionary = room_layout().get("entry_door", { })
 	if not entry.is_empty():
 		var at := RoomPortals.inside(entry)
