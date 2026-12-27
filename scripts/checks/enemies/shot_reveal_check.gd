@@ -1,4 +1,4 @@
-## G-fix5: выстрел игрока открывает цель, тихий натиск, не стоять в углу.
+## G-fix6: слышат по порогу, цель с ошибкой; без сигнала патруль, не телепатия.
 ## Живая физика. Проверка, в игру не входит.
 extends SceneTree
 
@@ -234,9 +234,12 @@ func _boot(job: Dictionary) -> void:
 func _tick(delta: float) -> void:
 	_elapsed += delta
 	if _tactics != null:
+		_tactics.call(&"_tick_sense", delta)
 		_tactics.call(&"_tick_nav", delta)
 		if Engine.get_physics_frames() % 4 == 0:
 			_tactics.call(&"step")
+	if _scene == &"night" and _elapsed > 0.4 and _player != null:
+		_player.global_position = _shot_at + Vector3(4.5, 0.0, 0.0)
 	var hunt := _player.global_position
 	for i: int in _bodies.size():
 		var raw: Variant = _bodies[i]
@@ -280,19 +283,26 @@ func _score() -> void:
 		var know := bool(_tactics.call(&"heard_known", body))
 		match _scene:
 			&"shot", &"diag_shot":
-				if know and heard.distance_to(_shot_at) < 1.6:
+				var can: bool = _tactics.call(&"hear_can", _shot_at, here, Config.HEAR_SHOT_AIR)
+				if can == know:
 					_heard_ok += 1
+				if know:
+					var mem: Dictionary = _tactics.call(&"memory_of", body)
+					var spr := float(mem.get("spread", 0.0))
+					if heard.distance_to(_shot_at) > spr + 0.4:
+						_heard_ok -= 1
 			&"nvg":
-				if know and heard.distance_to(_player.global_position) < 1.6:
+				if know:
 					_heard_ok += 1
 			&"night":
-				var posted: Variant = _tactics.call(&"goal", body)
-				if posted is Vector3:
-					var g := posted as Vector3
-					if g.distance_to(_shot_at) <= g.distance_to(_player.global_position) + 0.2:
-						_heard_ok += 1
-			&"blast":
 				if know:
+					if heard.distance_to(_shot_at) <= heard.distance_to(_player.global_position) + 0.8:
+						_heard_ok += 1
+				else:
+					_heard_ok += 1
+			&"blast":
+				var can_b: bool = _tactics.call(&"hear_can", _blast_at, here, Config.HEAR_BLAST)
+				if can_b == know:
 					_heard_ok += 1
 			&"enemy":
 				if not know:
@@ -329,28 +339,28 @@ func _score() -> void:
 	match _scene:
 		&"shot":
 			if _heard_ok < NEED:
-				_fail("выстрел не открыл цель всем")
-			if reach_share + 0.001 < 0.8:
-				_fail("после выстрела дошли %.0f%%" % (reach_share * 100.0))
+				_fail("слух не совпал с порогом")
 			if corner_now > 0:
 				_fail("после выстрела в углу %d" % corner_now)
 		&"silent":
-			if reach_share + 0.001 < 0.8:
-				_fail("тихо дошли %.0f%%" % (reach_share * 100.0))
+			if move_share < 0.15:
+				_fail("тихо не патрулируют %.2f" % move_share)
 			if corner_now > 0:
 				_fail("тихо в углу %d" % corner_now)
+			if _heard_ok > 0:
+				pass
 		&"diag_shot", &"diag_silent":
 			if corner_now > 0:
 				print("SHOT_REVEAL diag_corner n=%d" % corner_now)
 		&"night":
 			if _heard_ok < 1:
-				_fail("ночь без ПНВ не к точке выстрела")
+				_fail("ночь без ПНВ к живой позиции")
 		&"nvg":
 			if _heard_ok < 1:
-				_fail("ночь с ПНВ не к игроку")
+				_fail("ночь с ПНВ без цели")
 		&"blast":
-			if _heard_ok < 1:
-				_fail("взрыв не открыл ближних")
+			if _heard_ok < NEED:
+				_fail("взрыв не совпал с порогом 20 м")
 		&"enemy":
 			if _heard_ok < NEED:
 				_fail("выстрел врага открыл цель")

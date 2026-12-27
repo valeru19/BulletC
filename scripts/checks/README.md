@@ -57,7 +57,11 @@ Headless (`godot --headless --script`) не требует открытый ре
 | `freed_body_check.gd` | Удалённые враги: free/queue_free, тактика и ход 5 с без SCRIPT ERROR |
 | `g4_corner_check.gd` | G-fix4: 20 карт Склад/Цех, углы, касание стены, застревание |
 | `g4_room_check.gd` | G-fix4: HOSTILE/CONTESTED/PLAYER/CONSOLIDATE, отряд, тихий ход |
-| `shot_reveal_check.gd` | G-fix5: выстрел открывает цель, тихий натиск, ночь/взрыв, не в углу |
+| `shot_reveal_check.gd` | G-fix6: слух по порогу, ошибка spread, патруль без сигнала, не в углу |
+| `hearing_check.gd` | G-fix6: за стеной слышат по порогу, за двумя — тишина, цель ≠ игрок |
+| `memory_check.gd` | G-fix6: к точке слуха, через 10 с уверенность < 0,30 и патруль |
+| `sharing_check.gd` | G-fix6: обмен в 8 м через 0,6 с, дальше 8 м нет |
+| `dispersal_check.gd` | G-fix6: без сигнала посты ≥ 3 м, не в углу, ходят |
 | `g7_move_check.gd` | Склад ×5 кодов плюс командир объекта: метания, застревание, тела в укрытии, кадры >33/100 мс |
 | `cover_layout_check.gd` | G3: число укрытий, проход 2,4 м, роли, тупики, повтор кода |
 | `cover_assembled_check.gd` | Сборные плиты 20–30%, крыша, обломки |
