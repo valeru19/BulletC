@@ -1222,6 +1222,37 @@ const SWITCH_LIGHT_CHANCE: float = 0.2
 const HEAR_SHOT: float = NAV_HEAR_SHOT
 const HEAR_BLAST: float = 20.0
 const HEAR_RUN: float = 6.0
+## Дневной слух тактики (не ночной HEAR_SHOT 80 м): открытый воздух, затухание стена/дверь.
+const HEAR_SHOT_AIR: float = 18.0
+const HEAR_WALL_MUL: float = 0.55
+const HEAR_DOOR_MUL: float = 0.8
+const HEAR_MAX_HITS: int = 2
+const MEM_CONF_DECAY: float = 0.09
+const MEM_CONF_MIN: float = 0.30
+const MEM_HEAR_CONF: float = 0.9
+const MEM_SPREAD_CAP: float = 6.0
+const MEM_SHARE_RANGE: float = 8.0
+const MEM_SHARE_DELAY: float = 0.6
+const MEM_SHARE_SPREAD: float = 1.5
+const MEM_SHARE_CONF: float = 0.2
+const MEM_PURSUE_CAP: int = 4
+const MEM_POST_GAP: float = 3.0
+const HEAR_REACT: Dictionary = {
+	&"runner": 0.3,
+	&"swarm": 0.3,
+	&"sapper": 0.3,
+	&"charger": 0.45,
+	&"saboteur": 0.45,
+	&"shooter": 0.7,
+	&"grenadier": 0.7,
+	&"medic": 0.7,
+	&"elite": 0.7,
+	&"sniper": 1.0,
+	&"heavy": 1.2,
+	&"shield": 1.0,
+	&"officer": 0.8,
+	&"summoner": 0.8,
+}
 const CHARGE_MOVE: float = 0.7
 const BLIND_PLAIN: float = 1.5
 const BLIND_NVG: float = 2.5

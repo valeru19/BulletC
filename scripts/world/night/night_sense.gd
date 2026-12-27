@@ -1,5 +1,5 @@
 ## Слух ночи: выстрел в HEAR_SHOT, взрыв 20, бег 6. Пишет search, не цель тактики днём.
-## День: выстрел игрока открывает цель через tactics.note_player_shot. Ссылка на ночь — n.
+## День: last_known через tactics.note_player_shot с затуханием, не всем в помещении. Ссылка на ночь — n.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 

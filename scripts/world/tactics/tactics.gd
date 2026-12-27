@@ -4,7 +4,7 @@
 ## Учёт тел — Steer.nid: в игре адрес объекта, в стенде fsm_trace мета trace_id.
 ## Пересчёт ролей не чаще чем раз в 0,4 с. Карта пути — раз в 0,3 с и при смене клетки игрока.
 ## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
-## Выстрел игрока: враги помещения знают точку выстрела; ночь без ПНВ — только слух G7.
+## Выстрел: last_known только у тех, кто слышит с затуханием; без сигнала — патруль комнаты.
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
 extends "res://scripts/world/tactics/tactics_grid.gd"
 
@@ -13,6 +13,7 @@ const NavField := preload("res://scripts/world/tactics/nav_field.gd")
 const RoomControl := preload("res://scripts/world/tactics/room_control.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const Catalog := preload("res://scripts/data/catalog.gd")
+const Sense := preload("res://scripts/world/tactics/sense.gd")
 
 var _low_covers: Array = []
 var _low_posts: Array = []
@@ -33,10 +34,7 @@ var _orbit_dir: Dictionary = {}
 var _orbit_cool: Dictionary = {}
 var _melee_wait: Dictionary = {}
 var _world_half: float = 0.0
-## nid → точка, куда идти после выстрела/взрыва игрока (не живая слежка).
-var _heard_pos: Dictionary = {}
-## nid → true: цель — текущий игрок (ПНВ / живой натиск после вспышки).
-var _heard_live: Dictionary = {}
+var _sense := Sense.new()
 
 
 ## Готовит учёт тел и слушает разрушение укрытий.
@@ -53,6 +51,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	Predict.note(_player_node())
 	_tick_nav(delta)
+	_tick_sense(delta)
 	_clock += delta
 	if _clock < Config.TACTICS_TICK:
 		return
@@ -63,8 +62,7 @@ func _process(delta: float) -> void:
 ## Принимает сетку помещения: где стены и ящики. В осаде span из layout, не квадрат арены.
 func bind(layout: Dictionary) -> void:
 	reset_roster()
-	_heard_pos.clear()
-	_heard_live.clear()
+	_sense.clear()
 	_covers.clear()
 	_low_covers.clear()
 	_low_posts.clear()
@@ -110,6 +108,14 @@ func bind(layout: Dictionary) -> void:
 				_world_half = maxf(_world_half, absf(float(cell.x)) * Config.GRID_STEP)
 				_world_half = maxf(_world_half, absf(float(cell.y)) * Config.GRID_STEP)
 	_opening_posts = _nav.opening_posts()
+	_sense.rebuild_posts(
+		_zones,
+		Callable(self, &"_post_is_corner"),
+		Callable(self, &"in_corridor"),
+		Callable(self, &"_post_uncorner"),
+		Callable(self, &"_post_in_cover"),
+	)
+	_fill_arena_posts()
 	_nav_rebuilds = 0
 	_hall_cells.clear()
 	_hall_axis.clear()
@@ -274,6 +280,7 @@ func unregister_body(body: Variant) -> void:
 	_orbit_dir.erase(id)
 	_orbit_cool.erase(id)
 	_melee_wait.erase(id)
+	_sense.forget(id)
 
 
 ## Тело выходит из дерева: free / queue_free / смена родителя.
@@ -369,6 +376,7 @@ func step() -> void:
 		last_parts = { "prune": prune_ms }
 		return
 	var origin := player.global_position
+	_sense.pick_hunters(_bodies, Callable(self, &"_kind"))
 	_mark_flank(origin)
 	_assign_slots(player)
 	var slots_ms := float(Time.get_ticks_usec() - mark) / 1000.0
@@ -455,17 +463,8 @@ func goal(body: Variant) -> Variant:
 		if _nav != null:
 			return _nav.step_to(spot, last)
 		return last
-	var heard := _heard_hunt(body, player)
-	if heard.y < 9000.0:
-		if in_corridor(spot):
-			return hall_goal(body as Node3D, heard)
-		if _nav != null:
-			if bool(_heard_live.get(id, false)):
-				return _flow_goal(body, spot)
-			return _nav.step_to(spot, heard)
-		return heard
-	if player != null and _on_hall_duty(body as Node3D, (player as Node3D).global_position):
-		return hall_goal(body as Node3D, (player as Node3D).global_position)
+	if player != null and _on_hall_duty(body as Node3D, _anchor(body, player)):
+		return hall_goal(body as Node3D, _anchor(body, player))
 	var zone := _zone_at(spot)
 	if _rooms_ctl != null and zone >= 0 and not in_corridor(spot):
 		var rst := _rooms_ctl.state_of(zone) as StringName
@@ -478,10 +477,11 @@ func goal(body: Variant) -> Variant:
 					body as Node3D, player as Node3D
 				)
 			if not fighting:
-				if _nav != null:
-					return _flow_goal(body, spot)
-				if player != null:
-					return (player as Node3D).global_position
+				return _memory_goal(body, spot, player)
+	if not _sense.ready(id) and not _mem_los(body, player):
+		if in_corridor(spot) and player != null:
+			return hall_goal(body as Node3D, (player as Node3D).global_position)
+		return _zone_patrol(body, spot)
 	if _in_push(body) and player != null and not same_room(body, player):
 		return hall_goal(body as Node3D, (player as Node3D).global_position)
 	if (
@@ -490,10 +490,8 @@ func goal(body: Variant) -> Variant:
 		and not same_room(body, player)
 	):
 		if in_corridor(spot):
-			return hall_goal(body as Node3D, (player as Node3D).global_position)
-		if _nav != null:
-			return _flow_goal(body, spot)
-		return (player as Node3D).global_position
+			return hall_goal(body as Node3D, _anchor(body, player))
+		return _memory_goal(body, spot, player)
 	var wish := _snap_floor(_wish[id], kind)
 	if role == &"fire" or role == &"grenade":
 		wish = _keep_goal(id, wish, body)
@@ -517,22 +515,20 @@ func goal(body: Variant) -> Variant:
 		if in_corridor(spot) and _nav != null:
 			return project_hall(_nav.step_to(spot, (player as Node3D).global_position))
 		if same_room(body, player):
-			var hunt := (player as Node3D).global_position
+			var hunt := _anchor(body, player)
 			if _nav != null and not _line_open(spot, hunt):
 				return _flow_goal(body, spot)
 			if _melee.has(id):
 				return hunt
 			return _approach_spread(body, hunt)
-		if _nav != null:
-			return _flow_goal(body, spot)
-		return _approach_spread(body, (player as Node3D).global_position)
-	var origin := player.global_position if player != null else wish
+		return _memory_goal(body, spot, player)
+	var origin := _anchor(body, player) if player != null else wish
 	var gap := spot.distance_to(origin)
 	if role == &"pressure":
 		if kind == &"swarm":
 			return wish
 		if player != null and same_room(body, player):
-			var hunt := (player as Node3D).global_position
+			var hunt := _anchor(body, player)
 			if _nav != null and not _line_open(spot, hunt):
 				return _flow_goal(body, spot)
 			if _melee.has(id) or not Steer.slot_ok(body as Node3D, player as Node3D):
@@ -2096,16 +2092,17 @@ func _flow_goal(body: Variant, spot: Vector3) -> Vector3:
 	if not _alive_spatial(body):
 		return spot
 	var hunter := _player_node()
+	var hunt := _anchor(body, hunter) if hunter != null else spot
 	if in_corridor(spot) and (hunter == null or not same_room(body, hunter)):
-		var hunt := hunter.global_position if hunter != null else spot
 		return hall_goal(body as Node3D, hunt)
 	var kind := _kind(body)
 	var id := Steer.nid(body)
 	var wide := Config.nav_wide(kind)
-	var player := _player_node()
+	var player := hunter
 	var rushing := player != null and Steer.rush_mode(body as Node3D, player as Node3D)
 	var flank := (not rushing) and _flank.has(id) and bool(_nav.flank_ok(spot))
-	var hunt := player.global_position if player != null else spot
+	if not _mem_los(body, player) and _sense.ready(Steer.nid(body)) and _nav != null:
+		return _nav.step_to(spot, hunt)
 	if rushing and player != null:
 		hunt = _approach_spread(body, hunt)
 		# Арена без зон: слотов нет, поле тянет в одну клетку игрока — идём к игроку с разносом.
@@ -2144,57 +2141,229 @@ func _on_player_shot(_is_ap: bool, place: Vector3, _direction: Vector3) -> void:
 	note_player_shot(place)
 
 
-## Выстрел игрока в этом помещении: цель — позиция на кадр выстрела, не точка звука.
+## Выстрел: last_known только у тех, кто слышит с затуханием, не все в помещении.
 func note_player_shot(place: Vector3) -> void:
-	_mark_heard(place, -1.0)
+	_mark_heard(place, Config.HEAR_SHOT_AIR)
 
 
-## Взрыв игрока: те же правила, только в радиусе HEAR_BLAST.
+## Взрыв игрока: база HEAR_BLAST, та же схема стен.
 func note_player_blast(place: Vector3) -> void:
 	_mark_heard(place, Config.HEAR_BLAST)
 
 
-## Точка, которую тактика считает известной этому телу. Нет записи — далёкий маркер.
 func heard_at(body: Variant) -> Vector3:
 	if not _alive_spatial(body):
 		return Vector3(0.0, 9999.0, 0.0)
-	return _heard_hunt(body, _player_node())
+	return _sense.point(Steer.nid(body))
 
 
 func heard_known(body: Variant) -> bool:
 	if not _alive_spatial(body):
 		return false
-	return _heard_pos.has(Steer.nid(body))
+	return _sense.informed(Steer.nid(body))
 
 
-func _mark_heard(place: Vector3, radius: float) -> void:
+func memory_of(body: Variant) -> Dictionary:
+	if not _alive_spatial(body):
+		return {}
+	return _sense.snapshot(Steer.nid(body))
+
+
+func hear_can(from: Vector3, to: Vector3, base: float) -> bool:
+	return _sense.hear_ok(from, to, base, Callable(self, &"_hear_hits"))
+
+
+func _mark_heard(place: Vector3, base: float) -> void:
 	var player := _player_node()
-	var pos := player.global_position if player != null else place
-	var night := _night()
-	var night_on := night != null and bool(night.call(&"active"))
+	var src := player.global_position if player != null else place
 	for item: Variant in _bodies:
 		if not _alive_spatial(item):
 			continue
 		var body := item as Node3D
-		if radius >= 0.0 and body.global_position.distance_to(place) > radius:
-			continue
 		var id: int = Steer.nid(body)
 		var kind := _kind(body)
-		if night_on and not Catalog.nvg(kind):
+		if not _sense.hear_ok(src, body.global_position, base, Callable(self, &"_hear_hits")):
 			continue
-		_heard_pos[id] = pos
-		_heard_live[id] = night_on and Catalog.nvg(kind)
+		var hit: Vector2i = _hear_hits(src, body.global_position)
+		_sense.mark_heard(id, src, src.distance_to(body.global_position), hit.x, kind)
+		_sense.queue_share(
+			id, _bodies, _sense.point(id), float(_sense.spread.get(id, 0.0)), Config.MEM_HEAR_CONF
+		)
 
 
-func _heard_hunt(body: Variant, player: Node) -> Vector3:
-	if not _alive_spatial(body):
-		return Vector3(0.0, 9999.0, 0.0)
-	var id: int = Steer.nid(body)
-	if not _heard_pos.has(id):
-		return Vector3(0.0, 9999.0, 0.0)
-	if bool(_heard_live.get(id, false)) and player != null:
+func _tick_sense(delta: float) -> void:
+	_sense.tick(delta)
+	_sense.flush_share(_bodies)
+	var player := _player_node()
+	if player == null:
+		return
+	for item: Variant in _bodies:
+		if not _alive_spatial(item):
+			continue
+		var body := item as Node3D
+		if not _mem_los(body, player):
+			continue
+		var id := Steer.nid(body)
+		_sense.mark_seen(id, player.global_position)
+		_sense.queue_share(id, _bodies, player.global_position, 0.0, 1.0)
+
+
+func _mem_los(body: Variant, player: Node) -> bool:
+	if not _alive_spatial(body) or player == null:
+		return false
+	var night := _night()
+	var night_on := night != null and bool(night.call(&"active"))
+	if night_on and not Catalog.nvg(_kind(body)):
+		return false
+	return _sees(body, (player as Node3D).global_position)
+
+
+func _anchor(body: Variant, player: Node) -> Vector3:
+	var id := Steer.nid(body)
+	if _mem_los(body, player) and player != null:
 		return (player as Node3D).global_position
-	return _heard_pos[id] as Vector3
+	if _sense.ready(id):
+		return _sense.point(id)
+	if player != null:
+		return (player as Node3D).global_position
+	return Vector3.ZERO
+
+
+func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
+	var id := Steer.nid(body)
+	if not _sense.ready(id) and not _mem_los(body, player):
+		return _zone_patrol(body, spot)
+	var hunt := _anchor(body, player)
+	var kind := _kind(body)
+	var role := _role(body)
+	if role == &"fire" or role == &"grenade" or role == &"support":
+		if _mem_los(body, player):
+			var wish := _snap_floor(_wish.get(id, hunt), kind)
+			if _nav != null:
+				return _nav.step_to(spot, wish)
+			return wish
+		var rad := Config.SHOOTER_POST_MIN
+		if kind == &"sniper":
+			rad = Config.SNIPER_POST_MIN
+		elif kind == &"grenadier":
+			rad = Config.GRENADE_POST_MIN
+		var yaw := float(id % 8) * PI * 0.25
+		var hold := hunt + Vector3(sin(yaw), 0.0, cos(yaw)) * rad
+		hold = _open_post(hold, kind)
+		if _nav != null:
+			return _nav.step_to(spot, hold)
+		return hold
+	if not _sense.may_chase(id) and not _mem_los(body, player):
+		var spr := float(_sense.spread.get(id, 0.0))
+		var hold := _open_post(_sense.circle_point(id, hunt, spr), kind)
+		if _nav != null:
+			return _nav.step_to(spot, hold)
+		return hold
+	if in_corridor(spot):
+		return hall_goal(body as Node3D, hunt)
+	if _nav != null:
+		if _mem_los(body, player):
+			return _flow_goal(body, spot)
+		return _nav.step_to(spot, hunt)
+	return hunt
+
+
+func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
+	if in_corridor(spot) and _player_node() != null:
+		return hall_goal(body as Node3D, _player_node().global_position)
+	var zone := _zone_at(spot)
+	if zone >= 0 and _rooms_ctl != null:
+		var look := int(_rooms_ctl.look_of(zone))
+		if look >= 0:
+			var door := _door_post(body as Node, zone)
+			var id := Steer.nid(body)
+			if id % 3 == 0:
+				return door
+	var post: Vector3 = _sense.next_post(Steer.nid(body), zone, spot)
+	return _open_post(post, _kind(body))
+
+
+## Стены — клетки вне пола или ядро; дверь — смена комнаты/коридора на открытой клетке.
+func _hear_hits(from: Vector3, to: Vector3) -> Vector2i:
+	var walls := 0
+	var doors := 0
+	var cells := _segment(_cell(from), _cell(to))
+	var prev_z := _zone_at(from)
+	var prev_hall := in_corridor(from)
+	for i: int in cells.size():
+		if i == 0 or i == cells.size() - 1:
+			continue
+		var cell: Vector2i = cells[i]
+		var world := _world(cell)
+		var wall := false
+		if _grid != null and _inside(cell) and _grid.is_point_solid(cell):
+			var raw := Vector2i(cell.x - _shift, cell.y - _shift)
+			if _zones.is_empty() or not _zones.has(raw):
+				wall = true
+		if wall:
+			walls += 1
+			if walls + doors > Config.HEAR_MAX_HITS:
+				return Vector2i(walls, doors)
+			continue
+		var z := _zone_at(world)
+		var hall := in_corridor(world)
+		if hall != prev_hall or (z != prev_z and z >= 0 and prev_z >= 0):
+			doors += 1
+			if walls + doors > Config.HEAR_MAX_HITS:
+				return Vector2i(walls, doors)
+		prev_z = z
+		prev_hall = hall
+	return Vector2i(walls, doors)
+
+
+func _post_is_corner(world: Vector3) -> bool:
+	return _nav != null and bool(_nav.is_corner(world))
+
+
+func _post_uncorner(world: Vector3) -> Vector3:
+	return _open_post(world, &"runner")
+
+
+func _post_in_cover(world: Vector3) -> bool:
+	for cover: Variant in _covers:
+		if cover is Node3D and (cover as Node3D).global_position.distance_to(world) < 1.1:
+			return true
+	return false
+
+
+func _fill_arena_posts() -> void:
+	var bag: Array = _sense.posts.get(-1, []) as Array
+	var filled := 0
+	for z: Variant in _sense.posts.keys():
+		filled += (_sense.posts[z] as Array).size()
+	if filled >= 3:
+		return
+	if _grid == null:
+		return
+	var picked: Array[Vector3] = []
+	var region := _grid.region
+	for z: int in range(region.position.y, region.position.y + region.size.y, 2):
+		for x: int in range(region.position.x, region.position.x + region.size.x, 2):
+			var cell := Vector2i(x, z)
+			if not _inside(cell) or _grid.is_point_solid(cell):
+				continue
+			var world := _world(cell)
+			if _post_is_corner(world):
+				continue
+			var ok := true
+			for other: Vector3 in picked:
+				if other.distance_to(world) < Config.MEM_POST_GAP:
+					ok = false
+					break
+			if not ok:
+				continue
+			picked.append(_open_post(world, &"runner"))
+			if picked.size() >= 8:
+				break
+		if picked.size() >= 8:
+			break
+	if not picked.is_empty():
+		_sense.posts[-1] = picked
 
 
 ## Пост не в углу и не впритык к стене.
