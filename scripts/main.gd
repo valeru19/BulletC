@@ -14,7 +14,6 @@ const PoolScript := preload("res://scripts/combat/pool.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 const SoundScript := preload("res://scripts/fx/sound.gd")
-const Catalog := preload("res://scripts/data/catalog.gd")
 const FlowScript := preload("res://scripts/runtime/flow.gd")
 const ShellScript := preload("res://scripts/ui/shell.gd")
 const Layout := preload("res://scripts/world/room/layout.gd")
@@ -36,100 +35,7 @@ const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var ctx: RefCounted
 var _camera: Camera3D
-var _player: Node3D
 var _running: bool = false
-var _pool: Node = null
-var _environment: Environment
-var _light: DirectionalLight3D
-var _glow_base: float = 0.0
-var _floor_material: StandardMaterial3D
-var _wall_materials: Array[StandardMaterial3D] = []
-var _lights_on: bool = false
-var _layout: Dictionary = { }
-var _arena_seed: int = 0
-var _preview_salt: int = 0
-## Тот же словарь, что `_layout` и `ctx.layout`. Для модулей сцены, без копии.
-var layout: Dictionary:
-	get:
-		return _layout
-	set(value):
-		_layout = value
-		if ctx != null:
-			ctx.layout = value
-var arena_seed: int:
-	get:
-		return _arena_seed
-	set(value):
-		_arena_seed = value
-		if ctx != null:
-			ctx.arena_seed = value
-var preview_salt: int:
-	get:
-		return _preview_salt
-	set(value):
-		_preview_salt = value
-		if ctx != null:
-			ctx.preview_salt = value
-var pool: Node:
-	get:
-		return _pool
-	set(value):
-		_pool = value
-		if ctx != null:
-			ctx.pool = value
-var player_body: Node3D:
-	get:
-		return _player
-	set(value):
-		_player = value
-		if ctx != null:
-			ctx.player = value
-var lights_on: bool:
-	get:
-		return _lights_on
-	set(value):
-		_lights_on = value
-		if ctx != null:
-			ctx.lights_on = value
-var floor_material: StandardMaterial3D:
-	get:
-		return _floor_material
-	set(value):
-		_floor_material = value
-		if ctx != null:
-			ctx.floor_material = value
-var wall_materials: Array[StandardMaterial3D]:
-	get:
-		return _wall_materials
-	set(value):
-		_wall_materials = value
-		if ctx != null:
-			ctx.wall_materials = value
-var world_environment: Environment:
-	get:
-		return _environment
-	set(value):
-		_environment = value
-		if ctx != null:
-			ctx.world_environment = value
-var world_light: DirectionalLight3D:
-	get:
-		return _light
-	set(value):
-		_light = value
-		if ctx != null:
-			ctx.world_light = value
-var glow_base: float:
-	get:
-		return _glow_base
-	set(value):
-		_glow_base = value
-		if ctx != null:
-			ctx.glow_base = value
-
-
-func get_layout() -> Dictionary:
-	return _layout
 
 
 ## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
@@ -181,7 +87,7 @@ func _ready() -> void:
 	_build_effects()
 	_build_arena()
 	_build_player()
-	ctx.rig.bind(_camera, _player)
+	ctx.rig.bind(_camera, ctx.player)
 	_build_waves()
 	_build_pool()
 	_build_hud()
@@ -311,18 +217,16 @@ func apply_video(data: Dictionary) -> void:
 		vsync_mode = DisplayServer.VSYNC_ENABLED
 	DisplayServer.window_set_vsync_mode(vsync_mode)
 	var quality := int(data.get("fx", Config.FX_QUALITY_DEFAULT))
-	if _environment != null:
-		_environment.glow_enabled = quality > 0
-		_environment.fog_enabled = false
+	if ctx != null and ctx.world_environment != null:
+		ctx.world_environment.glow_enabled = quality > 0
+		ctx.world_environment.fog_enabled = false
 		var glow := Config.GLOW_INTENSITY
 		if quality > 1:
 			glow *= 1.35
-		_environment.glow_intensity = glow
-		_glow_base = glow
-		if ctx != null:
-			ctx.glow_base = glow
-	if _light != null:
-		_light.shadow_enabled = quality > 0
+		ctx.world_environment.glow_intensity = glow
+		ctx.glow_base = glow
+	if ctx != null and ctx.world_light != null:
+		ctx.world_light.shadow_enabled = quality > 0
 
 
 ## Показывает карту объекта, помещения ещё нет.
@@ -331,12 +235,9 @@ func present_map() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	_arena_seed = 11
-	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
-	if ctx != null:
-		ctx.arena_seed = _arena_seed
-		ctx.layout = _layout
-	ctx.room_run.apply_layout(_layout)
+	ctx.arena_seed = 11
+	ctx.layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
+	ctx.room_run.apply_layout(ctx.layout)
 
 
 ## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
@@ -408,21 +309,16 @@ func _build_environment() -> void:
 	environment.glow_enabled = true
 	environment.glow_intensity = Config.GLOW_INTENSITY
 	environment.fog_enabled = false
-	_glow_base = Config.GLOW_INTENSITY
+	ctx.glow_base = Config.GLOW_INTENSITY
 	world.environment = environment
-	_environment = environment
-	if ctx != null:
-		ctx.glow_base = _glow_base
-		ctx.world_environment = _environment
+	ctx.world_environment = environment
 	add_child(world)
 
 
 ## Направленный свет объекта.
 func _build_light() -> void:
 	var light := DirectionalLight3D.new()
-	_light = light
-	if ctx != null:
-		ctx.world_light = light
+	ctx.world_light = light
 	light.light_energy = Config.LIGHT_ENERGY
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 36.0
@@ -456,17 +352,7 @@ func _build_player() -> void:
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
 	player.position = Config.PLAYER_SPAWN + Vector3(0.0, lift, 0.0)
 	add_child(player)
-	_player = player
 	ctx.player = player
-
-
-## Укрытия с карты помещения.
-func _build_covers() -> void:
-	for kind: String in ["column", "box", "wood", "barrel"]:
-		var row: Dictionary = Catalog.covers()[StringName(kind)]
-		var spots: Array = row["positions"]
-		for spot: Vector3 in spots:
-			ctx.room_run.add_cover(spot, row)
 
 
 ## Менеджер пачек.
@@ -498,11 +384,11 @@ func _build_pool() -> void:
 	pool.name = "BulletPool"
 	pool.set_script(PoolScript)
 	add_child(pool)
-	_pool = pool
 	ctx.pool = pool
 	pool.call("setup", Config.BULLET_POOL_LIMIT, _make_bullet)
 	pool.call("prewarm", 8)
-	var weapon := _player.get_node_or_null("Weapon")
+	var hero: Node3D = ctx.player
+	var weapon: Node = hero.get_node_or_null("Weapon")
 	if weapon != null:
 		weapon.call("set_pool", pool)
 	var waves := get_tree().get_first_node_in_group(&"waves")
@@ -514,6 +400,6 @@ func _build_pool() -> void:
 func _make_bullet() -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
-	bullet.set("pool", _pool)
-	_pool.add_child(bullet)
+	bullet.set("pool", ctx.pool)
+	ctx.pool.add_child(bullet)
 	return bullet
