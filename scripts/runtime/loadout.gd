@@ -19,20 +19,23 @@ var dodge_left: float = 0.0
 var stim_floor: int = -1
 ## Секунды отхода после объекта с первитином.
 var stim_crash: float = 0.0
+## Метка реального времени для отхода.
+var _crash_stamp: int = 0
 var choices: Array = []
 
 
-## Встаёт в группу loadout.
+## Встаёт в группу loadout. Пауза не останавливает таймер отхода.
 func _ready() -> void:
 	add_to_group(&"loadout")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_crash_stamp = Time.get_ticks_msec()
 
 
-## Доигрывает откат кувырка и отход первитина.
+## Доигрывает откат кувырка и отход первитина. Отход идёт по реальному времени, пауза его не держит.
 func _process(delta: float) -> void:
-	if dodge_left > 0.0:
+	if dodge_left > 0.0 and not get_tree().paused:
 		dodge_left = maxf(0.0, dodge_left - delta)
-	if stim_crash > 0.0:
-		stim_crash = maxf(0.0, stim_crash - delta)
+	_tick_crash()
 
 
 ## Пустой набор новой операции.
@@ -48,6 +51,7 @@ func reset_run() -> void:
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player != null:
 		player.set(&"armor", 0)
+		player.set(&"armor_heavy", false)
 		player.set(&"grenades", Config.START_GRENADES)
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null and weapon.has_method(&"apply_start"):
@@ -153,15 +157,31 @@ func stim_leave_floor() -> void:
 		return
 	stim_floor = -1
 	stim_crash = Config.STIM_CRASH_TIME
+	_crash_stamp = Time.get_ticks_msec()
 
 
 ## Подпись для HUD.
 func stim_label() -> String:
+	_tick_crash()
 	if stim_high():
 		return "Первитин"
 	if stim_crash > 0.0:
 		return "Отход %.0f с" % stim_crash
 	return ""
+
+
+## Списывает отход по реальному времени.
+func _tick_crash() -> void:
+	if stim_crash <= 0.0:
+		_crash_stamp = Time.get_ticks_msec()
+		return
+	var now := Time.get_ticks_msec()
+	if _crash_stamp <= 0:
+		_crash_stamp = now
+		return
+	var dt := float(now - _crash_stamp) / 1000.0
+	_crash_stamp = now
+	stim_crash = maxf(0.0, stim_crash - dt)
 
 
 ## Q больше не лечит: только магнит лута на коробках.
@@ -222,6 +242,7 @@ func export_state() -> Dictionary:
 		"gadget": packed,
 		"kit": kit_chosen,
 		"armor": _live_armor(),
+		"armor_heavy": _live_heavy(),
 		"kits": kits,
 		"stim_floor": stim_floor,
 		"stim_crash": stim_crash,
@@ -239,12 +260,16 @@ func import_state(data: Dictionary) -> void:
 	kits = int(data.get("kits", 0))
 	stim_floor = int(data.get("stim_floor", -1))
 	stim_crash = float(data.get("stim_crash", 0.0))
+	_crash_stamp = Time.get_ticks_msec()
 	var armor_n := 0
 	if data.has("armor"):
 		armor_n = maxi(0, int(data.get("armor", 0)))
+	var heavy: bool = data.get("armor_heavy", false) == true
 	var hero := get_tree().get_first_node_in_group(&"player")
 	if hero != null:
-		hero.set(&"armor", mini(Config.PLAYER_ARMOR_MAX, armor_n))
+		hero.set(&"armor_heavy", heavy)
+		var cap := Config.PLAYER_ARMOR_HEAVY if heavy else Config.PLAYER_ARMOR_MAX
+		hero.set(&"armor", mini(cap, armor_n))
 	if packed == &"medkit":
 		add_kit()
 
@@ -254,6 +279,13 @@ func _live_armor() -> int:
 	if hero == null:
 		return 0
 	return int(hero.get(&"armor"))
+
+
+func _live_heavy() -> bool:
+	var hero := get_tree().get_first_node_in_group(&"player")
+	if hero == null:
+		return false
+	return bool(hero.get(&"armor_heavy"))
 
 
 ## «Осада»: первитин не берётся.
