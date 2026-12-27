@@ -2,11 +2,18 @@
 ## Наследует weapon_fire.gd (выстрел и перезарядка) — снаружи один узел, огонь у родителя.
 ## Колесо / X — тип патрона. Короткое R — треть обоймы, удержание — вся.
 ## Обойма — строка букв: слева дно, справа следующий выстрел (r обычный, a бронебой, f огонь).
+## Обвесы: три слота на ствол, список в записи ствола; поле attachments — зеркало рук.
 ## Новая операция: револьвер в слоте 1. Подбор и покупка — тоже здесь, не в HUD.
-## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны
+## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 4. Патроны; docs/WEAPONS.md › Обвесы
 extends "res://scripts/combat/weapons/weapon_fire.gd"
 
 const Text := preload("res://scripts/data/text_ru.gd")
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
+
+## Обвесы ствола в руках. Зеркало записи слота, не второй каталог.
+var attachments: Array[StringName] = []
+## Первый выстрел после перезарядки: синергия «Меткий».
+var after_reload: bool = false
 
 
 ## Встаёт в группу weapon и готовит слоты: револьвер в слоте 1.
@@ -159,6 +166,9 @@ func _write_gun(
 		letters = partial_rounds(id)
 	var reserve_n := stock if stock >= 0 else partial_stock(id)
 	var chosen := String(_row(id).get("wheel", "fmj")) if _guns.has(id) else "fmj"
+	var kept: Array = []
+	if _guns.has(id):
+		kept = (_guns[id] as Dictionary).get("attachments", [])
 	_guns[id] = {
 		"rounds": letters,
 		"reserve": reserve_n,
@@ -166,6 +176,7 @@ func _write_gun(
 		"fire": fire_n,
 		"shrap": shrap_n,
 		"wheel": chosen,
+		"attachments": kept,
 	}
 	if id == &"shotgun":
 		has_shotgun = true
@@ -216,6 +227,7 @@ func _pack(id: StringName) -> Dictionary:
 		"fire": _side(id, &"fire"),
 		"shrap": _side(id, &"shrap"),
 		"wheel": String(_row(id).get("wheel", "fmj")),
+		"attachments": Attach.list_of(self, id),
 	}
 
 
@@ -239,6 +251,7 @@ func _drop_pack(pack: Dictionary) -> void:
 		int(pack.get("ap", 0)),
 		int(pack.get("fire", 0)),
 		int(pack.get("shrap", 0)),
+		pack.get("attachments", []),
 	)
 
 
@@ -251,6 +264,7 @@ func _remember_offer(
 	fire_n: int,
 	price: int,
 	shrap_n: int = 0,
+	atts: Variant = [],
 ) -> void:
 	_offer_id = id
 	_offer_rounds = rounds
@@ -258,6 +272,7 @@ func _remember_offer(
 	_offer_ap = ap_n
 	_offer_fire = fire_n
 	_offer_shrap = shrap_n
+	_offer_atts = atts
 	_offer_price = price
 	_offer_open = true
 	_offer_took = false
@@ -434,6 +449,7 @@ func reset_slots() -> void:
 	scrap = Config.SCRAP_START
 	wheel = &"fmj"
 	has_shotgun = false
+	after_reload = false
 	_guns[&"revolver"] = _blank(&"revolver")
 	_mirror()
 	_transition(State.READY)
@@ -507,8 +523,10 @@ func take_floor_gun(
 	stock: int,
 	ap_n: int = 0,
 	fire_n: int = 0,
+	shrap_n: int = 0,
+	atts: Variant = [],
 ) -> Dictionary:
-	var answer := try_take_gun(id, rounds, stock, ap_n, fire_n, 0)
+	var answer := try_take_gun(id, rounds, stock, ap_n, fire_n, 0, shrap_n, atts)
 	if answer == "wait":
 		return { "full": true }
 	return { }
@@ -525,6 +543,7 @@ func try_take_gun(
 	fire_n: int = 0,
 	price: int = 0,
 	shrap_n: int = 0,
+	atts: Variant = [],
 ) -> String:
 	id = Relics.live_id(id)
 	if id == &"" or id == &"fan":
@@ -539,13 +558,14 @@ func try_take_gun(
 		return "taken"
 	var index := _free_index()
 	if index < 0:
-		_remember_offer(id, rounds, stock, ap_n, fire_n, price, shrap_n)
+		_remember_offer(id, rounds, stock, ap_n, fire_n, price, shrap_n, atts)
 		_show_prompt()
 		return "wait"
 	if price > 0 and not spend_reserve(price):
 		return "no"
 	var previous := active_gun()
 	_write_gun(id, rounds, stock, ap_n, fire_n, shrap_n)
+	_put_atts(id, atts)
 	_set_slot(index, id)
 	_focus(index)
 	if active_gun() != previous:
@@ -600,6 +620,7 @@ func accept_swap(index: int) -> Dictionary:
 	_set_slot(index, &"")
 	var previous := active_gun()
 	_write_gun(_offer_id, _offer_rounds, _offer_stock, _offer_ap, _offer_fire, _offer_shrap)
+	_put_atts(_offer_id, _offer_atts)
 	_set_slot(index, _offer_id)
 	_focus(index)
 	if active_gun() != previous:
@@ -665,9 +686,45 @@ func gun_size() -> Vector3:
 	return Relics.gun(id).get("size", Vector3(0.08, 0.08, 0.9))
 
 
-## Имя ствола на панели.
+## Имя ствола на панели. Пустые обвесы меток не дают.
 func hud_name() -> String:
-	return Text.gun_hud(active_gun())
+	return Text.gun_hud(active_gun()) + Attach.hud_marks(attachments)
+
+
+## Ставит обвес на ствол в руках. Снять нельзя, дубль нельзя.
+func install_attachment(att: StringName) -> bool:
+	var ok := Attach.install(self, att)
+	if ok:
+		_mirror()
+	return ok
+
+
+## Можно ли купить или взять этот обвес на ствол в руках.
+func can_install_attachment(att: StringName) -> bool:
+	return Attach.can_install(self, att)
+
+
+## Обвесы названного ствола.
+func gun_attachments(id: StringName) -> Array[StringName]:
+	return Attach.list_of(self, id)
+
+
+## Множитель слуха выстрела ствола в руках.
+func hear_scale() -> float:
+	return Attach.hear_mult(self, active_gun())
+
+
+## Кладёт список обвесов в запись ствола.
+func _put_atts(id: StringName, raw: Variant) -> void:
+	var packed: Array[StringName] = []
+	if raw is Array:
+		for item: Variant in raw:
+			var key := StringName(String(item))
+			if not packed.has(key):
+				packed.append(key)
+	elif raw is String:
+		packed = Attach.parse_field(String(raw))
+	Attach.store(self, id, packed)
 
 
 ## Магазин и запас одной строкой.

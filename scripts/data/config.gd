@@ -999,6 +999,35 @@ const MERCHANT_SHOTGUN_COST: int = 8
 const MERCHANT_ARMOR_COST: int = 6
 const MERCHANT_ARMOR_HEAVY_COST: int = 20
 const MERCHANT_STIM_COST: int = 8
+## Обвесы ствола: три слота, числа стартовые, калибруются.
+const ATTACH_SLOTS: int = 3
+const ATTACH_OPTIC_PRICE: int = 10
+const ATTACH_OPTIC_SPREAD: float = 0.15
+const ATTACH_OPTIC_FALLOFF: float = 0.10
+const ATTACH_LASER_PRICE: int = 9
+const ATTACH_LASER_SPREAD: float = 0.20
+const ATTACH_COLLIMATOR_PRICE: int = 8
+const ATTACH_COLLIMATOR_SPREAD: float = 0.12
+const ATTACH_COLLIMATOR_TURN: float = 0.10
+const ATTACH_SUPPRESSOR_PRICE: int = 11
+const ATTACH_SUPPRESSOR_HEAR: float = 0.40
+const ATTACH_SUPPRESSOR_DAMAGE: float = 0.10
+const ATTACH_EXT_MAG_PRICE: int = 10
+const ATTACH_EXT_MAG_CAP: float = 0.40
+const ATTACH_EXT_MAG_WALK: float = 0.05
+const ATTACH_EXT_MAG_SPREAD: float = 0.10
+const ATTACH_FAST_RELOAD_PRICE: int = 9
+const ATTACH_FAST_RELOAD_TIME: float = 0.20
+const ATTACH_FAST_RELOAD_SPREAD: float = 0.10
+const ATTACH_LIGHT_PRICE: int = 8
+const ATTACH_LIGHT_WALK: float = 0.10
+const ATTACH_LIGHT_RECOIL: float = 0.10
+const ATTACH_LIGHT_DAMAGE: float = 0.05
+## Пары обвесов. Меткий — первый выстрел после перезарядки.
+const ATTACH_PAIR_MARKSMAN_SPREAD: float = 0.30
+## Лёгкая точка: ход вместо +10% от облегчённой, разброс на ходу сверх коллиматора.
+const ATTACH_PAIR_LIGHT_WALK: float = 0.15
+const ATTACH_PAIR_LIGHT_MOVE: float = 0.20
 const MERCHANT_PACK_SHELLS: int = 6
 const MERCHANT_PACK_HEAL: int = 30
 const REWARD_AMMO: int = 6
