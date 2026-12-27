@@ -140,6 +140,7 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 		nodes[index]["type"] = _roll_type(rng, layer)
 		nodes[index]["hidden"] = false
 	_mark_hazard_rooms(rng, nodes)
+	_ensure_shop(nodes)
 	return { "biome": biome, "name": Config.BIOME_NAMES[biome], "nodes": nodes }
 
 
@@ -214,6 +215,16 @@ static func _floor_paths(nodes: Array) -> Array:
 			copy.append(i)
 			stack.append(copy)
 	return out
+
+
+## На объекте должен быть пункт снабжения. Нет — ставится перед командиром объекта.
+static func _ensure_shop(nodes: Array) -> void:
+	for node: Dictionary in nodes:
+		if StringName(node.get("type", &"")) == ROOM_SHOP:
+			return
+	if nodes.size() < 2:
+		return
+	nodes[nodes.size() - 2]["type"] = ROOM_SHOP
 
 
 ## Случайный тип помещения. Ближние слои проще, дальние чаще с элитой и тайником.

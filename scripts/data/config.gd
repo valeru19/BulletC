@@ -8,6 +8,8 @@ extends Object
 const PLAYER_MAX_HP: int = 100
 ## Пул бронежилета героя. Входящий урон сначала снимает пул, остаток — здоровье.
 const PLAYER_ARMOR_MAX: int = 100
+## Усиленный бронежилет. Только пункт снабжения.
+const PLAYER_ARMOR_HEAVY: int = 150
 const ARMOR_SHARD: int = 5
 const ARMOR_VEST: int = 25
 const ARMOR_BODY: int = 50
@@ -983,13 +985,20 @@ const KIT_USE_TIME: float = 0.5
 const SWITCH_AMMO: int = 6
 const COURIER_AMMO: int = 8
 
-const SHOP_LAST_FLOOR: int = 2
-const MERCHANT_AMMO_COST: int = 4
+const SHOP_LAST_FLOOR: int = 3
+## Калибруется. Пункт снабжения: 8 обычных патронов за 1 Средство.
+const MERCHANT_AMMO_COST: int = 1
+const MERCHANT_PACK_AMMO: int = 8
+## Калибруется. Спецпатроны: 4 штуки за 1 Средство.
+const MERCHANT_SPECIAL_COST: int = 1
+const MERCHANT_PACK_SPECIAL: int = 4
+## Калибруется. Аптечка, жилет, усиленный жилет, первитин.
 const MERCHANT_HEAL_COST: int = 5
 const MERCHANT_SHELL_COST: int = 4
 const MERCHANT_SHOTGUN_COST: int = 8
 const MERCHANT_ARMOR_COST: int = 6
-const MERCHANT_PACK_AMMO: int = 8
+const MERCHANT_ARMOR_HEAVY_COST: int = 20
+const MERCHANT_STIM_COST: int = 8
 const MERCHANT_PACK_SHELLS: int = 6
 const MERCHANT_PACK_HEAL: int = 30
 const REWARD_AMMO: int = 6

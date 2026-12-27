@@ -1,10 +1,11 @@
 ## Снабженец в пункте снабжения. Покупка за Средства, панель сбоку, бой не на паузе.
-## На последнем объекте — табличка «последний». Ряды считает room_fill.
+## Ряды считает room_fill. На каждом объекте пункт открыт.
 ## Док: docs/BALANCE.md › Деньги и модель склада
 extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var once: bool = false
 var open: bool = true
@@ -33,6 +34,8 @@ func refresh_rows() -> void:
 	var panel := get_tree().get_first_node_in_group(&"offers")
 	if panel == null:
 		return
+	if SceneContext.current != null and SceneContext.current.fill != null:
+		rows = SceneContext.current.fill.call(&"_merchant_rows", RandomNumberGenerator.new())
 	panel.call(&"show_rows", _stall_title(), trade_rows(), self)
 
 

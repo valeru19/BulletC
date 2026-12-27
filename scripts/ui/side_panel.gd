@@ -70,6 +70,14 @@ func show_rows(title: String, rows: Array, who: Node) -> void:
 		button.custom_minimum_size = Vector2(0, 72)
 		button.focus_mode = Control.FOCUS_NONE
 		button.set_meta(&"hud_press", true)
+		if (
+			SceneContext.current != null
+			and SceneContext.current.fill != null
+			and rows[index] is Dictionary
+		):
+			button.disabled = not bool(
+				SceneContext.current.fill.call(&"_can_give", rows[index])
+			)
 		button.pressed.connect(_pick.bind(index))
 		_list.add_child(button)
 	visible = true

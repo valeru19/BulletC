@@ -202,14 +202,14 @@ func finish_floor() -> bool:
 	return change(State.MAP)
 
 
-## На этом объекте стоит снабженец.
+## На этом объекте стоит снабженец. Пункт снабжения есть на каждом объекте.
 func merchant_here() -> bool:
-	return floor_index + 1 <= Config.SHOP_LAST_FLOOR
+	return true
 
 
 ## Это последний объект со снабженцем.
 func last_merchant_floor() -> bool:
-	return floor_index + 1 == Config.SHOP_LAST_FLOOR
+	return floor_index + 1 >= Config.MAP_FLOOR_COUNT
 
 
 ## Сейчас помещение зачистки.
@@ -443,6 +443,7 @@ static func take_run() -> Dictionary:
 		"kits": int(cfg.get_value("run", "kits", 0)),
 		"kit": bool(cfg.get_value("run", "kit", true)),
 		"armor": int(cfg.get_value("run", "armor", 0)),
+		"armor_heavy": bool(cfg.get_value("run", "armor_heavy", false)),
 		"stim_floor": int(cfg.get_value("run", "stim_floor", -1)),
 		"stim_crash": float(cfg.get_value("run", "stim_crash", 0.0)),
 		"mode": String(
@@ -537,11 +538,11 @@ func _floor_factor(table: Array) -> float:
 	return float(table[index])
 
 
-## Цена с множителем объекта и сложности.
+## Цена пункта снабжения. Повышенная сложность ×1,4 с округлением вверх.
 func priced(base: int) -> int:
 	if base <= 0 or difficulty != &"hard":
 		return base
-	return maxi(1, int(round(float(base) * Config.HARD_PRICE)))
+	return maxi(1, int(ceil(float(base) * Config.HARD_PRICE)))
 
 
 ## Держит индекс объекта внутри карты.
