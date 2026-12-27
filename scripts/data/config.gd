@@ -58,7 +58,19 @@ const START_REVOLVER_SCORE_MULT: float = 1.25
 const SHRAPNEL_DAMAGE_MULT: float = 0.85
 const SHRAPNEL_RADIUS_MULT: float = 1.25
 const SHRAPNEL_COVER_MULT: float = 0.5
+## Калибруется. Обычный труп в операции.
 const SCRAP_PER_KILL: int = 2
+## Калибруется. Элита и офицер в операции.
+const SCRAP_ELITE_MIN: int = 8
+const SCRAP_ELITE_MAX: int = 12
+## Калибруется. Командир группы.
+const SCRAP_MINI_MIN: int = 15
+const SCRAP_MINI_MAX: int = 25
+## Калибруется. Командир объекта.
+const SCRAP_BOSS_MIN: int = 25
+const SCRAP_BOSS_MAX: int = 40
+## Калибруется. Дроп патронов и Средств по объектам склад / цех / двор.
+const FLOOR_LOOT: Array[float] = [1.0, 1.5, 2.2]
 const AMMO_PER_SCRAP: int = 8
 const SPECIAL_PER_SCRAP: int = 4
 const AP_MAX_RICOCHETS: int = 2
@@ -823,16 +835,48 @@ static func ammo_span(kind: StringName) -> Vector2i:
 	return raw as Vector2i
 
 
-## Сколько патронов выпало с этого трупа.
-static func roll_ammo(kind: StringName) -> int:
+## Множитель добычи объекта: склад 1,0, цех 1,5, двор 2,2. Сложность не трогает.
+static func floor_loot_mult(floor_index: int) -> float:
+	var index := clampi(floor_index, 0, FLOOR_LOOT.size() - 1)
+	return float(FLOOR_LOOT[index])
+
+
+## Целое после масштаба объекта. Не меньше единицы, если исходное число было больше нуля.
+static func scale_loot(amount: int, floor_index: int) -> int:
+	if amount <= 0:
+		return 0
+	return maxi(1, int(round(float(amount) * floor_loot_mult(floor_index))))
+
+
+## Сколько патронов выпало с этого трупа. floor_index масштабирует объект.
+static func roll_ammo(kind: StringName, floor_index: int = 0) -> int:
 	var span := ammo_span(kind)
-	return randi_range(span.x, span.y)
+	return scale_loot(randi_range(span.x, span.y), floor_index)
 
 
-## Среднее выпадение для бумажных расчётов.
+## Среднее выпадение для бумажных расчётов, склад без масштаба.
 static func ammo_mean(kind: StringName) -> int:
 	var span := ammo_span(kind)
 	return int(round(float(span.x + span.y) * 0.5))
+
+
+## Вилка Средств с этого вида. Обычный труп — одно число.
+static func scrap_span(kind: StringName) -> Vector2i:
+	var key := str(kind)
+	if key.begins_with("boss_"):
+		return Vector2i(SCRAP_BOSS_MIN, SCRAP_BOSS_MAX)
+	if key.begins_with("mini_"):
+		return Vector2i(SCRAP_MINI_MIN, SCRAP_MINI_MAX)
+	if kind == &"elite" or kind == &"officer":
+		return Vector2i(SCRAP_ELITE_MIN, SCRAP_ELITE_MAX)
+	return Vector2i(SCRAP_PER_KILL, SCRAP_PER_KILL)
+
+
+## Сколько Средств даёт подбор патронов с этого трупа.
+static func roll_scrap(kind: StringName, floor_index: int = 0) -> int:
+	var span := scrap_span(kind)
+	var raw := span.x if span.x == span.y else randi_range(span.x, span.y)
+	return scale_loot(raw, floor_index)
 
 
 ## Радиус тела для коллизий и спавна.

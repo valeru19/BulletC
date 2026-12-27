@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
+const Catalog := preload("res://scripts/data/catalog.gd")
 const PickupScript := preload("res://scripts/world/room/pickup.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 
@@ -32,7 +33,10 @@ func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 		return
 	var kind: StringName = &"shell" if gun == &"shotgun" else &"ammo"
 	var drop_kind := &"courier" if courier else _drop_kind(source)
-	spawn_pickup(kind, spot, Config.roll_ammo(drop_kind), 0.0, gun)
+	var floor_n := _floor_index()
+	var span := Catalog.ammo_span(drop_kind)
+	var ammo_n := Config.scale_loot(randi_range(span.x, span.y), floor_n)
+	spawn_pickup(kind, spot, ammo_n, 0.0, gun, &"fmj", Config.roll_scrap(drop_kind, floor_n))
 	if courier or randf() < Config.DROP_HEAL_CHANCE:
 		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
 
@@ -120,6 +124,7 @@ func spawn_pickup(
 	life: float,
 	gun_id: StringName = &"",
 	ammo_kind: StringName = &"ap",
+	scrap_pay: int = 0,
 ) -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
@@ -128,8 +133,17 @@ func spawn_pickup(
 	pickup.set("life", life)
 	pickup.set("gun_id", gun_id)
 	pickup.set("ammo_kind", ammo_kind)
+	pickup.set("scrap_pay", scrap_pay)
 	pickup.position = place
 	host.add_child(pickup)
+
+
+## Объект текущей операции. Нет flow — склад.
+func _floor_index() -> int:
+	var flow := host.get_tree().get_first_node_in_group(&"flow")
+	if flow == null:
+		return 0
+	return int(flow.get(&"floor_index"))
 
 
 ## Коробка спецпатронов для ствола в руках.

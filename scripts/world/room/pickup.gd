@@ -16,6 +16,8 @@ var ammo_kind: StringName = &"ap"
 var ap_count: int = 0
 var fire_count: int = 0
 var shrap_count: int = 0
+## Средства за подбор патронов с трупа. Ноль — эта коробка Средств не даёт.
+var scrap_pay: int = 0
 var _held: bool = false
 var _passed: bool = false
 
@@ -144,6 +146,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if gun_id != &"" and weapon != null:
 		weapon.call(&"add_gun_ammo", gun_id, amount)
+		_pay_scrap(weapon)
 		queue_free()
 		return
 	if kind == &"shotgun":
@@ -176,13 +179,18 @@ func _physics_process(delta: float) -> void:
 	elif kind == &"shell":
 		if weapon != null:
 			weapon.call("add_shells", amount)
-			if not _siege():
-				weapon.call("add_scrap", Config.SCRAP_PER_KILL)
+			_pay_scrap(weapon)
 	elif weapon != null:
 		weapon.call("add_reserve", amount)
-		if not _siege():
-			weapon.call("add_scrap", Config.SCRAP_PER_KILL)
+		_pay_scrap(weapon)
 	queue_free()
+
+
+## Кладёт Средства за эту коробку. В «Осаде» касса идёт с смерти тела, не с подбора.
+func _pay_scrap(weapon: Node) -> void:
+	if scrap_pay <= 0 or weapon == null or _siege():
+		return
+	weapon.call(&"add_scrap", scrap_pay)
 
 
 ## В осаде Средства только с трупов, не с патронов.

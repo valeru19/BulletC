@@ -249,6 +249,11 @@ static func enemies() -> Dictionary:
 	return _enemies
 
 
+## Диапазон обычных патронов с трупа этого вида. Числа в Config.AMMO_DROP.
+static func ammo_span(kind: StringName) -> Vector2i:
+	return Config.ammo_span(kind)
+
+
 ## ПНВ у вида или у флага без тела.
 static func nvg(kind: StringName) -> bool:
 	var row: Dictionary = _enemies.get(kind, NIGHT_FLAGS.get(kind, { }))
