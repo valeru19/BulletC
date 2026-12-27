@@ -48,62 +48,84 @@ var _lights_on: bool = false
 var _layout: Dictionary = { }
 var _arena_seed: int = 0
 var _preview_salt: int = 0
-## Тот же словарь, что `_layout`. Для модулей сцены, без копии.
+## Тот же словарь, что `_layout` и `ctx.layout`. Для модулей сцены, без копии.
 var layout: Dictionary:
 	get:
 		return _layout
 	set(value):
 		_layout = value
+		if ctx != null:
+			ctx.layout = value
 var arena_seed: int:
 	get:
 		return _arena_seed
 	set(value):
 		_arena_seed = value
+		if ctx != null:
+			ctx.arena_seed = value
 var preview_salt: int:
 	get:
 		return _preview_salt
 	set(value):
 		_preview_salt = value
+		if ctx != null:
+			ctx.preview_salt = value
 var pool: Node:
 	get:
 		return _pool
 	set(value):
 		_pool = value
+		if ctx != null:
+			ctx.pool = value
 var player_body: Node3D:
 	get:
 		return _player
 	set(value):
 		_player = value
+		if ctx != null:
+			ctx.player = value
 var lights_on: bool:
 	get:
 		return _lights_on
 	set(value):
 		_lights_on = value
+		if ctx != null:
+			ctx.lights_on = value
 var floor_material: StandardMaterial3D:
 	get:
 		return _floor_material
 	set(value):
 		_floor_material = value
+		if ctx != null:
+			ctx.floor_material = value
 var wall_materials: Array[StandardMaterial3D]:
 	get:
 		return _wall_materials
 	set(value):
 		_wall_materials = value
+		if ctx != null:
+			ctx.wall_materials = value
 var world_environment: Environment:
 	get:
 		return _environment
 	set(value):
 		_environment = value
+		if ctx != null:
+			ctx.world_environment = value
 var world_light: DirectionalLight3D:
 	get:
 		return _light
 	set(value):
 		_light = value
+		if ctx != null:
+			ctx.world_light = value
 var glow_base: float:
 	get:
 		return _glow_base
 	set(value):
 		_glow_base = value
+		if ctx != null:
+			ctx.glow_base = value
 
 
 func get_layout() -> Dictionary:
@@ -297,6 +319,8 @@ func apply_video(data: Dictionary) -> void:
 			glow *= 1.35
 		_environment.glow_intensity = glow
 		_glow_base = glow
+		if ctx != null:
+			ctx.glow_base = glow
 	if _light != null:
 		_light.shadow_enabled = quality > 0
 
@@ -309,6 +333,9 @@ func present_map() -> void:
 	rng.seed = 11
 	_arena_seed = 11
 	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
+	if ctx != null:
+		ctx.arena_seed = _arena_seed
+		ctx.layout = _layout
 	ctx.room_run.apply_layout(_layout)
 
 
@@ -384,6 +411,9 @@ func _build_environment() -> void:
 	_glow_base = Config.GLOW_INTENSITY
 	world.environment = environment
 	_environment = environment
+	if ctx != null:
+		ctx.glow_base = _glow_base
+		ctx.world_environment = _environment
 	add_child(world)
 
 
@@ -391,6 +421,8 @@ func _build_environment() -> void:
 func _build_light() -> void:
 	var light := DirectionalLight3D.new()
 	_light = light
+	if ctx != null:
+		ctx.world_light = light
 	light.light_energy = Config.LIGHT_ENERGY
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 36.0
@@ -467,6 +499,7 @@ func _build_pool() -> void:
 	pool.set_script(PoolScript)
 	add_child(pool)
 	_pool = pool
+	ctx.pool = pool
 	pool.call("setup", Config.BULLET_POOL_LIMIT, _make_bullet)
 	pool.call("prewarm", 8)
 	var weapon := _player.get_node_or_null("Weapon")
