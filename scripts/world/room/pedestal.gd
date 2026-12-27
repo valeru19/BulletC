@@ -5,6 +5,7 @@ extends Node3D
 
 const Config := preload("res://scripts/data/config.gd")
 const RunState := preload("res://scripts/runtime/run_state.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var once: bool = true
 var offer_title: String = "Награда"
@@ -45,7 +46,30 @@ func _physics_process(_delta: float) -> void:
 		return
 	if rows.is_empty():
 		return
+	if kind == &"clearance":
+		_take_clearance()
+		return
 	panel.call(&"show_rows", offer_title, rows, self)
+
+
+## Ящик зачистки отдаёт всё сразу. Что не влезло — остаётся на повторное [E].
+func _take_clearance() -> void:
+	if SceneContext.current == null or SceneContext.current.fill == null:
+		return
+	var left: Array = []
+	for row: Variant in rows:
+		if not (row is Dictionary):
+			continue
+		if not bool(SceneContext.current.fill.apply_offer(row)):
+			left.append(row)
+	rows = left
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	if rules != null and rules.has_method(&"set_crate_rows"):
+		rules.call(&"set_crate_rows", rows)
+	if rows.is_empty():
+		if rules != null:
+			rules.call(&"mark_reward")
+		queue_free()
 
 
 ## После взятия ряда: остаток остаётся, пустой ящик снимается.

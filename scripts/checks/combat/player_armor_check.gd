@@ -76,8 +76,8 @@ func _pickup() -> int:
 
 
 func _reward() -> int:
-	if Config.REWARD_AP < 150 or Config.REWARD_FIRE < 100:
-		return _fail("награда зачистки снова крохи")
+	if Config.REWARD_AP != 50 or Config.REWARD_FIRE != 40:
+		return _fail("награда зачистки не 50/40")
 	var world := Node3D.new()
 	root.add_child(world)
 	var fill := RoomFill.new()
@@ -89,13 +89,13 @@ func _reward() -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2
 	var rows: Array = fill.call(&"_reward_rows", rng, false, false)
-	if rows.size() != 5:
-		return _fail("в ящике не пять рядов")
+	if rows.size() < 4:
+		return _fail("в ящике мало рядов")
 	var ammo_n := int((rows[0] as Dictionary).get("amount", 0))
-	if ammo_n < 150:
+	if ammo_n != 50:
 		return _fail("бронебойных в ящике %d" % ammo_n)
 	var fire_n := int((rows[1] as Dictionary).get("amount", 0))
-	if fire_n < 100:
+	if fire_n != 40:
 		return _fail("зажигательных в ящике %d" % fire_n)
 	var third := StringName((rows[2] as Dictionary).get("id", &""))
 	if third != &"armor":

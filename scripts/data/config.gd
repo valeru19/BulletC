@@ -835,6 +835,22 @@ static func ammo_span(kind: StringName) -> Vector2i:
 	return raw as Vector2i
 
 
+## Калибруются. Потолок запаса одного ствола. Ящик зачистки потолок не режет.
+const STOCK_FMJ_CAP: int = 400
+const STOCK_AP_CAP: int = 120
+const STOCK_FIRE_CAP: int = 120
+const STOCK_HE_CAP: int = 40
+
+
+## Потолок спецпатронов этого вида у ствола.
+static func special_cap(id: StringName, pool: StringName) -> int:
+	if pool == &"shrap" or (id == &"launcher" and pool == &"fire"):
+		return STOCK_HE_CAP
+	if pool == &"fire":
+		return STOCK_FIRE_CAP
+	return STOCK_AP_CAP
+
+
 ## Множитель добычи объекта: склад 1,0, цех 1,5, двор 2,2. Сложность не трогает.
 static func floor_loot_mult(floor_index: int) -> float:
 	var index := clampi(floor_index, 0, FLOOR_LOOT.size() - 1)
@@ -979,11 +995,13 @@ const MERCHANT_PACK_HEAL: int = 30
 const REWARD_AMMO: int = 6
 const REWARD_SHELLS: int = 4
 const REWARD_HEAL: int = 25
-## Ящик зачистки: бронебойные и зажигательные к стволу в руках.
-const REWARD_AP: int = 150
-const REWARD_FIRE: int = 100
-## Тупик: коробка спецпатронов. То же число, что бронебойные в ящике.
+## Ящик зачистки: бронебойные и зажигательные к стволу в руках. Калибруется.
+const REWARD_AP: int = 50
+const REWARD_FIRE: int = 40
+## Тупик: коробка спецпатронов.
 const REWARD_SPECIAL: int = 150
+## Если аптечек уже 5, ящик кладёт столько обычных патронов.
+const REWARD_KIT_AMMO: int = 8
 const ELITE_REWARD_MULT: int = 2
 ## После боя на пол кладёт ещё не надетый ствол.
 const GUN_OFFER_CHANCE: float = 0.85

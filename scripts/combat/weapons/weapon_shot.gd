@@ -394,17 +394,25 @@ func add_scrap(w: Node, amount: int) -> void:
 		popup(w, amount)
 
 
-## Кладёт обычные патроны в запас штурмовой.
-func add_reserve(w: Node, amount: int) -> void:
-	set_stock(w, &"rifle", stock(w, &"rifle") + amount)
-	announce_reserve(w, amount, &"kill")
-	popup(w, amount)
+## Кладёт обычные патроны в запас штурмовой. Излишек сверх потолка отсекается.
+func add_reserve(w: Node, amount: int, ignore_cap: bool = false) -> void:
+	var next := stock(w, &"rifle") + amount
+	if not ignore_cap:
+		next = mini(next, Cfg.STOCK_FMJ_CAP)
+	var gained := next - stock(w, &"rifle")
+	set_stock(w, &"rifle", next)
+	announce_reserve(w, gained, &"kill")
+	popup(w, gained)
 
 
-## Кладёт патроны в запас дробовика.
-func add_shells(w: Node, amount: int) -> void:
-	set_stock(w, &"shotgun", stock(w, &"shotgun") + amount)
-	popup(w, amount)
+## Кладёт патроны в запас дробовика. Излишек сверх потолка отсекается.
+func add_shells(w: Node, amount: int, ignore_cap: bool = false) -> void:
+	var next := stock(w, &"shotgun") + amount
+	if not ignore_cap:
+		next = mini(next, Cfg.STOCK_FMJ_CAP)
+	var gained := next - stock(w, &"shotgun")
+	set_stock(w, &"shotgun", next)
+	popup(w, gained)
 
 
 ## Сообщает интерфейсу, что запас патронов изменился.

@@ -362,13 +362,13 @@ func add_scrap(amount: int) -> void:
 
 
 ## Кладёт обычные патроны в запас штурмовой.
-func add_reserve(amount: int) -> void:
-	_shot_mod.add_reserve(self, amount)
+func add_reserve(amount: int, ignore_cap: bool = false) -> void:
+	_shot_mod.add_reserve(self, amount, ignore_cap)
 
 
 ## Кладёт патроны в запас дробовика.
-func add_shells(amount: int) -> void:
-	_shot_mod.add_shells(self, amount)
+func add_shells(amount: int, ignore_cap: bool = false) -> void:
+	_shot_mod.add_shells(self, amount, ignore_cap)
 
 
 func apply_run(data: Dictionary) -> void:

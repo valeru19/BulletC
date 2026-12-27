@@ -185,13 +185,13 @@ func _merge_gun(
 	if rounds != ".":
 		extra += rounds.length()
 	if extra > 0:
-		_set_stock(id, _stock(id) + extra)
+		_set_stock(id, mini(Config.STOCK_FMJ_CAP, _stock(id) + extra))
 	if ap_n > 0:
-		_set_side(id, &"ap", _side(id, &"ap") + ap_n)
+		_set_side(id, &"ap", mini(Config.special_cap(id, &"ap"), _side(id, &"ap") + ap_n))
 	if fire_n > 0:
-		_set_side(id, &"fire", _side(id, &"fire") + fire_n)
+		_set_side(id, &"fire", mini(Config.special_cap(id, &"fire"), _side(id, &"fire") + fire_n))
 	if shrap_n > 0:
-		_set_side(id, &"shrap", _side(id, &"shrap") + shrap_n)
+		_set_side(id, &"shrap", mini(Config.special_cap(id, &"shrap"), _side(id, &"shrap") + shrap_n))
 	if id == &"shotgun":
 		has_shotgun = true
 
@@ -627,14 +627,17 @@ func slot_rounds(index: int) -> Vector2i:
 
 
 ## Кладёт обычные патроны в запас названного ствола.
-func add_gun_ammo(id: StringName, amount: int) -> void:
+func add_gun_ammo(id: StringName, amount: int, ignore_cap: bool = false) -> void:
 	if id == &"rifle" or id == &"":
-		add_reserve(amount)
+		add_reserve(amount, ignore_cap)
 		return
 	if id == &"shotgun":
-		add_shells(amount)
+		add_shells(amount, ignore_cap)
 		return
-	_set_stock(id, _stock(id) + amount)
+	var next := _stock(id) + amount
+	if not ignore_cap:
+		next = mini(next, Config.STOCK_FMJ_CAP)
+	_set_stock(id, next)
 
 
 ## Строка сейва: каждый ствол, его запас и буквы обоймы.
@@ -733,7 +736,8 @@ func wheel_name() -> StringName:
 
 
 ## Кладёт спецпатроны в запас конкретного ствола.
-func add_special(id: StringName, pool: StringName, amount: int) -> void:
+## ignore_cap — ящик зачистки, потолок не режет.
+func add_special(id: StringName, pool: StringName, amount: int, ignore_cap: bool = false) -> void:
 	if amount <= 0 or not _guns.has(id):
 		return
 	if pool != &"ap" and pool != &"fire" and pool != &"shrap":
@@ -742,7 +746,10 @@ func add_special(id: StringName, pool: StringName, amount: int) -> void:
 		return
 	if id != &"launcher" and pool == &"shrap":
 		return
-	_set_side(id, pool, _side(id, pool) + amount)
+	var next := _side(id, pool) + amount
+	if not ignore_cap:
+		next = mini(next, Config.special_cap(id, pool))
+	_set_side(id, pool, next)
 
 
 ## Сколько таких спецпатронов у ствола.
