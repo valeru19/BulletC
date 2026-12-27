@@ -19,6 +19,8 @@ func _process(_delta: float) -> bool:
 	bad += _rolls()
 	bad += _hint()
 	bad += _kill_drop()
+	bad += _fmj_only()
+	bad += _floor_scale()
 	bad += _crate()
 	bad += _gun_chance()
 	print("DROP bad=%d" % bad)
@@ -59,7 +61,7 @@ func _rolls() -> int:
 	]:
 		var span := Config.ammo_span(kind)
 		for _i: int in 24:
-			var rolled := Config.roll_ammo(kind)
+			var rolled := Config.roll_ammo(kind, 0)
 			if rolled < span.x or rolled > span.y:
 				return _bad("выпало %d вне %s" % [rolled, kind])
 	return 0
@@ -89,6 +91,44 @@ func _kill_drop() -> int:
 	if n <= 0:
 		return _bad("после смерти нет патронов")
 	print("DROP kill_pickups=%d" % n)
+	return 0
+
+
+## Обычный труп кладёт FMJ или гильзы, не спецкоробку.
+func _fmj_only() -> int:
+	var world := Node3D.new()
+	root.add_child(world)
+	current_scene = world
+	var ctx := CtxStub.with_loot(world)
+	var bag: RefCounted = ctx.loot
+	bag.drop_kill_ammo(Vector3.ZERO, null)
+	for node: Node in world.get_tree().get_nodes_in_group(&"pickups"):
+		var kind := StringName(node.get("kind"))
+		if kind == &"box" or kind == &"grenade":
+			world.free()
+			return _bad("обычный труп уронил спецпатроны")
+		if kind != &"ammo" and kind != &"shell" and kind != &"heal":
+			world.free()
+			return _bad("с трупа странный вид %s" % kind)
+	world.free()
+	return 0
+
+
+## Двор множит дроп ×2,2, склад оставляет диапазон каталога.
+func _floor_scale() -> int:
+	if Config.scale_loot(10, 0) != 10:
+		return _bad("склад дроп не ×1,0")
+	if Config.scale_loot(10, 1) != 15:
+		return _bad("цех дроп не ×1,5")
+	if Config.scale_loot(10, 2) != 22:
+		return _bad("двор дроп не ×2,2")
+	var span := Config.ammo_span(&"runner")
+	for _i: int in 16:
+		var yard := Config.roll_ammo(&"runner", 2)
+		var low := Config.scale_loot(span.x, 2)
+		var high := Config.scale_loot(span.y, 2)
+		if yard < low or yard > high:
+			return _bad("дроп двора %d вне %d–%d" % [yard, low, high])
 	return 0
 
 

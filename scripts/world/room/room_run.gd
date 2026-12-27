@@ -448,6 +448,8 @@ func _stub_loot(layout: Dictionary) -> void:
 		return
 	var step := Config.GRID_STEP
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
+	var flow := host.get_tree().get_first_node_in_group(&"flow")
+	var floor_n := 0 if flow == null else int(flow.get(&"floor_index"))
 	for row: Dictionary in layout.get("stub_loot", []):
 		var kind := StringName(row.get("kind", &"ammo"))
 		if kind == &"gun" or kind == &"shotgun" or kind == &"heal":
@@ -455,13 +457,13 @@ func _stub_loot(layout: Dictionary) -> void:
 		var spot := Vector3(float(row.get("x", 0)) * step, 0.4, float(row.get("z", 0)) * step)
 		if kind == &"kit":
 			if board != null and int(board.get(&"kits")) >= Config.KIT_CAP:
-				ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner"), 0.0)
+				ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner", floor_n), 0.0)
 			else:
 				ctx.loot.call(&"spawn_pickup", &"kit", spot, 1, 0.0)
 		elif kind == &"box":
 			ctx.loot.call(&"spawn_pickup", &"box", spot, Config.REWARD_SPECIAL, 0.0)
 		else:
-			ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner"), 0.0)
+			ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner", floor_n), 0.0)
 
 
 ## Ящик аптечек у входа командира объекта. n — сколько ещё лежит.
