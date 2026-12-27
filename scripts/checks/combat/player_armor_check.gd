@@ -15,6 +15,7 @@ func _process(_delta: float) -> bool:
 	bad += _hit()
 	bad += _pickup()
 	bad += _reward()
+	bad += _heavy()
 	bad += _save()
 	print("PLAYER_ARMOR bad=%d" % bad)
 	if bad != 0:
@@ -112,6 +113,27 @@ func _reward() -> int:
 	return 0
 
 
+func _heavy() -> int:
+	if Config.PLAYER_ARMOR_HEAVY != 150:
+		return _fail("усиленный пул не 150")
+	var player := CharacterBody3D.new()
+	player.set_script(PlayerScript)
+	root.add_child(player)
+	if int(player.call(&"max_armor")) != 100:
+		return _fail("базовый потолок не 100")
+	if not bool(player.call(&"wear_heavy_armor")):
+		return _fail("усиленный жилет не наделся")
+	if int(player.call(&"max_armor")) != 150 or int(player.get(&"armor")) != 150:
+		return _fail("усиленный жилет не дал 150")
+	if bool(player.call(&"wear_heavy_armor")):
+		return _fail("усиленный жилет надели второй раз")
+	player.set(&"armor", 40)
+	player.call(&"take_damage", 30, "арена", false)
+	if int(player.get(&"armor")) != 10 or int(player.get(&"hp")) != 100:
+		return _fail("усиленный пул не принял удар первым")
+	return 0
+
+
 func _save() -> int:
 	for node in root.get_children():
 		if node.is_in_group(&"player") or node.is_in_group(&"loadout"):
@@ -128,11 +150,22 @@ func _save() -> int:
 	board.call(&"import_state", { "relics": "", "gadget": "", "kit": true, "armor": 70 })
 	if int(hero.get(&"armor")) != 70:
 		return _fail("пул брони не прочитался из сейва")
+	board.call(&"import_state", { "relics": "", "gadget": "", "kit": true })
+	if int(hero.get(&"armor")) != 0:
+		return _fail("старый сейв без брони не дал 0")
+	board.call(
+		&"import_state",
+		{ "relics": "", "gadget": "", "kit": true, "armor": 140, "armor_heavy": true },
+	)
+	if int(hero.get(&"armor")) != 140 or not bool(hero.get(&"armor_heavy")):
+		return _fail("сейв не вернул усиленный пул")
 	var packed: Dictionary = board.call(&"export_state")
 	if packed.has("plates"):
 		return _fail("сейв снова пишет пластины")
-	if int(packed.get("armor", -1)) != 70:
+	if int(packed.get("armor", -1)) != 140:
 		return _fail("сейв не пишет пул брони")
+	if packed.get("armor_heavy", false) != true:
+		return _fail("сейв не пишет усиленный жилет")
 	return 0
 
 

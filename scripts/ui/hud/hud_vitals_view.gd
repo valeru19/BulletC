@@ -15,6 +15,9 @@ func build(v: Node, panel: Panel) -> void:
 	v.hp_label = v.make_label(Config.UI_TEXT_PX)
 	v.hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(v.hp_label)
+	v.armor_label = v.make_label(Config.UI_TEXT_PX)
+	v.armor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(v.armor_label)
 	v.kit_label = v.make_label(Config.UI_TEXT_PX)
 	v.kit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(v.kit_label)

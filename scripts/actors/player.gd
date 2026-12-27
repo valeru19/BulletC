@@ -17,8 +17,10 @@ const PlayerVault := preload("res://scripts/actors/player_vault.gd")
 
 ## Текущее здоровье.
 var hp: int = 0
-## Пул бронежилета. Снимает входящий урон, пока не кончится. Потолок PLAYER_ARMOR_MAX.
+## Пул бронежилета. Снимает входящий урон, пока не кончится. Потолок max_armor().
 var armor: int = 0
+## Усиленный жилет: потолок 150. Иначе базовый 100.
+var armor_heavy: bool = false
 ## Сколько гранат в кармане.
 var grenades: int = 0
 var _aim_shake: float = 0.0
@@ -340,15 +342,29 @@ func heal(amount: int) -> void:
 
 ## Кладёт броню до потолка. Возвращает, сколько реально добавилось.
 func add_armor(amount: int, cap: int = -1) -> int:
-	var limit := Config.PLAYER_ARMOR_MAX if cap < 0 else cap
+	var limit := max_armor() if cap < 0 else mini(cap, max_armor())
 	var before := armor
 	armor = mini(limit, armor + maxi(0, amount))
 	return armor - before
 
 
-## Потолок брони для обычных подборов.
+## Потолок текущего жилета: 100 или 150.
 func max_armor() -> int:
-	return Config.PLAYER_ARMOR_MAX
+	return Config.PLAYER_ARMOR_HEAVY if armor_heavy else Config.PLAYER_ARMOR_MAX
+
+
+## Усиленный жилет уже надет.
+func has_heavy_armor() -> bool:
+	return armor_heavy
+
+
+## Надевает усиленный жилет и восполняет пул до 150. Повторно нельзя.
+func wear_heavy_armor() -> bool:
+	if armor_heavy:
+		return false
+	armor_heavy = true
+	armor = Config.PLAYER_ARMOR_HEAVY
+	return true
 
 
 ## Идёт применение аптечки (ствол и рывок смотрят сюда).

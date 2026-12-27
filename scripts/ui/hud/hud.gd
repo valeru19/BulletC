@@ -272,7 +272,10 @@ func _tick_vitals() -> void:
 		var armor := 0
 		if _player != null:
 			armor = int(_player.get(&"armor"))
-		_armor_bar.ratio = clampf(float(armor) / float(Config.PLAYER_ARMOR_MAX), 0.0, 1.0)
+		var armor_cap := Config.PLAYER_ARMOR_MAX
+		if _player != null and _player.has_method(&"max_armor"):
+			armor_cap = maxi(1, int(_player.call(&"max_armor")))
+		_armor_bar.ratio = clampf(float(armor) / float(armor_cap), 0.0, 1.0)
 		_armor_bar.modulate = Color(1.0, 1.0, 1.0, 0.35) if armor <= 0 else Color.WHITE
 		_armor_bar.queue_redraw()
 	if _kit_label != null:
@@ -461,15 +464,16 @@ func _paint_status(
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null and board.has_method(&"stim_label"):
 		stim = String(board.call(&"stim_label"))
+	var armor_cap := Config.PLAYER_ARMOR_MAX
+	if _player != null and _player.has_method(&"max_armor"):
+		armor_cap = int(_player.call(&"max_armor"))
 	if stim != "":
-		_hp_label.text = "Здоровье: %d\nБроня: %d/%d\n%s" % [
-			hp,
-			armor,
-			Config.PLAYER_ARMOR_MAX,
-			stim,
-		]
+		_hp_label.text = "Здоровье: %d\n%s" % [hp, stim]
 	else:
-		_hp_label.text = "Здоровье: %d\nБроня: %d/%d" % [hp, armor, Config.PLAYER_ARMOR_MAX]
+		_hp_label.text = "Здоровье: %d" % hp
+	if _armor_label != null:
+		_armor_label.text = "Броня: %d/%d" % [armor, armor_cap]
+		_armor_label.modulate = Color(1.0, 1.0, 1.0, 0.35) if armor <= 0 else Color.WHITE
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(
 		&"font_color",

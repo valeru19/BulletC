@@ -370,6 +370,7 @@ func _write_run() -> void:
 	if player != null:
 		cfg.set_value("run", "grenades", int(player.get("grenades")))
 		cfg.set_value("run", "armor", int(player.get("armor")))
+		cfg.set_value("run", "armor_heavy", player.get("armor_heavy") == true)
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		cfg.set_value("run", "mag", int(weapon.get("mag")))
@@ -415,6 +416,7 @@ func _write_run() -> void:
 			gadget = ""
 		cfg.set_value("run", "gadget", gadget)
 		cfg.set_value("run", "armor", int(pack.get("armor", 0)))
+		cfg.set_value("run", "armor_heavy", pack.get("armor_heavy", false) == true)
 		cfg.set_value("run", "kits", int(pack.get("kits", 0)))
 		cfg.set_value("run", "stim_floor", int(pack.get("stim_floor", -1)))
 		cfg.set_value("run", "stim_crash", float(pack.get("stim_crash", 0.0)))
