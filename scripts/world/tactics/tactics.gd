@@ -2175,17 +2175,17 @@ func hear_can(from: Vector3, to: Vector3, base: float) -> bool:
 
 func _mark_heard(place: Vector3, base: float) -> void:
 	var player := _player_node()
-	var src := player.global_position if player != null else place
+	var known := player.global_position if player != null else place
 	for item: Variant in _bodies:
 		if not _alive_spatial(item):
 			continue
 		var body := item as Node3D
 		var id: int = Steer.nid(body)
 		var kind := _kind(body)
-		if not _sense.hear_ok(src, body.global_position, base, Callable(self, &"_hear_hits")):
+		if not _sense.hear_ok(place, body.global_position, base, Callable(self, &"_hear_hits")):
 			continue
-		var hit: Vector2i = _hear_hits(src, body.global_position)
-		_sense.mark_heard(id, src, src.distance_to(body.global_position), hit.x, kind)
+		var hit: Vector2i = _hear_hits(place, body.global_position)
+		_sense.mark_heard(id, known, place.distance_to(body.global_position), hit.x, kind)
 		_sense.queue_share(
 			id, _bodies, _sense.point(id), float(_sense.spread.get(id, 0.0)), Config.MEM_HEAR_CONF
 		)
@@ -2272,13 +2272,6 @@ func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
 	if in_corridor(spot) and _player_node() != null:
 		return hall_goal(body as Node3D, _player_node().global_position)
 	var zone := _zone_at(spot)
-	if zone >= 0 and _rooms_ctl != null:
-		var look := int(_rooms_ctl.look_of(zone))
-		if look >= 0:
-			var door := _door_post(body as Node, zone)
-			var id := Steer.nid(body)
-			if id % 3 == 0:
-				return door
 	var post: Vector3 = _sense.next_post(Steer.nid(body), zone, spot)
 	return _open_post(post, _kind(body))
 
@@ -2332,38 +2325,39 @@ func _post_in_cover(world: Vector3) -> bool:
 
 
 func _fill_arena_posts() -> void:
-	var bag: Array = _sense.posts.get(-1, []) as Array
-	var filled := 0
-	for z: Variant in _sense.posts.keys():
-		filled += (_sense.posts[z] as Array).size()
-	if filled >= 3:
-		return
 	if _grid == null:
 		return
-	var picked: Array[Vector3] = []
-	var region := _grid.region
-	for z: int in range(region.position.y, region.position.y + region.size.y, 2):
-		for x: int in range(region.position.x, region.position.x + region.size.x, 2):
-			var cell := Vector2i(x, z)
-			if not _inside(cell) or _grid.is_point_solid(cell):
-				continue
-			var world := _world(cell)
-			if _post_is_corner(world):
-				continue
-			var ok := true
-			for other: Vector3 in picked:
-				if other.distance_to(world) < Config.MEM_POST_GAP:
-					ok = false
+	var keys: Array = _sense.posts.keys()
+	if keys.is_empty():
+		keys = [-1]
+	for zkey: Variant in keys:
+		var z := int(zkey)
+		var picked: Array = (_sense.posts.get(z, []) as Array).duplicate()
+		var region := _grid.region
+		for gz: int in range(region.position.y, region.position.y + region.size.y, 1):
+			for gx: int in range(region.position.x, region.position.x + region.size.x, 1):
+				if picked.size() >= 8:
 					break
-			if not ok:
-				continue
-			picked.append(_open_post(world, &"runner"))
+				var cell := Vector2i(gx, gz)
+				if not _inside(cell) or _grid.is_point_solid(cell):
+					continue
+				var world := _world(cell)
+				if z >= 0 and _zone_at(world) != z:
+					continue
+				if in_corridor(world) or _post_is_corner(world) or _post_in_cover(world):
+					continue
+				world = _open_post(world, &"runner")
+				var ok := true
+				for other: Variant in picked:
+					if (other as Vector3).distance_to(world) < Config.MEM_POST_GAP:
+						ok = false
+						break
+				if not ok:
+					continue
+				picked.append(world)
 			if picked.size() >= 8:
 				break
-		if picked.size() >= 8:
-			break
-	if not picked.is_empty():
-		_sense.posts[-1] = picked
+		_sense.posts[z] = picked
 
 
 ## Пост не в углу и не впритык к стене.
