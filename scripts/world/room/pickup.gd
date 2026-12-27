@@ -1,5 +1,5 @@
 ## Коробка или ствол на полу. kind задаётся до add_child: патроны нужного ствола, спецзапас, подбор
-## оружия, аптечка, броня.
+## оружия, аптечка, броня. У ствола на полу едут его обвесы.
 ## Не тумба награды (pedestal) и не ящик осады (siege_crate). Ставит room_loot.
 ## Док: docs/DESIGN_BIBLE.md › 4. Патроны
 extends Node3D
@@ -16,6 +16,8 @@ var ammo_kind: StringName = &"ap"
 var ap_count: int = 0
 var fire_count: int = 0
 var shrap_count: int = 0
+## Обвесы ствола на полу. Пустой список — ствол без обвесов.
+var attachments: Array = []
 ## Средства за подбор патронов с трупа. Ноль — эта коробка Средств не даёт.
 var scrap_pay: int = 0
 var _held: bool = false
@@ -133,6 +135,7 @@ func _physics_process(delta: float) -> void:
 				fire_count,
 				0,
 				shrap_count,
+				attachments,
 			)
 		)
 		if answer == "taken":

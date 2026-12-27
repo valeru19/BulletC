@@ -1,10 +1,11 @@
-## Сериализация и миграция слотов. Формат, старые ключи, правило bool(null) не менять.
+## Сериализация и миграция слотов. Восьмое поле — обвесы ствола. Старые ключи без поля читаются пустыми.
 ## Вызывает владелец. Ссылка на оружие — аргумент w.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие
 extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 
 ## Сейв: slot_a..slot_d. Три слота читаются как четыре, четвёртый пустой.
@@ -50,6 +51,7 @@ func apply_run(w: Node, data: Dictionary) -> void:
 			"ap": 0,
 			"fire": 0,
 			"shrap": 0,
+			"attachments": [],
 		}
 	w.drop_special_slots()
 	w.mirror()
@@ -110,6 +112,10 @@ func read_blob(w: Node, blob: String) -> void:
 		var chosen: StringName = &"fmj"
 		if bits.size() >= 7:
 			chosen = wheel_id(StringName(bits[6]))
+		var packed_atts: Array = []
+		if bits.size() >= 8:
+			for item: StringName in Attach.parse_field(bits[7]):
+				packed_atts.append(String(item))
 		if bits.size() == 3 and digits(bits[2]) and digits(bits[1]):
 			w.guns[id] = {
 				"rounds": "a".repeat(maxi(0, int(bits[1]))),
@@ -118,6 +124,7 @@ func read_blob(w: Node, blob: String) -> void:
 				"fire": 0,
 				"shrap": 0,
 				"wheel": String(chosen),
+				"attachments": packed_atts,
 			}
 			continue
 		var letters: String = letters_only(bits[2])
@@ -129,6 +136,7 @@ func read_blob(w: Node, blob: String) -> void:
 				"fire": fire,
 				"shrap": shrap,
 				"wheel": String(chosen),
+				"attachments": packed_atts,
 			}
 			continue
 		w.guns[id] = {
@@ -138,6 +146,7 @@ func read_blob(w: Node, blob: String) -> void:
 			"fire": fire,
 			"shrap": shrap,
 			"wheel": String(chosen),
+			"attachments": packed_atts,
 		}
 
 
@@ -181,7 +190,7 @@ func guns_blob(w: Node) -> String:
 		var rounds: String = String(state.get("rounds", ""))
 		var shown: String = "." if rounds.is_empty() else rounds
 		parts.append(
-			"%s:%d:%s:%d:%d:%d:%s"
+			"%s:%d:%s:%d:%d:%d:%s:%s"
 			% [
 				String(Relics.save_id(key)),
 				int(state.get("reserve", 0)) + extra,
@@ -190,6 +199,7 @@ func guns_blob(w: Node) -> String:
 				int(state.get("fire", 0)),
 				int(state.get("shrap", 0)),
 				String(state.get("wheel", "fmj")),
+				Attach.pack_field(Attach.list_of(w, key)),
 			]
 		)
 	return "|".join(parts)

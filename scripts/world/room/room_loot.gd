@@ -79,6 +79,7 @@ func spawn_floor_gun(
 	ap_n: int = 0,
 	fire_n: int = 0,
 	shrap_n: int = 0,
+	atts: Variant = [],
 ) -> void:
 	var pickup := Node3D.new()
 	pickup.set_script(PickupScript)
@@ -89,6 +90,7 @@ func spawn_floor_gun(
 	pickup.set("ap_count", ap_n)
 	pickup.set("fire_count", fire_n)
 	pickup.set("shrap_count", shrap_n)
+	pickup.set("attachments", atts)
 	pickup.position = place
 	host.add_child(pickup)
 
