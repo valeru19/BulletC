@@ -236,7 +236,9 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		lit = bool(night.call(&"try_switch_lights"))
 	elif night != null:
 		night.set(&"room_lit", true)
-	host.lights_on = lit
+	var bag := SceneContext.current
+	if bag != null:
+		bag.lights_on = lit
 	apply_look(biome, room_layout())
 	host.free_group(&"gates")
 	for node in host.get_tree().get_nodes_in_group(&"fixtures"):
@@ -275,7 +277,9 @@ func apply_layout(layout: Dictionary) -> void:
 	if tactics != null:
 		tactics.call(&"bind", layout)
 	var biome := int(layout.get("biome", 0))
-	host.lights_on = false
+	var look_bag := SceneContext.current
+	if look_bag != null:
+		look_bag.lights_on = false
 	apply_look(biome, layout)
 	for cover: Dictionary in layout.get("covers", []):
 		var kind := StringName(cover["kind"])
@@ -327,40 +331,44 @@ func apply_look(biome: int, layout: Dictionary = { }) -> void:
 			):
 				var mesh := child as MeshInstance3D
 				(mesh.material_override as StandardMaterial3D).albedo_color = floor_color
-	if host.floor_material != null:
-		host.floor_material.albedo_color = floor_color
+	var bag := SceneContext.current
+	if bag == null:
+		RoomFloor.paint_lanes(host, layout, floor_color)
+		return
+	if bag.floor_material != null:
+		bag.floor_material.albedo_color = floor_color
 	RoomFloor.paint_lanes(host, layout, floor_color)
 	var wall: Color = data["wall"]
 	if layout.has("wall_color"):
 		wall = layout["wall_color"]
-	for material: StandardMaterial3D in host.wall_materials:
+	for material: StandardMaterial3D in bag.wall_materials:
 		material.albedo_color = wall
-	if host.world_environment != null:
-		host.world_environment.ambient_light_color = data["ambient"]
-		host.world_environment.background_color = data["sky"]
-		host.world_environment.fog_enabled = false
-	if host.world_light != null:
-		host.world_light.light_color = data["light"]
+	if bag.world_environment != null:
+		bag.world_environment.ambient_light_color = data["ambient"]
+		bag.world_environment.background_color = data["sky"]
+		bag.world_environment.fog_enabled = false
+	if bag.world_light != null:
+		bag.world_light.light_color = data["light"]
 		var energy := float(data["energy"])
 		var night := host.get_tree().get_first_node_in_group(&"night")
 		var night_on := night != null and bool(night.call(&"active"))
 		var room_lit := true if night == null else bool(night.get(&"room_lit"))
-		if night_on and not room_lit and not host.lights_on:
+		if night_on and not room_lit and not bag.lights_on:
 			energy = Config.NIGHT_DARK_ENERGY
-		elif biome == 2 and not host.lights_on:
+		elif biome == 2 and not bag.lights_on:
 			energy *= Config.NIGHT_LIGHT_DIM
-		elif host.lights_on:
+		elif bag.lights_on:
 			energy *= 1.2
-		host.world_light.light_energy = energy
-		if host.world_environment != null and night_on and not room_lit and not host.lights_on:
-			host.world_environment.ambient_light_energy = Config.NIGHT_DARK_ENERGY
-			host.world_environment.ambient_light_color = Color.BLACK
-			host.world_environment.background_color = Color.BLACK
-			host.world_environment.glow_enabled = false
-		elif host.world_environment != null:
-			host.world_environment.ambient_light_energy = 1.0
-			host.world_environment.glow_enabled = host.glow_base > 0.0
-		host.world_light.shadow_enabled = not (night_on and not room_lit and not host.lights_on)
+		bag.world_light.light_energy = energy
+		if bag.world_environment != null and night_on and not room_lit and not bag.lights_on:
+			bag.world_environment.ambient_light_energy = Config.NIGHT_DARK_ENERGY
+			bag.world_environment.ambient_light_color = Color.BLACK
+			bag.world_environment.background_color = Color.BLACK
+			bag.world_environment.glow_enabled = false
+		elif bag.world_environment != null:
+			bag.world_environment.ambient_light_energy = 1.0
+			bag.world_environment.glow_enabled = bag.glow_base > 0.0
+		bag.world_light.shadow_enabled = not (night_on and not room_lit and not bag.lights_on)
 
 
 func grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
@@ -470,11 +478,17 @@ func _kit_crate(layout: Dictionary, n: int) -> void:
 
 
 func rebuild_floor(layout: Dictionary) -> void:
-	host.floor_material = RoomFloor.rebuild(host, layout)
+	var mat: StandardMaterial3D = RoomFloor.rebuild(host, layout)
+	var bag := SceneContext.current
+	if bag != null:
+		bag.floor_material = mat
 
 
 func rebuild_shell(layout: Dictionary) -> void:
-	host.wall_materials = RoomShell.rebuild(host, layout)
+	var mats: Array[StandardMaterial3D] = RoomShell.rebuild(host, layout)
+	var bag := SceneContext.current
+	if bag != null:
+		bag.wall_materials = mats
 
 
 func build_floor() -> void:
@@ -482,7 +496,10 @@ func build_floor() -> void:
 
 
 func build_walls() -> void:
-	host.wall_materials = RoomShell.build(host)
+	var mats: Array[StandardMaterial3D] = RoomShell.build(host)
+	var bag := SceneContext.current
+	if bag != null:
+		bag.wall_materials = mats
 
 
 func set_arena_shell(on: bool) -> void:

@@ -58,8 +58,12 @@ func tick(delta: float, running: bool) -> void:
 			Engine.time_scale = Config.BOSS_SLOW_SCALE
 		else:
 			Engine.time_scale = 1.0
-	var environment: Environment = host.get(&"_environment") as Environment
-	var glow_base := float(host.get(&"_glow_base"))
+	var environment: Environment = null
+	var glow_base := 0.0
+	var glow_bag := SceneContext.current
+	if glow_bag != null:
+		environment = glow_bag.world_environment as Environment
+		glow_base = glow_bag.glow_base
 	if environment != null and glow_until > 0 and Time.get_ticks_msec() >= glow_until:
 		environment.glow_enabled = true
 		environment.fog_enabled = false
@@ -100,8 +104,12 @@ func stop_seconds() -> float:
 
 
 func bump_glow() -> void:
-	var environment: Environment = host.get(&"_environment") as Environment
-	var glow_base := float(host.get(&"_glow_base"))
+	var environment: Environment = null
+	var glow_base := 0.0
+	var glow_bag := SceneContext.current
+	if glow_bag != null:
+		environment = glow_bag.world_environment as Environment
+		glow_base = glow_bag.glow_base
 	if environment == null or glow_base <= 0.0:
 		return
 	environment.fog_enabled = false
