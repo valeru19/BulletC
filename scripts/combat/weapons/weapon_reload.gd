@@ -5,6 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 
 ## Идёт перезарядка, не пауза между выстрелами.
@@ -128,11 +129,13 @@ func feed_step(w: Node) -> void:
 		w.pending -= 1
 		w.reload_elapsed = 0.0
 		if w.pending <= 0:
+			w.set("after_reload", true)
 			w.transition(w.State.READY)
 		return
 	w.set_rounds(id, w.rounds(id) + w.frozen_letter.repeat(w.pending))
 	w.low_sent = false
 	w.pending = 0
+	w.set("after_reload", true)
 	w.transition(w.State.READY)
 
 
@@ -185,4 +188,4 @@ func step_time(w: Node, id: StringName, long_mode: bool) -> float:
 	var duration: float = float(prof.get("long", 1.0)) if long_mode or w.cap(id) <= 1 else float(
 		prof.get("fast", 1.0)
 	)
-	return w.paced(duration)
+	return w.paced(duration * Attach.reload_mult(w, id))

@@ -11,6 +11,7 @@ const WeaponReload := preload("res://scripts/combat/weapons/weapon_reload.gd")
 const WeaponBurst := preload("res://scripts/combat/weapons/weapon_burst.gd")
 const WeaponSave := preload("res://scripts/combat/weapons/weapon_save.gd")
 const WeaponShot := preload("res://scripts/combat/weapons/weapon_shot.gd")
+const WeaponAttachments := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 ## Автомат ствола: готов, перезарядка, пауза между выстрелами.
 enum State {
@@ -57,6 +58,7 @@ var _offer_stock: int = 0
 var _offer_ap: int = 0
 var _offer_fire: int = 0
 var _offer_shrap: int = 0
+var _offer_atts: Variant = []
 var _offer_price: int = 0
 var _offer_open: bool = false
 var _offer_declined: bool = false
@@ -601,9 +603,9 @@ func active_cap() -> int:
 	return maxi(1, _cap(id))
 
 
-## Ёмкость обоймы штурмовой.
+## Ёмкость обоймы штурмовой с обвесами этого ствола.
 func mag_cap() -> int:
-	return mag_size
+	return WeaponAttachments.mag_of(self, &"rifle", mag_size)
 
 
 ## Длительность шага перезарядки.
@@ -709,7 +711,7 @@ func _step_time(id: StringName, long_mode: bool) -> float:
 
 ## Урон одной пули этого ствола и этой буквы.
 func _shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
-	return _shot_mod.shot_damage(id, letter, prof)
+	return WeaponAttachments.scaled_damage(self, id, _shot_mod.shot_damage(id, letter, prof))
 
 
 ## Сколько дробин и какой урон у одной для этой буквы.

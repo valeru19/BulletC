@@ -6,6 +6,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 
 ## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.
@@ -83,7 +84,8 @@ func fire_active(w: Node) -> void:
 		var yaw: float = 0.0
 		if id == &"smg" or id == &"machine_gun":
 			yaw = randf_range(-Config.SMG_YAW, Config.SMG_YAW)
-		yaw += randf_range(-w.spread, w.spread)
+		var cone: float = float(w.spread) * Attach.first_shot_spread_mult(w, id)
+		yaw += randf_range(-cone, cone)
 		var prof: Dictionary = Relics.slot(id)
 		var damage: int = w.shot_damage(id, letter, prof)
 		fired = w.launch(
@@ -95,6 +97,7 @@ func fire_active(w: Node) -> void:
 		)
 	if not fired:
 		return
+	w.set("after_reload", false)
 	w.set_rounds(id, text.substr(0, text.length() - 1))
 	if id != &"launcher":
 		w.apply_feel(id)
@@ -122,11 +125,13 @@ func fire_active(w: Node) -> void:
 func fire_pellets(w: Node, letter: String) -> bool:
 	var pack: Vector2i = pellet_pack(letter)
 	var count: int = pack.x
-	var pellet_damage: int = pack.y
+	var pellet_damage: int = Attach.scaled_damage(w, w.active_gun(), pack.y)
+	var fan: float = Config.SHOTGUN_SPREAD * Attach.spread_mult(w, w.active_gun())
+	fan *= Attach.first_shot_spread_mult(w, w.active_gun())
 	var fired: bool = false
 	for index: int in count:
 		var along: float = 0.5 if count <= 1 else float(index) / float(count - 1)
-		var yaw: float = lerpf(-Config.SHOTGUN_SPREAD, Config.SHOTGUN_SPREAD, along)
+		var yaw: float = lerpf(-fan, fan, along)
 		if w.spawn_bullet(letter == "a", pellet_damage, yaw, not fired, true):
 			fired = true
 	return fired
@@ -167,7 +172,7 @@ func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 	w.get_tree().current_scene.add_child(shell)
 	shell.set_meta(&"from_player", true)
 	var origin: Vector3 = from + Vector3(0.0, 1.1, 0.0)
-	var damage: int = int(prof.get("damage", 12))
+	var damage: int = Attach.scaled_damage(w, &"launcher", int(prof.get("damage", 12)))
 	var radius: float = float(prof.get("radius", 4.8))
 	var cover: int = int(prof.get("cover", 5))
 	var shrap: bool = bool(w.get_meta(&"lob_shrap", false))

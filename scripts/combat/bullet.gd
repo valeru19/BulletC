@@ -7,6 +7,7 @@ extends CharacterBody3D
 const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 ## Куда летит.
 var direction: Vector3 = Vector3.FORWARD
@@ -273,6 +274,10 @@ func _is_head(target: Node) -> bool:
 func _fallen(amount: int) -> int:
 	var prof := Relics.slot(_gun)
 	var start := float(prof.get("falloff_start", 9999.0))
+	if from_player:
+		var weapon := get_tree().get_first_node_in_group(&"weapon")
+		if weapon != null:
+			start = Attach.falloff_start(weapon, _gun, start)
 	var end_at := float(prof.get("falloff_end", start))
 	var floor_mult := float(prof.get("falloff_min", 1.0))
 	var born: Variant = get_meta(&"born", global_position)

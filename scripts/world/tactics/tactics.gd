@@ -2143,7 +2143,11 @@ func _on_player_shot(_is_ap: bool, place: Vector3, _direction: Vector3) -> void:
 
 ## Выстрел: last_known только у тех, кто слышит с затуханием, не все в помещении.
 func note_player_shot(place: Vector3) -> void:
-	_mark_heard(place, Config.HEAR_SHOT_AIR)
+	var reach: float = Config.HEAR_SHOT_AIR
+	var weapon := get_tree().get_first_node_in_group(&"weapon")
+	if weapon != null and weapon.has_method(&"hear_scale"):
+		reach *= float(weapon.call(&"hear_scale"))
+	_mark_heard(place, reach)
 
 
 ## Взрыв игрока: база HEAR_BLAST, та же схема стен.

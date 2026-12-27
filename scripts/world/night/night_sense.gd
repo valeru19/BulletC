@@ -10,7 +10,11 @@ const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 func hear_shot(n: Node, place: Vector3) -> void:
 	n.muzzle = Config.MUZZLE_FLASH
-	hear(n, place, Config.HEAR_SHOT)
+	var reach: float = Config.HEAR_SHOT
+	var weapon := n.get_tree().get_first_node_in_group(&"weapon")
+	if weapon != null and weapon.has_method(&"hear_scale"):
+		reach *= float(weapon.call(&"hear_scale"))
+	hear(n, place, reach)
 
 
 func hear_blast(n: Node, place: Vector3) -> void:

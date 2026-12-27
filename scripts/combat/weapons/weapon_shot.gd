@@ -5,6 +5,7 @@ extends RefCounted
 
 const Cfg := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 
 ## Спуск отвергнут: пусто, перезарядка или курсор на интерфейсе.
@@ -27,12 +28,14 @@ func spread_ratio(w: Node) -> float:
 
 ## Как быстро корпус доворачивается за прицелом у этого ствола.
 func turn_rate(w: Node) -> float:
-	return float(Relics.feel(w.active_gun()).get("turn", 14.0))
+	var id: StringName = w.active_gun()
+	return float(Relics.feel(id).get("turn", 14.0)) * Attach.turn_mult(w, id)
 
 
 ## Множитель шага от веса ствола.
 func walk_scale(w: Node) -> float:
-	return float(Relics.feel(w.active_gun()).get("walk", 1.0))
+	var id: StringName = w.active_gun()
+	return float(Relics.feel(id).get("walk", 1.0)) * Attach.walk_mult(w, id)
 
 
 ## Насколько отдачу ещё не выбрали в сторону.
@@ -106,7 +109,8 @@ func spawn_bullet(
 	if forward.length_squared() < Cfg.AIM_RAY_EPSILON:
 		return false
 	forward = forward.normalized()
-	var yaw: float = yaw_bias + randf_range(-w.spread, w.spread)
+	var cone: float = _shot_cone(w)
+	var yaw: float = yaw_bias + randf_range(-cone, cone)
 	forward = forward.rotated(Vector3.UP, yaw)
 	var origin: Vector3 = shooter.global_position + forward * Cfg.MUZZLE_DISTANCE
 	origin.y = Cfg.BULLET_HEIGHT
@@ -119,6 +123,7 @@ func spawn_bullet(
 	bullet.call("launch", forward, origin, is_ap, damage, true, -1.0, pellet)
 	if announce:
 		emit_shot(w, is_ap, origin, forward)
+	w.set("after_reload", false)
 	return true
 
 
@@ -169,7 +174,8 @@ func recover_spread(w: Node, delta: float) -> void:
 	var body: CharacterBody3D = w.get_parent() as CharacterBody3D
 	var moving: bool = body != null and Vector2(body.velocity.x, body.velocity.z).length() > 0.2
 	if moving:
-		w.spread = minf(spread_cap(w), w.spread + float(feel.get("spread_move", 0.0)) * delta)
+		var grow: float = float(feel.get("spread_move", 0.0)) * Attach.move_spread_mult(w, w.active_gun())
+		w.spread = minf(spread_cap(w), w.spread + grow * delta)
 	else:
 		var recover: float = float(feel.get("spread_recover", Cfg.SPREAD_RECOVER))
 		w.spread = maxf(0.0, w.spread - recover * delta)
@@ -177,8 +183,14 @@ func recover_spread(w: Node, delta: float) -> void:
 
 ## Потолок разброса этого ствола.
 func spread_cap(w: Node) -> float:
-	var limit: float = float(Relics.feel(w.active_gun()).get("spread_max", Cfg.SPREAD_MAX))
-	return maxf(limit, 0.001)
+	var id: StringName = w.active_gun()
+	var limit: float = float(Relics.feel(id).get("spread_max", Cfg.SPREAD_MAX))
+	return maxf(limit * Attach.spread_mult(w, id), 0.001)
+
+
+## Конус текущего выстрела: накопленный разброс и синергия первого выстрела.
+func _shot_cone(w: Node) -> float:
+	return float(w.spread) * Attach.first_shot_spread_mult(w, w.active_gun())
 
 
 ## Начинает доставание ствола после смены слота.
@@ -219,10 +231,10 @@ func deny(w: Node) -> void:
 ## Отдача и тряска камеры под этот ствол.
 func apply_feel(w: Node, id: StringName) -> void:
 	var feel: Dictionary = Relics.feel(id)
-	var step: float = float(feel.get("spread_step", 0.0))
+	var step: float = float(feel.get("spread_step", 0.0)) * Attach.spread_mult(w, id)
 	if step > 0.0:
 		w.spread = minf(spread_cap(w), w.spread + step)
-	var yaw: float = float(w.get("_recoil_yaw")) + float(feel.get("recoil", 0.0))
+	var yaw: float = float(w.get("_recoil_yaw")) + float(feel.get("recoil", 0.0)) * Attach.recoil_mult(w, id)
 	w.set("_recoil_yaw", minf(yaw, Cfg.RECOIL_CAP))
 	var body: Node = w.get_parent() as Node
 	if body != null and body.has_method(&"kick_gun"):
@@ -279,6 +291,7 @@ func blank(w: Node, id: StringName) -> Dictionary:
 		"fire": 0,
 		"shrap": 0,
 		"wheel": "fmj",
+		"attachments": [],
 	}
 
 
@@ -352,17 +365,21 @@ func mirror(w: Node) -> void:
 	else:
 		w.tube = 0
 		w.shotgun_reserve = 0
+	Attach.sync_active(w)
 
 
 ## Ёмкость обоймы конкретного ствола, не обязательно того, что в руках.
 func cap(w: Node, id: StringName) -> int:
+	var base: int = 1
 	if id == &"rifle":
-		return w.mag_cap()
-	if id == &"shotgun":
-		return Cfg.SHOTGUN_TUBE
-	if id == &"smg":
-		return int(Relics.gun(&"smg").get("mag", 24)) + w.mag_cap() - w.mag_size
-	return int(Relics.gun(id).get("mag", 1))
+		base = w.mag_size
+	elif id == &"shotgun":
+		base = Cfg.SHOTGUN_TUBE
+	elif id == &"smg":
+		base = int(Relics.gun(&"smg").get("mag", 24))
+	else:
+		base = int(Relics.gun(id).get("mag", 1))
+	return Attach.mag_of(w, id, base)
 
 
 ## Сколько спецпатронов этого вида у ствола.
