@@ -46,14 +46,15 @@ func _physics_process(delta: float) -> bool:
 			_tactics.call(&"step")
 	if _body != null and _body.has_method(&"_physics_process"):
 		_body._physics_process(delta)
-	if _elapsed > 1.0 and _elapsed < 6.0:
-		var posted: Variant = _tactics.call(&"goal", _body)
-		if posted is Vector3:
-			var g := posted as Vector3
-			if g.distance_to(_heard) + 0.4 < g.distance_to(_player.global_position) + 8.0:
-				var step := _body.global_position.distance_to(_heard)
-				if step < _body.global_position.distance_to(_player.global_position) + 4.0:
+	if _elapsed > 0.4 and _elapsed < 6.0:
+		if _heard.y < 9000.0:
+			var posted: Variant = _tactics.call(&"goal", _body)
+			if posted is Vector3:
+				var g := posted as Vector3
+				if g.distance_to(_heard) < g.distance_to(_player.global_position):
 					_went = true
+			if _body.global_position.distance_to(_heard) + 0.4 < _body.global_position.distance_to(_player.global_position):
+				_went = true
 	if _elapsed < 10.2:
 		return false
 	var mem: Dictionary = _tactics.call(&"memory_of", _body)
@@ -115,7 +116,8 @@ func _boot() -> void:
 	_player.set_physics_process(false)
 	_player.set_process(false)
 	_player.hp = 900
-	_player.global_position = RoomShape.world_cell(_mid(built, rooms[0]), 0.9)
+	var ib := 1 if rooms.size() > 1 else 0
+	_player.global_position = RoomShape.world_cell(_mid(built, rooms[ib]), 0.9)
 	_tactics.call(&"set_player", _player)
 	var row: Dictionary = Catalog.enemies()[&"runner"]
 	_body = CharacterBody3D.new()
@@ -128,8 +130,11 @@ func _boot() -> void:
 	_body.set_physics_process(false)
 	_tactics.call(&"register_body", _body)
 	_tactics.call(&"step")
-	_tactics.call(&"note_player_shot", _player.global_position)
+	var shot_at := _player.global_position
+	_tactics.call(&"note_player_shot", shot_at)
 	_heard = _tactics.call(&"heard_at", _body) as Vector3
+	## Игрок уходит: иначе LOS каждый кадр держит confidence=1.
+	_player.global_position = Vector3(80.0, 0.9, 80.0)
 
 
 func _mid(built: Dictionary, room: Dictionary) -> Vector2i:

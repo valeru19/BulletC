@@ -192,6 +192,7 @@ func _night_hunt() -> int:
 	return 0
 
 
+## Legacy ночь: выстрел слышен на 80 м (HEAR_SHOT), не дневные 18 м с затуханием.
 func _hear() -> int:
 	var night := Node.new()
 	night.set_script(NightScript)

@@ -1,4 +1,4 @@
-## G-fix4: контроль комнаты, отряд натиска, тихий ход. Проверка, в игру не входит.
+## G-fix4: контроль комнаты, отряд натиска. Без сигнала — патруль, не натиск к игроку.
 extends SceneTree
 
 const Config := preload("res://scripts/data/config.gd")
@@ -33,7 +33,10 @@ var _consol_moved := false
 var _push_hall := false
 var _push_n := 0
 var _silent_moved := false
+var _silent_corner := 0
+var _silent_shot := false
 var _silent0: Array = []
+var _silent_hp := 0
 var _axis_ok := false
 var _shot_room := false
 var _hp0 := 0
@@ -62,6 +65,8 @@ func _physics_process(delta: float) -> bool:
 		return false
 	_elapsed += delta
 	if _tactics != null:
+		if _tactics.has_method(&"_tick_sense"):
+			_tactics.call(&"_tick_sense", delta)
 		_tactics.call(&"_tick_nav", delta)
 		if Engine.get_physics_frames() % 4 == 0:
 			_tactics.call(&"step")
@@ -135,6 +140,10 @@ func _physics_process(delta: float) -> bool:
 		_spawn_kind(&"runner", 3)
 		_player.global_position = RoomShape.world_cell(_dest, 0.9)
 		_silent0.clear()
+		_silent_moved = false
+		_silent_corner = 0
+		_silent_shot = false
+		_silent_hp = int(_player.hp)
 		for item: Variant in _bodies:
 			_silent0.append((item as Node3D).global_position)
 		_tactics.call(&"step")
@@ -188,29 +197,39 @@ func _note() -> void:
 	if on_axis >= 2:
 		_axis_ok = true
 	if _phase == 8:
-		for item: Variant in _bodies:
-			if not is_instance_valid(item) or not (item is CharacterBody3D):
+		var moved_n := 0
+		for i: int in _bodies.size():
+			if not is_instance_valid(_bodies[i]) or not (_bodies[i] is CharacterBody3D):
 				continue
-			var body := item as CharacterBody3D
+			var body := _bodies[i] as CharacterBody3D
 			var v := Vector3(body.velocity.x, 0.0, body.velocity.z)
-			var to_p: Vector3 = _player.global_position - body.global_position
-			to_p.y = 0.0
-			if v.length() > 0.2 and to_p.length() > 0.2 and v.dot(to_p) > 0.0:
-				_silent_moved = true
-		if not _silent0.is_empty():
-			var closer := 0
-			for i: int in mini(_bodies.size(), _silent0.size()):
-				if not is_instance_valid(_bodies[i]):
-					continue
-				var now: Vector3 = (_bodies[i] as Node3D).global_position
+			var here := body.global_position
+			if v.length() > 0.15:
+				moved_n += 1
+			if i < _silent0.size():
 				var was: Vector3 = _silent0[i]
-				if now.distance_to(_player.global_position) + 0.25 < was.distance_to(_player.global_position):
-					closer += 1
-			if closer >= 1:
-				_silent_moved = true
+				if here.distance_to(was) > 0.35:
+					moved_n += 1
+			var mem: Dictionary = _tactics.call(&"memory_of", body)
+			if String(mem.get("source", "")) == "heard":
+				_silent_shot = true
+		if moved_n >= 1:
+			_silent_moved = true
+		if int(_player.hp) < _silent_hp:
+			_silent_shot = true
 
 
 func _finish() -> void:
+	_silent_corner = 0
+	for item: Variant in _bodies:
+		if not is_instance_valid(item) or not (item is CharacterBody3D):
+			continue
+		var body := item as CharacterBody3D
+		if Steer.in_corridor(body):
+			continue
+		var nav: Variant = _tactics.call(&"nav_field")
+		if nav != null and nav.has_method(&"is_corner") and bool(nav.is_corner(body.global_position)):
+			_silent_corner += 1
 	if not _saw_hostile:
 		push_error("нет HOSTILE")
 		_bad += 1
@@ -233,7 +252,13 @@ func _finish() -> void:
 		push_error("отряд не по оси")
 		_bad += 1
 	if not _silent_moved:
-		push_error("тихий натиск стоит")
+		push_error("патруль без сигнала стоит")
+		_bad += 1
+	if _silent_corner > 0:
+		push_error("патруль в углу %d" % _silent_corner)
+		_bad += 1
+	if _silent_shot:
+		push_error("без LOS/слуха атаковали или узнали позицию")
 		_bad += 1
 	print(
 		(

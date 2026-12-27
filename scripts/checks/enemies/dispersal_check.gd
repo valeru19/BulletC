@@ -21,6 +21,7 @@ var _elapsed := 0.0
 var _moved := 0.0
 var _alive := 0.0
 var _last: Array = []
+var _goals0: Array[Vector3] = []
 
 
 func _init() -> void:
@@ -52,9 +53,14 @@ func _physics_process(delta: float) -> bool:
 		if here.distance_to(_last[i] as Vector3) > 0.04:
 			_moved += delta
 		_last[i] = here
+	if _elapsed > 0.35 and _goals0.is_empty():
+		for i: int in _bodies.size():
+			var posted0: Variant = _tactics.call(&"goal", _bodies[i])
+			if posted0 is Vector3:
+				_goals0.append(posted0 as Vector3)
 	if _elapsed < 6.0:
 		return false
-	var goals: Array[Vector3] = []
+	var goals: Array[Vector3] = _goals0
 	var corner := 0
 	var know := 0
 	for i: int in _bodies.size():
@@ -63,9 +69,6 @@ func _physics_process(delta: float) -> bool:
 			know += 1
 		if _in_corner(body):
 			corner += 1
-		var posted: Variant = _tactics.call(&"goal", body)
-		if posted is Vector3:
-			goals.append(posted as Vector3)
 	var close := 0
 	for i: int in goals.size():
 		for j: int in range(i + 1, goals.size()):

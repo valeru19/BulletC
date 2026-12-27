@@ -94,7 +94,7 @@ func _boot() -> void:
 	_wall = StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(8, 3, 0.4)
+	box.size = Vector3(24, 3, 0.4)
 	shape.shape = box
 	_wall.add_child(shape)
 	_wall.collision_layer = Config.LAYER_WORLD
@@ -102,7 +102,7 @@ func _boot() -> void:
 	root.add_child(_wall)
 	_a = _make(Vector3(0, 0.9, 2))
 	_b = _make(Vector3(0, 0.9, 6.5))
-	_c = _make(Vector3(12, 0.9, 6.5))
+	_c = _make(Vector3(0, 0.9, 18))
 	_tactics.call(&"step")
 
 
