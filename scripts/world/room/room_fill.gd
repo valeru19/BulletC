@@ -7,6 +7,8 @@ const Config := preload("res://scripts/data/config.gd")
 const Layout := preload("res://scripts/world/room/layout.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
+const AttachCatalog := preload("res://scripts/data/attachments.gd")
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 const PedestalScript := preload("res://scripts/world/room/pedestal.gd")
 const MerchantScript := preload("res://scripts/world/room/merchant.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
@@ -119,6 +121,10 @@ func _can_give(offer: Dictionary) -> bool:
 		return weapon != null or player != null
 	if offer_id == &"gun":
 		return weapon != null
+	if offer_id == &"attachment":
+		if weapon == null:
+			return false
+		return bool(weapon.call(&"can_install_attachment", StringName(offer.get("att", &""))))
 	return false
 
 
@@ -185,6 +191,10 @@ func _give_offer(offer: Dictionary) -> bool:
 		return true
 	if offer_id == &"stim":
 		return board != null and bool(board.call(&"take_stim"))
+	if offer_id == &"attachment":
+		if weapon == null:
+			return false
+		return bool(weapon.call(&"install_attachment", StringName(offer.get("att", &""))))
 	return false
 
 
@@ -274,7 +284,7 @@ func _reward_spot() -> Vector3:
 	)
 
 
-## Ряды после боя: бронебойные, зажигательные, полный жилет, аптечка, ствол если его ещё нет.
+## Ряды после боя: бронебойные, зажигательные, полный жилет, аптечка, обвес или патроны, ствол если его ещё нет.
 func _reward_rows(_loot: RandomNumberGenerator, _rich: bool = false, _item_choice: bool = false) -> Array:
 	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
 	var gun := &"rifle"
@@ -315,11 +325,41 @@ func _reward_rows(_loot: RandomNumberGenerator, _rich: bool = false, _item_choic
 		},
 		armor_row,
 		_kit_or_ammo_row(),
+		_crate_attach_row(_loot),
 	]
 	var gun_row := _gun_row(_loot)
 	if not gun_row.is_empty():
 		rows.append(gun_row)
 	return rows
+
+
+## Ящик: случайный обвес, которого нет на стволе в руках. Иначе патроны.
+func _crate_attach_row(loot: RandomNumberGenerator) -> Dictionary:
+	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
+	var gun := &"rifle"
+	var marks := "Обвесов нет"
+	if weapon != null:
+		gun = StringName(weapon.call(&"active_gun"))
+		if weapon.has_method(&"gun_attachments"):
+			marks = AttachCatalog.list_text(weapon.call(&"gun_attachments", gun))
+		var missing: Array[StringName] = Attach.missing_on_active(weapon)
+		if not missing.is_empty():
+			var pick: StringName = missing[loot.randi_range(0, missing.size() - 1)]
+			return {
+				"id": &"attachment",
+				"att": pick,
+				"amount": 1,
+				"price": 0,
+				"text": "%s. %s" % [AttachCatalog.title(pick), marks],
+			}
+	return {
+		"id": &"ammo",
+		"amount": Config.REWARD_KIT_AMMO,
+		"price": 0,
+		"text": "Патроны: +%d. %s" % [Config.REWARD_KIT_AMMO, marks],
+		"gun": gun,
+		"pool": &"fmj",
+	}
 
 
 ## Аптечка, либо патроны если запас аптечек уже полный.
@@ -461,6 +501,22 @@ func _merchant_rows(_loot: RandomNumberGenerator) -> Array:
 			"text": "Первитин — %d" % stim_cost,
 		}
 	)
+	var marks := "Обвесов нет"
+	if weapon != null and weapon.has_method(&"gun_attachments"):
+		marks = AttachCatalog.list_text(weapon.call(&"gun_attachments", gun))
+	for att: StringName in AttachCatalog.IDS:
+		if weapon != null and not bool(weapon.call(&"can_install_attachment", att)):
+			continue
+		var cost := _priced(AttachCatalog.price(att))
+		rows.append(
+			{
+				"id": &"attachment",
+				"att": att,
+				"amount": 1,
+				"price": cost,
+				"text": "%s — %d. %s" % [AttachCatalog.title(att), cost, marks],
+			}
+		)
 	if _in_siege():
 		var filtered: Array = []
 		for row: Dictionary in rows:

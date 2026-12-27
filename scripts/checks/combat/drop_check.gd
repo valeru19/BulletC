@@ -181,8 +181,8 @@ func _crate() -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var rows: Array = fill.call(&"_reward_rows", rng)
-	if rows.size() < 4 or rows.size() > 5:
-		return _bad("ящик зачистки не 4–5 рядов")
+	if rows.size() < 5 or rows.size() > 6:
+		return _bad("ящик зачистки не 5–6 рядов")
 	if int((rows[0] as Dictionary).get("amount", 0)) != Config.REWARD_AP:
 		return _bad("ящик без 50 бронебойных")
 	if int((rows[1] as Dictionary).get("amount", 0)) != Config.REWARD_FIRE:
@@ -191,10 +191,13 @@ func _crate() -> int:
 		return _bad("ящик без полного жилета")
 	if StringName((rows[3] as Dictionary).get("id", &"")) != &"kit":
 		return _bad("ящик без аптечки")
-	if rows.size() == 5:
-		var last := StringName((rows[4] as Dictionary).get("id", &""))
+	var fifth := StringName((rows[4] as Dictionary).get("id", &""))
+	if fifth != &"attachment" and fifth != &"ammo":
+		return _bad("ящик без обвеса и без патронов вместо него")
+	if rows.size() == 6:
+		var last := StringName((rows[5] as Dictionary).get("id", &""))
 		if last != &"gun":
-			return _bad("пятый ряд не ствол")
+			return _bad("шестой ряд не ствол")
 	for row: Dictionary in rows:
 		if StringName(row.get("id", &"")) == &"stim":
 			return _bad("ящик всё ещё кладёт первитин")
@@ -211,7 +214,7 @@ func _crate() -> int:
 	var sliced: Array = (rows as Array).duplicate()
 	sliced.remove_at(0)
 	flow.call(&"set_crate_rows", sliced)
-	if (flow.call(&"crate_rows") as Array).size() != 4:
+	if (flow.call(&"crate_rows") as Array).size() != rows.size() - 1:
 		return _bad("повторный забор не оставил ряды")
 	flow.call(&"mark_reward")
 	if not bool(flow.call(&"reward_taken")):

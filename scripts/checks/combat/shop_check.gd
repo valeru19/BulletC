@@ -93,6 +93,8 @@ func _prices() -> int:
 		return _bad("усиленного жилета нет в пункте снабжения")
 	if ids.has(&"shotgun"):
 		return _bad("пункт снабжения снова продаёт дробовик")
+	if not ids.has(&"attachment"):
+		return _bad("пункт снабжения не продаёт обвесы")
 	return 0
 
 
