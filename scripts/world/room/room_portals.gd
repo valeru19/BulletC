@@ -17,7 +17,9 @@ func setup(p_host: Node) -> void:
 func open_doors() -> void:
 	if host == null:
 		return
-	var layout: Dictionary = host.get(&"_layout") as Dictionary
+	var layout: Dictionary = { }
+	if SceneContext.current != null:
+		layout = SceneContext.current.layout
 	var fill: RefCounted = null if SceneContext.current == null else SceneContext.current.fill
 	open(host, layout, fill)
 

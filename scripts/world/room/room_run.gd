@@ -1,4 +1,5 @@
-## Вход в помещение, раскладка, зачистка, рубильник. Поле main.room_run.
+## Вход в помещение, раскладка, зачистка, рубильник. Поле ctx.room_run.
+## Сетку, код арены и соль превью читает из SceneContext, не из свойств main.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
@@ -25,8 +26,19 @@ func setup(p_host: Node3D) -> void:
 	host = p_host
 
 
+## Сетка текущего помещения. Без контекста — пустой словарь, как в изолированной проверке.
 func room_layout() -> Dictionary:
-	return host.layout
+	var ctx := SceneContext.current
+	if ctx == null:
+		return { }
+	return ctx.layout
+
+
+## Пишет сетку в контекст. Главная сцена больше не держит свою копию для модулей.
+func _store_layout(value: Dictionary) -> void:
+	var ctx := SceneContext.current
+	if ctx != null:
+		ctx.layout = value
 
 
 ## Собирает помещение по узлу карты: сетка, враги, награды.
@@ -68,17 +80,19 @@ func enter_room() -> void:
 	if int(node["layer"]) >= 3 or StringName(node["type"]) == Layout.ROOM_BOSS:
 		radius = Config.ARENA_SIZE_MEDIUM
 	var arena_rng: RandomNumberGenerator = flow.get("streams").get("arena")
-	host.arena_seed = int(arena_rng.seed)
-	host.preview_salt = 0
+	var bag := SceneContext.current
+	if bag != null:
+		bag.arena_seed = int(arena_rng.seed)
+		bag.preview_salt = 0
 	var siege := host.get_tree().get_first_node_in_group(&"siege")
 	if siege != null and bool(siege.call(&"active")):
 		var biome := posmod(int(flow.get(&"seed_value")), 3)
 		flow.set(&"floor_index", biome)
-		host.layout = siege.call(&"make_layout", biome, arena_rng)
+		_store_layout(siege.call(&"make_layout", biome, arena_rng))
 		var night := host.get_tree().get_first_node_in_group(&"night")
 		if night != null:
 			night.call(&"enter_room")
-		apply_layout(host.layout)
+		apply_layout(room_layout())
 		if siege.has_method(&"build_shell"):
 			siege.call(&"build_shell", host)
 		set_arena_shell(false)
@@ -90,7 +104,7 @@ func enter_room() -> void:
 	var hz := 0
 	if room_type == Layout.ROOM_COMBAT or room_type == Layout.ROOM_ELITE:
 		hz = 1 if bool(node.get("want_hazard", false)) else 0
-	host.layout = Layout.make_arena(
+	_store_layout(Layout.make_arena(
 		arena_rng,
 		int(flow.call(&"current_biome")),
 		radius,
@@ -98,13 +112,13 @@ func enter_room() -> void:
 		room_type,
 		map_rng,
 		hz,
-	)
+	))
 	var night := host.get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"enter_room")
-	apply_layout(host.layout)
+	apply_layout(room_layout())
 	move_player()
-	fog.bind(host, host.layout)
+	fog.bind(host, room_layout())
 	var fight: Dictionary = { }
 	if flow.has_method(&"take_fight"):
 		fight = flow.call(&"take_fight")
@@ -120,7 +134,7 @@ func enter_room() -> void:
 				room_type,
 				int(flow.get("floor_index")),
 				enemy_rng,
-				Archetypes.body_k(host.layout),
+				Archetypes.body_k(room_layout()),
 			)
 			if SceneContext.current != null and SceneContext.current.loot != null:
 				SceneContext.current.loot.box_count = 0
@@ -165,7 +179,7 @@ func resume_fight(fight: Dictionary, waves: Node) -> void:
 	else:
 		fog.open_all()
 	if fight.has("bk"):
-		_kit_crate(host.layout, int(fight.get("bk", 0)))
+		_kit_crate(room_layout(), int(fight.get("bk", 0)))
 
 
 func _grant_boss_grenades() -> void:
@@ -205,7 +219,7 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	elif night != null:
 		night.set(&"room_lit", true)
 	host.lights_on = lit
-	apply_look(biome, host.layout)
+	apply_look(biome, room_layout())
 	host.free_group(&"gates")
 	for node in host.get_tree().get_nodes_in_group(&"fixtures"):
 		if is_instance_valid(node) and node.has_method(&"capture"):
@@ -338,7 +352,7 @@ func grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
 func move_player() -> void:
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
 	var player: Node3D = host.player_body
-	var entry: Dictionary = host.layout.get("entry_door", { })
+	var entry: Dictionary = room_layout().get("entry_door", { })
 	if not entry.is_empty():
 		var at := RoomPortals.inside(entry)
 		var wall := StringName(entry.get("wall", &"n"))
@@ -358,7 +372,7 @@ func move_player() -> void:
 		at.y = lift
 		player.position = at
 	else:
-		var cell: Dictionary = host.layout.get("player", { "x": 0, "z": 0 })
+		var cell: Dictionary = room_layout().get("player", { "x": 0, "z": 0 })
 		player.position = grid_at(cell, lift)
 	if player is CharacterBody3D:
 		(player as CharacterBody3D).velocity = Vector3.ZERO
@@ -366,10 +380,10 @@ func move_player() -> void:
 
 func spawn_points() -> Array:
 	var points: Array = []
-	for door: Dictionary in host.layout.get("enemy_doors", []):
+	for door: Dictionary in room_layout().get("enemy_doors", []):
 		points.append(RoomPortals.inside(door))
 	if points.is_empty():
-		for spawn: Dictionary in host.layout.get("spawns", []):
+		for spawn: Dictionary in room_layout().get("spawns", []):
 			points.append(grid_at(spawn, 0.9))
 	return points
 

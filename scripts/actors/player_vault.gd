@@ -7,6 +7,7 @@ extends RefCounted
 const Config := preload("res://scripts/data/config.gd")
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
 const Text := preload("res://scripts/data/text_ru.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Секунды до приземления. Ноль — не прыгает.
 var left: float = 0.0
@@ -190,12 +191,10 @@ func _half(cover: Node3D) -> Vector3:
 
 
 func _land_free(player: CharacterBody3D, land: Vector3, plates: Array[Node]) -> bool:
-	var host: Node = player.get_tree().current_scene
 	var layout: Dictionary = { }
-	if host != null:
-		var raw: Variant = host.get(&"layout")
-		if raw is Dictionary:
-			layout = raw
+	var bag := SceneContext.current
+	if bag != null:
+		layout = bag.layout
 	var mask: Dictionary = layout.get("mask", { })
 	if not mask.is_empty():
 		var cell := RoomShape.cell_of(land)

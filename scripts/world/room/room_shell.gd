@@ -20,8 +20,8 @@ func setup(p_host: Node3D) -> void:
 ## Тело внутри пола помещения.
 func clamp_inside(at: Vector3, pad: float) -> Vector3:
 	var layout: Dictionary = { }
-	if host != null:
-		layout = host.get(&"_layout") as Dictionary
+	if SceneContext.current != null:
+		layout = SceneContext.current.layout
 	var mask: Dictionary = layout.get("mask", { })
 	if mask.is_empty():
 		var h := Config.ARENA_HALF_EXTENT - pad

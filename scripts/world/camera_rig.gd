@@ -6,6 +6,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/data/config.gd")
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var host: Node3D
 var camera: Camera3D
@@ -169,7 +170,10 @@ func apply_zoom(snap: bool) -> void:
 
 
 func clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
-	var layout: Dictionary = host.get(&"_layout") as Dictionary
+	var layout: Dictionary = { }
+	var bag := SceneContext.current
+	if bag != null:
+		layout = bag.layout
 	if layout.is_empty():
 		return cam
 	var mask: Dictionary = layout.get("mask", { })

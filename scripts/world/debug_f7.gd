@@ -44,7 +44,9 @@ func handle_key(key: InputEventKey) -> void:
 			overlay.visible = not overlay.visible
 			overlay.text = debug_text()
 		KEY_F4:
-			host.preview_salt += 1
+			var bag := SceneContext.current
+			if bag != null:
+				bag.preview_salt += 1
 			preview_arena()
 		KEY_F6:
 			cycle_window()
@@ -82,25 +84,26 @@ func cycle_window() -> void:
 
 func preview_arena() -> void:
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
-	var layout: Dictionary = host.layout
+	var bag := SceneContext.current
+	var layout: Dictionary = { } if bag == null else bag.layout
 	if flow == null or layout.is_empty():
 		return
 	var state := int(flow.get("state"))
 	if state != int(flow.State.CLEARED) and state != int(flow.State.MAP):
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = host.arena_seed + host.preview_salt
+	rng.seed = bag.arena_seed + bag.preview_salt
 	var exits := (layout.get("doors", []) as Array).size()
-	host.layout = Layout.make_arena(
+	bag.layout = Layout.make_arena(
 		rng,
 		int(layout.get("biome", 0)),
 		int(layout.get("radius", Config.ARENA_SIZE_SMALL)),
 		maxi(1, exits),
 		StringName(layout.get("room_type", Layout.ROOM_COMBAT)),
 	)
-	var run = null if SceneContext.current == null else SceneContext.current.room_run
+	var run = bag.room_run
 	if run != null:
-		run.apply_layout(host.layout)
+		run.apply_layout(bag.layout)
 	if state == int(flow.State.CLEARED):
 		var portals = null if SceneContext.current == null else SceneContext.current.portals
 		if portals != null:
@@ -151,7 +154,8 @@ func drain_stress() -> void:
 
 
 func debug_text() -> String:
-	var layout: Dictionary = host.layout
+	var bag := SceneContext.current
+	var layout: Dictionary = { } if bag == null else bag.layout
 	if layout.is_empty():
 		return "Арена ещё не собрана"
 	var radius := int(layout.get("radius", 6))
@@ -168,7 +172,7 @@ func debug_text() -> String:
 	var start := Vector2i(int(player_cell.get("x", 0)), int(player_cell.get("z", 0)))
 	var lines: PackedStringArray = PackedStringArray()
 	var tries := int(layout.get("attempts", 1))
-	lines.append("Код арены %d, попытка %d" % [host.arena_seed + host.preview_salt, tries])
+	lines.append("Код арены %d, попытка %d" % [bag.arena_seed + bag.preview_salt, tries])
 	var template_names: PackedStringArray = layout.get("names", PackedStringArray())
 	lines.append("Шаблоны: %s" % ", ".join(template_names))
 	for z: int in range(radius, -radius - 1, -1):
