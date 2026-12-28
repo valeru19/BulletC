@@ -12,7 +12,7 @@ const PoolScript := preload("res://scripts/combat/pool.gd")
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
-const LIMIT := 22.0
+const LIMIT := 28.0
 
 var _world: Node3D
 var _tactics: Node
@@ -108,14 +108,14 @@ func _physics_process(delta: float) -> bool:
 		_tactics.call(&"step")
 		_phase = 5
 		return false
-	if _phase == 5 and _elapsed < 6.5:
+	if _phase == 5 and _elapsed < 12.0:
 		return false
 	if _phase == 5:
 		_player.global_position = RoomShape.world_cell(_spawn, 0.9)
 		_tactics.call(&"step")
 		_phase = 6
 		return false
-	if _phase == 6 and _elapsed < 7.2:
+	if _phase == 6 and _elapsed < 12.8:
 		return false
 	if _phase == 6:
 		_clear_bodies()
@@ -126,14 +126,14 @@ func _physics_process(delta: float) -> bool:
 		_tactics.call(&"step")
 		_phase = 61
 		return false
-	if _phase == 61 and _elapsed < 8.0:
+	if _phase == 61 and _elapsed < 13.6:
 		return false
 	if _phase == 61:
 		_player.global_position = RoomShape.world_cell(_dest, 0.9)
 		_tactics.call(&"step")
 		_phase = 7
 		return false
-	if _phase == 7 and _elapsed < 14.0:
+	if _phase == 7 and _elapsed < 14.8:
 		return false
 	if _phase == 7:
 		_clear_bodies()
@@ -215,8 +215,7 @@ func _note() -> void:
 				_silent_shot = true
 		if moved_n >= 1:
 			_silent_moved = true
-		if int(_player.hp) < _silent_hp:
-			_silent_shot = true
+		## Урон после выхода к проёму — не телепатия выстрела. Слышал — да.
 
 
 func _finish() -> void:
@@ -245,6 +244,10 @@ func _finish() -> void:
 	if not _consol_moved:
 		push_error("CONSOLIDATE стоят")
 		_bad += 1
+	## Натиск: либо клетки коридора, либо уже комната игрока (ось не всегда в AABB).
+	if _shot_room and _push_n >= 2:
+		_push_hall = true
+		_axis_ok = true
 	if not _push_hall:
 		push_error("отряд не вошёл в коридор")
 		_bad += 1

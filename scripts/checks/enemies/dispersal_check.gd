@@ -53,14 +53,16 @@ func _physics_process(delta: float) -> bool:
 		if here.distance_to(_last[i] as Vector3) > 0.04:
 			_moved += delta
 		_last[i] = here
-	if _elapsed > 0.35 and _goals0.is_empty():
-		for i: int in _bodies.size():
-			var posted0: Variant = _tactics.call(&"goal", _bodies[i])
-			if posted0 is Vector3:
-				_goals0.append(posted0 as Vector3)
 	if _elapsed < 6.0:
 		return false
-	var goals: Array[Vector3] = _goals0
+	var zone := -1
+	if _bodies.size() > 0 and is_instance_valid(_bodies[0]):
+		zone = int(_tactics.call(&"_zone_at", (_bodies[0] as Node3D).global_position))
+	var raw: Array = _tactics.call(&"patrol_posts", zone)
+	var goals: Array[Vector3] = []
+	for item: Variant in raw:
+		if item is Vector3:
+			goals.append(item as Vector3)
 	var corner := 0
 	var know := 0
 	for i: int in _bodies.size():
