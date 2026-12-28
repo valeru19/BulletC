@@ -463,6 +463,15 @@ func goal(body: Variant) -> Variant:
 		if _nav != null:
 			return _nav.step_to(spot, last)
 		return last
+	if (
+		player != null
+		and (role == &"fire" or role == &"grenade" or role == &"support")
+		and (in_corridor(spot) or _zone_at(spot) < 0)
+	):
+		var hunt := (player as Node3D).global_position
+		if spot.distance_to(hunt) <= Config.SHOOTER_POST_MIN + Config.GRID_STEP:
+			return _fire_ring(body, hunt)
+		return hall_goal(body as Node3D, hunt)
 	if player != null and _on_hall_duty(body as Node3D, _anchor(body, player)):
 		return hall_goal(body as Node3D, _anchor(body, player))
 	if _in_push(body) and player != null and not same_room(body, player):
@@ -603,7 +612,9 @@ func allow_melee(body: Variant) -> bool:
 		return false
 	if in_corridor((body as Node3D).global_position):
 		var hunter := _player_node()
-		if hunter == null or not in_corridor(hunter.global_position):
+		if hunter != null and same_room(body, hunter):
+			pass
+		elif hunter == null or not in_corridor(hunter.global_position):
 			return false
 		var reach := 1.6
 		if "melee_range" in body:
@@ -2349,6 +2360,41 @@ func _anchor(body: Variant, player: Node) -> Vector3:
 	return Vector3.ZERO
 
 
+func _fire_ring(body: Variant, hunt: Vector3) -> Vector3:
+	var kind := _kind(body)
+	var rad := Config.SHOOTER_POST_MIN
+	if kind == &"sniper":
+		rad = Config.SNIPER_POST_MIN
+	elif kind == &"grenadier":
+		rad = Config.GRENADE_POST_MIN
+	var pz := _zone_at(hunt)
+	var into := Vector3.LEFT
+	if body is Node3D:
+		into = hunt - (body as Node3D).global_position
+		into.y = 0.0
+		if into.length_squared() < 0.04:
+			into = Vector3.LEFT
+		else:
+			into = into.normalized()
+	var hold := hunt + into * rad
+	if in_corridor(hold) or (pz >= 0 and _zone_at(hold) != pz):
+		var id0 := Steer.nid(body) % 8
+		for n: int in 8:
+			var yaw := float((id0 + n) % 8) * PI * 0.25
+			var cand := hunt + Vector3(sin(yaw), 0.0, cos(yaw)) * rad
+			if in_corridor(cand):
+				continue
+			if pz >= 0 and _zone_at(cand) != pz:
+				continue
+			hold = cand
+			break
+	if not in_corridor(hold):
+		var opened := _open_post(hold, kind)
+		if not in_corridor(opened) and (pz < 0 or _zone_at(opened) == pz):
+			hold = opened
+	return hold
+
+
 func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	var id := Steer.nid(body)
 	if not _sense.ready(id) and not _mem_los(body, player):
@@ -2357,22 +2403,25 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	var kind := _kind(body)
 	var role := _role(body)
 	if role == &"fire" or role == &"grenade" or role == &"support":
+		## Коридор: если уже у комнаты игрока — пост в комнате, иначе ось.
+		if in_corridor(spot) or _zone_at(spot) < 0:
+			if (
+				player != null
+				and _zone_at(hunt) >= 0
+				and spot.distance_to(hunt) <= Config.SHOOTER_POST_MIN + Config.GRID_STEP
+			):
+				return _fire_ring(body, hunt)
+			return hall_goal(body as Node3D, hunt)
 		if _mem_los(body, player):
 			var wish := _snap_floor(_wish.get(id, hunt), kind)
+			if in_corridor(wish):
+				return _fire_ring(body, hunt)
 			if _nav != null:
 				return _nav.step_to(spot, wish)
 			return wish
-		var rad := Config.SHOOTER_POST_MIN
-		if kind == &"sniper":
-			rad = Config.SNIPER_POST_MIN
-		elif kind == &"grenadier":
-			rad = Config.GRENADE_POST_MIN
-		var yaw := float(id % 8) * PI * 0.25
-		var hold := hunt + Vector3(sin(yaw), 0.0, cos(yaw)) * rad
-		hold = _open_post(hold, kind)
-		if _nav != null:
-			return _nav.step_to(spot, hold)
-		return hold
+		if player != null and not same_room(body, player):
+			return _zone_patrol(body, spot)
+		return _fire_ring(body, hunt)
 	if not _sense.may_chase(id) and not _mem_los(body, player):
 		var spr := float(_sense.spread.get(id, 0.0))
 		var hold := _open_post(_sense.circle_point(id, hunt, spr), kind)
@@ -2390,11 +2439,14 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 
 func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
 	var player := _player_node()
-	if in_corridor(spot) and player != null:
+	if player != null and (in_corridor(spot) or _zone_at(spot) < 0):
 		return hall_goal(body as Node3D, player.global_position)
 	var zone := _zone_at(spot)
-	## Та же комната — к игроку, не к чужому проёму.
+	## Та же комната: стрелок на кольце поста, ближний — к игроку.
 	if zone >= 0 and player != null and _zone_at(player.global_position) == zone:
+		var role := _role(body)
+		if role == &"fire" or role == &"grenade" or role == &"support":
+			return _fire_ring(body, player.global_position)
 		if _nav != null:
 			return _nav.step_to(spot, player.global_position)
 		return player.global_position
