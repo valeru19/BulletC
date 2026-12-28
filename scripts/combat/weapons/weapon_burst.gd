@@ -171,11 +171,14 @@ func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 	shell.set_script(GrenadeScript)
 	w.get_tree().current_scene.add_child(shell)
 	shell.set_meta(&"from_player", true)
+	shell.set_meta(&"from_launcher", true)
 	var origin: Vector3 = from + Vector3(0.0, 1.1, 0.0)
 	var damage: int = Attach.scaled_damage(w, &"launcher", int(prof.get("damage", 12)))
 	var radius: float = float(prof.get("radius", 4.8))
 	var cover: int = int(prof.get("cover", 5))
 	var shrap: bool = bool(w.get_meta(&"lob_shrap", false))
+	shell.set_meta(&"lob_shrap", shrap)
+	shell.set_meta(&"blast_kind", &"shrap" if shrap else &"he")
 	if shrap:
 		damage = int(round(float(damage) * Config.SHRAPNEL_DAMAGE_MULT))
 		radius *= Config.SHRAPNEL_RADIUS_MULT

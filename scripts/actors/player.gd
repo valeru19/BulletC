@@ -242,6 +242,7 @@ func _throw() -> void:
 	shell.set_script(GrenadeScript)
 	get_tree().current_scene.add_child(shell)
 	shell.set_meta(&"from_player", true)
+	shell.set_meta(&"blast_kind", &"grenade")
 	shell.call(
 		&"launch",
 		global_position + Vector3(0.0, 1.1, 0.0),

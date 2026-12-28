@@ -148,6 +148,7 @@ static func on_death(body: Node3D) -> void:
 	body.set("affixes", list)
 	var effects := body.get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
+		body.set_meta(&"blast_kind", &"grenade")
 		effects.call(&"explode", body.global_position, body, 0.7)
 
 

@@ -154,6 +154,9 @@ func _shoot(harm: int = -1) -> void:
 	origin.y = Config.BULLET_HEIGHT
 	var damage := Config.BOSS_SHOT if harm < 0 else harm
 	bullet.call(&"launch", _aim, origin, false, damage, false, 28.0)
+	var speaker := get_tree().get_first_node_in_group(&"sound")
+	if speaker != null and speaker.has_method(&"enemy_shot"):
+		speaker.call(&"enemy_shot", &"shooter", origin)
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"mark_flash", self)
@@ -168,6 +171,7 @@ func _lob(target: Vector3) -> void:
 		host = get_parent()
 	host.add_child(shell)
 	shell.call(&"launch", global_position + Vector3(0.0, 1.2, 0.0), target)
+	shell.set_meta(&"blast_kind", &"grenade")
 
 
 ## Ломает укрытие, в которое босс упёрся корпусом.

@@ -277,6 +277,37 @@ func _speak(method: StringName, arg: Variant = null) -> void:
 		sound.call(method, arg)
 
 
+## Звук взрыва в точке детонации. Один источник — один тембр, BLAST и tuned не делят звук.
+func _speak_blast(place: Vector3, source: Node) -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound == null:
+		return
+	var kind := _blast_kind(source)
+	if sound.has_method(&"explode_at"):
+		sound.call(&"explode_at", place, kind)
+		return
+	sound.call(&"explode")
+
+
+## Какой взрыв звучит: бочка, баллон, фугас, шрапнель или ручная граната.
+func _blast_kind(source: Node) -> StringName:
+	if source == null or not is_instance_valid(source):
+		return &"grenade"
+	if source.has_meta(&"blast_kind"):
+		return StringName(str(source.get_meta(&"blast_kind")))
+	if source.is_in_group(&"covers") and source.get("explosive") == true:
+		return &"barrel"
+	if source.is_in_group(&"hazards") and StringName(str(source.get("kind"))) == &"gas":
+		return &"gas"
+	if source.is_in_group(&"grenades"):
+		if source.has_meta(&"lob_shrap") and bool(source.get_meta(&"lob_shrap")):
+			return &"shrap"
+		if source.has_meta(&"from_launcher") and bool(source.get_meta(&"from_launcher")):
+			return &"he"
+		return &"grenade"
+	return &"grenade"
+
+
 ## Выстрел с точкой дула: громкость падает с дистанцией, стена глушит.
 func _speak_shot(gun: StringName, place: Vector3) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
@@ -486,7 +517,7 @@ func _detonate(
 			continue
 		hazard.call(&"take_damage", enemy_damage)
 	_blast_depth -= 1
-	_speak(&"explode")
+	_speak_blast(place, source)
 	if cam != null:
 		cam.bump_glow()
 		if hit_stop:

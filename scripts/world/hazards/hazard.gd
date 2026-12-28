@@ -125,6 +125,7 @@ func _burst() -> void:
 	armed = false
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
+		set_meta(&"blast_kind", &"gas")
 		effects.call(
 			&"explode_tuned",
 			global_position,

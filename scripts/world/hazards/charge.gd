@@ -51,6 +51,7 @@ func _physics_process(delta: float) -> void:
 			hit.append(cover)
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
+		set_meta(&"blast_kind", &"grenade")
 		effects.call(&"explode", global_position, self, 0.55)
 	for cover: Node in hit:
 		if is_instance_valid(cover) and cover.has_method(&"take_damage"):

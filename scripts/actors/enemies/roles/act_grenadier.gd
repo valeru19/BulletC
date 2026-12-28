@@ -140,7 +140,11 @@ func throw_at(body: CharacterBody3D, lead: Vector3) -> void:
 		return
 	scene.add_child(grenade)
 	grenade.call("launch", body.global_position, lead)
+	grenade.set_meta(&"blast_kind", &"grenade")
 	Squad.told_shot(body)
+	var sound := body.get_tree().get_first_node_in_group(&"sound")
+	if sound != null and sound.has_method(&"enemy_shot"):
+		sound.call(&"enemy_shot", &"grenadier", body.global_position)
 
 
 func avoid_grenade(body: CharacterBody3D) -> bool:

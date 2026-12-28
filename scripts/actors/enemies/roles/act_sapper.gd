@@ -50,6 +50,7 @@ func explode(body: CharacterBody3D) -> void:
 	body.exploded = true
 	var effects: Node = body.get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
+		body.set_meta(&"blast_kind", &"grenade")
 		effects.call("explode", body.global_position, body)
 	body.die()
 
