@@ -36,6 +36,8 @@ func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 	var floor_n := _floor_index()
 	var span := Catalog.ammo_span(drop_kind)
 	var ammo_n := Config.scale_loot(randi_range(span.x, span.y), floor_n)
+	if Config.RESOURCE_DROP_MULT < 0.999:
+		ammo_n = maxi(1, int(round(float(ammo_n) * Config.RESOURCE_DROP_MULT)))
 	spawn_pickup(kind, spot, ammo_n, 0.0, gun, &"fmj", Config.roll_scrap(drop_kind, floor_n))
 	if courier or randf() < Config.DROP_HEAL_CHANCE:
 		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
