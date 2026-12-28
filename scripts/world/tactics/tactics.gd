@@ -465,6 +465,8 @@ func goal(body: Variant) -> Variant:
 		return last
 	if player != null and _on_hall_duty(body as Node3D, _anchor(body, player)):
 		return hall_goal(body as Node3D, _anchor(body, player))
+	if _in_push(body) and player != null and not same_room(body, player):
+		return hall_goal(body as Node3D, (player as Node3D).global_position)
 	var zone := _zone_at(spot)
 	if _rooms_ctl != null and zone >= 0 and not in_corridor(spot):
 		var rst := _rooms_ctl.state_of(zone) as StringName
@@ -482,8 +484,6 @@ func goal(body: Variant) -> Variant:
 		if in_corridor(spot) and player != null:
 			return hall_goal(body as Node3D, (player as Node3D).global_position)
 		return _zone_patrol(body, spot)
-	if _in_push(body) and player != null and not same_room(body, player):
-		return hall_goal(body as Node3D, (player as Node3D).global_position)
 	if (
 		player != null
 		and (role == &"fire" or role == &"grenade" or role == &"support")
@@ -827,8 +827,23 @@ func hall_goal(body: Variant, hunt: Vector3) -> Vector3:
 		box = _box_between(spot, hunt)
 	if box.is_empty():
 		return hunt
-	if not _point_in_box(box, spot) and _count_in_box(box) >= Config.CORRIDOR_CAP:
-		return _mouth(box, spot)
+	## Сначала рот / внутрь своего коридора, не живая клетка игрока сквозь стены.
+	if not _point_in_box(box, spot):
+		if _count_in_box(box) >= Config.CORRIDOR_CAP:
+			return _mouth(box, spot)
+		var mouth := _mouth(box, spot)
+		mouth.y = spot.y
+		var gap := Vector3(mouth.x - spot.x, 0.0, mouth.z - spot.z)
+		if gap.length_squared() > 0.36:
+			return mouth
+		var a := _axis_point(box, 0.0)
+		a.y = spot.y
+		var b := _axis_point(box, 1.0)
+		b.y = spot.y
+		var t := 0.2 if spot.distance_squared_to(a) <= spot.distance_squared_to(b) else 0.8
+		var inside := _axis_point(box, t)
+		inside.y = spot.y
+		return inside
 	return _next_on_axis(spot, hunt, box)
 
 
@@ -859,6 +874,13 @@ func _box_between(from: Vector3, to: Vector3) -> Dictionary:
 	var hit := _box_at(from)
 	if not hit.is_empty():
 		return hit
+	var from_z := _zone_at(from)
+	var to_z := _zone_at(to)
+	var nxt := _next_zone(from_z, to_z)
+	if nxt >= 0:
+		var hop := _hall_ab(from_z, nxt)
+		if not hop.is_empty():
+			return hop
 	var best := { }
 	var best_d := 1.0e9
 	for box: Dictionary in _hall_boxes:
@@ -868,6 +890,65 @@ func _box_between(from: Vector3, to: Vector3) -> Dictionary:
 			best_d = d
 			best = box
 	return best
+
+
+## Следующая комната по графу коридоров к цели. Не живая клетка.
+func _next_zone(from_z: int, to_z: int) -> int:
+	if from_z < 0 or from_z == to_z:
+		return -1
+	if to_z < 0:
+		var hunter := _player_node()
+		if hunter == null:
+			return -1
+		var hb := _box_at(hunter.global_position)
+		if hb.is_empty():
+			return -1
+		var ha := int(hb.get("a", -1))
+		var hb2 := int(hb.get("b", -1))
+		if ha == from_z:
+			return hb2
+		if hb2 == from_z:
+			return ha
+		var hop_a := _next_zone(from_z, ha)
+		if hop_a >= 0:
+			return hop_a
+		return _next_zone(from_z, hb2)
+	var prev: Dictionary = {}
+	prev[from_z] = -1
+	var q: Array[int] = [from_z]
+	var qi := 0
+	while qi < q.size():
+		var z := q[qi]
+		qi += 1
+		if z == to_z:
+			break
+		for box: Dictionary in _hall_boxes:
+			var a := int(box.get("a", -1))
+			var b := int(box.get("b", -1))
+			var hop := -1
+			if a == z:
+				hop = b
+			elif b == z:
+				hop = a
+			if hop < 0 or prev.has(hop):
+				continue
+			prev[hop] = z
+			q.append(hop)
+	if not prev.has(to_z):
+		return -1
+	var cur := to_z
+	while int(prev[cur]) != from_z and int(prev[cur]) >= 0:
+		cur = int(prev[cur])
+	return cur
+
+
+func _hall_ab(a: int, b: int) -> Dictionary:
+	for box: Dictionary in _hall_boxes:
+		var xa := int(box.get("a", -1))
+		var xb := int(box.get("b", -1))
+		if (xa == a and xb == b) or (xa == b and xb == a):
+			return box
+	return { }
 
 
 func _point_in_box(box: Dictionary, world: Vector3) -> bool:
@@ -884,9 +965,27 @@ func _count_in_box(box: Dictionary) -> int:
 	for item: Variant in _bodies:
 		if not _alive(item) or not (item is Node3D):
 			continue
-		if _point_in_box(box, (item as Node3D).global_position):
-			n += 1
+		var at := (item as Node3D).global_position
+		if not _point_in_box(box, at):
+			continue
+		var t := _axis_t(box, at)
+		if t < 0.18 or t > 0.82:
+			continue
+		n += 1
 	return n
+
+
+func _axis_t(box: Dictionary, world: Vector3) -> float:
+	var a := _axis_point(box, 0.0)
+	var b := _axis_point(box, 1.0)
+	var span := b - a
+	span.y = 0.0
+	var d := span.length_squared()
+	if d < 0.01:
+		return 0.5
+	var w := world - a
+	w.y = 0.0
+	return clampf(w.dot(span) / d, 0.0, 1.0)
 
 
 func _axis_point(box: Dictionary, t: float) -> Vector3:
@@ -931,7 +1030,12 @@ func _next_on_axis(from: Vector3, hunt: Vector3, box: Dictionary) -> Vector3:
 	var sign := 1.0 if to_hunt.dot(axis) >= 0.0 else -1.0
 	var nxt := at + axis * sign * Config.GRID_STEP
 	if not _point_in_box(box, nxt):
-		return hunt
+		var mouth := _mouth(box, hunt)
+		var out := hunt - mouth
+		out.y = 0.0
+		if out.length_squared() < 0.04:
+			return hunt
+		return mouth + out.normalized() * 1.25
 	nxt.y = from.y
 	return nxt
 
@@ -1121,25 +1225,34 @@ func _in_push(body: Node) -> bool:
 func _door_post(body: Node, zone: int) -> Vector3:
 	var here := (body as Node3D).global_position
 	var look := -1
-	if _rooms_ctl != null:
+	var player := _player_node()
+	if player != null:
+		look = _next_zone(zone, _zone_at(player.global_position))
+	if look < 0 and _rooms_ctl != null:
 		look = int(_rooms_ctl.look_of(zone))
-	var best := here
-	var best_d := 1.0e9
-	for post: Vector3 in _opening_posts:
-		if _zone_at(post) != zone:
-			continue
-		var d := here.distance_to(post)
-		if look >= 0:
-			for box: Dictionary in _hall_boxes:
-				var a := int(box.get("a", -1))
-				var b := int(box.get("b", -1))
-				if (a == zone and b == look) or (b == zone and a == look):
-					d = post.distance_to(_mouth(box, here))
-					break
-		if d < best_d:
-			best_d = d
-			best = post
-	return _open_post(_snap_floor(best, _kind(body)), _kind(body))
+	var box := { }
+	if look >= 0:
+		box = _hall_ab(zone, look)
+	if box.is_empty():
+		var hunt := here
+		if player != null:
+			hunt = player.global_position
+		var best_d := 1.0e9
+		for item: Dictionary in _hall_boxes:
+			var a := int(item.get("a", -1))
+			var b := int(item.get("b", -1))
+			if a != zone and b != zone:
+				continue
+			var d := hunt.distance_squared_to(_mouth(item, hunt))
+			if d < best_d:
+				best_d = d
+				box = item
+	if box.is_empty():
+		return here
+	## Рот коридора со стороны комнаты. Внутрь — hall_goal и CAP.
+	var mouth := _mouth(box, here)
+	mouth.y = here.y
+	return mouth
 
 
 func _patrol_post(body: Node, zone: int) -> Vector3:
@@ -2173,6 +2286,13 @@ func hear_can(from: Vector3, to: Vector3, base: float) -> bool:
 	return _sense.hear_ok(from, to, base, Callable(self, &"_hear_hits"))
 
 
+func patrol_posts(zone: int) -> Array:
+	var bag: Array = _sense.posts.get(zone, []) as Array
+	if bag.is_empty():
+		return _sense.posts.get(-1, []) as Array
+	return bag
+
+
 func _mark_heard(place: Vector3, base: float) -> void:
 	var player := _player_node()
 	var known := player.global_position if player != null else place
@@ -2269,9 +2389,23 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 
 
 func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
-	if in_corridor(spot) and _player_node() != null:
-		return hall_goal(body as Node3D, _player_node().global_position)
+	var player := _player_node()
+	if in_corridor(spot) and player != null:
+		return hall_goal(body as Node3D, player.global_position)
 	var zone := _zone_at(spot)
+	## Та же комната — к игроку, не к чужому проёму.
+	if zone >= 0 and player != null and _zone_at(player.global_position) == zone:
+		if _nav != null:
+			return _nav.step_to(spot, player.global_position)
+		return player.global_position
+	## Без сигнала: к проёму графа, затем ось коридора. Не живая клетка из комнаты.
+	if zone >= 0 and player != null and not _hall_boxes.is_empty():
+		var door := _door_post(body as Node, zone)
+		door.y = spot.y
+		var gap := Vector3(door.x - spot.x, 0.0, door.z - spot.z).length()
+		if gap >= 1.35:
+			return door
+		return hall_goal(body as Node3D, player.global_position)
 	var post: Vector3 = _sense.next_post(Steer.nid(body), zone, spot)
 	return _open_post(post, _kind(body))
 
