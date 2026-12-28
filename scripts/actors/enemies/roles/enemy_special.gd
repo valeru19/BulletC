@@ -164,6 +164,9 @@ func _medic(delta: float, player: Node3D) -> void:
 			_wind -= delta
 			if _wind <= 0.0:
 				player.call(&"take_damage", Config.MEDIC_PISTOL, "медик")
+				var speaker := get_tree().get_first_node_in_group(&"sound")
+				if speaker != null and speaker.has_method(&"enemy_shot"):
+					speaker.call(&"enemy_shot", &"medic", global_position)
 				_wait = Config.MEDIC_INTERVAL
 		velocity = Vector3.ZERO
 		return

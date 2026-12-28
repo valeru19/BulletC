@@ -362,6 +362,9 @@ func _shoot(direction: Vector3) -> void:
 	if bullet == null:
 		return
 	bullet.call("launch", forward, origin, false, shot_damage, false, Config.ENEMY_BULLET_SPEED)
+	var speaker := get_tree().get_first_node_in_group(&"sound")
+	if speaker != null and speaker.has_method(&"enemy_shot"):
+		speaker.call(&"enemy_shot", &"shooter", origin)
 	if night != null:
 		night.call(&"mark_flash", self)
 	Squad.told_shot(self)

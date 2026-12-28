@@ -132,6 +132,9 @@ func _physics_process(delta: float) -> void:
 			if _volley_tick <= 0.0:
 				_volley_tick = 0.1
 				_volley -= 1
+				var speaker := get_tree().get_first_node_in_group(&"sound")
+				if speaker != null and speaker.has_method(&"beam_at"):
+					speaker.call(&"beam_at", global_position)
 				if _on_beam(player):
 					_strike(player, Config.BOSS_SHOT)
 		else:
@@ -305,6 +308,9 @@ func _resolve(player: Node3D) -> void:
 			_volley = 3
 			_volley_tick = 0.0
 			_busy = 0.45
+			var beam_sound := get_tree().get_first_node_in_group(&"sound")
+			if beam_sound != null and beam_sound.has_method(&"beam_at"):
+				beam_sound.call(&"beam_at", global_position)
 			if _on_beam(player):
 				_strike(player, Config.BOSS_SHOT)
 		&"break":

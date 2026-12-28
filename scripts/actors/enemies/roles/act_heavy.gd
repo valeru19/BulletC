@@ -150,6 +150,12 @@ func gun_shot(body: CharacterBody3D, harm: int, spread: float) -> void:
 	var origin: Vector3 = body.global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT
 	bullet.call(&"launch", forward, origin, false, harm, false, Config.ENEMY_BULLET_SPEED)
+	var speaker: Node = body.get_tree().get_first_node_in_group(&"sound")
+	if speaker != null and speaker.has_method(&"enemy_shot"):
+		var role := StringName(str(body.get("behavior")))
+		if role != &"heavy" and role != &"elite" and role != &"officer":
+			role = &"shooter"
+		speaker.call(&"enemy_shot", role, origin)
 	var night: Node = body.get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"mark_flash", body)

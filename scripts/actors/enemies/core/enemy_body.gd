@@ -280,6 +280,9 @@ func _fire(direction: Vector3) -> void:
 		Config.SNIPER_BULLET_SPEED,
 	)
 	Squad.told_shot(self)
+	var speaker := get_tree().get_first_node_in_group(&"sound")
+	if speaker != null and speaker.has_method(&"enemy_shot"):
+		speaker.call(&"enemy_shot", &"sniper", origin)
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"mark_flash", self)
