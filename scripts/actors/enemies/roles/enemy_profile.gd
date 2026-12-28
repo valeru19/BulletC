@@ -12,6 +12,7 @@ const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+const Tension := preload("res://scripts/world/tension.gd")
 const ActHeavy := preload("res://scripts/actors/enemies/roles/act_heavy.gd")
 const ActShield := preload("res://scripts/actors/enemies/roles/act_shield.gd")
 const ActElite := preload("res://scripts/actors/enemies/roles/act_elite.gd")
@@ -304,6 +305,8 @@ func take_damage(amount: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not _match_running() or SpawnEntry.locked(self):
+		return
+	if Tension.hold(self):
 		return
 	Affix.tick(self, delta)
 	if Affix.holds(self, delta):

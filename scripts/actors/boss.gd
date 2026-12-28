@@ -3,6 +3,8 @@
 ## Связан с: catalog.gd и wave_manager.gd.
 extends "res://scripts/actors/boss_attacks.gd"
 
+const Tension := preload("res://scripts/world/tension.gd")
+
 
 ## Ставит босса в группы, собирает тело и привязывает его к тактике.
 func _ready() -> void:
@@ -52,6 +54,8 @@ func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) ->
 ## Держит фазу: замах, удар, шаг в сторону и вызов свиты.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not RunState.is_running(get_tree()) or SpawnEntry.locked(self):
+		return
+	if Tension.hold(self):
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:

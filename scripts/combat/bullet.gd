@@ -8,6 +8,7 @@ const Config := preload("res://scripts/data/config.gd")
 const Relics := preload("res://scripts/data/relics.gd")
 const Harm := preload("res://scripts/combat/harm.gd")
 const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
+const Tension := preload("res://scripts/world/tension.gd")
 
 ## Куда летит.
 var direction: Vector3 = Vector3.FORWARD
@@ -112,6 +113,8 @@ func launch(
 
 ## Двигает пулю, пока она не потрачена и бой идёт.
 func _physics_process(delta: float) -> void:
+	if not from_player and Tension.paused(get_tree()):
+		return
 	if pool != null:
 		pool.call("mark_resolving", self)
 	var release_now: bool = _fly(delta)

@@ -8,6 +8,7 @@ extends "res://scripts/actors/enemies/core/enemy_body.gd"
 const ActCharger := preload("res://scripts/actors/enemies/roles/act_charger.gd")
 const ActSniper := preload("res://scripts/actors/enemies/roles/act_sniper.gd")
 const ActSwarm := preload("res://scripts/actors/enemies/roles/act_swarm.gd")
+const Tension := preload("res://scripts/world/tension.gd")
 
 var _charger_act := ActCharger.new()
 var _sniper_act := ActSniper.new()
@@ -39,6 +40,8 @@ func _ready() -> void:
 ## Отдаёт кадр роли: снайпер, таран, рой, медик, призыватель или диверсант.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not RunState.is_running(get_tree()) or SpawnEntry.locked(self):
+		return
+	if Tension.hold(self):
 		return
 	Affix.tick(self, delta)
 	if Affix.holds(self, delta):

@@ -10,6 +10,7 @@ const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+const Tension := preload("res://scripts/world/tension.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const ActRunner := preload("res://scripts/actors/enemies/roles/act_runner.gd")
@@ -110,6 +111,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not _match_running() or SpawnEntry.locked(self):
+		return
+	if Tension.hold(self):
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:

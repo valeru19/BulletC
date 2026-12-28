@@ -1,5 +1,6 @@
 ## Спавнит группу из каталога. В операции по карте одна стычка на боевое помещение,
-## точки берёт у генератора.
+## точки берёт у генератора. Ритм пачек задаёт tension.gd (кривая напряжения помещения).
+## Не выбирает состав пачки — это director.gd. Осада свой таймер 40–60 с не отдаёт сюда.
 ## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и помещения
 extends Node
 
@@ -12,6 +13,7 @@ const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
 const SpawnDoors := preload("res://scripts/world/spawn_doors.gd")
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+const Tension := preload("res://scripts/world/tension.gd")
 
 ## Номер пачки.
 var wave: int = 1
@@ -32,6 +34,14 @@ var _leash: float = 0.0
 var _siege: bool = false
 var _allow_rope: bool = false
 var _door_pick := SpawnDoors.new()
+## Кривая этого помещения: linear или peak. Пишется в снимок боя.
+var curve: Dictionary = { }
+## Пиковая пауза: спавна нет, враги стоят.
+var tension_pause: bool = false
+var _pause_left: float = 0.0
+var _in_burst: int = 0
+var _waves_done: int = 0
+var _waves_total: int = 0
 
 
 ## Готовит генератор волн.
@@ -61,6 +71,7 @@ func fight_waves(plan: Array, points: Array) -> void:
 	_wave_gap = 0.0
 	_allow_rope = _layout_allows_rope()
 	_door_pick.reset_wave()
+	_arm_curve(Tension.from_tree(get_tree()))
 	_begin_room_wave()
 
 
@@ -77,6 +88,8 @@ func _begin_room_wave() -> void:
 	if _spawn_wait <= 0.0:
 		_spawn_wait = 0.35
 	_wave_gap = 0.0
+	_waves_done += 1
+	_in_burst += 1
 	_door_pick.reset_wave()
 
 
@@ -91,6 +104,7 @@ func fight_siege() -> void:
 	_alive = get_tree().get_nodes_in_group(&"enemies").size()
 	_wave_gap = 0.0
 	_leash = 0.0
+	_clear_pause()
 
 
 ## Помещение с потолком: часть тел спускается по верёвке.
@@ -111,6 +125,7 @@ func stop_fight() -> void:
 	_queue.clear()
 	_pending_waves.clear()
 	_wave_gap = 0.0
+	_clear_pause()
 
 
 ## Добавляет тела сверху плана, так босс зовёт свиту.
@@ -160,6 +175,17 @@ func export_fight() -> Dictionary:
 		"pc": _point_cursor,
 		"cr": _couriers,
 		"e": bodies,
+		"cv": String(curve.get("kind", Tension.LINEAR)),
+		"cp": float(curve.get("progress", 0.0)),
+		"cu": float(curve.get("pause", Config.CURVE_PEAK_PAUSE_EARLY)),
+		"cb": int(curve.get("burst", Config.CURVE_PEAK_BURST_MIN)),
+		"g0": float(curve.get("gap0", Config.WAVE_PERIOD)),
+		"g1": float(curve.get("gap1", Config.CURVE_LINEAR_GAP_END)),
+		"tp": 1 if tension_pause else 0,
+		"pl": _pause_left,
+		"ib": _in_burst,
+		"wd": _waves_done,
+		"wt": _waves_total,
 	}
 
 
@@ -188,6 +214,24 @@ func restore_fight(data: Dictionary, points: Array) -> void:
 	_couriers = int(data.get("cr", 0))
 	_alive = 0
 	_leash = 0.0
+	if data.has("cv"):
+		_arm_curve(
+			{
+				"kind": StringName(String(data.get("cv", Tension.LINEAR))),
+				"progress": float(data.get("cp", 0.0)),
+				"pause": float(data.get("cu", Config.CURVE_PEAK_PAUSE_EARLY)),
+				"burst": int(data.get("cb", Config.CURVE_PEAK_BURST_MIN)),
+				"gap0": float(data.get("g0", Config.WAVE_PERIOD)),
+				"gap1": float(data.get("g1", Config.CURVE_LINEAR_GAP_END)),
+			}
+		)
+		_in_burst = int(data.get("ib", 0))
+		_waves_done = int(data.get("wd", 0))
+		_waves_total = int(data.get("wt", _waves_total))
+		tension_pause = int(data.get("tp", 0)) == 1
+		_pause_left = float(data.get("pl", 0.0))
+	else:
+		_arm_curve(Tension.from_tree(get_tree()))
 	for row: Variant in data.get("e", []):
 		if not (row is Dictionary):
 			continue
@@ -222,6 +266,15 @@ func _physics_process(delta: float) -> void:
 	if _leash >= 0.5:
 		_leash = 0.0
 		_corral()
+	if tension_pause:
+		_pause_left -= delta
+		if _pause_left <= 0.0:
+			tension_pause = false
+			_pause_left = 0.0
+			_in_burst = 0
+			if not _pending_waves.is_empty() and _queue.is_empty():
+				_begin_room_wave()
+		return
 	if not _queue.is_empty():
 		_spawn_wait -= delta
 		if _spawn_wait <= 0.0 and can_spawn_live():
@@ -253,13 +306,16 @@ func _physics_process(delta: float) -> void:
 		if not _pending_waves.is_empty():
 			if can_spawn_live() and _queue.is_empty():
 				_wave_gap += delta
-				if _wave_gap >= Config.WAVE_PERIOD:
+				if Tension.pause_next(curve, _in_burst):
+					_start_pause()
+				elif _wave_gap >= Tension.gap_after(curve, _waves_done, _waves_total, _in_burst):
 					_begin_room_wave()
 			return
 		if not _queue.is_empty() or _alive > 0:
 			return
 		_armed = false
 		_room_mode = false
+		_clear_pause()
 		var hud := get_tree().get_first_node_in_group(&"hud")
 		if hud != null:
 			hud.call("show_event", "")
@@ -559,6 +615,28 @@ func _hide_behind(spot: Vector3) -> Vector3:
 			best = cover.global_position + away.normalized() * 1.1
 			best.y = spot.y
 	return Steer.inside(best, 1.2)
+
+
+## Ставит кривую помещения и счётчики натиска.
+func _arm_curve(picked: Dictionary) -> void:
+	curve = picked.duplicate(true)
+	_waves_total = _pending_waves.size()
+	_waves_done = 0
+	_in_burst = 0
+	_clear_pause()
+
+
+## Пиковая пауза: спавна нет, тела стоят, пока не кончится таймер.
+func _start_pause() -> void:
+	tension_pause = true
+	_pause_left = float(curve.get("pause", Config.CURVE_PEAK_PAUSE_EARLY))
+	_wave_gap = 0.0
+
+
+## Снимает паузу при конце боя или новой стычке.
+func _clear_pause() -> void:
+	tension_pause = false
+	_pause_left = 0.0
 
 
 ## Бой идёт, спавн имеет смысл.

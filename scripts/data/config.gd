@@ -1071,6 +1071,27 @@ const THREAT_BOSS: int = 8
 const THREAT_EXTRA_WAVE: float = 0.35
 const WAVE_GAP: float = 0.55
 const WAVE_PERIOD: float = 8.0
+## Кривая напряжения помещения. Стартовые, калибруются.
+## Доля пиковых кривых в начале и в конце объекта. Командир и элита всегда пики.
+const CURVE_PEAK_EARLY: float = 0.22
+const CURVE_PEAK_LATE: float = 0.58
+## Линейная кривая: пауза между пачками к концу комнаты, секунды.
+const CURVE_LINEAR_GAP_END: float = 5.0
+## Пики: короткий рывок между пачками внутри натиска, секунды.
+const CURVE_PEAK_BURST_GAP: float = 3.4
+## Пики: пауза после 2–3 пачек, в начале и в конце объекта, секунды.
+const CURVE_PEAK_PAUSE_EARLY: float = 9.0
+const CURVE_PEAK_PAUSE_LATE: float = 5.2
+const CURVE_PEAK_BURST_MIN: int = 2
+const CURVE_PEAK_BURST_MAX: int = 3
+## К концу объекта паузы между пачками короче. 1,0 — без сжатия.
+const CURVE_LATE_GAP_SCALE: float = 0.82
+## Доля патронов с трупа. Вилки H не меняются, живой дроп калибруется.
+const RESOURCE_DROP_MULT: float = 0.87
+## Бумажный расход патронов на одно тело следующей комнаты. Стартовые, калибруются.
+const RESOURCE_SHOTS_PER_BODY: float = 7.2
+## На долгой перезарядке кольцо без жетона ближе к игроку.
+const RELOAD_ORBIT_SCALE: float = 0.72
 ## Только рой перестаёт замечать игрока дальше этого расстояния. Остальные смотрят лучом.
 const SWARM_NOTICE: float = 12.0
 const ENEMY_THREAT: Dictionary = {

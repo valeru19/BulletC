@@ -10,6 +10,7 @@ const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+const Tension := preload("res://scripts/world/tension.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 const ActShooter := preload("res://scripts/actors/enemies/roles/act_shooter.gd")
@@ -181,6 +182,8 @@ func _physics_process(delta: float) -> void:
 	if SpawnEntry.locked(self):
 		return
 	if hp <= 0 or not _match_running():
+		return
+	if Tension.hold(self):
 		return
 	Affix.tick(self, delta)
 	if Affix.holds(self, delta):
