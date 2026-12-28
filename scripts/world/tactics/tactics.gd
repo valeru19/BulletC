@@ -466,7 +466,7 @@ func goal(body: Variant) -> Variant:
 	if (
 		player != null
 		and (role == &"fire" or role == &"grenade" or role == &"support")
-		and (in_corridor(spot) or _zone_at(spot) < 0)
+		and _in_hall_or_gap(spot)
 	):
 		var hunt := (player as Node3D).global_position
 		if spot.distance_to(hunt) <= Config.SHOOTER_POST_MIN + Config.GRID_STEP:
@@ -797,6 +797,15 @@ func clamp_world(at: Vector3, pad: float) -> Vector3:
 ## Тело внутри AABB прямого коридора (отрезка), не полосы и не колонны.
 func in_corridor(world: Vector3) -> bool:
 	return not _box_at(world).is_empty()
+
+
+## Клетка без зоны — коридор только если есть AABB залов. Открытая арена не зал.
+func _in_hall_or_gap(world: Vector3) -> bool:
+	if in_corridor(world):
+		return true
+	if _hall_boxes.is_empty():
+		return false
+	return _zone_at(world) < 0
 
 
 ## Ось коридора в этой точке. Вне коридора — нуль.
@@ -2404,7 +2413,7 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	var role := _role(body)
 	if role == &"fire" or role == &"grenade" or role == &"support":
 		## Коридор: если уже у комнаты игрока — пост в комнате, иначе ось.
-		if in_corridor(spot) or _zone_at(spot) < 0:
+		if _in_hall_or_gap(spot):
 			if (
 				player != null
 				and _zone_at(hunt) >= 0
@@ -2439,7 +2448,7 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 
 func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
 	var player := _player_node()
-	if player != null and (in_corridor(spot) or _zone_at(spot) < 0):
+	if player != null and _in_hall_or_gap(spot):
 		return hall_goal(body as Node3D, player.global_position)
 	var zone := _zone_at(spot)
 	## Та же комната: стрелок на кольце поста, ближний — к игроку.
