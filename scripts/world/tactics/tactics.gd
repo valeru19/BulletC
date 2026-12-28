@@ -1582,6 +1582,8 @@ func _advance_orbit() -> void:
 		if _melee.has(id):
 			continue
 		var radius := Config.slot_radius(_kind(body))
+		if _danger() >= Config.RELOAD_LONG_DANGER:
+			radius *= Config.RELOAD_ORBIT_SCALE
 		_orbit_ensure(id, spatial, origin)
 		var cool := float(_orbit_cool.get(id, 0.0))
 		if cool > 0.0:
