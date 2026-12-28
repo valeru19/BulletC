@@ -723,6 +723,13 @@ const SOUND_AMMO: Dictionary = {
 	&"he": { "init_mul": 1.15, "res_mul": 0.70, "res_hz": 0.75, "tail_s": 0.18, "tail_g": 0.22, "thump_mul": 1.35, "dur_mul": 1.08 },
 	&"shrap": { "init_mul": 0.85, "res_mul": 1.20, "res_hz": 1.45, "tail_s": 0.16, "tail_g": 0.20, "thump_mul": 0.88, "dur_mul": 1.0 },
 }
+## Боевые звуки кроме выстрела игрока. Стартовые, калибруются. Пик тот же SOUND_PEAK.
+const SOUND_FX_ENEMY_GAIN: float = 0.72
+const SOUND_FX_RELOAD_GAIN: float = 0.55
+const SOUND_FX_HIT_GAIN: float = 0.62
+const SOUND_FX_BLAST_GAIN: float = 0.88
+const SOUND_FX_DRY_GAIN: float = 0.42
+const SOUND_FX_BEAM_S: float = 0.09
 const JERK_LIGHT: float = 1.6
 const JERK_HEAVY: float = 0.4
 const VIGNETTE_ALPHA: float = 0.45

@@ -1,11 +1,13 @@
 ## Звук без файлов .wav: выстрел, попадание, щелчок UI — короткие волны в памяти. В headless молчит.
 ## Выстрел берёт готовый буфер shot_synth (ближний микрофон), не собирает шум заново.
+## Перезарядка, удар, взрыв и выстрел врага — буферы sound_fx, тоже из кэша.
 ## Выход из боя — hush_game (глушит игровые звуки). Выход из окна — shutdown. Громкость из настроек.
 ## Док: docs/IMPLEMENTED.md › Эффекты
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
 const ShotSynth := preload("res://scripts/fx/shot_synth.gd")
+const SoundFx := preload("res://scripts/fx/sound_fx.gd")
 
 var master: float = 0.8
 var sfx: float = 0.7
@@ -22,8 +24,13 @@ var _step_left: float = 0.0
 var _bed_fighting: bool = false
 var _bed_started: bool = false
 var _synth: RefCounted
+var _fx: RefCounted
 var _rifle_i: int = 0
 var _rifle_at: float = -10.0
+var _reload_gun: StringName = &"rifle"
+var _reload_long: bool = false
+var _reload_live: bool = false
+var _reload_mid: bool = false
 const RATE: int = 22050
 
 
@@ -36,6 +43,8 @@ func _ready() -> void:
 	_bed = _make_player()
 	_synth = ShotSynth.new()
 	_synth.call(&"warm")
+	_fx = SoundFx.new()
+	_fx.call(&"warm")
 
 
 ## Глушит все звуки перед уходом со сцены.
@@ -58,6 +67,8 @@ func shutdown() -> void:
 func hush_game() -> void:
 	_sfx_queue = PackedVector2Array()
 	_sfx_at = 0
+	_reload_live = false
+	_reload_mid = false
 	_drop_playback(_sfx)
 	_drop_playback(_bed)
 	_bed_started = false
@@ -291,21 +302,59 @@ func reload() -> void:
 	reload_staged(false)
 
 
-## Звук шага перезарядки.
+## Старт перезарядки ствола в руках. Короткая — один шаг, долгая — полный цикл.
 func reload_staged(long_mode: bool) -> void:
-	var gain := 0.24 * master * sfx
-	var clip := PackedVector2Array()
-	if long_mode:
-		clip.append_array(_wave(180.0, 0.045, 0.2, gain))
-		clip.append_array(_gap(0.05))
-		clip.append_array(_wave(260.0, 0.04, 0.12, gain))
-		clip.append_array(_gap(0.06))
-		clip.append_array(_wave(420.0, 0.03, 0.08, gain * 0.8))
-	else:
-		clip.append_array(_wave(720.0, 0.016, 0.08, gain))
-		clip.append_array(_gap(0.03))
-		clip.append_array(_wave(980.0, 0.014, 0.05, gain * 0.85))
-	_mix(clip)
+	var gun := _held_gun()
+	reload_begin(gun, long_mode)
+
+
+## Начинает звук перезарядки этого ствола. Шаги механики не добавляет.
+func reload_begin(gun: StringName, long_mode: bool) -> void:
+	_reload_gun = gun
+	_reload_long = long_mode
+	_reload_live = true
+	_reload_mid = false
+	if gun == &"shotgun":
+		return
+	var stage := &"long" if long_mode else &"short"
+	_play_fx(&"reload", gun, stage, _listener(), true, Config.SOUND_FX_RELOAD_GAIN)
+
+
+## Середина долгой перезарядки по доле уже прошедшего шага. Свой таймер не заводит.
+func reload_tick(ratio: float) -> void:
+	if not _reload_live or not _reload_long or _reload_mid:
+		return
+	if _reload_gun == &"shotgun":
+		return
+	if ratio < 0.45:
+		return
+	_reload_mid = true
+	_play_fx(&"reload", _reload_gun, &"step", _listener(), true, Config.SOUND_FX_RELOAD_GAIN * 0.9)
+
+
+## Гильза дробовика на существующем шаге подачи.
+func reload_shell() -> void:
+	if not _reload_live:
+		return
+	_play_fx(&"reload", &"shotgun", &"step", _listener(), true, Config.SOUND_FX_RELOAD_GAIN)
+
+
+## Конец цикла: защёлка или закрытие.
+func reload_end() -> void:
+	if not _reload_live:
+		return
+	_play_fx(&"reload", _reload_gun, &"end", _listener(), true, Config.SOUND_FX_RELOAD_GAIN)
+	_reload_live = false
+	_reload_mid = false
+
+
+## Срыв перезарядки: короткий механический стоп, не полный цикл.
+func reload_cancel() -> void:
+	if not _reload_live:
+		return
+	_play_fx(&"reload", _reload_gun, &"cancel", _listener(), true, Config.SOUND_FX_RELOAD_GAIN)
+	_reload_live = false
+	_reload_mid = false
 
 
 ## Пауза, чтобы два звука не наложились.
@@ -323,7 +372,7 @@ func kill() -> void:
 
 ## Сухой щелчок пустого обоймы.
 func dry() -> void:
-	_mix(_wave(1460.0, 0.014, 0.0, 0.18 * master * sfx))
+	_play_fx(&"dry", &"", &"", _listener(), true, Config.SOUND_FX_DRY_GAIN)
 
 
 ## Сигнал, что обойма почти пуст.
@@ -334,33 +383,77 @@ func low_mag() -> void:
 
 ## Звук удара о материал укрытия.
 func material(kind: StringName) -> void:
-	var gain := 0.28 * master * sfx
-	match kind:
-		&"metal", &"block":
-			_mix(_wave(1680.0, 0.05, 0.08, gain))
-		&"wood":
-			_mix(_wave(320.0, 0.04, 0.55, gain))
-		&"barrel":
-			_mix(_wave(110.0, 0.06, 0.7, gain * 1.1))
-		&"enemy":
-			_mix(_wave(240.0, 0.04, 0.8, gain))
-		_:
-			_mix(_wave(210.0, 0.05, 0.45, gain * 0.9))
+	material_at(kind, _listener())
+
+
+## Тот же удар с точкой: громкость падает с дистанцией, стена глушит.
+func material_at(kind: StringName, place: Vector3) -> void:
+	var tone := _hit_tone(kind)
+	_play_fx(&"hit", tone, &"", place, false, Config.SOUND_FX_HIT_GAIN)
 
 
 ## Звук попадания в тело.
 func hit() -> void:
-	material(&"enemy")
+	material(&"flesh")
+
+
+## Попадание в голову: выше тембр, урон не трогает.
+func hit_head_at(place: Vector3) -> void:
+	_play_fx(&"hit", &"head", &"", place, false, Config.SOUND_FX_HIT_GAIN)
 
 
 ## Звук рикошета.
 func ricochet() -> void:
-	_mix(_wave(1480.0, 0.06, 0.15, 0.32 * master * sfx))
+	ricochet_at(_listener())
 
 
-## Звук взрыва.
+## Рикошет AP в точке удара.
+func ricochet_at(place: Vector3) -> void:
+	_play_fx(&"ricochet", &"metal", &"ap", place, false, Config.SOUND_FX_HIT_GAIN)
+
+
+## Звук взрыва. Без источника — ручная граната у слушателя.
 func explode() -> void:
-	_mix(_wave(64.0, 0.26, 0.82, 0.6 * master * sfx))
+	explode_at(_listener(), &"grenade")
+
+
+## Взрыв в точке. BLAST и explode_tuned дают один и тот же вид, если источник один.
+func explode_at(place: Vector3, source: StringName) -> void:
+	var kind := source
+	if kind != &"he" and kind != &"shrap" and kind != &"barrel" and kind != &"gas":
+		kind = &"grenade"
+	_play_fx(&"blast", kind, &"", place, false, Config.SOUND_FX_BLAST_GAIN)
+
+
+## Выстрел врага в точке дула. Позицию игрока не раскрывает.
+func enemy_shot(kind: StringName, place: Vector3) -> void:
+	var role := kind
+	if role == &"veteran":
+		role = &"elite"
+	_play_fx(&"shot", role, &"", place, false, Config.SOUND_FX_ENEMY_GAIN)
+
+
+## Короткий гул луча командира, без выстрела.
+func beam_at(place: Vector3) -> void:
+	_play_fx(&"shot", &"beam", &"", place, false, Config.SOUND_FX_ENEMY_GAIN * 0.85)
+
+
+## Буфер боевого звука без проигрывания. Для sound_fx_check.
+func preview_fx(
+	kind: StringName,
+	material: StringName = &"",
+	source: StringName = &"",
+	wall: bool = false,
+	distance: float = 1.0,
+) -> PackedFloat32Array:
+	_ensure_fx()
+	return _fx.call(&"render", kind, material, source, wall, distance)
+
+
+## Сколько раз sound_fx собирал шум. Повтор события число не растит.
+func fx_builds() -> int:
+	_ensure_fx()
+	return int(_fx.call(&"builds"))
 
 
 ## Шаг игрока.
@@ -374,6 +467,62 @@ func step() -> void:
 ## Звук ломающегося укрытия.
 func cover() -> void:
 	material(&"concrete")
+
+
+## Готовит кэш боевых звуков, если узел ещё не встал.
+func _ensure_fx() -> void:
+	if _fx == null:
+		_fx = SoundFx.new()
+		_fx.call(&"warm")
+
+
+## Ствол в руках, иначе штурмовая.
+func _held_gun() -> StringName:
+	var weapon := get_tree().get_first_node_in_group(&"weapon") if get_tree() != null else null
+	if weapon != null and weapon.has_method(&"active_gun"):
+		return StringName(weapon.call(&"active_gun"))
+	return &"rifle"
+
+
+## Старое имя материала к тембру удара.
+func _hit_tone(kind: StringName) -> StringName:
+	match kind:
+		&"enemy", &"flesh":
+			return &"flesh"
+		&"head":
+			return &"head"
+		&"armor", &"plate":
+			return &"armor"
+		&"shield", &"block":
+			return &"shield"
+		&"wood":
+			return &"wood"
+		&"metal":
+			return &"metal"
+		&"gas":
+			return &"gas"
+		&"barrel":
+			return &"metal"
+		&"concrete":
+			return &"concrete"
+		_:
+			return &"concrete"
+
+
+## Берёт кэш, ставит дистанцию и стену, кладёт в очередь. Шум заново не собирает.
+func _play_fx(
+	kind: StringName,
+	material: StringName,
+	source: StringName,
+	place: Vector3,
+	near: bool,
+	gain: float,
+) -> void:
+	_ensure_fx()
+	var dist := Config.SOUND_NEAR_M if near else _play_distance(place)
+	var muffled := false if near else _wall_to(place)
+	var buf: PackedFloat32Array = _fx.call(&"render", kind, material, source, muffled, dist)
+	_mix(_stereo(buf, gain * master * sfx))
 
 
 ## Смешивает тон под событие.
