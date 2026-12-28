@@ -171,7 +171,7 @@ func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 	if cam != null:
 		cam.add_shake(shake)
 		cam.add_kick(-direction, float(row.get("cam", shake)))
-	_speak(&"shot", gun)
+	_speak_shot(gun, place)
 
 
 ## Искра и кровь на попадании.
@@ -275,6 +275,31 @@ func _speak(method: StringName, arg: Variant = null) -> void:
 		sound.call(method)
 	else:
 		sound.call(method, arg)
+
+
+## Выстрел с точкой дула: громкость падает с дистанцией, стена глушит.
+func _speak_shot(gun: StringName, place: Vector3) -> void:
+	var sound := get_tree().get_first_node_in_group(&"sound")
+	if sound == null:
+		return
+	if sound.has_method(&"shot_at"):
+		var ammo := &"fmj"
+		var weapon := get_tree().get_first_node_in_group(&"weapon")
+		if weapon != null and weapon.has_method(&"chamber"):
+			var text := String(weapon.call(&"chamber"))
+			if not text.is_empty():
+				var letter := text.substr(text.length() - 1, 1)
+				if letter == "a":
+					ammo = &"ap"
+				elif letter == "f":
+					ammo = &"fire"
+				elif letter == "s":
+					ammo = &"shrap"
+				elif gun == &"launcher":
+					ammo = &"he"
+		sound.call(&"shot_at", gun, ammo, place, false)
+		return
+	sound.call(&"shot", gun)
 
 
 ## Короткая вспышка дула.

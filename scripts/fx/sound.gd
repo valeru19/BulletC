@@ -1,19 +1,11 @@
 ## Звук без файлов .wav: выстрел, попадание, щелчок UI — короткие волны в памяти. В headless молчит.
+## Выстрел берёт готовый буфер shot_synth (ближний микрофон), не собирает шум заново.
 ## Выход из боя — hush_game (глушит игровые звуки). Выход из окна — shutdown. Громкость из настроек.
 ## Док: docs/IMPLEMENTED.md › Эффекты
 extends Node
 
 const Config := preload("res://scripts/data/config.gd")
-
-const TONES: Dictionary = {
-	&"rifle": { "freq": 180.0, "noise": 0.62, "seconds": 0.08, "gain": 0.55 },
-	&"shotgun": { "freq": 90.0, "noise": 0.9, "seconds": 0.14, "gain": 0.7 },
-	&"smg": { "freq": 460.0, "noise": 0.35, "seconds": 0.03, "gain": 0.35 },
-	&"revolver": { "freq": 140.0, "noise": 0.5, "seconds": 0.1, "gain": 0.6 },
-	&"sniper": { "freq": 720.0, "noise": 0.25, "seconds": 0.11, "gain": 0.5 },
-	&"launcher": { "freq": 70.0, "noise": 0.85, "seconds": 0.2, "gain": 0.65 },
-	&"fan": { "freq": 880.0, "noise": 0.75, "seconds": 0.07, "gain": 0.42 },
-}
+const ShotSynth := preload("res://scripts/fx/shot_synth.gd")
 
 var master: float = 0.8
 var sfx: float = 0.7
@@ -29,16 +21,21 @@ var _ui_at: int = 0
 var _step_left: float = 0.0
 var _bed_fighting: bool = false
 var _bed_started: bool = false
+var _synth: RefCounted
+var _rifle_i: int = 0
+var _rifle_at: float = -10.0
 const RATE: int = 22050
 
 
-## Готовит игроки выстрела, удара и интерфейса.
+## Готовит игроки выстрела, удара и интерфейса. Буферы стволов собирает один раз.
 func _ready() -> void:
 	add_to_group(&"sound")
 	tree_exiting.connect(_silence)
 	_sfx = _make_player()
 	_ui = _make_player()
 	_bed = _make_player()
+	_synth = ShotSynth.new()
+	_synth.call(&"warm")
 
 
 ## Глушит все звуки перед уходом со сцены.
@@ -104,17 +101,189 @@ func cue(hz: float) -> void:
 	_mix(_wave(hz, 0.07, 0.2, 0.28 * master * sfx))
 
 
-## Звук выстрела этого ствола.
+## Звук выстрела этого ствола. Патрон, режим и глушитель читает у оружия в руках.
 func shot(gun: StringName) -> void:
-	var row: Dictionary = TONES.get(gun, TONES[&"rifle"])
+	var ammo := _ammo_of(gun)
+	var place := _shot_place()
+	shot_at(gun, ammo, place, _wall_to(place))
+
+
+## Тот же выстрел с явной точкой, патроном и стеной. Проверки зовут напрямую.
+func shot_at(
+	gun: StringName,
+	ammo: StringName,
+	place: Vector3,
+	wall: bool = false,
+) -> void:
+	if _synth == null:
+		_synth = ShotSynth.new()
+		_synth.call(&"warm")
+	var mode := _rifle_mode(gun)
+	var index := _rifle_index(gun)
+	var dist := _play_distance(place)
+	var muffled := wall or _wall_to(place)
+	var buf: PackedFloat32Array = _synth.call(
+		&"render",
+		gun,
+		ammo,
+		mode,
+		index,
+		_suppressed(),
+		muffled,
+		dist,
+	)
 	var wobble := 1.0 + randf_range(-Config.PITCH_WOBBLE, Config.PITCH_WOBBLE)
-	var freq := float(row["freq"]) * wobble
-	var gain := float(row["gain"]) * master * sfx
-	var seconds := float(row["seconds"])
-	var noise := float(row["noise"])
-	_mix(_wave(freq * 2.4, 0.012, 0.05, gain * 0.45))
-	_mix(_wave(freq, seconds, noise, gain))
-	_mix(_wave(freq * 0.45, seconds * 1.4, 0.35, gain * 0.28))
+	_mix(_stereo(_pitch(buf, wobble), master * sfx))
+
+
+## Буфер выстрела без проигрывания. Для sound_check.
+func preview_shot(
+	gun: StringName,
+	ammo: StringName,
+	mode: StringName = &"auto",
+	index: int = 0,
+	suppressed: bool = false,
+	wall: bool = false,
+	distance: float = 1.0,
+) -> PackedFloat32Array:
+	if _synth == null:
+		_synth = ShotSynth.new()
+		_synth.call(&"warm")
+	return _synth.call(&"render", gun, ammo, mode, index, suppressed, wall, distance)
+
+
+## Буква патрона в патроннике. У гранатомёта обычный фугас звучит как HE.
+func _ammo_of(gun: StringName) -> StringName:
+	var weapon := get_tree().get_first_node_in_group(&"weapon") if get_tree() != null else null
+	var letter := "r"
+	if weapon != null and weapon.has_method(&"chamber"):
+		var text := String(weapon.call(&"chamber"))
+		if not text.is_empty():
+			letter = text.substr(text.length() - 1, 1)
+	if letter == "a":
+		return &"ap"
+	if letter == "f":
+		return &"fire"
+	if letter == "s":
+		return &"shrap"
+	if gun == &"launcher":
+		return &"he"
+	return &"fmj"
+
+
+## Режим штурмовой. Остальные стволы идут как авто без нарастания.
+func _rifle_mode(gun: StringName) -> StringName:
+	if gun != &"rifle":
+		return &"auto"
+	var weapon := get_tree().get_first_node_in_group(&"weapon") if get_tree() != null else null
+	if weapon == null:
+		return &"auto"
+	var mode: StringName = StringName(str(weapon.get("fire_mode")))
+	if mode == &"single" or mode == &"burst":
+		return mode
+	return &"auto"
+
+
+## Номер выстрела в серии штурмовой. Пауза длиннее SOUND_RIFLE_RESET_S начинает серию заново.
+func _rifle_index(gun: StringName) -> int:
+	if gun != &"rifle":
+		return 0
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _rifle_at > Config.SOUND_RIFLE_RESET_S:
+		_rifle_i = 0
+	else:
+		_rifle_i += 1
+	_rifle_at = now
+	return _rifle_i
+
+
+## Глушитель на стволе в руках.
+func _suppressed() -> bool:
+	var weapon := get_tree().get_first_node_in_group(&"weapon") if get_tree() != null else null
+	if weapon == null or not weapon.has_method(&"hear_scale"):
+		return false
+	return float(weapon.call(&"hear_scale")) < 0.99
+
+
+## Точка выстрела: дуло игрока, иначе слушатель.
+func _shot_place() -> Vector3:
+	var weapon := get_tree().get_first_node_in_group(&"weapon") if get_tree() != null else null
+	if weapon != null:
+		var body := weapon.get_parent() as Node3D
+		if body != null:
+			var forward := -body.global_transform.basis.z
+			forward.y = 0.0
+			if forward.length_squared() > 0.0001:
+				forward = forward.normalized()
+			var place := body.global_position + forward * Config.SOUND_NEAR_M
+			place.y = body.global_position.y + 0.8
+			return place
+	return _listener()
+
+
+## Свой выстрел у дула — ближний микрофон. Чужой — дистанция до уха.
+func _play_distance(place: Vector3) -> float:
+	if get_tree() != null:
+		var player := get_tree().get_first_node_in_group(&"player") as Node3D
+		if player != null and player.global_position.distance_to(place) <= 2.5:
+			return Config.SOUND_NEAR_M
+	return maxf(_listener().distance_to(place), Config.SOUND_NEAR_M)
+
+
+## Ухо: камера, иначе игрок.
+func _listener() -> Vector3:
+	if get_tree() == null:
+		return Vector3.ZERO
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if cam != null:
+		return cam.global_position
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	if player != null:
+		return player.global_position
+	return Vector3.ZERO
+
+
+## Луч от уха к дулу: стена или ящик глушат выстрел.
+func _wall_to(place: Vector3) -> bool:
+	if get_viewport() == null or get_viewport().world_3d == null:
+		return false
+	var space := get_viewport().world_3d.direct_space_state
+	if space == null:
+		return false
+	var from := _listener()
+	if from.distance_to(place) < 0.2:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from, place)
+	query.collision_mask = Config.MASK_SOLID
+	var hit := space.intersect_ray(query)
+	return not hit.is_empty()
+
+
+## Меняет высоту копии буфера, базу в кэше не трогает.
+func _pitch(buf: PackedFloat32Array, scale: float) -> PackedFloat32Array:
+	if buf.is_empty() or absf(scale - 1.0) < 0.001:
+		return buf
+	var n := maxi(1, int(float(buf.size()) / scale))
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var last := buf.size() - 1
+	for i: int in n:
+		var src := float(i) * scale
+		var a := clampi(int(src), 0, last)
+		var b := mini(a + 1, last)
+		var t := src - float(a)
+		out[i] = buf[a] * (1.0 - t) + buf[b] * t
+	return out
+
+
+## Моно в стерео очередь.
+func _stereo(buf: PackedFloat32Array, gain: float) -> PackedVector2Array:
+	var data := PackedVector2Array()
+	data.resize(buf.size())
+	for i: int in buf.size():
+		var sample := buf[i] * gain
+		data[i] = Vector2(sample, sample)
+	return data
 
 
 ## Звук начала перезарядки.
