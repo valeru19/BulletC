@@ -1,6 +1,6 @@
-## Камера сцены: слежение за героем, зум −/+, тряска отдачи, хит-стоп. Не узел дерева — поле
-## ctx.rig.
-## Тик зовёт main.gd, своего _process нет. Меню крутит облёт, бой — камеру за героем.
+## Камера сцены: сборка Camera3D, слежение за героем, зум −/+, тряска отдачи, хит-стоп.
+## Не узел дерева — поле ctx.rig. Тик зовёт main.gd, своего _process нет.
+## Меню крутит облёт, бой — камеру за героем. Зажим тел и стены сюда не входят.
 ## Док: docs/IMPLEMENTED.md › Арены
 extends RefCounted
 
@@ -31,6 +31,23 @@ func setup(p_host: Node3D) -> void:
 func bind(p_camera: Camera3D, p_player: Node3D) -> void:
 	camera = p_camera
 	player = p_player
+
+
+## Камера сверху под углом. Узел кладётся на сцену, ссылка — в ctx.camera.
+func build_camera() -> Camera3D:
+	var camera_node := Camera3D.new()
+	camera_node.current = true
+	zoom_index = Config.CAMERA_ZOOM_START
+	offset = Config.camera_offset_at(Config.zoom_distance(zoom_index))
+	camera_node.position = Config.PLAYER_SPAWN + offset
+	host.add_child(camera_node)
+	camera_node.add_to_group(&"camera")
+	camera_node.look_at(Config.PLAYER_SPAWN, Vector3.UP)
+	camera = camera_node
+	var bag := SceneContext.current
+	if bag != null:
+		bag.camera = camera_node
+	return camera_node
 
 
 ## Камера за игроком в бою, облёт меню. Тряска и хит-стоп.

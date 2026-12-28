@@ -34,7 +34,6 @@ const DebugF7 := preload("res://scripts/world/debug_f7.gd")
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 var ctx: RefCounted
-var _camera: Camera3D
 var _running: bool = false
 
 
@@ -87,7 +86,9 @@ func _ready() -> void:
 	_build_effects()
 	_build_arena()
 	_build_player()
-	ctx.rig.bind(_camera, ctx.player)
+	var camera: Camera3D = ctx.camera
+	var hero: Node3D = ctx.player
+	ctx.rig.bind(camera, hero)
 	_build_waves()
 	_build_pool()
 	_build_hud()
@@ -290,59 +291,14 @@ func _build_effects() -> void:
 
 ## Собирает свет, камеру, пол и стены.
 func _build_arena() -> void:
-	_build_environment()
-	_build_light()
-	_build_camera()
-	ctx.room_run.build_floor()
-	ctx.room_run.build_walls()
-
-
-## Небо, туман и свечение.
-func _build_environment() -> void:
-	var world := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Config.BACKGROUND_COLOR
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Config.AMBIENT_COLOR
-	environment.ambient_light_energy = Config.AMBIENT_ENERGY
-	environment.glow_enabled = true
-	environment.glow_intensity = Config.GLOW_INTENSITY
-	environment.fog_enabled = false
-	ctx.glow_base = Config.GLOW_INTENSITY
-	world.environment = environment
-	ctx.world_environment = environment
-	add_child(world)
-
-
-## Направленный свет объекта.
-func _build_light() -> void:
-	var light := DirectionalLight3D.new()
-	ctx.world_light = light
-	light.light_energy = Config.LIGHT_ENERGY
-	light.shadow_enabled = true
-	light.directional_shadow_max_distance = 36.0
-	light.shadow_bias = 0.05
-	var yaw: float = deg_to_rad(Config.LIGHT_YAW_DEGREES)
-	var elevation: float = deg_to_rad(Config.LIGHT_ELEVATION_DEGREES)
-	var offset := Vector3(sin(yaw) * cos(elevation), sin(elevation), cos(yaw) * cos(elevation))
-	light.position = Config.PLAYER_SPAWN + offset
-	add_child(light)
-	light.look_at(Config.PLAYER_SPAWN, Vector3.UP)
-
-
-## Камера сверху под углом.
-func _build_camera() -> void:
-	var camera := Camera3D.new()
-	camera.current = true
-	ctx.rig.zoom_index = Config.CAMERA_ZOOM_START
-	ctx.rig.offset = Config.camera_offset_at(Config.zoom_distance(ctx.rig.zoom_index))
-	camera.position = Config.PLAYER_SPAWN + ctx.rig.offset
-	add_child(camera)
-	camera.add_to_group(&"camera")
-	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
-	_camera = camera
-	ctx.camera = camera
+	var walls: RefCounted = ctx.walls
+	var rig: RefCounted = ctx.rig
+	var room_run: RefCounted = ctx.room_run
+	walls.build_environment()
+	walls.build_light()
+	rig.build_camera()
+	room_run.build_floor()
+	room_run.build_walls()
 
 
 ## Герой и ствол в руках.
