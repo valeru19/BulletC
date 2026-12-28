@@ -24,20 +24,36 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## Линейная: каждая следующая пауза не длиннее предыдущей, последняя короче первой.
+## Линейная: интервал от 8,0 до 5,0 с, без пауз пиковой кривой.
 func _linear_denser() -> int:
-	var curve: Dictionary = Tension.pick(11, 0, 1, Layout.ROOM_COMBAT, 0, 6)
+	var curve: Dictionary = Tension.fallback()
+	for seed_n: int in range(1, 41):
+		var picked: Dictionary = Tension.pick(seed_n, 0, 1, Layout.ROOM_COMBAT, 0, 6)
+		if StringName(String(picked.get("kind", ""))) == Tension.LINEAR:
+			curve = picked
+			break
 	if StringName(String(curve.get("kind", ""))) != Tension.LINEAR:
-		curve = Tension.fallback()
+		push_error("нет линейной кривой обычной комнаты")
+		return 1
+	var elite: Dictionary = Tension.pick(3, 0, 2, Layout.ROOM_ELITE, 0, 6)
+	if StringName(String(elite.get("kind", ""))) != Tension.LINEAR:
+		push_error("элита не линейная")
+		return 1
 	var gaps: Array[float] = []
 	for done: int in range(1, 6):
+		if Tension.pause_next(curve, done):
+			push_error("линейная кривая дала паузу пиков")
+			return 1
 		gaps.append(Tension.gap_after(curve, done, 5, done))
 	for i: int in range(1, gaps.size()):
 		if gaps[i] > gaps[i - 1] + 0.001:
 			push_error("линейная пауза выросла: %.2f после %.2f" % [gaps[i], gaps[i - 1]])
 			return 1
-	if gaps[gaps.size() - 1] >= gaps[0] - 0.05:
-		push_error("линейная к концу не плотнее")
+	if absf(gaps[0] - Config.WAVE_PERIOD) > 0.05:
+		push_error("линейный старт не 8,0 с: %.2f" % gaps[0])
+		return 1
+	if absf(gaps[gaps.size() - 1] - Config.CURVE_LINEAR_GAP_END) > 0.05:
+		push_error("линейный конец не 5,0 с: %.2f" % gaps[gaps.size() - 1])
 		return 1
 	print("WAVE_TIMING linear gaps=%s" % str(gaps))
 	return 0
@@ -45,9 +61,14 @@ func _linear_denser() -> int:
 
 ## Пики: 2–3 коротких рывка, затем пауза длиннее рывка.
 func _peak_bursts() -> int:
-	var curve: Dictionary = Tension.pick(3, 0, 2, Layout.ROOM_ELITE, 2, 6)
-	if StringName(String(curve.get("kind", ""))) != Tension.PEAK:
-		push_error("элита не пиковая")
+	var curve: Dictionary = { }
+	for seed_n: int in range(1, 41):
+		var picked: Dictionary = Tension.pick(seed_n, 0, 2, Layout.ROOM_COMBAT, 0, 6)
+		if StringName(String(picked.get("kind", ""))) == Tension.PEAK:
+			curve = picked
+			break
+	if curve.is_empty() or StringName(String(curve.get("kind", ""))) != Tension.PEAK:
+		push_error("нет пиковой кривой обычной комнаты")
 		return 1
 	var burst := int(curve.get("burst", 0))
 	if burst < Config.CURVE_PEAK_BURST_MIN or burst > Config.CURVE_PEAK_BURST_MAX:

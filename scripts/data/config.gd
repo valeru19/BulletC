@@ -91,27 +91,28 @@ const SHOOTER_DAMAGE: int = 6
 const ENEMY_BULLET_SPEED: float = 14.0
 const AMMO_PER_KILL: int = 2
 ## Сколько обычных патронов (или гильз) падает с трупа. Диапазон включительный.
+## J-fix1: база каталога +15% к вилкам H, скрытый множитель дропа снят.
 const AMMO_DROP: Dictionary = {
-	&"swarm": Vector2i(4, 7),
-	&"runner": Vector2i(8, 12),
-	&"shooter": Vector2i(14, 22),
-	&"charger": Vector2i(9, 15),
-	&"grenadier": Vector2i(11, 17),
-	&"medic": Vector2i(6, 10),
-	&"saboteur": Vector2i(7, 11),
-	&"sapper": Vector2i(10, 16),
-	&"sniper": Vector2i(5, 8),
-	&"summoner": Vector2i(8, 13),
-	&"heavy": Vector2i(23, 32),
-	&"shield": Vector2i(12, 18),
-	&"elite": Vector2i(24, 36),
-	&"mini_0": Vector2i(30, 44),
-	&"mini_1": Vector2i(32, 46),
-	&"mini_2": Vector2i(34, 48),
-	&"boss_0": Vector2i(40, 56),
-	&"boss_1": Vector2i(48, 64),
-	&"boss_2": Vector2i(56, 76),
-	&"courier": Vector2i(18, 28),
+	&"swarm": Vector2i(5, 8),
+	&"runner": Vector2i(9, 14),
+	&"shooter": Vector2i(16, 25),
+	&"charger": Vector2i(10, 17),
+	&"grenadier": Vector2i(13, 20),
+	&"medic": Vector2i(7, 12),
+	&"saboteur": Vector2i(8, 13),
+	&"sapper": Vector2i(12, 18),
+	&"sniper": Vector2i(6, 9),
+	&"summoner": Vector2i(9, 15),
+	&"heavy": Vector2i(26, 37),
+	&"shield": Vector2i(14, 21),
+	&"elite": Vector2i(28, 41),
+	&"mini_0": Vector2i(35, 51),
+	&"mini_1": Vector2i(37, 53),
+	&"mini_2": Vector2i(39, 55),
+	&"boss_0": Vector2i(46, 64),
+	&"boss_1": Vector2i(55, 74),
+	&"boss_2": Vector2i(64, 87),
+	&"courier": Vector2i(21, 32),
 }
 const RELOAD_HUNT_SPEED: float = 5.5
 const SHOOTER_HUNT_INTERVAL: float = 0.75
@@ -906,7 +907,7 @@ static func attack_exempt(key: StringName) -> bool:
 
 ## Диапазон патронов, которые падают с этого вида.
 static func ammo_span(kind: StringName) -> Vector2i:
-	var raw: Variant = AMMO_DROP.get(kind, Vector2i(8, 12))
+	var raw: Variant = AMMO_DROP.get(kind, Vector2i(9, 14))
 	return raw as Vector2i
 
 
@@ -1145,7 +1146,8 @@ const THREAT_EXTRA_WAVE: float = 0.35
 const WAVE_GAP: float = 0.55
 const WAVE_PERIOD: float = 8.0
 ## Кривая напряжения помещения. Стартовые, калибруются.
-## Доля пиковых кривых в начале и в конце объекта. Командир и элита всегда пики.
+## Доля пиковых кривых среди обычных боевых комнат. Элита и командиры — линейные.
+const CURVE_PEAK_SHARE: float = 0.40
 const CURVE_PEAK_EARLY: float = 0.22
 const CURVE_PEAK_LATE: float = 0.58
 ## Линейная кривая: пауза между пачками к концу комнаты, секунды.
@@ -1159,10 +1161,13 @@ const CURVE_PEAK_BURST_MIN: int = 2
 const CURVE_PEAK_BURST_MAX: int = 3
 ## К концу объекта паузы между пачками короче. 1,0 — без сжатия.
 const CURVE_LATE_GAP_SCALE: float = 0.82
-## Доля патронов с трупа. Вилки H не меняются, живой дроп калибруется.
-const RESOURCE_DROP_MULT: float = 0.87
+## Доля патронов с трупа. 1,0 — без скрытого множителя, база в AMMO_DROP.
+const RESOURCE_DROP_MULT: float = 1.0
 ## Бумажный расход патронов на одно тело следующей комнаты. Стартовые, калибруются.
-const RESOURCE_SHOTS_PER_BODY: float = 7.2
+## J-fix1: 8,5 держит долю нехватки около 30% после каталога +15% и множителя 1,0.
+const RESOURCE_SHOTS_PER_BODY: float = 8.5
+const RESOURCE_SPEND_MIN: int = 7
+const RESOURCE_SPEND_MAX: int = 11
 ## На долгой перезарядке кольцо без жетона ближе к игроку.
 const RELOAD_ORBIT_SCALE: float = 0.72
 ## Только рой перестаёт замечать игрока дальше этого расстояния. Остальные смотрят лучом.

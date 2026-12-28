@@ -1,5 +1,5 @@
 ## После зачистки патронов не всегда хватает до следующей комнаты.
-## Вилки H на месте, живой дроп множит RESOURCE_DROP_MULT. Ящик зачистки не зарплата FMJ.
+## Каталог +15%, RESOURCE_DROP_MULT = 1,0. Ящик зачистки не зарплата FMJ.
 ## Проверка, в игру не входит. Док: docs/BALANCE.md › Деньги и модель склада
 extends SceneTree
 
@@ -8,7 +8,7 @@ const Config := preload("res://scripts/data/config.gd")
 
 func _process(_delta: float) -> bool:
 	var bad := 0
-	bad += _h_spans_stay()
+	bad += _catalog_spans()
 	bad += _shortfall_share()
 	print("RESOURCE bad=%d" % bad)
 	if bad != 0:
@@ -21,16 +21,20 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## Каталог по-прежнему держит вилки H.
-func _h_spans_stay() -> int:
-	if Config.ammo_span(&"runner") != Vector2i(8, 12):
+## Каталог держит новые вилки, множитель дропа равен 1.
+func _catalog_spans() -> int:
+	if Config.ammo_span(&"runner") != Vector2i(9, 14):
 		return _bad("вилка налётчика сменилась")
-	if Config.ammo_span(&"shooter") != Vector2i(14, 22):
+	if Config.ammo_span(&"shooter") != Vector2i(16, 25):
 		return _bad("вилка стрелка сменилась")
-	if Config.RESOURCE_DROP_MULT <= 0.0 or Config.RESOURCE_DROP_MULT > 1.0:
-		return _bad("множитель дропа вне (0, 1]")
+	if Config.ammo_span(&"swarm") != Vector2i(5, 8):
+		return _bad("вилка роя сменилась")
+	if absf(Config.RESOURCE_DROP_MULT - 1.0) > 0.0001:
+		return _bad("множитель дропа не 1,0")
 	if Config.RESOURCE_SHOTS_PER_BODY < 4.0:
 		return _bad("бумажный расход слишком мал")
+	if Config.RESOURCE_SPEND_MIN < 1 or Config.RESOURCE_SPEND_MAX < Config.RESOURCE_SPEND_MIN:
+		return _bad("вилка бумажного расхода пустая")
 	return 0
 
 
@@ -42,16 +46,14 @@ func _shortfall_share() -> int:
 	var rooms := 40
 	var bodies := int(Config.ROOM_BODIES[0])
 	var need := int(round(float(bodies) * Config.RESOURCE_SHOTS_PER_BODY))
+	var span := Config.ammo_span(&"runner")
 	for _i: int in rooms:
 		var stock := Config.MAG_SIZE + Config.START_RESERVE
 		var spend := 0
 		var drops := 0
 		for _b: int in bodies:
-			spend += rng.randi_range(
-				maxi(1, int(round(Config.RESOURCE_SHOTS_PER_BODY)) - 2),
-				int(round(Config.RESOURCE_SHOTS_PER_BODY)) + 3,
-			)
-			var raw := rng.randi_range(8, 12)
+			spend += rng.randi_range(Config.RESOURCE_SPEND_MIN, Config.RESOURCE_SPEND_MAX)
+			var raw := rng.randi_range(span.x, span.y)
 			drops += maxi(1, int(round(float(raw) * Config.RESOURCE_DROP_MULT)))
 		stock = stock - spend + drops
 		if stock < 0:

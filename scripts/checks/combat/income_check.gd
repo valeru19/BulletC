@@ -43,6 +43,10 @@ func _spans() -> int:
 		return _bad("осада рядовой не 2–4")
 	if Config.SIEGE_ELITE_SCRAP_MIN != 8 or Config.SIEGE_ELITE_SCRAP_MAX != 12:
 		return _bad("осада элита не 8–12")
+	if Config.ammo_span(&"runner") != Vector2i(9, 14):
+		return _bad("налётчик склада не 9–14 патронов")
+	if absf(Config.RESOURCE_DROP_MULT - 1.0) > 0.0001:
+		return _bad("множитель дропа не 1,0")
 	return 0
 
 

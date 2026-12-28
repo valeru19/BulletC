@@ -1,5 +1,6 @@
 ## Кривая напряжения одного помещения: линейный рост или пики с паузой.
 ## Не спавнит тела и не считает урон. Выбор от кода операции и узла карты.
+## Пики — 40% обычных боевых комнат. Элита и командиры всегда линейные.
 ## Атрибуты: kind (линейная / пики), progress (доля пути внутри объекта), pause, burst.
 ## Вложение: читает flow и карту; wave_manager (выпуск групп) держит выбранную кривую на бой.
 ## Док: docs/IMPLEMENTED.md › Враги и помещения
@@ -62,7 +63,7 @@ static func from_tree(tree: SceneTree) -> Dictionary:
 	return pick(seed_n, floor_n, node_n, room_type, layer, layers)
 
 
-## Выбор кривой: командир и элита всегда пики, иначе доля пиков растёт к концу объекта.
+## Выбор кривой: пики только у обычной боевой комнаты, доля CURVE_PEAK_SHARE от кода.
 static func pick(
 	seed_n: int,
 	floor_n: int,
@@ -75,10 +76,9 @@ static func pick(
 	if layers > 1:
 		progress = clampf(float(layer) / float(layers - 1), 0.0, 1.0)
 	var hashed := _mix(seed_n, floor_n, node_n)
-	var peak := always_peak(room_type)
-	if not peak:
-		var chance := lerpf(Config.CURVE_PEAK_EARLY, Config.CURVE_PEAK_LATE, progress)
-		peak = float(hashed % 1000) < chance * 1000.0
+	var peak := false
+	if ordinary_combat(room_type):
+		peak = float(hashed % 1000) < Config.CURVE_PEAK_SHARE * 1000.0
 	var pause := lerpf(Config.CURVE_PEAK_PAUSE_EARLY, Config.CURVE_PEAK_PAUSE_LATE, progress)
 	var burst := Config.CURVE_PEAK_BURST_MIN
 	if int(hashed / 1000) % 2 == 1:
@@ -95,13 +95,18 @@ static func pick(
 	}
 
 
-## Элита, командир группы и командир объекта всегда на пиковой кривой.
-static func always_peak(room_type: StringName) -> bool:
+## Элита, командир группы и командир объекта идут линейной кривой, как спокойный бой.
+static func elite_or_boss(room_type: StringName) -> bool:
 	return (
 		room_type == Layout.ROOM_ELITE
 		or room_type == Layout.ROOM_MINIBOSS
 		or room_type == Layout.ROOM_BOSS
 	)
+
+
+## Обычная боевая комната: здесь может выпасть пиковая кривая.
+static func ordinary_combat(room_type: StringName) -> bool:
+	return room_type == Layout.ROOM_COMBAT
 
 
 ## Пауза до следующей пачки. Линейная сжимается к концу. Пики: рывок, после натиска — пауза.

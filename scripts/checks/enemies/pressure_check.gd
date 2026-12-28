@@ -14,7 +14,7 @@ func _process(_delta: float) -> bool:
 	bad += _stacked()
 	if bad != 0:
 		return true
-	bad += _twenty_rooms()
+	bad += _forty_codes()
 	if bad != 0:
 		_fail("кривая помещения разошлась")
 		return true
@@ -55,45 +55,50 @@ func _stacked() -> int:
 	return 0
 
 
-## 20 помещений: тип совпадает с выбором, линейная плотнее к концу, пики с паузой.
-func _twenty_rooms() -> int:
-	var linear_n := 0
+## 40 кодов: пики 35–45% обычных боевых комнат. Элита и командиры в счёт не входят.
+func _forty_codes() -> int:
+	var ordinary := 0
 	var peak_n := 0
-	for i: int in 20:
-		var seed_n := 40 + i * 17
-		var node_n := i % 8
-		var layer := i % 6
-		var room: StringName = Layout.ROOM_COMBAT
-		if i % 7 == 0:
-			room = Layout.ROOM_ELITE
-		elif i % 7 == 3:
-			room = Layout.ROOM_BOSS
-		var curve: Dictionary = Tension.pick(seed_n, i % 3, node_n, room, layer, 6)
-		var again: Dictionary = Tension.pick(seed_n, i % 3, node_n, room, layer, 6)
-		if String(curve.get("kind", "")) != String(again.get("kind", "")):
-			push_error("повтор кода сменил кривую помещения %d" % i)
-			return 1
-		var kind := StringName(String(curve.get("kind", "")))
-		if Tension.always_peak(room) and kind != Tension.PEAK:
-			push_error("командир или элита не на пиковой кривой")
-			return 1
-		if kind == Tension.LINEAR:
-			linear_n += 1
-			if not _linear_grows(curve):
-				push_error("линейная кривая не растёт к концу помещения %d" % i)
+	var linear_n := 0
+	for seed_n: int in range(1, 41):
+		for node_n: int in 6:
+			var layer := node_n
+			var combat: Dictionary = Tension.pick(seed_n, seed_n % 3, node_n, Layout.ROOM_COMBAT, layer, 6)
+			var again: Dictionary = Tension.pick(seed_n, seed_n % 3, node_n, Layout.ROOM_COMBAT, layer, 6)
+			if String(combat.get("kind", "")) != String(again.get("kind", "")):
+				push_error("повтор кода сменил кривую seed=%d node=%d" % [seed_n, node_n])
 				return 1
-		elif kind == Tension.PEAK:
-			peak_n += 1
-			if not _peak_has_pause(curve):
-				push_error("пиковая кривая без паузы в помещении %d" % i)
+			ordinary += 1
+			var kind := StringName(String(combat.get("kind", "")))
+			if kind == Tension.LINEAR:
+				linear_n += 1
+				if not _linear_grows(combat):
+					push_error("линейная кривая не растёт seed=%d node=%d" % [seed_n, node_n])
+					return 1
+			elif kind == Tension.PEAK:
+				peak_n += 1
+				if not _peak_has_pause(combat):
+					push_error("пиковая кривая без паузы seed=%d node=%d" % [seed_n, node_n])
+					return 1
+			else:
+				push_error("неизвестный тип кривой")
 				return 1
-		else:
-			push_error("неизвестный тип кривой")
-			return 1
-	if linear_n < 1 or peak_n < 1:
-		push_error("в 20 помещениях нет обеих кривых: linear=%d peak=%d" % [linear_n, peak_n])
+			for room: StringName in [Layout.ROOM_ELITE, Layout.ROOM_MINIBOSS, Layout.ROOM_BOSS]:
+				var special: Dictionary = Tension.pick(seed_n, seed_n % 3, node_n, room, layer, 6)
+				if StringName(String(special.get("kind", ""))) != Tension.LINEAR:
+					push_error("элита или командир не на линейной кривой")
+					return 1
+	if ordinary <= 0:
+		push_error("нет обычных боевых комнат")
 		return 1
-	print("PRESSURE rooms=20 linear=%d peak=%d" % [linear_n, peak_n])
+	var share := float(peak_n) / float(ordinary)
+	print("PRESSURE codes=40 ordinary=%d linear=%d peak=%d share=%.3f" % [ordinary, linear_n, peak_n, share])
+	if share < 0.35 or share > 0.45:
+		push_error("доля пиков обычных комнат %.3f вне 0,35–0,45" % share)
+		return 1
+	if linear_n < 1 or peak_n < 1:
+		push_error("нет обеих кривых: linear=%d peak=%d" % [linear_n, peak_n])
+		return 1
 	return 0
 
 

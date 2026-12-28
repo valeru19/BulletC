@@ -43,8 +43,14 @@ func _spans() -> int:
 		return _bad("диапазоны добычи совпали")
 	if swarm.y >= runner.x or shooter.x <= runner.y or heavy.x <= shooter.y:
 		return _bad("диапазоны не растут от роя к стрелку и тяжёлому")
-	if Config.ammo_mean(&"runner") < 8:
+	if swarm != Vector2i(5, 8) or runner != Vector2i(9, 14):
+		return _bad("вилки роя или налётчика не каталог J-fix1")
+	if shooter != Vector2i(16, 25) or heavy != Vector2i(26, 37):
+		return _bad("вилки стрелка или тяжёлого не каталог J-fix1")
+	if Config.ammo_mean(&"runner") < 9:
 		return _bad("с налётчика по-прежнему крохи")
+	if absf(Config.RESOURCE_DROP_MULT - 1.0) > 0.0001:
+		return _bad("живой дроп всё ещё режет скрытый множитель")
 	return 0
 
 
