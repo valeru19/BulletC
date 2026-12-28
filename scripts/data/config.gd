@@ -657,6 +657,72 @@ const BOSS_SLOW_TIME: float = 0.04
 const SPARK_CAP_MID: int = 12
 const SPARK_CAP_HIGH: int = 24
 const PITCH_WOBBLE: float = 0.04
+## Звук выстрела. Стартовые, калибруются. Пик буфера не выше SOUND_PEAK.
+const SOUND_RATE: int = 22050
+const SOUND_PEAK: float = 0.9
+const SOUND_ATTACK_S: float = 0.018
+const SOUND_ECHO_S: float = 0.14
+const SOUND_DIST_REF: float = 1.4
+const SOUND_WALL_GAIN: float = 0.38
+const SOUND_WALL_LP: float = 0.12
+const SOUND_SUPPRESS_DB: float = -7.0
+const SOUND_RIFLE_RESET_S: float = 0.28
+const SOUND_NEAR_M: float = 1.2
+const SOUND_RIFLE_BURST_TRIM: float = 0.72
+const SOUND_RIFLE_BURST_GAIN: float = 0.86
+const SOUND_RIFLE_AUTO_TRIM: float = 0.70
+const SOUND_RIFLE_AUTO_GAIN0: float = 0.82
+const SOUND_RIFLE_AUTO_GAIN1: float = 0.18
+const SOUND_RIFLE_AUTO_THUMP: float = 0.12
+const SOUND_WHISTLE_S: float = 0.18
+const SOUND_WHISTLE_HZ0: float = 1400.0
+const SOUND_WHISTLE_HZ1: float = 700.0
+const SOUND_WHISTLE_G: float = 0.16
+const SOUND_PELLET_DELAY_S: float = 0.028
+const SOUND_SHARD_G: float = 0.14
+## Ствол: инициал, толчок, резонанс, эхо. seconds — длина базы.
+const SOUND_GUN: Dictionary = {
+	&"revolver": {
+		"init_s": 0.048, "init_hp": 700.0, "thump_hz": 68.0, "thump_s": 0.11, "thump_g": 0.88,
+		"res_hz": 1350.0, "res_s": 0.13, "res_g": 0.32, "echo_g": 0.18, "peak": 0.84, "seconds": 0.30,
+	},
+	&"smg": {
+		"init_s": 0.022, "init_hp": 1800.0, "thump_hz": 110.0, "thump_s": 0.05, "thump_g": 0.28,
+		"res_hz": 2800.0, "res_s": 0.08, "res_g": 0.42, "echo_g": 0.10, "peak": 0.62, "seconds": 0.14,
+	},
+	&"rifle": {
+		"init_s": 0.036, "init_hp": 900.0, "thump_hz": 82.0, "thump_s": 0.08, "thump_g": 0.62,
+		"res_hz": 1900.0, "res_s": 0.12, "res_g": 0.48, "echo_g": 0.16, "peak": 0.78, "seconds": 0.24,
+	},
+	&"shotgun": {
+		"init_s": 0.050, "init_hp": 500.0, "thump_hz": 62.0, "thump_s": 0.12, "thump_g": 0.92,
+		"res_hz": 1200.0, "res_s": 0.16, "res_g": 0.30, "echo_g": 0.24, "peak": 0.88, "seconds": 0.34,
+	},
+	&"dmr": {
+		"init_s": 0.028, "init_hp": 1600.0, "thump_hz": 90.0, "thump_s": 0.07, "thump_g": 0.55,
+		"res_hz": 2600.0, "res_s": 0.11, "res_g": 0.50, "echo_g": 0.14, "peak": 0.80, "seconds": 0.22,
+	},
+	&"sniper_rifle": {
+		"init_s": 0.042, "init_hp": 750.0, "thump_hz": 64.0, "thump_s": 0.12, "thump_g": 0.90,
+		"res_hz": 1750.0, "res_s": 0.15, "res_g": 0.40, "echo_g": 0.36, "peak": 0.90, "seconds": 0.40,
+	},
+	&"machine_gun": {
+		"init_s": 0.040, "init_hp": 800.0, "thump_hz": 74.0, "thump_s": 0.10, "thump_g": 0.70,
+		"res_hz": 1500.0, "res_s": 0.14, "res_g": 0.34, "echo_g": 0.12, "peak": 0.76, "seconds": 0.26,
+	},
+	&"launcher": {
+		"init_s": 0.055, "init_hp": 400.0, "thump_hz": 60.0, "thump_s": 0.12, "thump_g": 0.95,
+		"res_hz": 1100.0, "res_s": 0.18, "res_g": 0.28, "echo_g": 0.22, "peak": 0.88, "seconds": 0.42,
+	},
+}
+## Патрон меняет инициал, резонанс и хвост.
+const SOUND_AMMO: Dictionary = {
+	&"fmj": { "init_mul": 1.0, "res_mul": 1.0, "res_hz": 1.0, "tail_s": 0.0, "tail_g": 0.0, "thump_mul": 1.0, "dur_mul": 1.0 },
+	&"ap": { "init_mul": 0.72, "res_mul": 1.40, "res_hz": 1.28, "tail_s": 0.0, "tail_g": 0.0, "thump_mul": 0.92, "dur_mul": 0.86 },
+	&"fire": { "init_mul": 0.90, "res_mul": 0.95, "res_hz": 1.05, "tail_s": 0.22, "tail_g": 0.28, "thump_mul": 1.0, "dur_mul": 1.0 },
+	&"he": { "init_mul": 1.15, "res_mul": 0.70, "res_hz": 0.75, "tail_s": 0.18, "tail_g": 0.22, "thump_mul": 1.35, "dur_mul": 1.08 },
+	&"shrap": { "init_mul": 0.85, "res_mul": 1.20, "res_hz": 1.45, "tail_s": 0.16, "tail_g": 0.20, "thump_mul": 0.88, "dur_mul": 1.0 },
+}
 const JERK_LIGHT: float = 1.6
 const JERK_HEAVY: float = 0.4
 const VIGNETTE_ALPHA: float = 0.45
