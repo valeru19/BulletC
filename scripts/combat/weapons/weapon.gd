@@ -49,6 +49,9 @@ func _physics_process(delta: float) -> void:
 		State.RELOADING:
 			if not healing:
 				_reload_elapsed += delta
+				var speaker := get_tree().get_first_node_in_group(&"sound")
+				if speaker != null and speaker.has_method(&"reload_tick") and _frozen_step > 0.0:
+					speaker.call(&"reload_tick", _reload_elapsed / _frozen_step)
 				if _reload_elapsed >= _frozen_step:
 					_feed_step()
 		State.COOLDOWN:

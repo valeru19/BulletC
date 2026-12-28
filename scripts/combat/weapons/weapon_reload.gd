@@ -128,6 +128,9 @@ func feed_step(w: Node) -> void:
 		w.low_sent = false
 		w.pending -= 1
 		w.reload_elapsed = 0.0
+		var speaker: Node = w.get_tree().get_first_node_in_group(&"sound")
+		if speaker != null and speaker.has_method(&"reload_shell"):
+			speaker.call(&"reload_shell")
 		if w.pending <= 0:
 			w.set("after_reload", true)
 			w.transition(w.State.READY)

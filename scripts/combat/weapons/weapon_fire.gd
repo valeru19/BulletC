@@ -338,8 +338,13 @@ func abort_arm() -> void:
 
 ## Срывает перезарядку без потери патронов (прыжок, смена слота).
 func abort_reload() -> void:
+	var was_reload := _state == State.RELOADING
 	_reload_mod.abort_arm(self)
 	_reload_mod.refund_pending(self)
+	if was_reload:
+		var sound := get_tree().get_first_node_in_group(&"sound")
+		if sound != null and sound.has_method(&"reload_cancel"):
+			sound.call(&"reload_cancel")
 	_transition(State.READY)
 
 
@@ -408,6 +413,10 @@ func _transition(next: State) -> void:
 			_pending = 0
 			reload_danger = 0.0
 			_move_mult = 1.0
+			if previous == State.RELOADING:
+				var hush := get_tree().get_first_node_in_group(&"sound")
+				if hush != null and hush.has_method(&"reload_end"):
+					hush.call(&"reload_end")
 			if _burst_reset:
 				spread = 0.0
 				_burst_reset = false
@@ -421,7 +430,10 @@ func _transition(next: State) -> void:
 			_reload_elapsed = 0.0
 			var sound := get_tree().get_first_node_in_group(&"sound")
 			if sound != null:
-				sound.call(&"reload_staged", reload_danger >= 0.9)
+				if sound.has_method(&"reload_begin"):
+					sound.call(&"reload_begin", active_gun(), reload_danger >= 0.9)
+				else:
+					sound.call(&"reload_staged", reload_danger >= 0.9)
 		State.COOLDOWN:
 			_reload_elapsed = 0.0
 
