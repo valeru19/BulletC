@@ -226,6 +226,7 @@ func _damage_once(body: Object) -> void:
 	if from_player:
 		damage = _fallen(damage)
 		head = _is_head(target)
+	var body_tone := _body_tone(target)
 	var kind: StringName = &"fmj"
 	if letter == "a" or is_ap:
 		kind = &"ap"
@@ -244,7 +245,7 @@ func _damage_once(body: Object) -> void:
 		target.call("apply_raw_hit", global_position)
 	if from_player and letter == "f" and is_instance_valid(target) and int(target.get(&"hp")) > 0:
 		Harm.ignite(target)
-	_feel_hit(target, before, after)
+	_feel_hit(target, before, after, head, body_tone)
 	if from_player and is_ap and _hit_ids.size() >= _pierce_limit():
 		_spend()
 	if after == before:
@@ -424,6 +425,8 @@ func _hit_cover(body: Object) -> bool:
 		return false
 	var cover := body as Node
 	if cover.is_in_group(&"hazards"):
+		if StringName(str(cover.get("kind"))) == &"gas":
+			_surface_kind(&"gas", global_position)
 		if cover.has_method(&"take_damage"):
 			cover.call(&"take_damage", 1)
 		_spend()
@@ -583,7 +586,10 @@ func _ricochet_fx(place: Vector3) -> void:
 		effects.call("mark_wall", place, Vector3.UP)
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound != null:
-		sound.call(&"ricochet")
+		if sound.has_method(&"ricochet_at"):
+			sound.call(&"ricochet_at", place)
+		else:
+			sound.call(&"ricochet")
 
 
 ## След на стене, которая остановила пулю.
@@ -594,19 +600,28 @@ func _mark_wall(place: Vector3, normal: Vector3) -> void:
 		if effects.has_method(&"impact"):
 			effects.call(&"impact", place, &"concrete")
 	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null and sound.has_method(&"material"):
+	if sound != null and sound.has_method(&"material_at"):
+		sound.call(&"material_at", &"concrete", place)
+	elif sound != null and sound.has_method(&"material"):
 		sound.call(&"material", &"concrete")
 
 
 ## Отдача и вспышка попадания для ствола, который стрелял.
-func _feel_hit(target: Node, before: int, after: int) -> void:
+func _feel_hit(
+	target: Node,
+	before: int,
+	after: int,
+	head: bool = false,
+	body_tone: StringName = &"flesh",
+) -> void:
 	if not from_player or target.is_in_group(&"player"):
 		return
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		weapon.set_meta(&"scoring_gun", _gun)
 	if after == before and target.has_method(&"absorb_hit"):
-		_surface_kind(&"block", global_position)
+		var soak := body_tone if body_tone == &"armor" or body_tone == &"shield" else &"block"
+		_surface_kind(soak, global_position)
 		return
 	if after == before:
 		return
@@ -628,8 +643,33 @@ func _feel_hit(target: Node, before: int, after: int) -> void:
 		_surface_kind(&"block", global_position)
 		return
 	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null and sound.has_method(&"material"):
-		sound.call(&"material", &"enemy")
+	if sound == null:
+		return
+	var place := global_position
+	if head and sound.has_method(&"hit_head_at"):
+		sound.call(&"hit_head_at", place)
+		return
+	var tone := body_tone
+	if sound.has_method(&"material_at"):
+		sound.call(&"material_at", tone, place)
+	elif sound.has_method(&"material"):
+		sound.call(&"material", tone)
+
+
+## Тембр тела: щит без звона, пластина звенит, иначе мясо.
+func _body_tone(target: Node) -> StringName:
+	var label := StringName(str(target.get("kind")))
+	if label == &"shield":
+		return &"shield"
+	if "shield_raised" in target and target.get("shield_raised") == true:
+		return &"shield"
+	var front: Variant = target.get("plate_front")
+	var side: Variant = target.get("plate_side")
+	if (front is int and int(front) > 0) or (side is int and int(side) > 0):
+		return &"armor"
+	if target.has_meta(&"affix_plate"):
+		return &"armor"
+	return &"flesh"
 
 
 ## Короткий толчок камеры на попадании.
@@ -680,7 +720,9 @@ func _surface_kind(kind: StringName, place: Vector3, voiced: bool = true) -> voi
 	if not voiced:
 		return
 	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null and sound.has_method(&"material"):
+	if sound != null and sound.has_method(&"material_at"):
+		sound.call(&"material_at", kind, place)
+	elif sound != null and sound.has_method(&"material"):
 		sound.call(&"material", kind)
 
 

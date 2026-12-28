@@ -112,7 +112,9 @@ func take_damage(amount: int, source: String = "") -> void:
 	hp -= amount
 	var tone: StringName = &"barrel" if explosive else material_id
 	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null and sound.has_method(&"material"):
+	if sound != null and sound.has_method(&"material_at"):
+		sound.call(&"material_at", tone, global_position)
+	elif sound != null and sound.has_method(&"material"):
 		sound.call(&"material", tone)
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null and effects.has_method(&"impact"):
@@ -122,6 +124,7 @@ func take_damage(amount: int, source: String = "") -> void:
 		if explosive:
 			explosive = false
 			if effects != null:
+				set_meta(&"blast_kind", &"barrel")
 				effects.call("explode", place, self, 1.0, Config.BARREL_PLAYER_DAMAGE)
 			_emit(&"cover_destroyed", [place])
 			queue_free()
