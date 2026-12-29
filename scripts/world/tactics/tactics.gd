@@ -1046,6 +1046,43 @@ func _mouth(box: Dictionary, from: Vector3) -> Vector3:
 	return mouth + out * 0.45
 
 
+## Шаг из AABB коридора в комнату охоты: клетка проёма / поле, не луч сквозь плиту двери.
+func _hall_into_room(box: Dictionary, hunt: Vector3, from: Vector3) -> Vector3:
+	if _nav != null:
+		var hop: Vector3 = _nav.step_to(from, hunt)
+		hop.y = from.y
+		if hop.distance_squared_to(from) > Config.AIM_RAY_EPSILON:
+			return hop
+	var pz := _zone_at(hunt)
+	var mouth := _mouth(box, hunt)
+	mouth.y = from.y
+	var best := mouth
+	var best_d := 1.0e9
+	for post: Vector3 in _opening_posts:
+		if in_corridor(post):
+			continue
+		if pz >= 0 and _zone_at(post) != pz:
+			continue
+		var d := mouth.distance_squared_to(post)
+		if d < best_d:
+			best_d = d
+			best = post
+	if best_d < 1.0e9:
+		best.y = from.y
+		return best
+	var out := hunt - mouth
+	out.y = 0.0
+	if out.length_squared() < Config.AIM_RAY_EPSILON:
+		return hunt
+	var leave := mouth + out.normalized() * (Config.WALL_THICKNESS + Config.ENEMY_RADIUS)
+	var guard := 0
+	while _point_in_box(box, leave) and guard < 8:
+		leave += out.normalized() * Config.GRID_STEP
+		guard += 1
+	leave.y = from.y
+	return leave
+
+
 func _next_on_axis(from: Vector3, hunt: Vector3, box: Dictionary) -> Vector3:
 	var axis: Vector3 = box.get("axis", Vector3.RIGHT)
 	axis.y = 0.0
@@ -1062,12 +1099,8 @@ func _next_on_axis(from: Vector3, hunt: Vector3, box: Dictionary) -> Vector3:
 	var sign := 1.0 if to_hunt.dot(axis) >= 0.0 else -1.0
 	var nxt := at + axis * sign * Config.GRID_STEP
 	if not _point_in_box(box, nxt):
-		var mouth := _mouth(box, hunt)
-		var out := hunt - mouth
-		out.y = 0.0
-		if out.length_squared() < 0.04:
-			return hunt
-		return mouth + out.normalized() * 1.25
+		## За плиту двери и за AABB: 1.25 м от рта часто всё ещё hall=true.
+		return _hall_into_room(box, hunt, from)
 	nxt.y = from.y
 	return nxt
 
