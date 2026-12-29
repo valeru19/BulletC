@@ -1,19 +1,26 @@
-## Модель забега: игрок стоит и стреляет из винтовки, враги идут прямо.
-## Это не физика кадра. Ловит дыру в патронах, потолок угрозы
-## и первую комнату, которая убивает на месте.
-## Док: docs/BALANCE.md › Одна комната. Проверка, в игру не входит
+## Бумажная модель комнаты: стоячий стрелок из штурмовой, враги идут прямо.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, director.gd, layout.gd, streams.gd.
+## Док: docs/BALANCE.md › Одна комната.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает streams.gd.
 const StreamsScript := preload("res://scripts/runtime/streams.gd")
 
+## Сколько кодов карты гоняет модель.
 const SEEDS: int = 36
+## Шаг бумажного боя в секундах.
 const STEP: float = 0.05
 
 
+## Гоняет SEEDS карт: угроза пачек, бумажный бой, сухой запас и смерть на складе.
 func _init() -> void:
 	var bad := 0
 	var rooms := 0
@@ -76,10 +83,12 @@ func _init() -> void:
 	quit(0)
 
 
+## Средний урон по SEEDS для объекта floor_index.
 func _mean(sums: Dictionary, floor_index: int) -> int:
 	return int(float(sums[floor_index]) / float(SEEDS))
 
 
+## Пустой план, волна толще THREAT_BASE + 2 или тел меньше ROOM_BODIES — ошибка. Командиры не считаются.
 func _threat_over(room: StringName, floor_index: int, rng: RandomNumberGenerator) -> bool:
 	var plan: Array = Director.plan(room, floor_index, rng)
 	if plan.is_empty():
@@ -110,6 +119,7 @@ func _threat_over(room: StringName, floor_index: int, rng: RandomNumberGenerator
 	return false
 
 
+## Бумажный бой до 80 с: появление пачек, выстрел AP_DAMAGE, локальный магазин без паузы живой перезарядки.
 func _fight(plan: Array, _event_rng: RandomNumberGenerator) -> Dictionary:
 	var waves: Array = plan.duplicate(true)
 	var queue: Array = []
@@ -118,8 +128,8 @@ func _fight(plan: Array, _event_rng: RandomNumberGenerator) -> Dictionary:
 	var alive: Array = []
 	var spawn_wait := 0.35
 	var gap := 0.0
-	# Local magazine model, not the live one. The floor-0 gate is "a standing shooter
-	# survives the warehouse", and a reload every magazine would measure the pause.
+	# Локальный магазин, не живой ствол. Порог склада — стоячий стрелок переживает склад;
+	# перезарядка каждого магазина мерила бы паузу, а не выживание.
 	var mag := 15
 	var reserve := Config.START_RESERVE
 	var reload := 0.0
@@ -179,6 +189,7 @@ func _fight(plan: Array, _event_rng: RandomNumberGenerator) -> Dictionary:
 	}
 
 
+## Двигает живых и копит урон игроку за шаг: рывок, призыв, лечение, выстрел, удар.
 func _advance(alive: Array, delta: float, reloading: bool, player_speed: float) -> int:
 	var hurt := 0
 	var spawned: Array = []
@@ -224,6 +235,7 @@ func _advance(alive: Array, delta: float, reloading: bool, player_speed: float) 
 	return hurt
 
 
+## Фазы тарана: ход, замах CHARGER_WIND, рывок; удар CHARGER_HIT один раз при сближении.
 func _charger(body: Dictionary, delta: float, player_speed: float) -> int:
 	var phase := String(body["phase"])
 	if phase == "walk":
@@ -250,11 +262,13 @@ func _charger(body: Dictionary, delta: float, player_speed: float) -> int:
 	return hurt
 
 
+## Сближает тело с игроком на (speed − player_speed) × delta, не ближе range и не дальше 11 м.
 func _close(body: Dictionary, speed: float, player_speed: float, delta: float) -> void:
 	var gap := float(body["dist"]) - (speed - player_speed) * delta
 	body["dist"] = clampf(gap, float(body["range"]), 11.0)
 
 
+## Медик добавляет MEDIC_HEAL телу с наибольшей нехваткой здоровья.
 func _heal(alive: Array) -> void:
 	var best: Dictionary = { }
 	var missing := 0
@@ -267,6 +281,7 @@ func _heal(alive: Array) -> void:
 		best["hp"] = int(best["hp"]) + Config.MEDIC_HEAL
 
 
+## Убирает из списка тела с hp ≤ 0.
 func _bury(alive: Array) -> void:
 	var kept: Array = []
 	for body: Dictionary in alive:
@@ -277,6 +292,7 @@ func _bury(alive: Array) -> void:
 		alive.append(body)
 
 
+## Индекс тела, которое раньше всех ударит или выстрелит по _soon.
 func _pick(alive: Array) -> int:
 	var best := 0
 	var best_soon := 999.0
@@ -288,6 +304,7 @@ func _pick(alive: Array) -> int:
 	return best
 
 
+## Оценка секунд до удара или выстрела этого тела.
 func _soon(body: Dictionary) -> float:
 	var id := String(body["id"])
 	if id == "charger":
@@ -303,6 +320,7 @@ func _soon(body: Dictionary) -> float:
 	return 40.0
 
 
+## Собирает бумажное тело из id пачки: карточка каталога или поля стрелка, снайпера, гранатомётчика, подрывника.
 func _make(raw: String, dist: float) -> Dictionary:
 	var id := raw.split("@")[0]
 	if id.begins_with("boss"):
@@ -359,6 +377,7 @@ func _make(raw: String, dist: float) -> Dictionary:
 	return body
 
 
+## Бумажное тело командира: здоровье, скорость, удар и выстрел из констант босса.
 func _boss(id: String, dist: float, hp: int) -> Dictionary:
 	return {
 		"id": id,

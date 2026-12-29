@@ -1,11 +1,15 @@
-## Первитин: +20% на объект, затем 2 мин −20% от базы. Новая доза снимает отход. В «Осаде» нет.
-## Проверка, в игру не входит.
+## Первитин: ускорение на объект, отход после ухода, новая доза, запрет в Осаде.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd и loadout.gd.
+## Док: docs/BALANCE.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 
 
+## Берёт дозу, сверяет множители, отход, повторную дозу, сейв и запрет в Осаде.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	var board := Node.new()
@@ -53,6 +57,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## При активной осаде take_stim не срабатывает.
 func _siege_ban() -> int:
 	var siege := Node.new()
 	siege.set_script(DummySiege)
@@ -66,11 +71,14 @@ func _siege_ban() -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _fail(why: String) -> int:
 	push_error(why)
 	return 1
 
 
+## Заглушка осады: active всегда истина.
 class DummySiege extends Node:
+	## Осада считается включённой.
 	func active() -> bool:
 		return true

@@ -1,20 +1,30 @@
-## Ход, жетоны ближнего боя, потолок стрелков, линия щита, сетка, взгляд.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Враги и помещения
-## Док: docs/DESIGN_BIBLE.md › 6. Враги. Проверка, в игру не входит
+## Тактика: реакции, ход без стояния, жетоны ближнего боя, потолок стрелков, роли, линия щита, путь, взгляд сквозь стену.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/tactics/tactics.gd, scripts/actors/enemies/core/steer.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: Node3D
+## Тело.
 var _los_body: Node3D
+## Служебное поле стенда проверки.
 var _wall: StaticBody3D
 
 
+## Кадр 0 поднимает тактику и гоняет случаи кроме взгляда; кадр 1 проверяет стену и завершает.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_phase = 1
@@ -34,6 +44,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## В TACTIC_REACT есть when и answer; кружение с lead и repost; стояние со снайпером и давлением; прятки с флангом и укрытием.
 func _reactions() -> int:
 	var bad := 0
 	for key: StringName in [&"hide", &"circle", &"still"]:
@@ -56,6 +67,7 @@ func _reactions() -> int:
 	return bad
 
 
+## Ставит игрока и тактику с радиусом 12, опасность 0.
 func _boot() -> void:
 	_player = Node3D.new()
 	root.add_child(_player)
@@ -68,6 +80,7 @@ func _boot() -> void:
 	_tactics.call(&"set_danger", 0.0)
 
 
+## 40 бегунов по кругу 160 кадров: ни один не проходит меньше 0,2 м за 30 кадров после кадра 120.
 func _stuck() -> int:
 	var bodies: Array[Node3D] = []
 	for index: int in 40:
@@ -233,6 +246,7 @@ func _orbit_token() -> int:
 	return bad
 
 
+## Восемь бегунов: без опасности 3 жетона ближнего боя, при опасности 1 — 5; reload_danger оружия то же.
 func _tokens() -> int:
 	_player.global_position = Vector3.ZERO
 	_tactics.call(&"set_danger", 0.0)
@@ -274,6 +288,7 @@ func _tokens() -> int:
 	return bad
 
 
+## Из четырёх стрелков стреляют трое; долгая перезарядка потолок не поднимает.
 func _shooters() -> int:
 	_player.global_position = Vector3.ZERO
 	var bodies: Array[Node3D] = []
@@ -295,6 +310,7 @@ func _shooters() -> int:
 	return bad
 
 
+## Роли TACTIC_ROLES и жетоны: тяжёлый и ветеран стреляют, щит стреляет и бьёт вблизи, офицер без жетонов.
 func _roles() -> int:
 	_player.global_position = Vector3.ZERO
 	var bad := 0
@@ -346,6 +362,7 @@ func _roles() -> int:
 	return bad
 
 
+## Щит ближе к игроку, чем стрелок; щель 0,5–2 м; щит на линии игрок–стрелок не дальше 0,5 м.
 func _combo() -> int:
 	_player.global_position = Vector3.ZERO
 	var shield := _actor(&"shield", Vector3(0.0, 0.0, 3.0))
@@ -409,6 +426,7 @@ func _paths() -> int:
 	return bad
 
 
+## Стрелок видит игрока, затем между ними ставится стена слоя LAYER_WORLD.
 func _prepare_wall() -> void:
 	_player.global_position = Vector3(0.0, 0.0, 8.0)
 	_los_body = _actor(&"shooter", Vector3(0.0, 0.0, 0.0))
@@ -432,6 +450,7 @@ func _prepare_wall() -> void:
 	root.add_child(_wall)
 
 
+## После стены стрелок игрока не видит и жетон выстрела не получает.
 func _sight() -> int:
 	if _los_body == null or not is_instance_valid(_los_body):
 		return 1
@@ -443,6 +462,7 @@ func _sight() -> int:
 	return 0
 
 
+## Печатает TACTICS bad, освобождает узлы и выходит.
 func _finish() -> void:
 	print("TACTICS bad=%d" % _bad)
 	if _wall != null:
@@ -462,6 +482,7 @@ func _finish() -> void:
 	quit(0)
 
 
+## Пустое тело с kind и hp, регистрирует его в тактике.
 func _actor(kind: StringName, at: Vector3) -> Node3D:
 	var body := Node3D.new()
 	body.set_meta(&"kind", kind)
@@ -472,6 +493,7 @@ func _actor(kind: StringName, at: Vector3) -> Node3D:
 	return body
 
 
+## Снимает тела с тактики и удаляет их.
 func _drop(bodies: Array) -> void:
 	for body: Variant in bodies:
 		if body == null or not is_instance_valid(body):
@@ -480,6 +502,7 @@ func _drop(bodies: Array) -> void:
 		(body as Node).free()
 
 
+## Сколько тел сейчас имеют жетон ближнего боя.
 func _granted(bodies: Array[Node3D]) -> int:
 	var count := 0
 	for body: Node3D in bodies:
@@ -488,6 +511,7 @@ func _granted(bodies: Array[Node3D]) -> int:
 	return count
 
 
+## Сколько тел сейчас имеют жетон выстрела.
 func _shots(bodies: Array[Node3D]) -> int:
 	var count := 0
 	for body: Node3D in bodies:
@@ -496,6 +520,7 @@ func _shots(bodies: Array[Node3D]) -> int:
 	return count
 
 
+## Расстояние щита до отрезка игрок–стрелок на плоскости XZ.
 func _lateral(player: Vector3, shield: Vector3, shooter: Vector3) -> float:
 	var segment := shooter - player
 	segment.y = 0.0

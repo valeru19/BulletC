@@ -1,18 +1,29 @@
-## Запас аптечек, H 0,5 с, хилка с врага, ящик, пункт снабжения, сейв, InputMap.
-## Док: docs/IMPLEMENTED.md. Проверка, в игру не входит.
+## Запас аптечек, применение H, хилка, лимит пункта снабжения, сейв и клавиша heal.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, binds.gd, loadout.gd, player.gd, player_heal.gd, text_ru.gd, room_fill.gd.
+## Док: docs/IMPLEMENTED.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает player_heal.gd.
 const PlayerHeal := preload("res://scripts/actors/player_heal.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает room_fill.gd.
 const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+## Подключает pickup.gd.
 const PickupScript := preload("res://scripts/world/room/pickup.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 
 
+## Гоняет запас, таймер лечения, хилку, запрет Q, лимит лавки, подсказку и сейв аптечек.
 func _process(_delta: float) -> bool:
 	Binds.register()
 	var bad := 0
@@ -115,6 +126,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Первое событие действия heal из InputMap, иначе пусто.
 func _heal_event() -> InputEvent:
 	if not InputMap.has_action(&"heal"):
 		return null

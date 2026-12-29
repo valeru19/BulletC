@@ -1,16 +1,25 @@
-## Обвесы: слоты, множители, синергии, пункт снабжения, ящик, сейв, падение ствола.
-## Проверка, в игру не входит. Док: docs/WEAPONS.md › Обвесы
+## Обвесы: каталог, слоты, множители, пары, лавка, ящик, сейв и падение ствола.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, relics.gd, attachments.gd, weapon_attachments.gd, weapon.gd, room_fill.gd, loadout.gd.
+## Док: docs/WEAPONS.md › Обвесы.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает attachments.gd (каталог обвесов).
 const Catalog := preload("res://scripts/data/attachments.gd")
+## Подключает weapon_attachments.gd.
 const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает room_fill.gd.
 const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 
 
+## Гоняет каталог, слоты, эффекты, пары, лавку с ящиком и сейв с падением.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _catalog()
@@ -29,6 +38,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Создаёт штурмовую без физики и со сброшенными слотами.
 func _gun() -> Node:
 	var weapon := Node.new()
 	weapon.set_script(WeaponScript)
@@ -377,6 +387,7 @@ func _save_drop() -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

@@ -1,50 +1,90 @@
-## G-fix4: контроль комнаты, отряд натиска, тихий ход. Проверка, в игру не входит.
+## Контроль комнаты, отряд натиска и тихий ход после выхода героя.
+## Проверка, в игру не входит. Читает tactics.gd, room_control.gd, layout.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Служебное поле стенда проверки.
 const LIMIT := 22.0
 
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Тела противника.
 var _bodies: Array = []
+## Склад пуль стенда.
 var _pool: Node
+## Служебное поле стенда проверки.
 var _built: Dictionary = {}
+## Появление.
 var _spawn: Vector2i
+## Служебное поле стенда проверки.
 var _dest: Vector2i
+## Шаг прогона.
 var _phase := 0
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Число ошибок.
 var _bad := 0
+## Служебное поле стенда проверки.
 var _saw_hostile := false
+## Служебное поле стенда проверки.
 var _saw_contested := false
+## Герой стенда.
 var _saw_player := false
+## Служебное поле стенда проверки.
 var _saw_consol := false
+## Пройденный путь.
 var _consol_moved := false
+## Служебное поле стенда проверки.
 var _push_hall := false
+## Счётчик.
 var _push_n := 0
+## Пройденный путь.
 var _silent_moved := false
+## Служебное поле стенда проверки.
 var _silent0: Array = []
+## Прогон успешен.
 var _axis_ok := false
+## Выстрел стенда помещение стенда.
 var _shot_room := false
+## Служебное поле стенда проверки.
 var _hp0 := 0
+## Служебное поле стенда проверки.
 var _za := 0
+## Служебное поле стенда проверки.
 var _zb := 1
 
 
+## Ускоряет время проверки.
 func _init() -> void:
 	Engine.time_scale = 8.0
 
 
+## Собирает карту и ведёт фазы контроля комнаты.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -57,6 +97,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Шагает бой и пишет состояния комнат.
 func _physics_process(delta: float) -> bool:
 	if _phase == 0:
 		return false
@@ -146,6 +187,7 @@ func _physics_process(delta: float) -> bool:
 	return true
 
 
+## Запоминает, какие состояния комнат уже видели.
 func _note() -> void:
 	if _tactics == null or not _tactics.has_method(&"room_state"):
 		return
@@ -210,6 +252,7 @@ func _note() -> void:
 				_silent_moved = true
 
 
+## Сверяет HOSTILE, CONTESTED, PLAYER, CONSOLIDATE и натиск.
 func _finish() -> void:
 	if not _saw_hostile:
 		push_error("нет HOSTILE")
@@ -257,6 +300,7 @@ func _finish() -> void:
 	quit(1 if _bad > 0 else 0)
 
 
+## Ищет карту с двумя боевыми комнатами и собирает её.
 func _boot_map() -> bool:
 	for code: int in 80:
 		var rng := RandomNumberGenerator.new()
@@ -324,6 +368,7 @@ func _boot_map() -> bool:
 	return false
 
 
+## Ставит n тел одного вида у точки появления.
 func _spawn_kind(kind: StringName, n: int) -> void:
 	for i: int in n:
 		var at := RoomShape.world_cell(_spawn, 0.9)
@@ -332,6 +377,7 @@ func _spawn_kind(kind: StringName, n: int) -> void:
 		_bodies.append(_make(kind, at))
 
 
+## Ставит смесь боевиков и стрелков.
 func _spawn_mix() -> void:
 	var kinds: Array[StringName] = [&"runner", &"runner", &"runner", &"shooter", &"shooter"]
 	for i: int in kinds.size():
@@ -341,6 +387,7 @@ func _spawn_mix() -> void:
 		_bodies.append(_make(kinds[i], at))
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _make(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -369,6 +416,7 @@ func _make(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Обнуляет здоровье тел между фазами.
 func _clear_bodies() -> void:
 	for item: Variant in _bodies:
 		if is_instance_valid(item):
@@ -381,6 +429,7 @@ func _clear_bodies() -> void:
 	_bodies.clear()
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -389,6 +438,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Клетка ближе к центру комнаты внутри маски.
 func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cx := int(room["x"]) + int(room["w"]) / 2

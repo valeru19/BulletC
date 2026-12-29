@@ -1,15 +1,22 @@
-## Расстановка G-fix2: большая 5–7, малая 2–4, коридор 0, зазор 2,6 м.
-## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
+## Расстановка укрытий: 3–4 раскладки на архетип, потолки большой/малой/коридора, проход, роли, тупики, повтор кода.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/data/config.gd, scripts/world/cover/cover_stamp.gd.
+## Док: docs/ARCHETYPES.md
 extends SceneTree
 
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает cover_stamp.gd.
 const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
 
+## Служебное поле стенда проверки.
 const HALL := &"hall"
 
 
+## Печатает раскладки архетипов, на 1000 кодах × 3 объекта меряет укрытия и требует нулевые нарушения.
 func _init() -> void:
 	var bad := 0
 	for id: StringName in Archetypes.BY_BIOME[0] + Archetypes.BY_BIOME[1] + Archetypes.BY_BIOME[2]:
@@ -110,6 +117,7 @@ func _init() -> void:
 	quit(0)
 
 
+## Считает укрытия по комнатам и коридорам, тупики, роли, двери, добычу тупиков и единицы опасностей.
 func _measure(built: Dictionary, tall: Dictionary) -> Dictionary:
 	var out := {
 		"trim": int(built.get("cover_trim", 0)),
@@ -191,6 +199,7 @@ func _measure(built: Dictionary, tall: Dictionary) -> Dictionary:
 	return out
 
 
+## Копит сумму, число комнат и максимум укрытий для ключа large, small или hall.
 func _acc(tall: Dictionary, key: StringName, n: int) -> void:
 	var row: Array = tall.get(key, [0, 0, 0])
 	row[0] = int(row[0]) + n
@@ -199,6 +208,7 @@ func _acc(tall: Dictionary, key: StringName, n: int) -> void:
 	tall[key] = row
 
 
+## Число укрытий в прямоугольнике комнаты без бочек.
 func _count_in(built: Dictionary, room: Dictionary) -> int:
 	var n := 0
 	for cover: Dictionary in built.get("covers", []):
@@ -215,6 +225,7 @@ func _count_in(built: Dictionary, room: Dictionary) -> int:
 	return n
 
 
+## Число укрытий на клетках коридора без бочек.
 func _count_hall(built: Dictionary, hall: Dictionary) -> int:
 	var cells: Dictionary = hall.get("cells", { })
 	var n := 0
@@ -226,6 +237,7 @@ func _count_hall(built: Dictionary, hall: Dictionary) -> int:
 	return n
 
 
+## Клетки коридоров и дверей для проверки прохода.
 func _mouths(built: Dictionary) -> Dictionary:
 	var out: Dictionary = { }
 	for hall: Dictionary in built.get("corridors", []):
@@ -240,6 +252,7 @@ func _mouths(built: Dictionary) -> Dictionary:
 	return out
 
 
+## Отпечаток архетипа, раскладок, клеток укрытий и добычи тупиков.
 func _sig(built: Dictionary) -> String:
 	var s := "%s|%s|" % [String(built.get("archetype", &"")), str(built.get("cover_layouts", { }))]
 	for cover: Dictionary in built.get("covers", []):
@@ -253,6 +266,7 @@ func _sig(built: Dictionary) -> String:
 	return s
 
 
+## Единицы опасности: не-debris поштучно, debris группой, турель отдельно.
 func _hazard_units(built: Dictionary) -> int:
 	var n := 0
 	var debris := 0
@@ -268,6 +282,7 @@ func _hazard_units(built: Dictionary) -> int:
 	return n
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

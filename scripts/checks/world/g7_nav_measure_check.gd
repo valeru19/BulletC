@@ -1,31 +1,53 @@
-## Замер навигации до G7: сколько путей за тик и где тела стоят дольше 1,5 с.
-## Не порог приёмки: всегда EXIT 0. Проверка, в игру не входит.
+## Замер навигации: пути за тик и тела, стоящие дольше 1,5 с на шести формах. Порог приёмки не ставит, всегда код выхода 0.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/room/room_shape.gd, scripts/world/tactics/tactics.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
+## Служебное поле стенда проверки.
 const FORMS: Array[StringName] = [&"L", &"T", &"U", &"corridor", &"ring", &"rect_long"]
+## Служебное поле стенда проверки.
 const FRAMES := 240
+## Порог застревания, секунды.
 const STUCK_S := 1.5
 
+## Шаг прогона.
 var _phase := 0
+## Номер шага.
 var _form_i := 0
+## Номер кадра.
 var _frame := 0
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: Node3D
+## Собранный мир.
 var _world: Node3D
+## Тела противника.
 var _bodies: Array[Node3D] = []
+## Время неподвижности.
 var _still: PackedFloat32Array = PackedFloat32Array()
+## Кто дошёл.
 var _reach: PackedFloat32Array = PackedFloat32Array()
+## Служебное поле стенда проверки.
 var _stuck_at: Array = []
+## Пути стенда пик.
 var _paths_peak := 0
+## Пути стенда сумма.
 var _paths_sum := 0
+## Пути стенда счётчик.
 var _paths_n := 0
+## Счётчик.
 var _live_n := 0
 
 
+## Печатает константы пути, по очереди гоняет формы FORMS по FRAMES кадров и всегда выходит с 0.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		print(
@@ -69,6 +91,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Собирает маску формы, тактику, игрока и до 8 тел на контуре; если дверей нет — тела на дальних клетках.
 func _boot_form() -> void:
 	_frame = 0
 	_stuck_at.clear()
@@ -124,6 +147,7 @@ func _boot_form() -> void:
 			_reach.append(-1.0)
 
 
+## Шаг тактики, тела идут к goal; копит стояние дальше 3 м и время подхода к игроку.
 func _tick() -> void:
 	_tactics.call(&"step")
 	_paths_peak = maxi(_paths_peak, int(_tactics.get(&"last_paths")))
@@ -156,6 +180,7 @@ func _tick() -> void:
 			_reach[i] = float(_frame) / 60.0
 
 
+## Печатает застрявших, среднее время подхода и клетки стояния текущей формы.
 func _report_form() -> void:
 	var stuck := 0
 	var reach_sum := 0.0
@@ -187,6 +212,7 @@ func _report_form() -> void:
 	)
 
 
+## Удаляет тела, игрока и тактику текущей формы.
 func _clear_form() -> void:
 	for body in _bodies:
 		if is_instance_valid(body):

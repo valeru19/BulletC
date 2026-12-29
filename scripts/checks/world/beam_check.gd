@@ -1,17 +1,24 @@
-## Луч фонаря против стены и укрытия в физическом мире. В игру не входит.
-## Док: docs/GLOSSARY.md
-## Проверка, в игру не входит. Запуск: scripts/checks/README.md.
+## Луч фонаря в физическом мире: открытый луч, стена и укрытие.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/night/night.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Ночной режим стенда.
 var _night: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Служебное поле стенда проверки.
 var _enemy: CharacterBody3D
 
 
+## Кадр 0 собирает мир, кадр 1 ждёт физику, затем печатает попадания луча и всегда выходит с 0.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_build()
@@ -43,6 +50,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Ставит ночь, игрока, стену, укрытие и стрелка; фонарь включён, комната тёмная.
 func _build() -> void:
 	var world := Node3D.new()
 	root.add_child(world)

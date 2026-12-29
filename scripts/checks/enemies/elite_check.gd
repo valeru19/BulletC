@@ -1,13 +1,19 @@
-## Ветеран: очередь 3×8, пауза 0,2, сдвиг, броня 20%, приклад в упор.
-## Проверка, в игру не входит.
+## Ветеран: очередь ELITE_BURST, паузы, броня ELITE_ARMOR, приклад в упор.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, harm.gd, player.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
 
+## Сверяет числа очереди, броню, открытие очереди, паузу и замах приклада в упор.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	if Config.ELITE_BURST != 3 or Config.ELITE_DAMAGE != 8:
@@ -63,6 +69,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Создаёт ветерана в at из каталога.
 func _elite(at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"elite"]
 	var body := CharacterBody3D.new()
@@ -81,6 +88,7 @@ func _elite(at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Создаёт игрока в at в группе player.
 func _player(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)

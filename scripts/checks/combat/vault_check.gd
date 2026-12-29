@@ -1,20 +1,32 @@
-## Прыжок через низкое укрытие: разрешённые и запрещённые тела, длительность, откат, посадка.
-## Док: docs/IMPLEMENTED.md. Проверка, в игру не входит.
+## Прыжок через низкое укрытие: виды тел, длительность, откат, занятая посадка, лафет.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, binds.gd, cover.gd, cover_kit.gd, player.gd, loadout.gd, catalog.gd.
+## Док: docs/IMPLEMENTED.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает cover_kit.gd.
 const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
 
+## Собранный мир.
 var _world: Node3D
+## Служебное поле стенда проверки.
 var _board: Node
+## Число ошибок.
 var _bad := 0
 
 
+## Собирает мир и гоняет виды укрытий, ход прыжка, запреты, лафет и сброс.
 func _process(_delta: float) -> bool:
 	Binds.register()
 	_world = Node3D.new()
@@ -37,6 +49,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Действие vault на клавише Shift; деревянный ящик можно перепрыгнуть, контейнер, бочку, опору и стеллаж — нет.
 func _kinds() -> void:
 	if not InputMap.has_action(&"vault"):
 		_fail("нет действия vault")
@@ -70,6 +83,7 @@ func _kinds() -> void:
 	wall.queue_free()
 
 
+## Прыжок без направления не стартует; у ящика стартует, длится около 0,5 с, посадка за ящиком, урон проходит.
 func _flow() -> void:
 	_clear_covers()
 	var wood := _cover(&"wood", Vector3(1.1, 0, 0))
@@ -103,6 +117,7 @@ func _flow() -> void:
 	wood.queue_free()
 
 
+## Занятая посадка и лечение запрещают прыжок; откат при занятой посадке не стартует.
 func _blocks() -> void:
 	_clear_covers()
 	_board.set(&"dodge_left", 0.0)
@@ -127,6 +142,7 @@ func _blocks() -> void:
 	block.queue_free()
 
 
+## Плиты лафета можно перепрыгнуть; стенка-кит и крыша — нельзя.
 func _carriage() -> void:
 	_clear_covers()
 	_board.set(&"dodge_left", 0.0)
@@ -162,6 +178,7 @@ func _carriage() -> void:
 	_clear_covers()
 
 
+## Смена помещения и разрушение укрытия снимают прыжок.
 func _restore() -> void:
 	_clear_covers()
 	_board.set(&"dodge_left", 0.0)
@@ -182,6 +199,7 @@ func _restore() -> void:
 	player.queue_free()
 
 
+## Ставит укрытие kind из каталога в точку at.
 func _cover(kind: StringName, at: Vector3) -> Node:
 	var row: Dictionary = Catalog.covers().get(kind, { })
 	var cover := StaticBody3D.new()
@@ -200,6 +218,7 @@ func _cover(kind: StringName, at: Vector3) -> Node:
 	return cover
 
 
+## Создаёт игрока в at с полным здоровьем и выключенной физикой.
 func _player(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -214,11 +233,13 @@ func _player(at: Vector3) -> CharacterBody3D:
 	return player
 
 
+## Удаляет все узлы группы covers.
 func _clear_covers() -> void:
 	for node in get_nodes_in_group(&"covers"):
 		node.free()
 
 
+## Среди событий vault есть клавиша Shift.
 func _has_shift() -> bool:
 	for event: InputEvent in InputMap.action_get_events(&"vault"):
 		if event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_SHIFT:
@@ -226,6 +247,7 @@ func _has_shift() -> bool:
 	return false
 
 
+## Печатает ошибку и увеличивает _bad.
 func _fail(why: String) -> void:
 	push_error(why)
 	_bad += 1

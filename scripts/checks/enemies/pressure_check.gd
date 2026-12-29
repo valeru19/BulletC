@@ -1,14 +1,19 @@
-## Пачки накладываются по таймеру. Кривая помещения: линейная растёт, пиковая даёт паузы.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Враги и помещения
-## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
+## Пачки накладываются по таймеру; линейная кривая плотнее к концу, пиковая даёт паузы.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, wave_manager.gd, tension.gd, layout.gd.
+## Док: docs/IMPLEMENTED.md › Враги и помещения.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает wave_manager.gd.
 const WavesScript := preload("res://scripts/world/wave_manager.gd")
+## Подключает tension.gd (напряжение помещения).
 const Tension := preload("res://scripts/world/tension.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
 
 
+## Сначала наложение пачек, затем 40 кодов кривых; при ошибке выходит с кодом 1.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _stacked()
@@ -119,6 +124,7 @@ func _peak_has_pause(curve: Dictionary) -> bool:
 	return pause > rush + 0.5
 
 
+## Печатает ошибку и выходит с кодом 1.
 func _fail(text: String) -> void:
 	push_error(text)
 	print("PRESSURE_EXIT 1")

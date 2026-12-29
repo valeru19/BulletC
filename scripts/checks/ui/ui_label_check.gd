@@ -1,20 +1,30 @@
-## В игровой зоне нет надписей: ни над врагами, ни на предметах.
-## Док: docs/IMPLEMENTED.md › Оружие. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## В игровой зоне нет надписей: ни над противниками, ни на предметах.
+## Проверка, в игру не входит. Ставит pickup.gd, door.gd, enemy_shooter.gd, boss.gd.
+## Док: docs/IMPLEMENTED.md › Оружие; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает pickup.gd.
 const PickupScript := preload("res://scripts/world/room/pickup.gd")
+## Подключает door.gd.
 const DoorScript := preload("res://scripts/world/room/door.gd")
+## Подключает pedestal.gd.
 const PedestalScript := preload("res://scripts/world/room/pedestal.gd")
+## Подключает merchant.gd.
 const MerchantScript := preload("res://scripts/world/room/merchant.gd")
+## Подключает hazard.gd.
 const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+## Подключает fixture.gd.
 const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
+## Подключает enemy_shooter.gd.
 const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
+## Подключает boss.gd.
 const BossScript := preload("res://scripts/actors/boss.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз проверяет, что в мире нет надписей над телами и предметами.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -30,6 +40,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Ставит предметы, дверь и тела и ищет Label3D.
 func _run() -> int:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -59,6 +70,7 @@ func _run() -> int:
 	return bad
 
 
+## Создаёт подбор патронов.
 func _pickup() -> Node3D:
 	var body := Node3D.new()
 	body.set_script(PickupScript)
@@ -67,6 +79,7 @@ func _pickup() -> Node3D:
 	return body
 
 
+## Создаёт дверь с заголовком.
 func _door() -> Node3D:
 	var body := Node3D.new()
 	body.set_script(DoorScript)
@@ -74,12 +87,14 @@ func _door() -> Node3D:
 	return body
 
 
+## Создаёт узел с заданным скриптом.
 func _node(script: Script) -> Node3D:
 	var body := Node3D.new()
 	body.set_script(script)
 	return body
 
 
+## Считает надписи Label3D на узле. Ноль — чисто.
 func _quiet(world: Node, body: Node) -> int:
 	if body.get_script() == null:
 		print("скрипт не встал на %s" % body.name)
@@ -91,6 +106,7 @@ func _quiet(world: Node, body: Node) -> int:
 	return 0
 
 
+## У узла есть дочерний Label3D.
 func _has_label(body: Node) -> bool:
 	for child in body.get_children():
 		if child is Label3D:

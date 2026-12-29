@@ -1,60 +1,108 @@
-## G-fix4 углы: 10 кодов Склада и 10 Цеха, живая физика. Проверка, в игру не входит.
-## Касание стены >0,2 с при ходе — 0; застрявших >1,5 с — 0; тел в укрытии — 0.
+## Углы помещений: 10 кодов склада и 10 цеха, живая физика.
+## Проверка, в игру не входит. Касание стены, застревание и тела в укрытии должны быть нулевыми.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Служебное поле стенда проверки.
 const STEP := 1.0 / 60.0
+## Служебное поле стенда проверки.
 const LIMIT := 14.0
+## Служебное поле стенда проверки.
 const WALL_MAX := 1.5
+## Постоянная проверки: застревание.
 const STUCK_MAX := 1.5
+## Служебное поле стенда проверки.
 const CLUSTER_R := 1.5
 
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Тела противника.
 var _bodies: Array = []
+## Склад пуль стенда.
 var _pool: Node
+## Шаг прогона.
 var _phase := 0
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Текущее задание эталона.
 var _job := 0
+## Служебное поле стенда проверки.
 var _maps := 0
+## Служебное поле стенда проверки.
 var _wall_long := 0
+## Счётчик застреваний.
 var _stuck := 0
+## Счётчик тел внутри укрытия.
 var _inside := 0
+## Служебное поле стенда проверки.
 var _inside_maps := 0
+## Служебное поле стенда проверки.
 var _corner2 := 0
+## Потолок.
 var _cluster_max := 0
+## Секунды.
 var _attack_s := 0.0
+## Счётчик.
 var _attack_n := 0
+## Доля хода.
 var _wall_move := 0.0
+## Признак.
 var _wall_flag := 0
+## Время неподвижности.
 var _still_one: PackedFloat32Array = PackedFloat32Array()
+## Служебное поле стенда проверки.
 var _wall_one: PackedFloat32Array = PackedFloat32Array()
+## Служебное поле стенда проверки.
 var _pin: PackedByteArray = PackedByteArray()
+## Прошлые позиции тел.
 var _last: Array = []
+## Служебное поле стенда проверки.
 var _hp0 := 0
+## Служебное поле стенда проверки.
 var _mag0: PackedInt32Array = PackedInt32Array()
+## Служебное поле стенда проверки.
 var _attack_at := -1.0
+## Сумма доля хода.
 var _sum_wall_move := 0.0
+## Сумма.
 var _sum_corner2 := 0
+## Сумма.
 var _sum_cluster := 0
+## Сумма.
 var _sum_attack := 0.0
 
 
+## Ускоряет время проверки.
 func _init() -> void:
 	Engine.time_scale = 8.0
 
 
+## Берёт следующую карту или завершает прогон.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -64,6 +112,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Крутит текущую карту.
 func _physics_process(delta: float) -> bool:
 	if _phase != 1:
 		return false
@@ -79,6 +128,7 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
+## Ищет следующую карту склада или цеха и собирает её.
 func _boot_next() -> bool:
 	while _job < 20:
 		var biome := 0 if _job < 10 else 1
@@ -100,6 +150,7 @@ func _boot_next() -> bool:
 	return false
 
 
+## Ставит мир, героя, тактику и тела.
 func _boot(built: Dictionary, spawn: Vector2i, dest: Vector2i) -> void:
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -169,6 +220,7 @@ func _boot(built: Dictionary, spawn: Vector2i, dest: Vector2i) -> void:
 	_hp0 = int(_player.hp)
 
 
+## Шагает тактику и тела, копит касание стены и простой.
 func _tick(delta: float) -> void:
 	_elapsed += delta
 	if _tactics != null:
@@ -237,6 +289,7 @@ func _tick(delta: float) -> void:
 		_cluster_max = maxi(_cluster_max, cl)
 
 
+## Считает застрявших и тела в укрытии на этой карте.
 func _collect() -> void:
 	var stuck_map := 0
 	for i: int in _still_one.size():
@@ -263,9 +316,11 @@ func _collect() -> void:
 	_cluster_max = 0
 
 
+## Прогон закончен.
 var _done := false
 
 
+## Печатает итог 20 карт и выходит.
 func _finish() -> void:
 	if _done:
 		return
@@ -288,6 +343,7 @@ func _finish() -> void:
 	quit(1 if bad > 0 else 0)
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -307,6 +363,7 @@ func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -315,6 +372,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Клетка ближе к центру комнаты внутри маски.
 func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cx := int(room["x"]) + int(room["w"]) / 2
@@ -325,6 +383,7 @@ func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	return Vector2i(int(room["x"]) + 1, int(room["z"]) + 1)
 
 
+## Точка внутри ящика группы covers.
 func _in_cover(at: Vector3) -> bool:
 	if _world == null:
 		return false
@@ -334,6 +393,7 @@ func _in_cover(at: Vector3) -> bool:
 	return false
 
 
+## Удаляет узлы, созданные этой проверкой.
 func _clear() -> void:
 	if _world != null and is_instance_valid(_world):
 		_world.queue_free()

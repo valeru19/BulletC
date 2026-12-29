@@ -1,65 +1,116 @@
-## Полный маршрут G-fix3a: 20 кодов, 6 форм, три комнаты и два коридора, живая физика.
-## Отдельно боевик, собаки, стрелок. Короткая `transit_rush_check` рядом, её не заменяет.
-## Проверка, в игру не входит. Док: docs/ENEMIES.md
+## Полный маршрут: 20 кодов, 6 форм, три комнаты и два коридора, живая физика.
+## Проверка, в игру не входит. Отдельно боевик, собаки, стрелок. Читает layout.gd, tactics.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 
+## Служебное поле стенда проверки.
 const FORMS: Array[StringName] = [&"L", &"T", &"U", &"ring", &"cross", &"row"]
+## Служебное поле стенда проверки.
 const KINDS: Array[StringName] = [&"runner", &"swarm", &"shooter"]
+## Служебное поле стенда проверки.
 const NEED_MAPS := 20
+## Постоянная проверки: секунды.
 const RUN_S := 22.0
+## Постоянная проверки: секунды.
 const STOP_S := 0.5
+## Порог резкого поворота, градусы.
 const TURN_DEG := 140.0
+## Постоянная проверки: секунды.
 const BITE_S := 2.0
+## Постоянная проверки: метры.
 const CLUSTER_M := 2.0
 
+## Задания эталона.
 var _jobs: Array = []
+## Текущее задание эталона номер шага.
 var _job_i := -1
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Склад пуль стенда.
 var _pool: Node
+## Тело.
 var _body: CharacterBody3D
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Время неподвижности.
 var _still := 0.0
+## Повороты.
 var _turns := 0
+## Служебное поле стенда проверки.
 var _stops := 0
+## Служебное поле стенда проверки.
 var _walls := 0
+## Счётчик тел внутри укрытия.
 var _inside := 0
+## Служебное поле стенда проверки.
 var _attacks := 0
+## Секунды.
 var _engage_s := -1.0
+## Секунды.
 var _bite_s := -1.0
+## Выстрел стенда.
 var _shot_s := -1.0
+## Выстрел стенда.
 var _shot_dist := -1.0
+## Минимум.
 var _min_dist := 99.0
+## Служебное поле стенда проверки.
 var _start_dist := 0.0
+## Последний поворот.
 var _last_yaw := 0.0
+## Последний точка.
 var _last_pos := Vector3.ZERO
+## Служебное поле стенда проверки.
 var _hp0 := 0
+## Число ошибок.
 var _bad := 0
+## Строки.
 var _rows: Array = []
+## Шаг прогона.
 var _phase := 0
+## Провал.
 var _fail_dumped := false
+## Последний путь стенда.
 var _last_path := Vector3.ZERO
+## Служебное поле стенда проверки.
 var _held_strike := false
 
 
+## Ускоряет время проверки.
 func _init() -> void:
 	Engine.time_scale = 8.0
 
 
+## Собирает карты, гоняет виды, затем арену стаи.
 func _process(delta: float) -> bool:
 	if _phase == 0:
 		_jobs = _collect()
@@ -99,6 +150,7 @@ func _process(delta: float) -> bool:
 	return true
 
 
+## Набирает 20 карт шести форм.
 func _collect() -> Array:
 	var maps: Array = []
 	var have: Dictionary = { }
@@ -154,6 +206,7 @@ func _collect() -> Array:
 	return jobs
 
 
+## У каждой формы есть хотя бы одна карта.
 func _forms_ready(have: Dictionary) -> bool:
 	for form: StringName in FORMS:
 		if int(have.get(form, 0)) < 1:
@@ -161,6 +214,7 @@ func _forms_ready(have: Dictionary) -> bool:
 	return true
 
 
+## Закрывает задание и открывает следующее.
 func _next() -> void:
 	_job_i += 1
 	if _job_i >= _jobs.size():
@@ -193,6 +247,7 @@ func _next() -> void:
 	)
 
 
+## Собирает мир карты и ставит героя с телом.
 func _boot_map(job: Dictionary) -> void:
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -244,6 +299,7 @@ func _boot_map(job: Dictionary) -> void:
 		_tactics.call(&"warm_nav")
 
 
+## Ведёт тело по маршруту и копит остановки с разворотами.
 func _tick_job(delta: float) -> void:
 	if _body == null or not is_instance_valid(_body) or _player == null:
 		_elapsed += delta
@@ -279,6 +335,7 @@ func _tick_job(delta: float) -> void:
 	_sample_attacks(dist)
 
 
+## Тело уже в бою: транзит кончился.
 func _combat_hold() -> bool:
 	if _body == null or _player == null:
 		return false
@@ -303,6 +360,7 @@ func _combat_hold() -> bool:
 	return false
 
 
+## Число с поля тела, иначе ноль.
 func _num(body: Object, key: StringName) -> float:
 	var raw: Variant = body.get(key)
 	if raw is float or raw is int:
@@ -400,6 +458,7 @@ func _drive_body(body: CharacterBody3D, delta: float) -> void:
 		body.global_position = land
 
 
+## Двигает пули склада проверки.
 func _drive_pool(delta: float) -> void:
 	if _pool == null or not is_instance_valid(_pool):
 		return
@@ -408,6 +467,7 @@ func _drive_pool(delta: float) -> void:
 			_drive_physics(node as CharacterBody3D, delta)
 
 
+## Крутит кадр физики тела шагами.
 func _drive_physics(body: CharacterBody3D, delta: float) -> void:
 	if not body.has_method(&"_physics_process"):
 		return
@@ -419,6 +479,7 @@ func _drive_physics(body: CharacterBody3D, delta: float) -> void:
 		left -= dt
 
 
+## Дальность удара тела.
 func _strike_range(body: CharacterBody3D) -> float:
 	var reach := Config.RUNNER_MELEE_RANGE
 	if "melee_range" in body:
@@ -460,6 +521,7 @@ func _approach_point(body: CharacterBody3D) -> Vector3:
 	return here
 
 
+## Точка удара на линии к цели.
 func _strike_at(from: Vector3, hunt: Vector3, reach: float) -> Vector3:
 	var off := hunt - from
 	off.y = 0.0
@@ -469,6 +531,7 @@ func _strike_at(from: Vector3, hunt: Vector3, reach: float) -> Vector3:
 	return hunt - off / gap * reach
 
 
+## Между телом и точкой нет стены.
 func _line_clear(body: CharacterBody3D, to: Vector3) -> bool:
 	if _tactics != null and _tactics.has_method(&"_line_open"):
 		if not bool(_tactics.call(&"_line_open", body.global_position, to)):
@@ -482,6 +545,7 @@ func _line_clear(body: CharacterBody3D, to: Vector3) -> bool:
 	return true
 
 
+## Луч маски встретил препятствие.
 func _ray_hit(body: CharacterBody3D, from: Vector3, to: Vector3, mask: int) -> bool:
 	var world := body.get_world_3d()
 	if world == null:
@@ -495,6 +559,7 @@ func _ray_hit(body: CharacterBody3D, from: Vector3, to: Vector3, mask: int) -> b
 	return not world.direct_space_state.intersect_ray(params).is_empty()
 
 
+## Точка свободна от ящика и не слишком близко к герою.
 func _land_ok(body: CharacterBody3D, at: Vector3) -> bool:
 	if _cover_hit(at):
 		return false
@@ -518,6 +583,7 @@ func _land_ok(body: CharacterBody3D, at: Vector3) -> bool:
 	return true
 
 
+## Точка внутри ящика.
 func _cover_hit(at: Vector3) -> bool:
 	for node: Node in _world.get_tree().get_nodes_in_group(&"covers"):
 		if node == null or not (node is Node3D):
@@ -529,6 +595,7 @@ func _cover_hit(at: Vector3) -> bool:
 	return false
 
 
+## Сдвигает тело, если шаг упёрся.
 func _hop_free(body: CharacterBody3D, dest: Vector3, _delta: float) -> void:
 	var here := body.global_position
 	var hunt := _player.global_position if _player != null else dest
@@ -555,6 +622,7 @@ func _hop_free(body: CharacterBody3D, dest: Vector3, _delta: float) -> void:
 	body.global_position = nxt
 
 
+## Следующая клетка поля пути.
 func _nav_nudge(body: CharacterBody3D, hunt: Vector3) -> Vector3:
 	var here := body.global_position
 	if _tactics == null or not _tactics.has_method(&"nav_field"):
@@ -575,6 +643,7 @@ func _nav_nudge(body: CharacterBody3D, hunt: Vector3) -> Vector3:
 	return here
 
 
+## Сажает точку на свободную клетку сетки.
 func _snap_land(body: CharacterBody3D, at: Vector3) -> Vector3:
 	if _tactics == null or not _tactics.has_method(&"nav_field"):
 		return at
@@ -590,6 +659,7 @@ func _snap_land(body: CharacterBody3D, at: Vector3) -> Vector3:
 	return at
 
 
+## Копит, стоит ли тело в ящике у героя.
 func _sample_cover(here: Vector3) -> void:
 	if _player != null and here.distance_to(_player.global_position) > Config.ENGAGE_DIST:
 		return
@@ -604,6 +674,7 @@ func _sample_cover(here: Vector3) -> void:
 			return
 
 
+## Считает удары по падению здоровья героя.
 func _sample_attacks(dist: float) -> void:
 	var hp := int(_player.hp)
 	if hp < _hp0:
@@ -616,6 +687,7 @@ func _sample_attacks(dist: float) -> void:
 			_shot_dist = dist
 
 
+## Вид закончил маршрут: укус, выстрел или касание.
 func _done_kind() -> bool:
 	var kind: StringName = _jobs[_job_i]["kind"]
 	if kind == &"swarm":
@@ -625,6 +697,7 @@ func _done_kind() -> bool:
 	return _attacks > 0 and _elapsed >= 3.0
 
 
+## Печатает строку маршрута и копит сбои.
 func _score_job() -> void:
 	var job: Dictionary = _jobs[_job_i]
 	var kind: StringName = job["kind"]
@@ -702,6 +775,7 @@ func _score_job() -> void:
 		_dump_fail()
 
 
+## Печатает след первого сбоя.
 func _dump_fail() -> void:
 	if _fail_dumped:
 		return
@@ -764,6 +838,7 @@ func _dump_fail() -> void:
 	)
 
 
+## Собирает открытую арену для стаи.
 func _boot_arena() -> void:
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -794,6 +869,7 @@ func _boot_arena() -> void:
 		_spawn(&"runner", at)
 
 
+## Считает живых в середине арены.
 func _score_arena() -> int:
 	var mid := Vector3.ZERO
 	var live := 0
@@ -828,6 +904,7 @@ func _score_arena() -> int:
 	return 0
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -865,6 +942,7 @@ func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -873,6 +951,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Удаляет узлы, созданные этой проверкой.
 func _clear_world() -> void:
 	if _world != null and is_instance_valid(_world):
 		_world.free()
@@ -882,6 +961,7 @@ func _clear_world() -> void:
 	_tactics = null
 
 
+## Свободная клетка комнаты.
 func _open_in_room(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cores: Dictionary = built.get("cores", { })
@@ -905,10 +985,12 @@ func _open_in_room(built: Dictionary, room: Dictionary) -> Vector2i:
 	return fallback
 
 
+## Клетка пола без ядра укрытия.
 func _cell_open(mask: Dictionary, cores: Dictionary, cell: Vector2i) -> bool:
 	return mask.has(cell) and not cores.has(cell)
 
 
+## Клетка и соседи свободны.
 func _cell_pad(mask: Dictionary, cores: Dictionary, cell: Vector2i) -> bool:
 	for dz: int in range(-1, 2):
 		for dx: int in range(-1, 2):

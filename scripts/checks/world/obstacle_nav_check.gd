@@ -1,24 +1,39 @@
-## Дальние обходят стену. 12 архетипов, все формы, 10 кодов: застрявших >1,5 с нет.
-## Ожидание поста, жетона, замаха и перезарядки не считаются. Проверка, в игру не входит.
+## Дальние обходят стену; 10 кодов × 3 объекта и широкие роли в коридоре: стояния дольше 1,5 с нет.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/tactics/tactics.gd, scripts/world/room/room_shape.gd, scripts/world/room/layout.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
 
+## Коды операции живого прогона.
 const SEEDS := 10
+## Служебное поле стенда проверки.
 const FRAMES := 150
+## Порог застревания, секунды.
 const STUCK_S := 1.5
 
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: Node3D
+## Тела противника.
 var _bodies: Array[Node3D] = []
+## Служебное поле стенда проверки.
 var _frames := 0
 
 
+## Кадр 0 ставит стену; 80 кадров хода; затем комнаты и широкие роли.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_boot_wall()
@@ -33,7 +48,7 @@ func _process(_delta: float) -> bool:
 		_phase = 2
 		return false
 	if _phase == 2:
-		# Было: RoomShape.make старых форм. Стало: Layout.make_arena G1 + широкие роли в коридоре.
+		# Было: RoomShape.make старых форм. Стало: Layout.make_arena новой геометрии и широкие роли в коридоре.
 		# Причина: геометрия комнат и просвет стен, не клеток.
 		_bad += _rooms()
 		_bad += _wide_kinds()
@@ -48,6 +63,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Шаг тактики и сдвиг тел к goal не больше 0,6 м.
 func _tick_wall() -> void:
 	_tactics.call(&"step")
 	for body: Node3D in _bodies:
@@ -63,6 +79,7 @@ func _tick_wall() -> void:
 			body.global_position += step.limit_length(0.6)
 
 
+## Доля тел с z меньше 2 после обхода стены; при доле от 0,01 увеличивает _bad.
 func _score_wall() -> void:
 	var stuck := 0
 	for body: Node3D in _bodies:
@@ -75,6 +92,7 @@ func _score_wall() -> void:
 		push_error("застряло слишком много: %.3f" % rate)
 
 
+## Тактика, игрок на z=12, три клетки стены на z=4, 20 бегунов на z=−8.
 func _boot_wall() -> void:
 	_tactics = Node.new()
 	_tactics.set_script(TacticsScript)
@@ -98,6 +116,7 @@ func _boot_wall() -> void:
 		_bodies.append(body)
 
 
+## 10 кодов × 3 объекта: бегуны из дверей противника не стоят дольше STUCK_S.
 func _rooms() -> int:
 	var bad := 0
 	for biome: int in 3:
@@ -114,6 +133,7 @@ func _rooms() -> int:
 	return bad
 
 
+## Громила, щит, таран и командир на складе и в цехе проходят коридор без стояния STUCK_S.
 func _wide_kinds() -> int:
 	var bad := 0
 	for kind: StringName in [&"brute", &"shield", &"ram", &"commander"]:
@@ -132,6 +152,7 @@ func _wide_kinds() -> int:
 	return bad
 
 
+## FRAMES шагов: тела вида kind идут к goal; стояние дальше 3 м от игрока дольше STUCK_S возвращает истину.
 func _one_built(built: Dictionary, kind: StringName) -> bool:
 	var mask: Dictionary = built.get("mask", { })
 	var cores: Dictionary = built.get("cores", { })

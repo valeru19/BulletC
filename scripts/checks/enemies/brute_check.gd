@@ -1,15 +1,21 @@
-## Один ящик не прячет игрока. Стена и два ящика прячут. Громила издалека берёт таран.
-## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной комнате. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Один ящик взгляд не закрывает. Стена и два ящика закрывают. Громила издалека берёт таран.
+## Проверка, в игру не входит. Читает steer.gd, enemy_shooter.gd, boss.gd.
+## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной комнате; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает enemy_shooter.gd.
 const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
+## Подключает boss.gd.
 const BossScript := preload("res://scripts/actors/boss.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
 
+## Гоняет взгляд сквозь ящики, стену и таран громилы.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _one_cover()
@@ -27,6 +33,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Один ящик взгляд не закрывает.
 func _one_cover() -> int:
 	var watcher := _watcher(Vector3(0.0, 0.0, 0.0))
 	_box(Vector3(0.0, 1.0, 4.0), Config.LAYER_COVER)
@@ -35,6 +42,7 @@ func _one_cover() -> int:
 	return 0
 
 
+## Два ящика взгляд закрывают.
 func _two_covers() -> int:
 	_clear()
 	var watcher := _watcher(Vector3(0.0, 0.0, 0.0))
@@ -45,6 +53,7 @@ func _two_covers() -> int:
 	return 0
 
 
+## Стена взгляд закрывает.
 func _wall() -> int:
 	_clear()
 	var watcher := _watcher(Vector3(0.0, 0.0, 0.0))
@@ -54,6 +63,7 @@ func _wall() -> int:
 	return 0
 
 
+## Громила издалека начинает таран.
 func _charge() -> int:
 	_clear()
 	var player := CharacterBody3D.new()
@@ -74,6 +84,7 @@ func _charge() -> int:
 	return 0
 
 
+## Шаг стрелка в капитальную стену не проходит.
 func _no_ram() -> int:
 	_clear()
 	var walker := _watcher(Vector3(0.0, 0.0, 0.0))
@@ -85,6 +96,7 @@ func _no_ram() -> int:
 	return 0
 
 
+## Ставит стрелка-наблюдателя в точку.
 func _watcher(at: Vector3) -> Node3D:
 	var body := CharacterBody3D.new()
 	body.set_script(ShooterScript)
@@ -96,6 +108,7 @@ func _watcher(at: Vector3) -> Node3D:
 	return body
 
 
+## Ставит ящик или стену заданного слоя.
 func _box(at: Vector3, layer: int) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = layer
@@ -109,11 +122,13 @@ func _box(at: Vector3, layer: int) -> void:
 	root.add_child(body)
 
 
+## Удаляет узлы, созданные этой проверкой.
 func _clear() -> void:
 	for child in root.get_children():
 		child.free()
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

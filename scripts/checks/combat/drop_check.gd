@@ -1,17 +1,25 @@
-## С разных врагов падает разное число патронов, и подсказка показывает удар V.
-## Док: docs/BALANCE.md › Одна комната. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Патроны с трупа, подсказка удара, масштаб объектов и состав ящика зачистки.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, weapon.gd, binds.gd, ctx_stub.gd, room_fill.gd, flow.gd, layout.gd.
+## Док: docs/BALANCE.md › Одна комната.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает ctx_stub.gd.
 const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
+## Подключает room_fill.gd.
 const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+## Подключает flow.gd.
 const FlowScript := preload("res://scripts/runtime/flow.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
 
 
+## Гоняет вилки добычи, броски, подсказку, дроп с трупа, масштаб, ящик и шанс ствола.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _old_loot_calls()
@@ -33,6 +41,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Диапазоны ammo_span растут от роя к тяжёлому и совпадают с каталогом; RESOURCE_DROP_MULT равен 1.
 func _spans() -> int:
 	var swarm := Config.ammo_span(&"swarm")
 	var runner := Config.ammo_span(&"runner")
@@ -54,6 +63,7 @@ func _spans() -> int:
 	return 0
 
 
+## 24 броска roll_ammo на вид попадают в ammo_span этого вида.
 func _rolls() -> int:
 	for kind: StringName in [
 		&"swarm",
@@ -73,6 +83,7 @@ func _rolls() -> int:
 	return 0
 
 
+## Подсказка ствола содержит слова про рукопашный удар и гранату.
 func _hint() -> int:
 	Binds.register()
 	var weapon := Node.new()
@@ -86,6 +97,7 @@ func _hint() -> int:
 	return 0
 
 
+## После drop_kill_ammo в группе pickups есть хотя бы один предмет.
 func _kill_drop() -> int:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -138,6 +150,7 @@ func _floor_scale() -> int:
 	return 0
 
 
+## В игровых скриптах нет старых has_method-адресов добычи.
 func _old_loot_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"drop_kill_ammo\")",
@@ -151,6 +164,7 @@ func _old_loot_calls() -> int:
 	return 0
 
 
+## Считает вхождения needles в .gd вне папки проверок.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)
@@ -175,6 +189,7 @@ func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	return hits
 
 
+## Ящик зачистки: 5–6 рядов, награды, остаток в flow, без первитина.
 func _crate() -> int:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -230,12 +245,14 @@ func _crate() -> int:
 	return 0
 
 
+## GUN_OFFER_CHANCE совпадает с ожидаемым шансом ствола с пола.
 func _gun_chance() -> int:
 	if not is_equal_approx(Config.GUN_OFFER_CHANCE, 0.85):
 		return _bad("шанс ствола с пола не 85%")
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

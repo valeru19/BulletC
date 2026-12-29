@@ -1,15 +1,21 @@
-## Броня, пластины, щит и падение урона на дистанции.
-## Проверка, в игру не входит. Док: docs/BALANCE.md
-## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь. Проверка, в игру не входит
+## Броня, пластины, порядок головы, потолок удара командира и тик горения.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, harm.gd, enemy_profile.gd, bullet.gd, boss.gd.
+## Док: docs/BALANCE.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает enemy_profile.gd.
 const Profile := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает boss.gd.
 const Boss := preload("res://scripts/actors/boss.gd")
 
 
+## Гоняет формулу, пластины, голову, командиров и один тик горения.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _formula()
@@ -27,6 +33,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Harm.resist для fmj, ap и burn; falloff в упор и на дальней точке; PLATE_FMJ.
 func _formula() -> int:
 	if not is_equal_approx(Harm.resist(0.6, &"fmj"), 0.4):
 		push_error("FMJ не режет 60%% брони до 0.4")
@@ -49,6 +56,7 @@ func _formula() -> int:
 	return 0
 
 
+## Живая пластина груди не пускает урон в здоровье; открытая зона даёт OPEN_ZONE.
 func _plates() -> int:
 	var body := CharacterBody3D.new()
 	body.set_script(Profile)
@@ -75,6 +83,7 @@ func _plates() -> int:
 	return 0
 
 
+## Попадание в голову считается после брони, затем множитель головы.
 func _head_order() -> int:
 	var body := CharacterBody3D.new()
 	body.set_script(Profile)
@@ -98,6 +107,7 @@ func _head_order() -> int:
 	return 0
 
 
+## Прогоняет _one_real для boss_0 и mini_0.
 func _boss_kind() -> int:
 	if _one_real(&"boss_0", Config.BOSS_HP) != 0:
 		return 1
@@ -106,6 +116,7 @@ func _boss_kind() -> int:
 	return 0
 
 
+## Живой командир: AP до hurt, пластина, потолки BOSS_HIT_CAP и BOSS_HIT_CAP_WEAK.
 func _one_real(kind: StringName, hp: int) -> int:
 	var body := CharacterBody3D.new()
 	body.set_script(Boss)
@@ -168,6 +179,7 @@ func _one_real(kind: StringName, hp: int) -> int:
 	return 0
 
 
+## Один тик горения снимает BURN_DPS с учётом брони burn.
 func _burn_once() -> int:
 	var body := CharacterBody3D.new()
 	body.set_script(Profile)

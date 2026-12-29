@@ -1,13 +1,20 @@
-## Фабрика врагов: карточка каталога, без стволов, игровой спавн только через неё.
-## Проверка, в игру не входит.
+## Фабрика врагов: тело из каталога, без ствола, игровой появление только через фабрику.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, director.gd, layout.gd, enemy_factory.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает enemy_factory.gd.
 const Factory := preload("res://scripts/actors/enemies/core/enemy_factory.gd")
 
+## Пути скриптов врагов: прямой new тела с этими путями вне фабрики запрещён.
 const ENEMY_SCRIPTS: PackedStringArray = [
 	"res://scripts/actors/enemies/roles/enemy_runner.gd",
 	"res://scripts/actors/enemies/roles/enemy_shooter.gd",
@@ -18,9 +25,11 @@ const ENEMY_SCRIPTS: PackedStringArray = [
 ]
 
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз гоняет каталог, запрет стволов, пути появления и повтор плана пачек.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -40,6 +49,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Для каждого id каталога create_body и init_body дают скрипт, радиус, здоровье, группы и коллайдер без ствола.
 func _catalog_bodies() -> int:
 	var bad := 0
 	var world := Node3D.new()
@@ -84,6 +94,7 @@ func _catalog_bodies() -> int:
 	return bad
 
 
+## Число дочерних CollisionShape3D у тела.
 func _shape_count(body: Node) -> int:
 	var n := 0
 	for child in body.get_children():
@@ -92,6 +103,7 @@ func _shape_count(body: Node) -> int:
 	return n
 
 
+## enemy_factory.gd не тянет стволы, снаряжение и сам не бросает аффиксы.
 func _no_gear() -> int:
 	var src := FileAccess.get_file_as_string("res://scripts/actors/enemies/core/enemy_factory.gd")
 	if src.contains("weapon.gd") or src.contains("loadout.gd") or src.contains("Relics"):
@@ -103,12 +115,14 @@ func _no_gear() -> int:
 	return 0
 
 
+## Обходит scripts/ кроме папки проверок и ищет прямой new тела врага.
 func _spawn_paths() -> int:
 	var bad := 0
 	bad += _walk("res://scripts")
 	return bad
 
 
+## Рекурсивно обходит папку, пропуская папку проверок.
 func _walk(folder: String) -> int:
 	var dir := DirAccess.open(folder)
 	if dir == null:
@@ -134,6 +148,7 @@ func _walk(folder: String) -> int:
 	return bad
 
 
+## В одном .gd ищет CharacterBody3D.new вместе с скриптом врага, кроме фабрики и ролей.
 func _file(path: String) -> int:
 	if path.ends_with("enemy_factory.gd") or path.ends_with("catalog.gd"):
 		return 0
@@ -155,6 +170,7 @@ func _file(path: String) -> int:
 	return hits
 
 
+## Текст упоминает скрипт врага или Catalog.enemies с set_script.
 func _mentions_enemy_script(text: String) -> bool:
 	for path: String in ENEMY_SCRIPTS:
 		if text.contains(path):
@@ -166,6 +182,7 @@ func _mentions_enemy_script(text: String) -> bool:
 	return false
 
 
+## Один код операции дважды даёт одинаковый непустой план пачек.
 func _packs() -> int:
 	var a := _plan_key(35)
 	var b := _plan_key(35)
@@ -178,6 +195,7 @@ func _packs() -> int:
 	return 0
 
 
+## Строка состава пачек Director.plan для кода seed на дворе.
 func _plan_key(seed: int) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed

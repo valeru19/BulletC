@@ -1,12 +1,17 @@
 ## Сейв помнит помещение и не пускает на следующее, пока текущее не зачищено.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Мир и состояния
+## Проверка, в игру не входит. Читает flow.gd, wave_manager.gd, user_files.gd.
+## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends SceneTree
 
+## Подключает flow.gd.
 const Flow := preload("res://scripts/runtime/flow.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+## Подключает wave_manager.gd.
 const WaveScript := preload("res://scripts/world/wave_manager.gd")
 
 
+## Открывает операцию, пишет сейв, сверяет помещение и выход.
 func _process(_delta: float) -> bool:
 	var flow := Flow.new()
 	root.add_child(flow)
@@ -64,9 +69,10 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Сейв старой сетки не поднимает тела: помещение с входа.
 func _old_layout() -> int:
-	# Было: любой fight поднимает тела. Стало: lv≠LAYOUT_VER даёт пустой pack — помещение с входа.
-	# Причина: G1 новая геометрия, старый сейв не восстанавливает клетки.
+	# Было: любая запись боя поднимает тела. Стало: lv≠LAYOUT_VER даёт пустой набор — помещение с входа.
+	# Причина: новая геометрия, старый сейв не восстанавливает клетки.
 	var flow := Flow.new()
 	root.add_child(flow)
 	flow.set("_fight_restore", { "w": 1, "lv": 1, "e": [{"k": "runner"}] })
@@ -77,6 +83,7 @@ func _old_layout() -> int:
 	return 0
 
 
+## Запись и чтение боя возвращают те же тела.
 func _fight_roundtrip() -> int:
 	var waves := Node.new()
 	waves.set_script(WaveScript)
@@ -132,11 +139,13 @@ func _fight_roundtrip() -> int:
 	return 0
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _bad(why: String) -> int:
 	push_error(why)
 	return 1
 
 
+## Индекс первого перехода с текущего узла карты.
 func _first_next(flow: Node) -> int:
 	var nodes: Array = flow.call(&"_nodes")
 	if nodes.is_empty():

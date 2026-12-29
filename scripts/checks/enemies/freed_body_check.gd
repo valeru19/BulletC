@@ -1,28 +1,44 @@
-## Ссылки на удалённых врагов: free и queue_free, затем тактика и ход 5 с.
-## Без снятия со списков и Variant на входе — SCRIPT ERROR. Проверка, в игру не входит.
+## После free и queue_free тактика и ход 5 с не падают; учёт живых сходится.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, tactics.gd, steer.gd, squad.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 
+## Сколько секунд гонять тактику после удаления тел.
 const LIMIT := 5.0
 
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: Node3D
+## Служебное поле стенда проверки.
 var _all: Array = []
+## Служебное поле стенда проверки.
 var _live: Array = []
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
 
 
+## Оставляет обычный масштаб времени.
 func _init() -> void:
 	Engine.time_scale = 1.0
 
 
+## Собирает сцену один раз и переходит к физическому прогону.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -31,6 +47,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## LIMIT секунд тикает тактику и живые тела, затем вызывает _finish.
 func _physics_process(delta: float) -> bool:
 	if _phase != 1:
 		return false
@@ -42,6 +59,7 @@ func _physics_process(delta: float) -> bool:
 	return true
 
 
+## Ставит шесть тел, удаляет четыре через free и queue_free, проверяет учёт.
 func _boot() -> void:
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -77,6 +95,7 @@ func _boot() -> void:
 		_bad += 1
 
 
+## Шаг тактики, опрос удалённых ссылок и ход живых тел.
 func _tick() -> void:
 	if _tactics != null:
 		_tactics.call(&"step")
@@ -101,6 +120,7 @@ func _tick() -> void:
 		_tactics.call(&"allow_shot", body)
 
 
+## Зовёт тактику, Steer и Squad на все исходные ссылки, включая удалённые.
 func _ping_stale() -> void:
 	for item: Variant in _all:
 		_tactics.call(&"goal", item)
@@ -134,6 +154,7 @@ func _reparent_live() -> void:
 	print("FREED_BODY reparent enrolled=%d" % after)
 
 
+## Создаёт тело-заглушку боевика в at и регистрирует его в тактике.
 func _spawn(at: Vector3) -> CharacterBody3D:
 	var body := CharacterBody3D.new()
 	body.set_meta(&"kind", &"runner")
@@ -147,6 +168,7 @@ func _spawn(at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Через LIMIT секунд учёт должен быть 2; печатает FREED_BODY и выходит.
 func _finish() -> void:
 	var n: int = int(_tactics.call(&"enrolled"))
 	if n != 2:

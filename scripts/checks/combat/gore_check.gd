@@ -1,12 +1,15 @@
-## Headless gore (этап 26, 1.3): кровь и расчленение — декор без таймера жизни, свой пул
-## с лимитом (самый старый след вытесняется), "gore" оседает без RigidBody/коллизии.
-## Док: docs/DESIGN_BIBLE.md › 9. Кровь. Проверка, в игру не входит
+## Кровь и куски: живут до конца комнаты, пул с лимитом, куски без коллизии.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd и main.gd (узел Effects).
+## Док: docs/DESIGN_BIBLE.md › 9. Кровь.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает main.gd.
 const MainScript := preload("res://scripts/main.gd")
 
 
+## Собирает main и гоняет лужу, условие расчленения, вложенный взрыв, лимиты пулов и оседание.
 func _process(_delta: float) -> bool:
 	var main := Node3D.new()
 	main.set_script(MainScript)
@@ -29,6 +32,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Лужа после убийства не пропадает по таймеру, лежит на GORE_FLOOR_Y, без тени и свечения.
 func _blood_persists(effects: Node) -> int:
 	effects.call(&"_on_kill", &"runner", Vector3(1.0, 0.0, 1.0), true)
 	var pool: Node = effects.get(&"_blood_pool")
@@ -85,6 +89,7 @@ func _nested_blast_keeps_flag(effects: Node) -> int:
 	return 0
 
 
+## Живых луж не больше BLOOD_POOL_LIMIT.
 func _pool_limit(effects: Node) -> int:
 	for index: int in Config.BLOOD_POOL_LIMIT + 10:
 		effects.call(&"_on_kill", &"runner", Vector3(float(index) * 0.3, 0.0, 1.0), true)
@@ -93,6 +98,7 @@ func _pool_limit(effects: Node) -> int:
 	return 0
 
 
+## Живых кусков не больше GORE_POOL_LIMIT.
 func _gore_pool_limit(effects: Node) -> int:
 	effects.set(&"_blast_depth", 1)
 	for index: int in Config.GORE_POOL_LIMIT + 10:
@@ -103,6 +109,7 @@ func _gore_pool_limit(effects: Node) -> int:
 	return 0
 
 
+## Кусок без CollisionObject3D оседает на GORE_FLOOR_Y и дальше не падает.
 func _gore_settles_without_physics(effects: Node) -> int:
 	effects.set(&"_blast_depth", 1)
 	effects.call(&"_on_kill", &"sapper", Vector3(5.0, 0.0, 5.0), true)
@@ -125,6 +132,7 @@ func _gore_settles_without_physics(effects: Node) -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

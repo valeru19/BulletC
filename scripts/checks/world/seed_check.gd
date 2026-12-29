@@ -1,22 +1,31 @@
-## Повтор кода операции: карта, свет ночи, зоны осады, шесть потоков.
-## Стартовое оружие не кормит генерацию.
-## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Повтор кода операции: карта, свет ночи, раскладка осады, шесть потоков; стартовый ствол генерацию не сдвигает.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/runtime/streams.gd, scripts/world/room/layout.gd, scripts/world/night/night.gd, scripts/world/siege/siege.gd, scripts/data/relics.gd, scripts/runtime/loadout.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
+## Подключает siege.gd.
 const SiegeScript := preload("res://scripts/world/siege/siege.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 
+## Служебное поле стенда проверки.
 var _codes: Array = [42, 7, 999999]
+## Служебное поле стенда проверки.
 var _modes: Array = ["operation", "night", "siege"]
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз сравнивает снимки кодов 42, 7, 999999 по трём сценариям и отдельно ствол smg против пустого старта.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -41,18 +50,21 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Два снимка одного кода и сценария должны совпасть.
 func _pair(code: int, mode: StringName) -> int:
 	var a := _snap(code, mode, &"")
 	var b := _snap(code, mode, &"")
 	return _diff(code, mode, a, b, "replay")
 
 
+## Снимок операции без второго ствола совпадает со снимком со стволом smg.
 func _kit_independent(code: int) -> int:
 	var empty := _snap(code, &"operation", &"")
 	var smg := _snap(code, &"operation", &"smg")
 	return _diff(code, &"operation", empty, smg, "kit")
 
 
+## Открывает потоки кода, строит карту, при ночи — освещённые помещения, при осаде — отпечаток раскладки, затем читает броски потоков.
 func _snap(code: int, mode: StringName, gun: StringName) -> Dictionary:
 	var streams: RefCounted = Streams.new()
 	streams.open(code)
@@ -97,6 +109,7 @@ func _snap(code: int, mode: StringName, gun: StringName) -> Dictionary:
 	}
 
 
+## Сравнивает поля двух снимков и печатает SEED_OK; расхождение пишет в журнал.
 func _diff(code: int, mode: StringName, a: Dictionary, b: Dictionary, tag: String) -> int:
 	var bad := 0
 	for key: String in [
@@ -128,6 +141,7 @@ func _diff(code: int, mode: StringName, a: Dictionary, b: Dictionary, tag: Strin
 	return bad
 
 
+## Строка карты: число объектов, число помещений, тип и связи каждого узла.
 func _map_key(map: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	var floors: Array = map.get("floors", [])
@@ -141,6 +155,7 @@ func _map_key(map: Dictionary) -> String:
 	return "|".join(parts)
 
 
+## Отпечаток осады: укрытия, появление и позиции стен.
 func _siege_key(layout: Dictionary) -> String:
 	var bits: PackedStringArray = PackedStringArray()
 	for row: Dictionary in layout.get("covers", []):
@@ -153,6 +168,7 @@ func _siege_key(layout: Dictionary) -> String:
 	return "|".join(bits)
 
 
+## Сиды шести генераторов через запятую.
 func _stream_seeds(streams: RefCounted) -> String:
 	return "%d,%d,%d,%d,%d,%d" % [
 		int(streams.map.seed),
@@ -164,6 +180,7 @@ func _stream_seeds(streams: RefCounted) -> String:
 	]
 
 
+## Числа массива через запятую.
 func _ints(values: PackedInt32Array) -> String:
 	var bits: PackedStringArray = PackedStringArray()
 	for n: int in values:
@@ -171,6 +188,7 @@ func _ints(values: PackedInt32Array) -> String:
 	return ",".join(bits)
 
 
+## Целые значения массива как строки.
 func _to_s(values: Array) -> PackedStringArray:
 	var bits: PackedStringArray = PackedStringArray()
 	for n: Variant in values:

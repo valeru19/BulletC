@@ -1,16 +1,25 @@
-## Пункт снабжения: гарантия на объекте, цены, усиленный жилет, лимит аптечек.
-## Проверка, в игру не входит.
+## Пункт снабжения на каждом объекте, цены, усиленный жилет, лимит аптечек.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, layout.gd, room_fill.gd, weapon.gd, loadout.gd, player.gd, flow.gd.
+## Док: docs/BALANCE.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_fill.gd.
 const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает flow.gd.
 const FlowScript := preload("res://scripts/runtime/flow.gd")
 
 
+## Сверяет наличие лавки на 80 картах, цены и запрет покупки сверх лимита.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _shop_on_floor()
@@ -122,6 +131,7 @@ func _limits() -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(why: String) -> int:
 	push_error(why)
 	return 1

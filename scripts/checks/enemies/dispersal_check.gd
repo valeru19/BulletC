@@ -1,32 +1,53 @@
-## G-fix6: без сигнала шесть тел патрулируют, посты ≥ 3 м, не в углу.
-## Живая физика. Проверка, в игру не входит.
+## Без сигнала шесть тел патрулируют: посты не ближе MEM_POST_GAP, не в углу, тела ходят.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, layout.gd, room_shape.gd, room_bench.gd, tactics.gd, player.gd, steer.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Число ошибок.
 var _bad := 0
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Тела противника.
 var _bodies: Array = []
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Насколько тела сдвинулись.
 var _moved := 0.0
+## Сколько тел ещё живо.
 var _alive := 0.0
+## Прошлые позиции тел.
 var _last: Array = []
 
 
+## Ускоряет время стенда.
 func _init() -> void:
 	Engine.time_scale = 8.0
 
 
+## Собирает сцену один раз и переходит к физическому прогону.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -35,6 +56,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## 6 с тикает тела и считает ход; затем сверяет углы, зазор постов и долю движения.
 func _physics_process(delta: float) -> bool:
 	if _phase != 1:
 		return false
@@ -92,6 +114,7 @@ func _physics_process(delta: float) -> bool:
 	return true
 
 
+## Собирает арену, игрока в соседней комнате и шесть боевиков без сигнала.
 func _boot() -> void:
 	var built := {}
 	for code: int in 40:
@@ -147,6 +170,7 @@ func _boot() -> void:
 	_tactics.call(&"step")
 
 
+## Создаёт боевика в at и регистрирует его в тактике.
 func _make(at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"runner"]
 	var body := CharacterBody3D.new()
@@ -161,6 +185,7 @@ func _make(at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Клетка центра комнаты, если она в маске; иначе первая клетка маски.
 func _mid(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cell := Vector2i(
@@ -175,6 +200,7 @@ func _mid(built: Dictionary, room: Dictionary) -> Vector2i:
 	return cell
 
 
+## Тело в углу карты пути; в коридоре угол не считается.
 func _in_corner(body: CharacterBody3D) -> bool:
 	if Steer.in_corridor(body):
 		return false

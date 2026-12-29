@@ -1,20 +1,34 @@
-## Сборные укрытия: доля 20–30%, отдельные HP плит, крыша и обломки.
-## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
+## Сборные укрытия: доля около 20–30%, отдельное здоровье плит, крыша, обломки и взрыв.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/data/config.gd, scripts/runtime/streams.gd, scripts/data/catalog.gd, scripts/world/cover/cover_kit.gd, scripts/world/cover/cover.gd, scripts/world/hazards/hazard.gd, scripts/fx/effects.gd.
+## Док: docs/ARCHETYPES.md
 extends SceneTree
 
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает cover_kit.gd.
 const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает hazard.gd.
 const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Узел эффектов.
 var _fx: Node
+## Число ошибок.
 var _bad := 0
 
 
@@ -23,11 +37,13 @@ class Probe extends CharacterBody3D:
 	var hp: int = 100
 
 
+	## Копит урон в taken и снимает hp.
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
 
 
+## Кадр 0 собирает мир; кадр 1 гоняет коды, плиты, обломки и взрыв у крыши.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_world = Node3D.new()
@@ -52,6 +68,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## 1000 кодов: повтор сборки, двери свободны, доля сборных в допуске, крыша только где архетип её разрешает.
 func _seeds() -> int:
 	var mismatch := 0
 	var blocked := 0
@@ -90,6 +107,7 @@ func _seeds() -> int:
 	return 0
 
 
+## Три боевые арены кода: считает сборные, долю, закрытые двери и крыши в закрытых помещениях.
 func _build(code: int) -> Dictionary:
 	var streams: RefCounted = Streams.new()
 	streams.open(code)
@@ -137,6 +155,7 @@ func _build(code: int) -> Dictionary:
 	}
 
 
+## Доля сборных в [ASSEMBLED_SHARE_MIN, ASSEMBLED_SHARE_MAX] или около 0,25 с допуском 0,09.
 func _share_ok(got: int, total: int) -> bool:
 	if total <= 0:
 		return got == 0
@@ -147,6 +166,7 @@ func _share_ok(got: int, total: int) -> bool:
 	return absf(ratio - 0.25) <= 0.09
 
 
+## Клетка двери игрока или противника лежит в blocked.
 func _door_blocked(built: Dictionary) -> bool:
 	var blocked: Dictionary = built.get("blocked", { })
 	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
@@ -155,6 +175,7 @@ func _door_blocked(built: Dictionary) -> bool:
 	return false
 
 
+## Стенка 2–3 металлические плиты по METAL_HP; слом одной не ломает соседнюю; деревянная плита WOOD_HP и ap_pierces.
 func _plates() -> int:
 	var row := { "material_id": &"metal", "foreign": false }
 	CoverKit.place(_world, Vector3(0.0, 0.0, 0.0), row, &"wall")
@@ -201,6 +222,7 @@ func _plates() -> int:
 	return 0
 
 
+## Обломок не бьёт игрока под целой крышей; после слома крыши снимает HAZARD_DEBRIS_DAMAGE.
 func _debris() -> int:
 	var row := { "material_id": &"wood" }
 	CoverKit.place(_world, Vector3(0.0, 0.0, 12.0), row, &"roof")
@@ -235,6 +257,7 @@ func _debris() -> int:
 	return 0
 
 
+## Взрыв внутри крыши бьёт цель; снаружи крыша режет урон вдвое; сама крыша получает PLAYER_GRENADE_COVER.
 func _blast_roof() -> int:
 	var row := { "material_id": &"metal" }
 	CoverKit.place(_world, Vector3(0.0, 0.0, 20.0), row, &"roof")
@@ -283,6 +306,7 @@ func _blast_roof() -> int:
 	return 0
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

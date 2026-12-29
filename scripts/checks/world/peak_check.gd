@@ -1,22 +1,35 @@
-## Восемь секунд: живые тела потолка двора с физикой, тактика, искры, звук. Гонять отдельно.
-## Приёмка: TIME_PHYSICS_PROCESS худший ≤ 16,67 мс, среднее CPU ≤ 13 мс. Рядом с другими процессами
-## врёт.
-## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 7. Масштаб.
+## Восемь секунд: тела потолка двора с физикой, тактика, искры, звук. Гонять отдельно: худший кадр физики и среднее время процессора.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/catalog.gd, scripts/world/tactics/tactics.gd, scripts/actors/enemies/core/predict.gd, scripts/actors/enemies/core/steer.gd, scripts/fx/effects.gd, scripts/fx/sound.gd, scripts/combat/pool.gd, scripts/combat/bullet.gd, scripts/world/cover/cover.gd, scripts/actors/player.gd, scripts/world/room/room_bench.gd.
+## Док: docs/IMPLEMENTED.md
+## Рядом с другими процессами Godot замер врёт.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает sound.gd.
 const SoundScript := preload("res://scripts/fx/sound.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает room_bench.gd.
 const PeakRoom := preload("res://scripts/world/room/room_bench.gd")
 
+## Служебное поле стенда проверки.
 const MIX: Array[StringName] = [
 	&"runner",
 	&"runner",
@@ -60,28 +73,49 @@ const MIX: Array[StringName] = [
 	&"swarm",
 ]
 
+## Служебное поле стенда проверки.
 var _built := false
+## Прогон начат.
 var _started := 0
+## Служебное поле стенда проверки.
 var _angle := 0.0
+## Служебное поле стенда проверки.
 var _spark_at := 0.0
+## Служебное поле стенда проверки.
 var _recycle_at := 0.0
+## Служебное поле стенда проверки.
 var _spawned := 0
+## Тела противника.
 var _bodies: Array[Node] = []
+## Склад пуль стенда.
 var _pool: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Тактика стенда.
 var _tactics: Node
+## Служебное поле стенда проверки.
 var _effects: Node
+## Служебное поле стенда проверки.
 var _sound: Node
+## Миллисекунды.
 var _wall_ms: Array[float] = []
+## Миллисекунды.
 var _cpu_ms: Array[float] = []
+## Миллисекунды.
 var _physics_ms: Array[float] = []
+## Миллисекунды.
 var _process_ms: Array[float] = []
+## Миллисекунды.
 var _tick_ms: Array[float] = []
+## Пути стенда.
 var _paths: Array[int] = []
+## Служебное поле стенда проверки.
 var _parts: Dictionary = { }
+## Служебное поле стенда проверки.
 var _sampled := false
 
 
+## Собирает сцену, 8 с двигает игрока и копит кадры, затем отчёт и выход.
 func _process(delta: float) -> bool:
 	if not _built:
 		_build()
@@ -110,6 +144,7 @@ func _process(delta: float) -> bool:
 	return true
 
 
+## Комната ring, тактика, игрок, камера, эффекты, звук, склад пуль и PERF_BODIES тел смеси MIX.
 func _build() -> void:
 	var world := Node3D.new()
 	world.name = "Peak"
@@ -164,6 +199,7 @@ func _build() -> void:
 	_fill_live_on(layout)
 
 
+## Игрок ходит по кругу радиуса 5 м; каждые 0,2 с искра и выстрел штурмовой; hp не ниже 200.
 func _drive(delta: float) -> void:
 	if _player == null:
 		return
@@ -191,6 +227,7 @@ func _prune() -> void:
 	_bodies = keep
 
 
+## Добирает тела до PERF_BODIES на площадках комнаты и регистрирует их в тактике.
 func _fill_live_on(layout: Dictionary) -> void:
 	var goal := int(Config.PERF_BODIES)
 	var pads: Array[Vector3] = PeakRoom.pads(layout, goal)
@@ -206,6 +243,7 @@ func _fill_live_on(layout: Dictionary) -> void:
 		_spawned += 1
 
 
+## Через 1 с меряет apart, predict и step тактики и число пар столкновений.
 func _sample_parts() -> void:
 	var t0 := Time.get_ticks_usec()
 	for body: Node in _bodies:
@@ -230,6 +268,7 @@ func _sample_parts() -> void:
 	}
 
 
+## Тело вида из каталога с полями карточки и складом пуль, если вид стреляет.
 func _spawn(kind: StringName, at: Vector3, pool: Node) -> Node:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -260,6 +299,7 @@ func _spawn(kind: StringName, at: Vector3, pool: Node) -> Node:
 	return body
 
 
+## Фабрика тела пули для склада pool.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -268,6 +308,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Печатает кадры и процессор; код 1 если тел меньше PERF_BODIES, худшая физика выше PERF_FRAME_MS или среднее время процессора выше PERF_CPU_MS.
 func _report() -> int:
 	var raw_wall := _worst(_wall_ms)
 	print(
@@ -386,6 +427,7 @@ func _report() -> int:
 	return 0
 
 
+## Среднее массива или 0.
 func _mean(values: Array[float]) -> float:
 	if values.is_empty():
 		return 0.0
@@ -395,6 +437,7 @@ func _mean(values: Array[float]) -> float:
 	return sum / float(values.size())
 
 
+## Максимум массива.
 func _worst(values: Array[float]) -> float:
 	var worst := 0.0
 	for value: float in values:
@@ -402,6 +445,7 @@ func _worst(values: Array[float]) -> float:
 	return worst
 
 
+## Среднее с индекса start.
 func _mean_from(values: Array[float], start: int) -> float:
 	if values.size() <= start:
 		return 0.0
@@ -411,6 +455,7 @@ func _mean_from(values: Array[float], start: int) -> float:
 	return sum / float(values.size() - start)
 
 
+## Максимум с индекса start.
 func _worst_from(values: Array[float], start: int) -> float:
 	var worst := 0.0
 	for index: int in range(start, values.size()):
@@ -418,6 +463,7 @@ func _worst_from(values: Array[float], start: int) -> float:
 	return worst
 
 
+## Первый индекс с start, где значение равно target, иначе −1.
 func _index_of_from(values: Array[float], target: float, start: int) -> int:
 	for index: int in range(start, values.size()):
 		if is_equal_approx(values[index], target):
@@ -425,6 +471,7 @@ func _index_of_from(values: Array[float], target: float, start: int) -> int:
 	return -1
 
 
+## Перцентиль p отсортированной копии с индекса start.
 func _pct_from(values: Array[float], p: float, start: int) -> float:
 	if values.size() <= start:
 		return 0.0
@@ -436,6 +483,7 @@ func _pct_from(values: Array[float], p: float, start: int) -> float:
 	return copy[i]
 
 
+## Среднее целого массива или 0.
 func _mean_int(values: Array[int]) -> float:
 	if values.is_empty():
 		return 0.0

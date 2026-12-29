@@ -1,14 +1,18 @@
-## Составы волн: потолок типов, связки и босс отдельной волной.
-## Док: docs/DESIGN_BIBLE.md › 7. Масштаб. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Составы волн: потолок типов, связки, командир отдельной волной, цель тел в боевой и элитной комнате.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/world/tactics/director.gd, scripts/data/config.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Служебное поле стенда проверки.
 const ROOMS: Array[StringName] = [&"combat", &"elite", &"miniboss", &"boss"]
 
 
+## На 36 кодах строит планы комнат, чинит пачку снайпер+тяжёлый и считает нарушения состава.
 func _init() -> void:
 	var seeds := 36
 	var bad := 0
@@ -56,8 +60,7 @@ func _init() -> void:
 	quit(0)
 
 
-## Stage 26, 1.4: combat and elite rooms hit the floor body target, and no single
-## wave is thick enough to put the whole room on screen at once.
+## Боевая и элитная комнаты набирают ROOM_BODIES объекта; ни одна волна не толще THREAT_BASE + 4.
 func _room_size(plan: Array, floor_index: int) -> bool:
 	var floor := posmod(floor_index, Config.MAP_FLOOR_COUNT)
 	var target := int(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)])
@@ -70,6 +73,7 @@ func _room_size(plan: Array, floor_index: int) -> bool:
 	return bodies >= target and bodies <= target + Config.THREAT_BASE + 2
 
 
+## Волна не выше потолка вида, без пары сапёр+диверсант, медик не один, снайпер с контактным, типы не выше потолка объекта.
 func _ok(wave: Variant, floor_index: int) -> bool:
 	var counts: Dictionary = { }
 	var melee := false

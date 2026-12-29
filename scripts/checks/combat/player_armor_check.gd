@@ -1,14 +1,21 @@
-## Бронежилет героя: пул 100, урон сначала по броне, второй жилет до 100, нет старых пластин.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Прокачка
+## Бронежилет героя: пул, удар сначала по броне, усиленный жилет, ящик, сейв без пластин.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, player.gd, loadout.gd, room_fill.gd, weapon.gd.
+## Док: docs/IMPLEMENTED.md › Прокачка.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
+## Подключает room_fill.gd.
 const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 
 
+## Гоняет разделение удара, живой урон, подбор, ящик, усиленный жилет и сейв брони.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _split()
@@ -27,6 +34,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## split_player_hit: удар сначала снимает броню, остаток идёт в здоровье.
 func _split() -> int:
 	if Config.PLAYER_ARMOR_MAX != 100:
 		return _fail("потолок брони не 100")
@@ -42,6 +50,7 @@ func _split() -> int:
 	return 0
 
 
+## Живой take_damage сначала снимает armor, остаток — hp.
 func _hit() -> int:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -59,6 +68,7 @@ func _hit() -> int:
 	return 0
 
 
+## add_armor доводит пул до PLAYER_ARMOR_MAX и не поднимает выше.
 func _pickup() -> int:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -76,6 +86,7 @@ func _pickup() -> int:
 	return 0
 
 
+## Ящик зачистки: REWARD_AP, REWARD_FIRE, полный жилет; полная обойма ПП.
 func _reward() -> int:
 	if Config.REWARD_AP != 50 or Config.REWARD_FIRE != 40:
 		return _fail("награда зачистки не 50/40")
@@ -113,6 +124,7 @@ func _reward() -> int:
 	return 0
 
 
+## Усиленный жилет даёт PLAYER_ARMOR_HEAVY один раз и принимает удар первым.
 func _heavy() -> int:
 	if Config.PLAYER_ARMOR_HEAVY != 150:
 		return _fail("усиленный пул не 150")
@@ -134,6 +146,7 @@ func _heavy() -> int:
 	return 0
 
 
+## Сейв пишет armor и armor_heavy; старые plates не становятся бронёй.
 func _save() -> int:
 	for node in root.get_children():
 		if node.is_in_group(&"player") or node.is_in_group(&"loadout"):
@@ -169,6 +182,7 @@ func _save() -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _fail(why: String) -> int:
 	push_error(why)
 	return 1

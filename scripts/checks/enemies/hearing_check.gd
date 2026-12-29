@@ -1,22 +1,33 @@
-## G-fix6: слышат только те, у кого сигнал проходит порог; цель с ошибкой spread.
-## Живая физика. Проверка, в игру не входит.
+## Слух выстрела: порог в комнате и за стеной, за двумя стенами тишина, цель с ошибкой spread.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, layout.gd, room_shape.gd, room_bench.gd, tactics.gd, player.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
+## Число ошибок.
 var _bad := 0
 
 
+## Откладывает прогон на кадр после входа в дерево.
 func _init() -> void:
 	call_deferred(&"_run")
 
 
+## Собирает арену, ставит тела в двух комнатах, стреляет и сверяет слух с порогом.
 func _run() -> void:
 	var built := _map()
 	if built.is_empty():
@@ -121,6 +132,7 @@ func _run() -> void:
 	_done()
 
 
+## Точка слуха не дальше spread от выстрела и не совпадает с игроком при большом spread.
 func _check_spread(tactics: Node, body: Node3D, shot: Vector3) -> void:
 	var mem: Dictionary = tactics.call(&"memory_of", body)
 	var heard: Vector3 = mem.get("pos", Vector3.ZERO)
@@ -133,6 +145,7 @@ func _check_spread(tactics: Node, body: Node3D, shot: Vector3) -> void:
 		_bad += 1
 
 
+## Ищет арену склада с двумя комнатами и коридором среди 80 кодов.
 func _map() -> Dictionary:
 	for code: int in 80:
 		var rng := RandomNumberGenerator.new()
@@ -146,6 +159,7 @@ func _map() -> Dictionary:
 	return {}
 
 
+## Клетка центра комнаты, если она в маске; иначе первая клетка маски.
 func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cell := Vector2i(
@@ -160,6 +174,7 @@ func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	return cell
 
 
+## Создаёт боевика в at и регистрирует его в тактике.
 func _make(tactics: Node, world: Node3D, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"runner"]
 	var body := CharacterBody3D.new()
@@ -174,6 +189,7 @@ func _make(tactics: Node, world: Node3D, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Печатает HEARING bad и выходит с кодом по числу ошибок.
 func _done() -> void:
 	print("HEARING bad=%d" % _bad)
 	print("HEARING_EXIT %d" % (1 if _bad > 0 else 0))

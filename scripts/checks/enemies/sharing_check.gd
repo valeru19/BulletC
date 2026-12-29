@@ -1,28 +1,45 @@
-## G-fix6: обмен last_known в 8 м через 0,6 с, один хоп, дальше 8 м — тишина.
-## Живая физика. Проверка, в игру не входит.
+## Обмен last_known: сосед в 8 м через задержку, дальше 8 м тишина, один хоп.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, tactics.gd, player.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
+## Число ошибок.
 var _bad := 0
+## Шаг прогона.
 var _phase := 0
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Служебное поле стенда проверки.
 var _a: CharacterBody3D
+## Служебное поле стенда проверки.
 var _b: CharacterBody3D
+## Служебное поле стенда проверки.
 var _c: CharacterBody3D
+## Служебное поле стенда проверки.
 var _wall: StaticBody3D
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Служебное поле стенда проверки.
 var _early_b := false
 
 
+## Ускоряет время стенда.
 func _init() -> void:
 	Engine.time_scale = 4.0
 
 
+## Собирает сцену один раз и переходит к физическому прогону.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -31,6 +48,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Тикает слух и тактику; после 0,85 с сверяет seen у A, shared у B и тишину у C.
 func _physics_process(delta: float) -> bool:
 	if _phase != 1:
 		return false
@@ -76,6 +94,7 @@ func _physics_process(delta: float) -> bool:
 	return true
 
 
+## Ставит игрока, стену, тактику и трёх боевиков: видящий, сосед, дальний.
 func _boot() -> void:
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
@@ -106,6 +125,7 @@ func _boot() -> void:
 	_tactics.call(&"step")
 
 
+## Создаёт боевика в at и регистрирует его в тактике.
 func _make(at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"runner"]
 	var body := CharacterBody3D.new()

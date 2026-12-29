@@ -1,11 +1,13 @@
-## После зачистки патронов не всегда хватает до следующей комнаты.
-## Каталог +15%, RESOURCE_DROP_MULT = 1,0. Ящик зачистки не зарплата FMJ.
-## Проверка, в игру не входит. Док: docs/BALANCE.md › Деньги и модель склада
+## После зачистки патронов не всегда хватает до следующей комнаты склада.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd.
+## Док: docs/BALANCE.md › Деньги и модель склада.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
+## Сверяет вилки каталога и долю нехватки патронов на 40 комнатах склада.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _catalog_spans()
@@ -71,6 +73,7 @@ func _shortfall_share() -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

@@ -1,12 +1,17 @@
-## Тяжёлый: очередь 12×0,25, подготовка 0,7, перезарядка 2,5, отход, без топа.
-## Проверка, в игру не входит.
+## Тяжёлый: замах очереди, длина очереди HEAVY_BURST, перезарядка, сброс очереди в упор.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, player.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
 
+## Сверяет отсутствие heavy_stomp, замах, очередь, перезарядку и сброс в упор.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	if Config.TELEGRAPHS.has(&"heavy_stomp"):
@@ -53,6 +58,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Создаёт тяжёлого в at из каталога.
 func _heavy(at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"heavy"]
 	var body := CharacterBody3D.new()
@@ -68,6 +74,7 @@ func _heavy(at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Создаёт игрока в at в группе player.
 func _player(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)

@@ -1,13 +1,17 @@
-## Аудит H: доход Средств и патронов с трупа по объектам.
-## Повышенная сложность множитель добычи не трогает — таблица одна на склад / цех / двор.
-## В игру не входит.
+## Аудит дохода: Средства и патроны с трупа по объектам, 200 помещений.
+## Проверка, в игру не входит. Повышенная сложность множитель добычи не трогает.
+## Док: docs/BALANCE.md › Деньги и модель склада; docs/AUDIT_F_G_H.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
 
 
+## Считает доход по 200 помещениям каждого типа на трёх объектах и выходит.
 func _process(_delta: float) -> bool:
 	print("AUDIT_LOOT start rooms=200")
 	for floor_index: int in 3:

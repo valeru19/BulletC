@@ -1,13 +1,16 @@
-## Кириллические литералы: запрещённые термины и длина предложения.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Кириллические литералы в .gd: запрещённые стебли и слова, восклицательный знак, длина предложения.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/**/*.gd и text_ru.gd.
+## Док: docs/GLOSSARY.md.
 extends SceneTree
 
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз сканирует scripts/ и выходит с кодом по числу запрещённых строк.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -25,6 +28,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Рекурсивно обходит папку и проверяет .gd, кроме путей из SCAN_SKIP.
 func _scan(root: String) -> Array:
 	var dir := DirAccess.open(root)
 	if dir == null:
@@ -52,6 +56,7 @@ func _scan(root: String) -> Array:
 	return [bad, warn]
 
 
+## Путь содержит кусок из Text.SCAN_SKIP — файл не проверяется.
 func _skip(path: String) -> bool:
 	var norm := path.replace("\\", "/")
 	for piece: String in Text.SCAN_SKIP:
@@ -60,6 +65,7 @@ func _skip(path: String) -> bool:
 	return false
 
 
+## В литералах с кириллицей ищет запрещённые стебли, слова, «!» и предложения длиннее 12 слов.
 func _file(path: String) -> Array:
 	var src := FileAccess.get_file_as_string(path)
 	if src == "":
@@ -96,6 +102,7 @@ func _file(path: String) -> Array:
 	return [bad, warn]
 
 
+## Достаёт строковые литералы в кавычках из одной строки исходника.
 func _literals(line: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var i := 0
@@ -115,6 +122,7 @@ func _literals(line: String) -> PackedStringArray:
 	return out
 
 
+## В тексте есть символ кириллицы.
 func _has_cyr(text: String) -> bool:
 	for ch: String in text:
 		var code := ch.unicode_at(0)
@@ -123,6 +131,7 @@ func _has_cyr(text: String) -> bool:
 	return false
 
 
+## Литерал целиком совпадает со строкой из TEXT_EXCEPTIONS.
 func _except(text: String) -> bool:
 	for row: String in Text.TEXT_EXCEPTIONS:
 		if text == row:
@@ -130,6 +139,7 @@ func _except(text: String) -> bool:
 	return false
 
 
+## Слово стоит отдельно: слева и справа нет буквы.
 func _has_word(low: String, word: String) -> bool:
 	var start := 0
 	while true:
@@ -145,6 +155,7 @@ func _has_word(low: String, word: String) -> bool:
 	return false
 
 
+## Код символа — латинская или кириллическая буква.
 func _is_letter(code: int) -> bool:
 	if code >= 65 and code <= 90:
 		return true
@@ -155,6 +166,7 @@ func _is_letter(code: int) -> bool:
 	return false
 
 
+## Число непустых кусков, разделённых пробелом.
 func _word_count(text: String) -> int:
 	var n := 0
 	for piece: String in text.split(" ", false):

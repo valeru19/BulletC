@@ -1,66 +1,118 @@
-## Лестница G-fix3c: реальная физика, прямой коридор, без кинематики.
-## L2+ только после зелёного предыдущего. Проверка, в игру не входит.
+## Лестница коридоров: живая физика, прямой коридор, следующий уровень только после зелёного предыдущего.
+## Проверка, в игру не входит. Читает layout.gd, room_shape.gd, tactics.gd.
 ## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_graph.gd.
 const RoomGraph := preload("res://scripts/world/room/room_graph.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Служебное поле стенда проверки.
 const STEP := 1.0 / 60.0
+## Постоянная проверки: секунды.
 const STOP_S := 0.5
+## Постоянная проверки: секунды.
 const WALL_S := 0.2
+## Порог резкого поворота, градусы.
 const TURN_DEG := 90.0
 
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Тела противника.
 var _bodies: Array = []
+## След эталона.
 var _trace: PackedStringArray = PackedStringArray()
+## Шаг прогона.
 var _phase := 0
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Предел прогона.
 var _limit := 15.0
+## Служебное поле стенда проверки.
 var _need_bite := false
+## Служебное поле стенда проверки.
 var _frac := 1.0
+## Счётчик.
 var _want_n := 1
+## Служебное поле стенда проверки.
 var _tag := &"L1"
+## Время неподвижности.
 var _still := 0.0
+## Служебное поле стенда проверки.
 var _wall := 0.0
+## Повороты.
 var _turns := 0
+## Счётчик тел внутри укрытия.
 var _inside := 0
+## Кто дошёл счётчик.
 var _reach_n := 0
+## Служебное поле стенда проверки.
 var _bite := false
+## Служебное поле стенда проверки.
 var _hp0 := 0
+## Застревание журнал.
 var _stuck_log := false
+## Прошлые позиции тел.
 var _last: Array = []
+## Служебное поле стенда проверки.
 var _yaw0: PackedFloat32Array = PackedFloat32Array()
+## Время неподвижности.
 var _still_one: PackedFloat32Array = PackedFloat32Array()
+## Застревание признак.
 var _stuck_flag: PackedByteArray = PackedByteArray()
+## Служебное поле стенда проверки.
 var _reached: PackedByteArray = PackedByteArray()
+## Номер шага.
 var _l6_i := 0
+## Служебное поле стенда проверки.
 var _l6_stuck := 0
+## Служебное поле стенда проверки.
 var _l6_inside := 0
+## Повороты.
 var _l6_turns := 0
+## Служебное поле стенда проверки.
 var _l6_maps := 0
+## Выстрел стенда.
 var _need_shot := false
+## Выстрел стенда.
 var _shot_hall := false
+## Выстрел стенда помещение стенда.
 var _shot_room := false
+## Служебное поле стенда проверки.
 var _mag0: PackedInt32Array = PackedInt32Array()
+## Склад пуль стенда.
 var _pool: Node
 
 
+## Ускоряет время проверки.
 func _init() -> void:
 	Engine.time_scale = 8.0
 
 
+## На старте считает кривые коридоры, дальше ждёт физику.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -75,6 +127,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Крутит текущий уровень лестницы.
 func _physics_process(delta: float) -> bool:
 	if _phase == 0:
 		return false
@@ -92,6 +145,7 @@ func _physics_process(delta: float) -> bool:
 	return _next_level()
 
 
+## Сколько коридоров из тысячи кодов не прямые.
 func _count_bent() -> int:
 	var n := 0
 	for code: int in 1000:
@@ -104,6 +158,7 @@ func _count_bent() -> int:
 	return n
 
 
+## Коридор не прямой: клетки не лежат на одной оси.
 func _bent(hall: Dictionary) -> bool:
 	var cells: Dictionary = hall.get("cells", { })
 	if cells.is_empty():
@@ -127,6 +182,7 @@ func _bent(hall: Dictionary) -> bool:
 	return (max_z - min_z + 1) * cw != cells.size()
 
 
+## Готовит уровень L1: прямой коридор, нужен укус.
 func _start_l1() -> void:
 	_tag = &"L1"
 	_limit = 13.0
@@ -139,6 +195,7 @@ func _start_l1() -> void:
 	_phase = 1
 
 
+## Переходит к следующему уровню после зелёного предыдущего.
 func _next_level() -> bool:
 	if _phase == 1:
 		_tag = &"L1b"
@@ -208,6 +265,7 @@ func _next_level() -> bool:
 	return true
 
 
+## Ищет карты для уровня L6.
 func _boot_l6() -> bool:
 	while _l6_maps < 20 and _l6_i < 800:
 		var biome := _l6_i % 3
@@ -254,6 +312,7 @@ func _boot_l6() -> bool:
 	return true
 
 
+## Обнуляет таймеры текущего прогона.
 func _arm_sim() -> void:
 	_elapsed = 0.0
 	_still = 0.0
@@ -284,6 +343,7 @@ func _arm_sim() -> void:
 		_mag0[i] = int(body.get(&"mag")) if "mag" in body else 0
 
 
+## Шагает тактику и тела, копит простой и касание стены.
 func _tick_sim(delta: float) -> void:
 	if _tactics != null:
 		_tactics.call(&"_tick_nav", delta)
@@ -341,6 +401,7 @@ func _tick_sim(delta: float) -> void:
 	_elapsed += delta
 
 
+## Прогон кончился по времени или по нужному удару.
 func _sim_done() -> bool:
 	if _elapsed >= _limit:
 		return true
@@ -351,6 +412,7 @@ func _sim_done() -> bool:
 	return false
 
 
+## Считает дошедших, застрявших и тела внутри стен.
 func _collect() -> Dictionary:
 	var stuck := 0
 	for i: int in _stuck_flag.size():
@@ -371,6 +433,7 @@ func _collect() -> Dictionary:
 	}
 
 
+## Печатает строку итога уровня.
 func _print_row(row: Dictionary) -> void:
 	print(
 		"CORRIDOR_LADDER %s reached=%d/%d t=%.2f stuck=%d inside=%d turns=%d still=%.2f wall_s=%.2f hall_shot=%s room_shot=%s bite=%s"
@@ -391,6 +454,7 @@ func _print_row(row: Dictionary) -> void:
 	)
 
 
+## Сверяет пороги уровня. Ложь — лестница останавливается.
 func _accept(row: Dictionary) -> bool:
 	if _phase == 6:
 		_l6_stuck += int(row["stuck"])
@@ -455,6 +519,7 @@ func _accept(row: Dictionary) -> bool:
 	return true
 
 
+## Собирает две комнаты и коридор, прямой или с углом.
 func _pair(corner: bool) -> Dictionary:
 	var a := { "id": 0, "x": 0, "z": 0, "w": 8, "h": 8, "kind": &"large", "shape": &"rect" }
 	var b := { "id": 1, "x": 12, "z": 0, "w": 8, "h": 8, "kind": &"small", "shape": &"rect" }
@@ -504,6 +569,7 @@ func _pair(corner: bool) -> Dictionary:
 	return built2
 
 
+## Красит маску пола по комнатам и коридорам.
 func _paint(built: Dictionary) -> void:
 	var mask: Dictionary = { }
 	for room: Dictionary in built.get("rooms", []):
@@ -527,6 +593,7 @@ func _paint(built: Dictionary) -> void:
 	built["radius"] = int(built["span"])
 
 
+## Пишет zone_of по комнатам.
 func _zones(built: Dictionary) -> void:
 	var zone_of: Dictionary = { }
 	var rooms: Array = built.get("rooms", [])
@@ -538,6 +605,7 @@ func _zones(built: Dictionary) -> void:
 	built["zone_of"] = zone_of
 
 
+## Ставит героя и тела на готовую карту.
 func _boot(built: Dictionary, kinds: Array, n: int) -> void:
 	var rooms: Array = built.get("rooms", [])
 	var spawn := _open(built, rooms[0])
@@ -545,6 +613,7 @@ func _boot(built: Dictionary, kinds: Array, n: int) -> void:
 	_boot_built(built, kinds, n, spawn, dest)
 
 
+## Собирает мир проверки по готовой сетке.
 func _boot_built(
 	built: Dictionary, kinds: Array, n: int, spawn: Vector2i, dest: Vector2i
 ) -> void:
@@ -601,11 +670,13 @@ func _boot_built(
 	_tactics.call(&"step")
 
 
+## Зовёт кадр физики тела.
 func _drive(body: CharacterBody3D, delta: float) -> void:
 	if body.has_method(&"_physics_process"):
 		body._physics_process(delta)
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -635,6 +706,7 @@ func _spawn(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -643,6 +715,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Клетка ближе к центру комнаты внутри маски.
 func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cx := int(room["x"]) + int(room["w"]) / 2
@@ -653,6 +726,7 @@ func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	return Vector2i(int(room["x"]) + 1, int(room["z"]) + 1)
 
 
+## Точка внутри ящика группы covers.
 func _in_cover(at: Vector3) -> bool:
 	if _world == null:
 		return false
@@ -662,6 +736,7 @@ func _in_cover(at: Vector3) -> bool:
 	return false
 
 
+## Пишет короткий след застрявшего тела.
 func _trace_body(body: CharacterBody3D, t: float) -> void:
 	if _trace.size() > 80:
 		return
@@ -678,11 +753,13 @@ func _trace_body(body: CharacterBody3D, t: float) -> void:
 	)
 
 
+## Печатает след застревания.
 func _dump_trace() -> void:
 	for line: String in _trace:
 		print("CORRIDOR_STUCK %s" % line)
 
 
+## Удаляет узлы, созданные этой проверкой.
 func _clear() -> void:
 	if _world != null and is_instance_valid(_world):
 		_world.free()

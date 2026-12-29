@@ -1,18 +1,26 @@
-## Видимость, слух, батарея и освещённые помещения ночной операции.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Видимость, слух, батарея, зарядка, ослепление, патруль и освещённые помещения ночной операции.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/catalog.gd, scripts/world/night/night.gd, scripts/runtime/binds.gd, scripts/data/modes.gd, scripts/world/room/layout.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает modes.gd (сценарии и сложность).
 const Modes := preload("res://scripts/data/modes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз собирает ночь, игрока и двух врагов, гоняет все случаи и выходит.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -66,12 +74,14 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Проверяет, что в InputMap есть действия фонаря и зарядки.
 func _binds() -> int:
 	if not InputMap.has_action(&"flashlight") or not InputMap.has_action(&"flashlight_charge"):
 		return _bad("нет действий фонаря")
 	return 0
 
 
+## Ищет сценарий night в Modes.MODES и строку про приборы ночного видения.
 func _text() -> int:
 	var row: Dictionary = { }
 	for item: Dictionary in Modes.MODES:
@@ -85,6 +95,7 @@ func _text() -> int:
 	return 0
 
 
+## Сверяет флаги ПНВ и ИК-света в каталоге: снайпер, ветеран, командиры, собаки, офицер; рядовые без прибора.
 func _flags() -> int:
 	if not Catalog.nvg(&"sniper") or not Catalog.nvg(&"elite"):
 		return _bad("ПНВ не на снайпере или ветеране")
@@ -99,6 +110,7 @@ func _flags() -> int:
 	return 0
 
 
+## Без фонаря стрелок видит только вблизи; луч ловит вперёд, не вбок; конус in_cone смотрит вперёд.
 func _cone(night: Node, player: Node3D, shooter: Node3D) -> int:
 	night.set(&"lamp_on", false)
 	night.set(&"battery", Config.FLASHLIGHT_BATTERY)
@@ -128,6 +140,7 @@ func _cone(night: Node, player: Node3D, shooter: Node3D) -> int:
 	return 0
 
 
+## Луч с тенью и числами из конфига, узкое яркое ядро, корпус на игроке; тело врага в темноте без самосвечения.
 func _lamp(night: Node, player: Node3D) -> int:
 	night.set(&"lamp_on", true)
 	night.set(&"room_lit", false)
@@ -172,6 +185,7 @@ func _lamp(night: Node, player: Node3D) -> int:
 	return 0
 
 
+## Снайпер с ПНВ видит в темноте и носит две зелёные точки; стрелок без ПНВ далеко игрока не видит.
 func _nvg(night: Node, player: Node3D, sniper: Node3D, shooter: Node3D) -> int:
 	night.set(&"lamp_on", false)
 	sniper.global_position = Vector3(0.0, 0.0, -10.0)
@@ -192,6 +206,7 @@ func _nvg(night: Node, player: Node3D, sniper: Node3D, shooter: Node3D) -> int:
 	return 0
 
 
+## Старт с полной батареей, разряд за FLASHLIGHT_BATTERY секунд, зарядка за FLASHLIGHT_CHARGE, урон прерывает зарядку без сброса прогресса.
 func _battery(night: Node) -> int:
 	night.begin()
 	if (
@@ -208,7 +223,7 @@ func _battery(night: Node) -> int:
 	night.set(&"battery", 0.0)
 	night.call(&"_tick_charge", 0.0)
 	night.set(&"charging", true)
-	# _tick_charge reads Input; simulate linear fill without hold.
+	# _tick_charge читает Input; линейный набор батареи без удержания клавиши.
 	night.set(&"battery", 0.0)
 	var step := Config.FLASHLIGHT_BATTERY / Config.FLASHLIGHT_CHARGE
 	night.set(&"battery", minf(Config.FLASHLIGHT_BATTERY, step * Config.FLASHLIGHT_CHARGE))
@@ -226,6 +241,7 @@ func _battery(night: Node) -> int:
 	return 0
 
 
+## После interrupt_charge зажатая клавиша зарядку не возобновляет; нужно отпустить и нажать снова.
 func _charge(night: Node) -> int:
 	night.set(&"test_input", true)
 	night.set(&"test_charge_held", true)
@@ -253,6 +269,7 @@ func _charge(night: Node) -> int:
 	return 0
 
 
+## Луч в лицо ставит штраф прицела; у ПНВ штраф сильнее и держится дольше обычного.
 func _blind(night: Node, player: Node3D, shooter: Node3D, sniper: Node3D) -> int:
 	if Config.BLIND_PLAIN < 1.0 or Config.BLIND_PLAIN > 2.0:
 		return _bad("ослепление не 1–2 с")
@@ -285,6 +302,7 @@ func _blind(night: Node, player: Node3D, shooter: Node3D, sniper: Node3D) -> int
 	return 0
 
 
+## Патруль стрелка: 2–3 точки, конус обнаруживает игрока, после _break_patrol конус гаснет.
 func _patrol(night: Node, player: Node3D, shooter: Node3D) -> int:
 	night.set(&"lamp_on", false)
 	shooter.global_position = Vector3(0.0, 0.0, -6.0)
@@ -315,6 +333,7 @@ func _patrol(night: Node, player: Node3D, shooter: Node3D) -> int:
 	return 0
 
 
+## Выстрел слышен на всё помещение, взрыв на HEAR_BLAST, бег на HEAR_RUN; шаг слух не даёт.
 func _hear(night: Node, shooter: Node3D) -> int:
 	night.set(&"room_lit", false)
 	shooter.global_position = Vector3(0.0, 0.0, -5.0)
@@ -351,6 +370,7 @@ func _hear(night: Node, shooter: Node3D) -> int:
 	return 0
 
 
+## Вспышка дула засвечивает ближнего не дальше MUZZLE_FLASH_RANGE; toggle_lamp включает и выключает фонарь.
 func _muzzle(night: Node, player: Node3D, shooter: Node3D) -> int:
 	if Config.MUZZLE_FLASH_RANGE > 6.0 or Config.MUZZLE_FLASH_RANGE < 4.0:
 		return _bad("засвет выстрела не 5 м")
@@ -380,6 +400,7 @@ func _muzzle(night: Node, player: Node3D, shooter: Node3D) -> int:
 	return 0
 
 
+## На 400 кодах рубильник зажигает свет около SWITCH_LIGHT_CHANCE; уже светлое помещение не гасит.
 func _switch_light(night: Node) -> int:
 	if absf(Config.SWITCH_LIGHT_CHANCE - 0.2) > 0.001:
 		return _bad("шанс света с рубильника не 20%")
@@ -402,6 +423,7 @@ func _switch_light(night: Node) -> int:
 	return 0
 
 
+## На карте с кодом 11 pick_lit выбирает от LIT_ROOMS_MIN до LIT_ROOMS_MAX помещений на объект.
 func _rooms() -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -418,6 +440,7 @@ func _rooms() -> int:
 	return 0
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _bad(why: String) -> int:
 	push_error(why)
 	return 1

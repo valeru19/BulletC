@@ -1,19 +1,30 @@
-## Правила G7: ширина 2,39/2,4, дерево/металл, фланг, ночной поиск, слух, окно, карта после слома.
-## Проверка, в игру не входит.
+## Правила пути: ширина 2,39/2,4, ломка дерева, фланг, ночной поиск, слух, окно, пересчёт карты после слома.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/tactics/tactics.gd, scripts/world/cover/cover.gd, scripts/world/night/night.gd, scripts/world/night/night_sense.gd, scripts/data/catalog.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
+## Подключает night_sense.gd.
 const NightSense := preload("res://scripts/world/night/night_sense.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Хозяин стенда.
 var _window_host: Node3D
 
 
+## Кадр 0 гоняет ширину, ломку, фланг, ночь и слух; кадр 1 — окно и пересчёт карты.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_bad += _wide_gap()
@@ -38,6 +49,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Коридор 2,4 м проходим для широкого тела, 2,39 м — нет.
 func _wide_gap() -> int:
 	var nav_ok := _corridor(2.4, true)
 	var nav_no := _corridor(2.39, false)
@@ -48,6 +60,7 @@ func _wide_gap() -> int:
 	return 0
 
 
+## Красит две стены с просветом width и сравнивает reachable(..., true) с ожиданием.
 func _corridor(width: float, expect_wide: bool) -> bool:
 	var tactics := _tactics()
 	tactics.call(&"bind", { "radius": 12, "span": 12, "mask": { }, "cores": { } })
@@ -63,6 +76,7 @@ func _corridor(width: float, expect_wide: bool) -> bool:
 	return wide == expect_wide
 
 
+## Бегун за 50 шагов ломает дерево и не ломает металл и бетон.
 func _cover_break() -> int:
 	var wood_ok := _one_cover(&"wood", true)
 	var metal_ok := _one_cover(&"metal", false)
@@ -77,6 +91,7 @@ func _cover_break() -> int:
 	return 0
 
 
+## Стена из блоков с одним укрытием посередине: после шагов hp падает только если should_break.
 func _one_cover(mat: StringName, should_break: bool) -> bool:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -131,6 +146,7 @@ func _one_cover(mat: StringName, should_break: bool) -> bool:
 	return broken == should_break
 
 
+## Из 9 бегунов в обход стены уходит не больше floor(n * FLANK_SHARE).
 func _flank() -> int:
 	var tactics := _tactics()
 	tactics.call(&"bind", { "radius": 12, "span": 12, "mask": { }, "cores": { } })
@@ -162,6 +178,7 @@ func _flank() -> int:
 	return 0
 
 
+## После выстрела hunt_point бегуна без ПНВ ближе к месту выстрела, чем к текущей точке игрока.
 func _night_hunt() -> int:
 	var sense := NightSense.new()
 	var night := Node.new()
@@ -192,6 +209,7 @@ func _night_hunt() -> int:
 	return 0
 
 
+## Выстрел слышен на 40 м, взрыв на 18 м слышен, на 25 м нет; HEAR_BLAST равен 20.
 func _hear() -> int:
 	var night := Node.new()
 	night.set_script(NightScript)
@@ -226,6 +244,7 @@ func _hear() -> int:
 	return 0
 
 
+## Ставит стену слоя LAYER_WINDOW поперёк оси Z.
 func _boot_window() -> void:
 	_window_host = Node3D.new()
 	root.add_child(_window_host)
@@ -241,6 +260,7 @@ func _boot_window() -> void:
 	wall.global_position = Vector3(0.0, 1.0, 0.0)
 
 
+## Луч MASK_BODY окно ловит; MASK_SOLID и MASK_PLAYER_BULLET проходят.
 func _window() -> int:
 	var space := _window_host.get_world_3d().direct_space_state
 	var walk := PhysicsRayQueryParameters3D.create(Vector3(0, 0.9, -2), Vector3(0, 0.9, 2))
@@ -260,6 +280,7 @@ func _window() -> int:
 	return 0
 
 
+## cover_gone и tick увеличивают счётчик rebuilt карты пути.
 func _rebuild_on_break() -> int:
 	var tactics := _tactics()
 	tactics.call(&"bind", { "radius": 10, "span": 10, "mask": { }, "cores": { } })
@@ -278,6 +299,7 @@ func _rebuild_on_break() -> int:
 	return 0
 
 
+## Узел тактики без _process.
 func _tactics() -> Node:
 	var tactics := Node.new()
 	tactics.set_script(TacticsScript)
@@ -286,6 +308,7 @@ func _tactics() -> Node:
 	return tactics
 
 
+## Пустое тело с hp и kind в группе enemies.
 func _dummy(host: Node, at: Vector3, kind: StringName) -> Node3D:
 	var body := Node3D.new()
 	body.set_meta(&"hp", 10)

@@ -1,17 +1,24 @@
 ## Три сценария, миграция старого имени, чтение сейва один раз.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Проверка, в игру не входит. Читает modes.gd, layout.gd, flow.gd.
+## Док: docs/GLOSSARY.md; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает modes.gd (сценарии и сложность).
 const Modes := preload("res://scripts/data/modes.gd")
+## Подключает flow.gd.
 const Flow := preload("res://scripts/runtime/flow.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз сверяет сценарии, миграцию имени и чтение сейва.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -67,6 +74,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Старый сейв с режимом run читается как операция, файл после чтения снимается.
 func _save_once() -> int:
 	var path := UserFiles.file("run.cfg")
 	var cfg := ConfigFile.new()

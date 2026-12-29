@@ -1,14 +1,19 @@
-## Доход Средств: подбор патронов с трупа платит при любом стволе в руках.
-## Масштаб объектов ×1,0 / ×1,5 / ×2,2. Осада платит вилку с смерти тела.
-## Проверка, в игру не входит.
+## Доход Средств: подбор патронов платит при любом стволе; осада с подбора не дублирует кассу.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, weapon.gd, pickup.gd, ctx_stub.gd.
+## Док: docs/BALANCE.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает pickup.gd.
 const PickupScript := preload("res://scripts/world/room/pickup.gd")
+## Подключает ctx_stub.gd.
 const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
 
 
+## Сверяет вилки Средств, масштаб объектов, подбор при любом стволе и кассу осады.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _spans()
@@ -134,11 +139,14 @@ func _siege_keeps_death_pay() -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(why: String) -> int:
 	push_error(why)
 	return 1
 
 
+## Заглушка осады: active всегда истина, чтобы подбор не платил Средства.
 class DummySiege extends Node:
+	## Осада считается включённой.
 	func active() -> bool:
 		return true

@@ -1,13 +1,19 @@
 ## Ритм пачек: линейная кривая плотнее к концу, пиковая идёт рывками с паузой.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Враги и помещения
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, tension.gd, layout.gd, wave_manager.gd.
+## Док: docs/IMPLEMENTED.md › Враги и помещения.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tension.gd (напряжение помещения).
 const Tension := preload("res://scripts/world/tension.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает wave_manager.gd.
 const WavesScript := preload("res://scripts/world/wave_manager.gd")
 
 
+## Гоняет линейную кривую, пиковые рывки и живую паузу менеджера волн.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _linear_denser()
@@ -86,7 +92,7 @@ func _peak_bursts() -> int:
 	return 0
 
 
-## Живой менеджер: после натиска встаёт пауза, спавна нет.
+## Живой менеджер: после натиска встаёт пауза, появления нет.
 func _live_peak_pause() -> int:
 	var waves := Node.new()
 	waves.set_script(WavesScript)
@@ -130,6 +136,7 @@ func _live_peak_pause() -> int:
 	return 0
 
 
+## Удаляет тела группы enemies и узел менеджера волн.
 func _free_waves(waves: Node) -> void:
 	for node in get_nodes_in_group(&"enemies"):
 		node.free()

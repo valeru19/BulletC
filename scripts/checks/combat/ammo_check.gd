@@ -1,18 +1,26 @@
-## Колесо патрона: что заряжает R, пустой спецзапас берёт обычные.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Оружие
-## Док: docs/DESIGN_BIBLE.md › 4. Патроны. Проверка, в игру не входит
+## Колесо патрона, зарядка R, сейв букв, гранатомёт, пуля и окно перезарядки стрелка.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, player.gd, bullet.gd, enemy_shooter.gd, flow_store.gd, user_files.gd.
+## Док: docs/IMPLEMENTED.md › Оружие.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает enemy_shooter.gd.
 const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
+## Подключает flow_store.gd.
 const FlowStore := preload("res://scripts/runtime/flow_store.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
+## Перезарядка.
 var _reload_down := false
 
 
+## Собирает игрока и гоняет колесо, сейв, дробь, пулю и окно стрелка.
 func _process(_delta: float) -> bool:
 	if not InputMap.has_action(&"reload"):
 		InputMap.add_action(&"reload")
@@ -50,6 +58,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Короткое R при колесе fmj берёт обычный патрон; при колесе ap — бронебойный запас.
 func _tap_fmj(weapon: Node) -> int:
 	_load(weapon, &"rifle", "", 40)
 	weapon.call(&"add_special", &"rifle", &"ap", 12)
@@ -75,6 +84,7 @@ func _tap_fmj(weapon: Node) -> int:
 	return 0
 
 
+## cycle_wheel крутит fmj → ap → fire и обратно.
 func _cycle(weapon: Node) -> int:
 	weapon.set(&"wheel", &"fmj")
 	weapon.call(&"cycle_wheel", 1)
@@ -89,6 +99,7 @@ func _cycle(weapon: Node) -> int:
 	return 0
 
 
+## Удержание R при колесе ap списывает бронебойный запас и не трогает обычный.
 func _hold_ap(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 40)
@@ -106,6 +117,7 @@ func _hold_ap(weapon: Node) -> int:
 	return 0
 
 
+## Удержание R при колесе fire списывает зажигательный запас; preview_shell буквы f.
 func _hold_fire(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 40)
@@ -126,6 +138,7 @@ func _hold_fire(weapon: Node) -> int:
 	return 0
 
 
+## Пустой спецзапас при колесе ap заряжает обычные патроны.
 func _empty_special(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 40)
@@ -140,6 +153,7 @@ func _empty_special(weapon: Node) -> int:
 	return 0
 
 
+## Гранатомёт не принимает AP; колесо ap даёт фугас; колесо shrap берёт шрапнель.
 func _launcher(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"launcher", "", 4)
@@ -167,6 +181,7 @@ func _launcher(weapon: Node) -> int:
 	return 0
 
 
+## Старый сейв из трёх полей читает магазин и не выдаёт бронебойные.
 func _old_blob(weapon: Node) -> int:
 	_idle(weapon)
 	weapon.call(
@@ -180,6 +195,7 @@ func _old_blob(weapon: Node) -> int:
 	return 0
 
 
+## Сейв из пяти полей читает магазин, AP и зажигательные.
 func _five_blob(weapon: Node) -> int:
 	_idle(weapon)
 	weapon.call(
@@ -201,6 +217,7 @@ func _five_blob(weapon: Node) -> int:
 	return 0
 
 
+## Выбор типа переживает смену слота и сейв; старая запись без типа становится fmj.
 func _wheel_keep(weapon: Node) -> int:
 	_idle(weapon)
 	weapon.call(
@@ -233,6 +250,7 @@ func _wheel_keep(weapon: Node) -> int:
 	return 0
 
 
+## Изолированный сейв пишет sniper и wheel, не трогает records.cfg игрока.
 func _save_iso(weapon: Node) -> int:
 	var before := UserFiles.real_records_hash()
 	weapon.call(
@@ -273,6 +291,7 @@ func _save_iso(weapon: Node) -> int:
 	return 0
 
 
+## Коробка другого ствола не дописывает запас штурмовой.
 func _foreign(weapon: Node) -> int:
 	var before := int(weapon.call(&"special_stock", &"rifle", &"ap"))
 	weapon.call(&"add_special", &"smg", &"ap", 30)
@@ -281,6 +300,7 @@ func _foreign(weapon: Node) -> int:
 	return 0
 
 
+## preview_shell дробовика: обычная, бронебойная и зажигательная дробь по константам.
 func _shells(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"shotgun", "", 8)
@@ -296,6 +316,7 @@ func _shells(weapon: Node) -> int:
 	return 0
 
 
+## Зажигательная пуля ставит burn; бронебойная штурмовая берёт пробитие и рикошет с карточки.
 func _bullet(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "f", 4)
@@ -318,6 +339,7 @@ func _bullet(weapon: Node) -> int:
 	return 0
 
 
+## Стрелок на своей перезарядке получает больший урон; после окна сразу очередь и полная обойма.
 func _shooter_window() -> int:
 	var shooter := CharacterBody3D.new()
 	shooter.set_script(ShooterScript)
@@ -358,6 +380,7 @@ func _shooter_window() -> int:
 	return 0
 
 
+## Кладёт ствол id в слот a с магазином rounds и запасом stock.
 func _load(weapon: Node, id: StringName, rounds: String, stock: int) -> void:
 	var shown := "." if rounds.is_empty() else rounds
 	weapon.call(
@@ -372,11 +395,13 @@ func _load(weapon: Node, id: StringName, rounds: String, stock: int) -> void:
 	)
 
 
+## Отпускает R и сбрасывает удержание перезарядки.
 func _idle(weapon: Node) -> void:
 	_press(false)
 	weapon.call(&"abort_arm")
 
 
+## Короткое нажатие R должно начать короткую перезарядку.
 func _run_fast(weapon: Node) -> int:
 	_press(true)
 	_step(weapon, 0.05)
@@ -387,10 +412,12 @@ func _run_fast(weapon: Node) -> int:
 	return 0
 
 
+## Один шаг физики ствола на delta секунд.
 func _step(weapon: Node, delta: float) -> void:
 	weapon.call(&"_physics_process", delta)
 
 
+## Нажимает или отпускает действие reload, если состояние изменилось.
 func _press(down: bool) -> void:
 	if down == _reload_down:
 		return
@@ -401,11 +428,13 @@ func _press(down: bool) -> void:
 		Input.action_release(&"reload")
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1
 
 
+## Мишень пули: hp, kind и hurt без брони.
 class Pocket:
 	extends Node
 	var hp: int = 40
@@ -413,5 +442,6 @@ class Pocket:
 	var killed_by_ap: bool = false
 
 
+	## Снимает amount с hp.
 	func hurt(amount: int, _kind: StringName, _travel: Vector3, _head: bool = false) -> void:
 		hp -= amount

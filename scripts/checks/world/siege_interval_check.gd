@@ -1,15 +1,20 @@
-## Интервалы групп осады из потока event, без ожидания секунд.
-## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Интервалы групп осады из потока event: первая пауза и диапазон остальных, без ожидания секунд.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/runtime/streams.gd, scripts/world/tactics/director.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз сверяет константы паузы и гоняет 1000 кодов на стандартной и повышенной сложности.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -30,6 +35,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## На 1000 кодах собирает паузы волн: первая равна SIEGE_FIRST_DELAY, остальные в [SIEGE_WAVE_MIN, SIEGE_WAVE_MAX].
 func _scan(diff: StringName, cap: int) -> int:
 	var min_gap := 9999.0
 	var max_gap := 0.0
@@ -78,6 +84,7 @@ func _scan(diff: StringName, cap: int) -> int:
 	return 0
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

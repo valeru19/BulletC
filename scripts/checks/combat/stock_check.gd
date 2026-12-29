@@ -1,11 +1,15 @@
-## Потолки запаса: FMJ 400, AP 120, зажигательные 120, HE 40. Излишек отсекается.
-## Ящик зачистки потолок не режет. Проверка, в игру не входит.
+## Потолки запаса FMJ, AP, зажигательных и HE; ящик зачистки потолок не режет.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd и weapon.gd.
+## Док: docs/BALANCE.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 
 
+## Сверяет потолки STOCK_* и трубку дробовика, затем набор патронов сверх потолка и ящик зачистки.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	if Config.STOCK_FMJ_CAP != 400 or Config.STOCK_AP_CAP != 120:
@@ -48,6 +52,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Печатает ошибку и возвращает 1.
 func _fail(why: String) -> int:
 	push_error(why)
 	return 1

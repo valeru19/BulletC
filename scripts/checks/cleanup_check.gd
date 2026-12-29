@@ -1,10 +1,15 @@
-## Разведчик-штурмовик и дрон не живут в данных. Проверка, в игру не входит.
+## stalker и drone нет в каталоге, биомах и ночных флагах; мёртвые константы не живут в config.gd.
+## Проверка, в игру не входит. Зовётся без окна. Читает catalog.gd, config.gd, biomes.gd.
+## Док: scripts/checks/README.md.
 extends SceneTree
 
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
+## Ищет stalker, drone, мёртвые константы и heavy_stomp; печатает CLEANUP bad.
 func _init() -> void:
 	var bad := 0
 	if Catalog.enemies().has(&"stalker"):

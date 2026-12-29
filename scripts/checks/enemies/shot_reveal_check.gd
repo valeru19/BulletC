@@ -1,52 +1,92 @@
-## G-fix6: слышат по порогу, цель с ошибкой; без сигнала патруль, не телепатия.
-## Живая физика. Проверка, в игру не входит.
+## Слух выстрела: порог дистанции, цель с ошибкой, без сигнала патруль, не текущая клетка героя.
+## Проверка, в игру не входит. Живая физика. Читает sense.gd, tactics.gd, layout.gd.
+## Док: docs/ENEMIES.md › Как они думают
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Служебное поле стенда проверки.
 const STEP := 1.0 / 60.0
+## Служебное поле стенда проверки.
 const NEED := 6
 
+## Число ошибок.
 var _bad := 0
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Ночной режим стенда.
 var _night: Node
+## Тела противника.
 var _bodies: Array = []
+## Служебное поле стенда проверки.
 var _built: Dictionary = {}
+## Появление.
 var _spawn: Vector2i
+## Служебное поле стенда проверки.
 var _dest: Vector2i
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Предел прогона.
 var _limit := 20.0
+## Собранная сцена.
 var _scene := &""
+## Задания эталона.
 var _jobs: Array = []
+## Текущее задание эталона номер шага.
 var _job_i := -1
+## Насколько тела сдвинулись.
 var _moved := 0.0
+## Живые тела секунды.
 var _alive_s := 0.0
+## Время контакта.
 var _contact := -1.0
+## Застревание в углу счётчик.
 var _corner_n := 0
+## Повороты.
 var _turns := 0
+## Последний поворот.
 var _last_yaw: PackedFloat32Array = PackedFloat32Array()
+## Последний точка.
 var _last_pos: Array = []
+## Кто дошёл.
 var _reach := 0
+## Сколько услышали прогон успешен.
 var _heard_ok := 0
+## Выстрел стенда.
 var _shot_at := Vector3.ZERO
+## Служебное поле стенда проверки.
 var _blast_at := Vector3.ZERO
 
 
+## Ускоряет время проверки.
 func _init() -> void:
 	Engine.time_scale = 8.0
 
 
+## Собирает список карт и запускает первый прогон.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -56,6 +96,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Крутит текущую карту.
 func _physics_process(delta: float) -> bool:
 	if _phase != 1:
 		return false
@@ -68,6 +109,7 @@ func _physics_process(delta: float) -> bool:
 	return _phase != 1
 
 
+## Набирает карты склада и цеха с коридором.
 func _collect() -> Array:
 	var jobs: Array = []
 	for biome: int in 2:
@@ -100,6 +142,7 @@ func _collect() -> Array:
 	return jobs
 
 
+## Собирает арену кода.
 func _map(biome: int, code: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = code * 17 + biome * 1009 + 11
@@ -120,6 +163,7 @@ func _map(biome: int, code: int) -> Dictionary:
 	return built
 
 
+## Закрывает карту и открывает следующую или печатает итог.
 func _next() -> void:
 	_job_i += 1
 	if _job_i >= _jobs.size():
@@ -145,6 +189,7 @@ func _next() -> void:
 		_limit = 4.0
 
 
+## Ставит героя и тела: стрелок в соседней комнате, остальные рядом.
 func _boot(job: Dictionary) -> void:
 	var rooms: Array = _built.get("rooms", [])
 	var hall: Dictionary = (_built.get("corridors", []) as Array)[0]
@@ -231,6 +276,7 @@ func _boot(job: Dictionary) -> void:
 				foe.call(&"shoot", Vector3.FORWARD)
 
 
+## Шагает слух и тела, копит, кто услышал выстрел.
 func _tick(delta: float) -> void:
 	_elapsed += delta
 	if _tactics != null:
@@ -268,6 +314,7 @@ func _tick(delta: float) -> void:
 				_contact = _elapsed
 
 
+## Сверяет порог слуха, ошибку цели и патруль без сигнала.
 func _score() -> void:
 	var n := maxi(_bodies.size(), 1)
 	var reach_n := 0
@@ -366,11 +413,13 @@ func _score() -> void:
 				_fail("выстрел врага открыл цель")
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _fail(why: String) -> void:
 	push_error(why)
 	_bad += 1
 
 
+## Тело стоит в углу комнаты.
 func _in_corner(body: CharacterBody3D) -> bool:
 	if _tactics == null or not _tactics.has_method(&"nav_field"):
 		return false
@@ -382,6 +431,7 @@ func _in_corner(body: CharacterBody3D) -> bool:
 	return bool(nav.is_corner(body.global_position))
 
 
+## Клетка ближе к центру комнаты внутри маски.
 func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cx := int(room.get("x", 0)) + int(room.get("w", 4)) / 2
@@ -395,6 +445,7 @@ func _open(built: Dictionary, room: Dictionary) -> Vector2i:
 	return cell
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _make(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -424,6 +475,7 @@ func _make(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Удаляет узлы, созданные этой проверкой.
 func _clear() -> void:
 	if _world != null and is_instance_valid(_world):
 		_world.free()

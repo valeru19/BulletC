@@ -1,52 +1,94 @@
-## Стрелок перехват/прямой/поворот, снайпер след+фиксация, граната, угол постов.
-## Угол 40° меряет назначенные посты тактики, не разовый снимок идущих тел.
-## Проверка, в игру не входит. Док: docs/ENEMIES.md
+## Стрелок с упреждением и без, поворот курса, снайпер, граната, угол постов.
+## Проверка, в игру не входит. Читает catalog.gd, tactics.gd, predict.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 
+## Число ошибок.
 var _bad := 0
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Склад пуль стенда.
 var _pool: Node
+## Текущий режим стенда.
 var _mode := &"boot"
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Служебное поле стенда проверки.
 var _drive := Vector3(2.8, 0.0, 0.0)
+## Тело.
 var _body: CharacterBody3D
+## Служебное поле стенда проверки.
 var _other: CharacterBody3D
+## Здоровье.
 var _start_hp := 400
+## Служебное поле стенда проверки.
 var _start_mag := 0
+## Служебное поле стенда проверки.
 var _turned := false
+## Строка.
 var _saw_line := false
+## Служебное поле стенда проверки.
 var _saw_lock := false
+## Служебное поле стенда проверки.
 var _saw_floor := false
+## Выстрелы стенда.
 var _lead_shots := 0
+## Попадания.
 var _lead_hits := 0
+## Выстрелы стенда.
 var _direct_shots := 0
+## Попадания.
 var _direct_hits := 0
+## Здоровье.
 var _hp_at_turn := 0
+## Прогон успешен.
 var _grenade_ok := 0
+## Счётчик.
 var _grenade_n := 0
+## Служебное поле стенда проверки.
 var _hold := Vector3.ZERO
+## Поворот.
 var _turn_at := -1.0
+## Строка.
 var _sampled_line := false
+## Счётчик.
 var _ahead_n := 0
+## Прогон успешен.
 var _ahead_ok := 0
+## Служебное поле стенда проверки.
 var _lock_ahead := false
+## Сумма.
 var _post_ang_sum := 0.0
+## Счётчик.
 var _post_ang_n := 0
+## Минимум.
 var _post_goal_min := 99.0
 
 
+## Ведёт фазы стрелка, снайпера, гранаты и постов, затем выход.
 func _process(delta: float) -> bool:
 	if _mode == &"boot":
 		_boot()
@@ -101,6 +143,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Собирает мир, героя, склад пуль и тактику.
 func _boot() -> void:
 	_world = Node3D.new()
 	_world.name = "Ranged"
@@ -142,12 +185,14 @@ func _boot() -> void:
 	_batch_lead()
 
 
+## Двигает героя заданной скоростью по полу.
 func _drive_player(delta: float) -> void:
 	_player.velocity = _drive
 	_player.global_position += Vector3(_drive.x, 0.0, _drive.z) * delta
 	_player.global_position.y = 0.9
 
 
+## Ставит стрелка с упреждением и двигает героя вбок.
 func _begin_lead() -> void:
 	Predict.clear()
 	_reset_player()
@@ -163,6 +208,7 @@ func _begin_lead() -> void:
 	_sampled_line = false
 
 
+## Ставит стрелка без упреждения.
 func _begin_direct() -> void:
 	_drop(_body)
 	Predict.clear()
@@ -179,6 +225,7 @@ func _begin_direct() -> void:
 	_sampled_line = false
 
 
+## Ставит стрелка и готовит поворот героя во время линии.
 func _begin_turn() -> void:
 	_drop(_body)
 	Predict.clear()
@@ -194,6 +241,7 @@ func _begin_turn() -> void:
 	_hp_at_turn = int(_player.hp)
 
 
+## Ставит снайпера. Флаг turn включает поворот героя.
 func _begin_sniper(turn: bool) -> void:
 	_drop(_body)
 	Predict.clear()
@@ -211,6 +259,7 @@ func _begin_sniper(turn: bool) -> void:
 	_start_hp = int(_player.hp)
 
 
+## Ставит гранатомётчика.
 func _begin_grenade() -> void:
 	_drop(_body)
 	Predict.clear()
@@ -227,6 +276,7 @@ func _begin_grenade() -> void:
 	_grenade_n = 0
 
 
+## Ставит двух стрелков для замера угла постов.
 func _begin_posts() -> void:
 	_mode = &"posts"
 	_elapsed = 0.0
@@ -246,6 +296,7 @@ func _begin_posts() -> void:
 	_post_goal_min = 99.0
 
 
+## На линии прицела смотрит, куда стрелок целится: вперёд хода или в текущую точку.
 func _tick_shots() -> void:
 	if _body == null or not is_instance_valid(_body):
 		return
@@ -265,6 +316,7 @@ func _tick_shots() -> void:
 		_sampled_line = false
 
 
+## Сверяет попадания или долю прицела вперёд хода у стрелка с упреждением.
 func _score_lead() -> void:
 	_lead_shots = _shots_fired()
 	_lead_hits = _hits_of(Config.SHOOTER_DAMAGE)
@@ -295,6 +347,7 @@ func _score_lead() -> void:
 			_bad += 1
 
 
+## Сверяет, что прямой прицел хуже упреждения на ровном ходе.
 func _score_direct() -> void:
 	_direct_shots = _shots_fired()
 	_direct_hits = _hits_of(Config.SHOOTER_DAMAGE)
@@ -310,6 +363,7 @@ func _score_direct() -> void:
 		_bad += 1
 
 
+## Ловит линию прицела и момент поворота героя.
 func _tick_turn() -> void:
 	if _body == null or not is_instance_valid(_body):
 		return
@@ -323,6 +377,7 @@ func _tick_turn() -> void:
 			_drive = Vector3(-2.8, 0.0, 0.0)
 
 
+## Сверяет, что после смены курса очередь с упреждением не сняла здоровье.
 func _score_turn() -> void:
 	var lost := _hp_at_turn - int(_player.hp)
 	print("RANGED shooter_turn saw_line=%s lost=%d" % [str(_saw_line), lost])
@@ -334,6 +389,7 @@ func _score_turn() -> void:
 		_bad += 1
 
 
+## Копит слежение лазера и фиксацию перед выстрелом.
 func _tick_sniper() -> void:
 	if _body == null or not is_instance_valid(_body):
 		return
@@ -351,6 +407,7 @@ func _tick_sniper() -> void:
 			_drive = Vector3(-2.8, 0.0, 0.0)
 
 
+## Сверяет попадание снайпера с слежением и с поворотом героя.
 func _score_sniper(turn: bool) -> void:
 	var lost := _start_hp - int(_player.hp)
 	if turn:
@@ -380,6 +437,7 @@ func _score_sniper(turn: bool) -> void:
 				_bad += 1
 
 
+## Копит метки падения гранаты относительно хода героя.
 func _tick_grenade() -> void:
 	if _body == null or not is_instance_valid(_body):
 		return
@@ -403,6 +461,7 @@ func _tick_grenade() -> void:
 		_body.set(&"_fall_ready", false)
 
 
+## Сверяет долю гранат, упавших в прогноз хода.
 func _score_grenade() -> void:
 	var share := 0.0
 	if _grenade_n > 0:
@@ -427,6 +486,7 @@ func _score_grenade() -> void:
 		_bad += 1
 
 
+## Точка поста тела из tactics.gd.
 func _post_vec(body: Node) -> Vector3:
 	if body == null or not is_instance_valid(body):
 		return Vector3.ZERO
@@ -440,6 +500,7 @@ func _post_vec(body: Node) -> Vector3:
 	return at - origin
 
 
+## Копит угол между постами двух стрелков.
 func _sample_posts() -> void:
 	if _body == null or _other == null:
 		return
@@ -458,6 +519,7 @@ func _sample_posts() -> void:
 		_post_goal_min = minf(_post_goal_min, absf(ga.angle_to(gb)))
 
 
+## Сверяет, что посты не ближе порога угла.
 func _score_posts() -> void:
 	if _body == null or _other == null:
 		push_error("нет пары стрелков для угла")
@@ -494,23 +556,27 @@ func _score_posts() -> void:
 	_drop(_other)
 
 
+## Сколько патронов стрелок потратил с начала фазы.
 func _shots_fired() -> int:
 	if _body == null or not is_instance_valid(_body):
 		return 0
 	return maxi(_start_mag - int(_body.get(&"_mag")), 0)
 
 
+## Сколько попаданий этого урона сняли здоровье героя.
 func _hits_of(dmg: int) -> int:
 	if dmg <= 0:
 		return 0
 	return maxi(_start_hp - int(_player.hp), 0) / dmg
 
 
+## Возвращает героя на старт фазы и полное здоровье стенда.
 func _reset_player() -> void:
 	_player.hp = 400
 	_player.global_position = Vector3(-8.0, 0.9, 0.0)
 
 
+## Ставит стрелка с флагом упреждения.
 func _spawn_shooter(lead: bool, at: Vector3) -> CharacterBody3D:
 	var body := _spawn_kind(&"shooter", at)
 	body.set(&"lead_aim", lead)
@@ -520,6 +586,7 @@ func _spawn_shooter(lead: bool, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn_kind(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -545,6 +612,7 @@ func _spawn_kind(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Держит тело на месте, пока фаза не просит ход.
 func _hold_body() -> void:
 	if _mode == &"posts" or _mode == &"boot":
 		return
@@ -553,6 +621,7 @@ func _hold_body() -> void:
 	_snap(_body)
 
 
+## Ставит тело на текущую цель тактики.
 func _snap(body: Node) -> void:
 	if body == null or not is_instance_valid(body):
 		return
@@ -563,6 +632,7 @@ func _snap(body: Node) -> void:
 		(body as Node3D).global_position = spot
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -571,6 +641,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Удаляет тело проверки, если оно ещё живо.
 func _drop(body: Variant) -> void:
 	if body == null or not is_instance_valid(body):
 		return
@@ -626,6 +697,7 @@ func _batch_lead() -> void:
 		_bad += 1
 
 
+## Отдельный стенд: точка перехвата predict.gd без полного боя.
 func _stand_intercept() -> void:
 	Predict.clear()
 	Predict.set_now(0)
@@ -660,6 +732,7 @@ func _stand_intercept() -> void:
 		_bad += 1
 
 
+## Печатает RANGED bad и код выхода.
 func _finish() -> bool:
 	print("RANGED bad=%d" % _bad)
 	if _bad > 0:

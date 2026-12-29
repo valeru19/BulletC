@@ -1,32 +1,52 @@
-## G-fix6: после выстрела идёт к точке слуха; через 10 с уверенность < 0,30 и патруль.
-## Живая физика. Проверка, в игру не входит.
+## После выстрела тело идёт к точке слуха; через 10 с уверенность ниже MEM_CONF_MIN и патруль.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, layout.gd, room_shape.gd, room_bench.gd, tactics.gd, player.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_bench.gd.
 const RoomBench := preload("res://scripts/world/room/room_bench.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
+## Шаг физики стенда.
 const STEP := 1.0 / 60.0
 
+## Число ошибок.
 var _bad := 0
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Тело.
 var _body: CharacterBody3D
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Служебное поле стенда проверки.
 var _went := false
+## Сколько услышали.
 var _heard: Vector3 = Vector3.ZERO
 
 
+## Ускоряет время стенда.
 func _init() -> void:
 	Engine.time_scale = 8.0
 
 
+## Собирает сцену один раз и переходит к физическому прогону.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return false
@@ -35,6 +55,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## 10,2 с тикает слух, путь и тело; сверяет ход к точке слуха и спад уверенности.
 func _physics_process(delta: float) -> bool:
 	if _phase != 1:
 		return false
@@ -77,6 +98,7 @@ func _physics_process(delta: float) -> bool:
 	return true
 
 
+## Собирает арену, игрока и боевика, затем отмечает выстрел игрока.
 func _boot() -> void:
 	var built := {}
 	for code: int in 40:
@@ -132,6 +154,7 @@ func _boot() -> void:
 	_heard = _tactics.call(&"heard_at", _body) as Vector3
 
 
+## Клетка центра комнаты, если она в маске; иначе первая клетка маски.
 func _mid(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cell := Vector2i(

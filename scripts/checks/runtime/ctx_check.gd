@@ -1,15 +1,22 @@
-## Контекст сцены: поля, сброс, повторная загрузка, заглушка, старые адреса.
-## Проверка, в игру не входит. Путеводитель: docs/CODE_GUIDE.md.
+## Контекст сцены: поля заполнены, сброс, повторная загрузка, заглушка, старые адреса.
+## Проверка, в игру не входит. Читает scene_context.gd и ctx_stub.gd.
+## Док: docs/CODE_GUIDE.md; scripts/checks/README.md
 extends SceneTree
 
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает ctx_stub.gd.
 const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Хозяин стенда.
 var _host: Node
+## Пауза.
 var _wait := 0
 
 
+## Ждёт сцену, сверяет поля контекста, заглушку и старые адреса.
 func _process(_delta: float) -> bool:
 	_wait += 1
 	if _wait > 800:
@@ -81,6 +88,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## У SceneContext.current заполнены хозяин, герой, волны, тактика и остальные поля списка.
 func _fields_filled() -> bool:
 	var ctx: RefCounted = SceneContext.current
 	if ctx == null:
@@ -97,6 +105,7 @@ func _fields_filled() -> bool:
 	return true
 
 
+## Заглушка кладёт current и склад добычи, затем сбрасывает current.
 func _stub_ok() -> bool:
 	var previous: RefCounted = SceneContext.current
 	var host := Node3D.new()
@@ -117,6 +126,7 @@ func _stub_ok() -> bool:
 	return true
 
 
+## Ищет в scripts/ старые вызовы clamp_inside, apply_offer и scene.get вне папки проверок.
 func _old_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"clamp_inside\")",
@@ -139,6 +149,7 @@ func _old_calls() -> int:
 	return _scan_dir("res://scripts", needles)
 
 
+## Считает вхождения строк в файлах .gd каталога.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)

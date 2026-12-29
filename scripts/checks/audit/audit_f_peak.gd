@@ -1,36 +1,63 @@
-## Аудит F: 8 с реальных тел на потолках склада/цеха/двора. Headless physics.
-## В игру не входит. Гонять отдельно.
+## Аудит кадра: 8 с живых тел на потолках склада, цеха и двора.
+## Проверка, в игру не входит. Гонять отдельно, без окна. Мерит шаг физики и время кадра.
+## Док: docs/AUDIT_F_G_H.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает sound.gd.
 const SoundScript := preload("res://scripts/fx/sound.gd")
+## Подключает event_bus.gd.
 const BusScript := preload("res://scripts/runtime/event_bus.gd")
 
+## Служебное поле стенда проверки.
 const NAMES: Array[String] = ["склад", "цех", "двор"]
 
+## Служебное поле стенда проверки.
 var _floor := 0
+## Служебное поле стенда проверки.
 var _built := false
+## Прогон начат.
 var _started := 0
+## Служебное поле стенда проверки.
 var _angle := 0.0
+## Герой стенда.
 var _player: CharacterBody3D
+## Тактика стенда.
 var _tactics: Node
+## Собранный мир.
 var _world: Node3D
+## Склад пуль стенда.
 var _pool: Node
+## Служебное поле стенда проверки.
 var _physics: Array[float] = []
+## Служебное поле стенда проверки.
 var _cpu: Array[float] = []
+## Служебное поле стенда проверки.
 var _ticks: Array[float] = []
 
 
+## Собирает потолок объекта, копит кадры, печатает отчёт, затем выход.
 func _process(delta: float) -> bool:
 	if not _built:
 		if _floor >= 3:
@@ -57,6 +84,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Ставит героя, тактику и тела на потолок живых этого объекта.
 func _build(floor_index: int) -> void:
 	_physics.clear()
 	_cpu.clear()
@@ -111,6 +139,7 @@ func _build(floor_index: int) -> void:
 	print("AUDIT_PEAK start floor=%d live=%d" % [floor_index, kinds.size()])
 
 
+## Набирает виды пачек director.gd до потолка живых.
 func _mix(floor_index: int) -> Array[StringName]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9 + floor_index
@@ -129,6 +158,7 @@ func _mix(floor_index: int) -> Array[StringName]:
 	return out
 
 
+## Ведёт героя по кругу, чтобы тела двигались.
 func _drive(delta: float) -> void:
 	var speed := Config.PLAYER_SPEED
 	var radius := 6.0
@@ -137,6 +167,7 @@ func _drive(delta: float) -> void:
 	Predict.note(_player)
 
 
+## Печатает среднее, хвост и максимум шага физики и кадра.
 func _report() -> void:
 	print(
 		(
@@ -156,6 +187,7 @@ func _report() -> void:
 	)
 
 
+## Среднее по списку замеров. Пустой список даёт ноль.
 func _avg(rows: Array[float]) -> float:
 	if rows.is_empty():
 		return 0.0
@@ -165,6 +197,7 @@ func _avg(rows: Array[float]) -> float:
 	return s / float(rows.size())
 
 
+## Наибольшее значение списка замеров.
 func _maxv(rows: Array[float]) -> float:
 	var m := 0.0
 	for v: float in rows:
@@ -173,6 +206,7 @@ func _maxv(rows: Array[float]) -> float:
 	return m
 
 
+## Значение на заданной доле отсортированного списка.
 func _pct(rows: Array[float], p: float) -> float:
 	if rows.is_empty():
 		return 0.0
@@ -182,11 +216,13 @@ func _pct(rows: Array[float], p: float) -> float:
 	return copy[i]
 
 
+## Снимает мир проверки и очищает списки тел.
 func _teardown() -> void:
 	if is_instance_valid(_world):
 		_world.queue_free()
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> void:
 	if not Catalog.enemies().has(kind):
 		return
@@ -216,6 +252,7 @@ func _spawn(kind: StringName, at: Vector3) -> void:
 	_world.add_child(body)
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)

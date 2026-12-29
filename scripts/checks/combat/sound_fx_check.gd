@@ -1,24 +1,34 @@
-## Боевые звуки кроме выстрела игрока: перезарядка, щелчок, материалы, взрывы, роли врагов.
-## Проверка, в игру не входит. Док: docs/WEAPONS.md › Звук боя
+## Боевые звуки кроме выстрела игрока: кэш, пик, перезарядка, щелчок, материалы, взрывы, роли.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, sound_fx.gd, sound.gd, shot_synth.gd.
+## Док: docs/WEAPONS.md › Звук боя.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает sound_fx.gd.
 const SoundFx := preload("res://scripts/fx/sound_fx.gd")
+## Подключает sound.gd.
 const SoundScript := preload("res://scripts/fx/sound.gd")
+## Подключает shot_synth.gd.
 const ShotSynth := preload("res://scripts/fx/shot_synth.gd")
 
+## Восемь стволов для звука перезарядки.
 const GUNS: Array[StringName] = [
 	&"revolver", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper_rifle", &"machine_gun", &"launcher",
 ]
+## Материалы попадания для рендера hit.
 const HITS: Array[StringName] = [
 	&"flesh", &"head", &"armor", &"shield", &"wood", &"metal", &"concrete", &"gas",
 ]
+## Виды взрыва для рендера blast.
 const BLASTS: Array[StringName] = [&"grenade", &"he", &"shrap", &"barrel", &"gas"]
+## Роли врагов для рендера выстрела врага.
 const FOES: Array[StringName] = [
 	&"shooter", &"sniper", &"grenadier", &"heavy", &"elite", &"officer", &"beam",
 ]
 
 
+## Греет SoundFx и гоняет кэш, пик, перезарядку, щелчок, попадания, взрывы, роли и стену.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	var fx: RefCounted = SoundFx.new()

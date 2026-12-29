@@ -1,25 +1,38 @@
-## Комнаты G-fix2: схемы, размеры, коридоры, просвет, двери, арена, ящик аптечек. 1000×3.
-## Было → стало → причина: 3–6 комнат → 3–4, чтобы комнаты были просторнее.
-## Большая 16–22 → 22–28, малая 10–14 → 14–18: место для зазора 2,6 м.
-## Коридор 3,2/2,4 × 6–30 → 4 м × 4–10, стены по сетке: нет прострела и бортиков.
-## Укрытий 8–10/4–5/0–1 → 5–7/2–4/0, арена 28–34 со свободным кругом 16 м.
-## Проверка, в игру не входит. Док: docs/ARCHETYPES.md
+## Комнаты: схемы, размеры, коридоры, просвет, двери, арена командира, ящик аптечек. 1000 кодов × 3 объекта.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/world/room/room_shape.gd, scripts/world/room/room_graph.gd, scripts/world/cover/cover_stamp.gd, scripts/data/catalog.gd, scripts/world/tactics/tactics.gd, scripts/actors/enemies/core/steer.gd.
+## Док: docs/ARCHETYPES.md
+## Было: 3–6 комнат. Стало: 3–4. Причина: комнаты просторнее.
+## Было: большая 16–22, малая 10–14. Стало: большая 22–28, малая 14–18. Причина: зазор 2,6 м.
+## Было: коридор 3,2/2,4 × 6–30. Стало: 4 м × 4–10, стены по сетке. Причина: нет прострела и бортиков.
+## Было: укрытий 8–10/4–5/0–1. Стало: 5–7/2–4/0, арена 28–34 со свободным кругом 16 м.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_graph.gd.
 const RoomGraph := preload("res://scripts/world/room/room_graph.gd")
+## Подключает cover_stamp.gd.
 const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Сетка стенда число ошибок.
 var _layout_bad := 0
+## Шаг прогона.
 var _phase := 0
 
 
+## 1000 кодов × 3 объекта: повтор арены, снабжение, арены командиров, средние по архетипу и схемы.
 func _init() -> void:
 	var bad := 0
 	var why: Dictionary = { }
@@ -105,6 +118,7 @@ func _init() -> void:
 	_layout_bad = bad
 
 
+## После _init добавляет удар в дальней комнате и выходит.
 func _process(_delta: float) -> bool:
 	if _phase != 0:
 		return true
@@ -119,10 +133,12 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Нулевые счётчики средних по архетипу.
 func _empty_pack() -> Dictionary:
 	return { "n": 0, "rooms": 0, "halls": 0, "covers": 0, "enemy": 0, "clear": 0.0 }
 
 
+## Одна боевая арена: число комнат, схема, связность, размеры, коридоры, зазоры, вход, двери противника без прямой к старту, LAYOUT_VER.
 func _row(built: Dictionary, biome: int, code: int, why: Dictionary) -> int:
 	var id := StringName(built.get("archetype", &""))
 	var spec: Dictionary = Archetypes.room_spec(id)
@@ -192,6 +208,7 @@ func _row(built: Dictionary, biome: int, code: int, why: Dictionary) -> int:
 	return 0
 
 
+## Арена командира: одна комната ROOM_ARENA_M, без коридора, двери с двух стен, центр без укрытий, у командира ящик BOSS_KIT_N.
 func _arena_row(built: Dictionary, kind: StringName, why: Dictionary) -> int:
 	var rooms: Array = built.get("rooms", [])
 	if rooms.size() != 1:
@@ -238,6 +255,7 @@ func _arena_row(built: Dictionary, kind: StringName, why: Dictionary) -> int:
 	return 0
 
 
+## Укрытие или опасность в keepout, либо укрытие не проходит gap_ok.
 func _gaps_bad(built: Dictionary) -> bool:
 	var keep: Dictionary = CoverStamp.keepout(built)
 	var blocked: Dictionary = { }
@@ -258,6 +276,7 @@ func _gaps_bad(built: Dictionary) -> bool:
 	return false
 
 
+## Два укрытия на одной клетке.
 func _overlap(built: Dictionary) -> bool:
 	var seen: Dictionary = { }
 	for cover: Dictionary in built.get("covers", []):
@@ -268,6 +287,7 @@ func _overlap(built: Dictionary) -> bool:
 	return false
 
 
+## Комната, чей прямоугольник содержит клетку, иначе пустой словарь.
 func _room_of_cell(built: Dictionary, cell: Vector2i) -> Dictionary:
 	for room: Dictionary in built.get("rooms", []):
 		if (
@@ -280,6 +300,7 @@ func _room_of_cell(built: Dictionary, cell: Vector2i) -> Dictionary:
 	return { }
 
 
+## Коридор не прямой: пустые клетки, ширина не CORRIDOR_WIDE_CELLS или дыры в прямоугольнике.
 func _hall_bent(hall: Dictionary) -> bool:
 	var cells: Dictionary = hall.get("cells", { })
 	if cells.is_empty():
@@ -304,6 +325,7 @@ func _hall_bent(hall: Dictionary) -> bool:
 	return (max_z - min_z + 1) * cw != cells.size()
 
 
+## Длина стороны совпадает с одним из допустимых метров.
 func _side_ok(meters: float, pool: Array[float]) -> bool:
 	for v: float in pool:
 		if is_equal_approx(meters, v):
@@ -311,15 +333,18 @@ func _side_ok(meters: float, pool: Array[float]) -> bool:
 	return false
 
 
+## Клетка внутри пола сразу за дверью.
 func _in(built: Dictionary, door: Dictionary) -> Vector2i:
 	return RoomGraph.door_inward(door)
 
 
+## Номер зоны клетки или −1.
 func _room_of(built: Dictionary, cell: Vector2i) -> int:
 	var zone_of: Dictionary = built.get("zone_of", { })
 	return int(zone_of.get(cell, -1))
 
 
+## Отпечаток архетипа, схемы, числа комнат и размера маски.
 func _sig(built: Dictionary) -> String:
 	return "%s|%s|%d|%d" % [
 		String(built.get("archetype", &"")),
@@ -392,6 +417,7 @@ func _far_strike() -> int:
 	return 0
 
 
+## Считает причину; первые три раза пишет её в журнал; возвращает 1.
 func _fail(why: String, tally: Dictionary = { }) -> int:
 	tally[why] = int(tally.get(why, 0)) + 1
 	if int(tally[why]) <= 3:

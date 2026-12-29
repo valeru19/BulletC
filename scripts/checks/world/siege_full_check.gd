@@ -1,30 +1,45 @@
-## Полный прогон осады: сиды 2 и 7, две сложности, стоять и ходить.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Живой прогон осады: коды 2 и 7, две сложности, стоять и ходить, эвакуация и счёт без бонуса времени.
+## Проверка, в игру не входит. Зовётся без окна. Читает scenes/main.tscn, scripts/data/config.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Ход операции стенда.
 var _flow: Node
+## Служебное поле стенда проверки.
 var _frames := 0
+## Накопленное время.
 var _acc := 0.0
+## Последний волна стенда.
 var _last_wave := -1
+## Пик живые.
 var _peak_alive := 0
+## Помещение стенда.
 var _room_hops := 0
+## Следующий.
 var _next_hop := 8.0
+## Число ошибок.
 var _bad := 0
+## Номер шага.
 var _index := 0
+## Служебное поле стенда проверки.
 var _cases: Array = [
 	{ "seed": 2, "diff": "normal", "walk": false },
 	{ "seed": 2, "diff": "hard", "walk": true },
 	{ "seed": 7, "diff": "normal", "walk": true },
 	{ "seed": 7, "diff": "hard", "walk": false },
 ]
+## Шаг прогона.
 var _phase := 0
+## Служебное поле стенда проверки.
 var _case: Dictionary = { }
+## Служебное поле стенда проверки.
 var _dumped := false
 
 
+## Грузит сцену, по очереди открывает четыре случайа осады на time_scale 40 и после конца случайа перезагружает сцену.
 func _process(delta: float) -> bool:
 	_frames += 1
 	if _phase == 0:
@@ -88,6 +103,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Держит здоровье игрока, ускоряет следующую волну если врагов нет, убивает живых, при walk переносит игрока в соседнее помещение каждые 8 с.
 func _tick_case() -> void:
 	Engine.time_scale = 40.0
 	var siege := get_first_node_in_group(&"siege")
@@ -137,6 +153,7 @@ func _tick_case() -> void:
 		_room_hops += 1
 
 
+## Снимает здоровье живым врагам через take_damage или _die, иначе queue_free.
 func _kill() -> void:
 	for node in get_nodes_in_group(&"enemies"):
 		if int(node.get(&"hp")) <= 0:
@@ -151,6 +168,7 @@ func _kill() -> void:
 			node.queue_free()
 
 
+## Один раз печатает число стен и дверей комплекса и требует 8 дверей появления и не меньше 8 стен.
 func _dump_geo(siege: Node) -> void:
 	var walls := get_nodes_in_group(&"siege_shell").size()
 	var doors := get_nodes_in_group(&"siege_doors").size()
@@ -171,6 +189,7 @@ func _dump_geo(siege: Node) -> void:
 		_fail("стен комплекса мало")
 
 
+## После случайа требует победу, пик живых не выше потолка, счёт без бонуса времени и хотя бы один переход при walk.
 func _end_case() -> void:
 	Engine.time_scale = 1.0
 	var won := bool(_flow.get(&"victory"))
@@ -202,6 +221,7 @@ func _end_case() -> void:
 		_fail("переходов между помещениями не было")
 
 
+## Пишет причину в журнал ошибок и увеличивает счётчик нарушений.
 func _fail(why: String) -> void:
 	push_error(why)
 	_bad += 1

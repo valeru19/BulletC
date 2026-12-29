@@ -1,14 +1,21 @@
-## Щит опускается на очереди и 1 с после; в упор кулак; сбоку пул не ест.
-## Проверка, в игру не входит.
+## Щит: опускается на очереди и после неё, в упор кулак, сбоку и в спину пул не ест удар.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, harm.gd, player.gd, enemy_profile.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает enemy_profile.gd.
 const Profile := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
 
 
+## Гоняет замах очереди, окно после очереди, перезарядку, кулак в упор и фланг.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	if not is_equal_approx(Config.attack_warn(&"shield_burst"), 0.5):
@@ -60,6 +67,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Удар в лицо ест пул щита; удар в спину снимает здоровье.
 func _flank() -> int:
 	var face := CharacterBody3D.new()
 	face.set_script(Profile)
@@ -83,6 +91,7 @@ func _flank() -> int:
 	return 0
 
 
+## Создаёт щитоносца в at из каталога.
 func _shield_body(at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"shield"]
 	var body := CharacterBody3D.new()
@@ -101,6 +110,7 @@ func _shield_body(at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Создаёт игрока в at в группе player.
 func _player(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)

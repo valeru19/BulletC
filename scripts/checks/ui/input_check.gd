@@ -1,19 +1,28 @@
-## Переназначение клавиш: таблица I, захват, конфликт, [input].
-## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Переназначение клавиш: таблица, захват, конфликт, сброс, запись.
+## Проверка, в игру не входит. Читает binds.gd, text_ru.gd, nav.gd.
+## Док: docs/IMPLEMENTED.md › Навигация; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+## Подключает nav.gd.
 const Nav := preload("res://scripts/ui/nav.gd")
 
+## Собранная сцена.
 var _scene: Node
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Пауза.
 var _wait := 0
 
 
+## Ждёт оболочку и один раз гоняет переназначение клавиш.
 func _process(_delta: float) -> bool:
 	_wait += 1
 	if _wait > 200:
@@ -51,6 +60,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Открывает вкладку клавиш и зовёт случаи захвата, конфликта, сброса.
 func _run(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.MENU)
 	shell.set(&"settings_tab", 3)
@@ -68,6 +78,7 @@ func _run(shell: Node, flow: Node) -> void:
 	_charge_and_hints()
 
 
+## На вкладке есть ряд на каждое действие списка и подпись силы тряски.
 func _ui_rows(shell: Node) -> void:
 	var seen: Dictionary = { }
 	for node: Node in _walk(shell):
@@ -85,6 +96,7 @@ func _ui_rows(shell: Node) -> void:
 		_fail("нет силы тряски")
 
 
+## Стартовые клавиши совпадают с таблицей, огонь на левой кнопке, перемах на клавише Shift вне таблицы.
 func _defaults() -> void:
 	var want: Dictionary = {
 		&"move_forward": KEY_W,
@@ -128,6 +140,7 @@ func _defaults() -> void:
 			_fail("vault в таблице I")
 
 
+## Захват новой клавиши пишет её в действие.
 func _capture(shell: Node) -> void:
 	var panel := _panel(shell)
 	if panel == null:
@@ -145,6 +158,7 @@ func _capture(shell: Node) -> void:
 	shell.call(&"open_page", &"settings")
 
 
+## клавиша выхода во время захвата не назначает паузу на удар.
 func _esc_cancel(shell: Node) -> void:
 	var panel := _panel(shell)
 	if panel == null:
@@ -156,6 +170,7 @@ func _esc_cancel(shell: Node) -> void:
 	shell.call(&"open_page", &"settings")
 
 
+## Согласие на конфликт снимает клавишу со старого действия.
 func _conflict_yes(shell: Node) -> void:
 	var panel := _panel(shell)
 	if panel == null:
@@ -183,6 +198,7 @@ func _conflict_yes(shell: Node) -> void:
 	shell.call(&"open_page", &"settings")
 
 
+## Отказ оставляет обе клавиши как были.
 func _conflict_no(shell: Node) -> void:
 	var panel := _panel(shell)
 	if panel == null:
@@ -197,6 +213,7 @@ func _conflict_no(shell: Node) -> void:
 		_fail("Нет сменило уклонение")
 
 
+## Сброс раздела возвращает клавиши и силу тряски.
 func _reset(shell: Node) -> void:
 	Binds.assign(&"reload", _key(KEY_P), true)
 	var data: Dictionary = shell.get(&"settings")
@@ -211,6 +228,7 @@ func _reset(shell: Node) -> void:
 		_fail("сброс зарядки не C")
 
 
+## Запись и чтение settings.cfg возвращают назначенные клавиши.
 func _save_load() -> void:
 	Binds.assign(&"reload", _key(KEY_P), true)
 	Binds.assign(&"fire", _mouse(MOUSE_BUTTON_RIGHT), true)
@@ -238,6 +256,7 @@ func _save_load() -> void:
 	Binds.save_file()
 
 
+## Нет файла или чужое действие не ломает таблицу.
 func _missing_unknown() -> void:
 	Binds.reset_listed()
 	var cfg := ConfigFile.new()
@@ -258,6 +277,7 @@ func _missing_unknown() -> void:
 	Binds.save_file()
 
 
+## Колесо патрона и клавиша выхода на вкладке нельзя переназначить.
 func _fixed_rows(shell: Node) -> void:
 	var panel := _panel(shell)
 	if panel == null:
@@ -289,6 +309,7 @@ func _fixed_rows(shell: Node) -> void:
 		_fail("пауза не Esc")
 
 
+## Подписи зарядки C и подсказок H на месте.
 func _charge_and_hints() -> void:
 	if Text.key_name(&"flashlight_charge") != "C":
 		_fail("подпись зарядки не C")
@@ -298,6 +319,7 @@ func _charge_and_hints() -> void:
 		_fail("Caps Lock остался на зарядке")
 
 
+## Экран настроек с захватом клавиши.
 func _panel(shell: Node) -> Node:
 	for node: Node in _walk(shell):
 		if node.has_method(&"begin_bind") and node.has_method(&"feed_bind"):
@@ -305,6 +327,7 @@ func _panel(shell: Node) -> Node:
 	return null
 
 
+## В поддереве есть подпись с этим текстом.
 func _has_label(root: Node, text: String) -> bool:
 	for node: Node in _walk(root):
 		if node is Label and (node as Label).text == text:
@@ -314,6 +337,7 @@ func _has_label(root: Node, text: String) -> bool:
 	return false
 
 
+## Первый узел с метой key.
 func _find_meta(root: Node, key: StringName) -> Node:
 	for node: Node in _walk(root):
 		if node.has_meta(key):
@@ -321,6 +345,7 @@ func _find_meta(root: Node, key: StringName) -> Node:
 	return null
 
 
+## У действия основная клавиша с этим кодом.
 func _has_key(action: StringName, code: int) -> bool:
 	var event := Binds.primary(action)
 	if event is InputEventKey:
@@ -328,6 +353,7 @@ func _has_key(action: StringName, code: int) -> bool:
 	return false
 
 
+## У действия основная кнопка мыши.
 func _has_mouse(action: StringName, button: MouseButton) -> bool:
 	var event := Binds.primary(action)
 	if event is InputEventMouseButton:
@@ -335,6 +361,7 @@ func _has_mouse(action: StringName, button: MouseButton) -> bool:
 	return false
 
 
+## Колесо крутит действие wheel_ammo.
 func _has_wheel() -> bool:
 	if not InputMap.has_action(&"wheel_ammo"):
 		return false
@@ -350,6 +377,7 @@ func _has_wheel() -> bool:
 	return up and down
 
 
+## Событие клавиши с физическим кодом.
 func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
@@ -358,6 +386,7 @@ func _key(code: Key) -> InputEventKey:
 	return event
 
 
+## Событие кнопки мыши.
 func _mouse(button: MouseButton) -> InputEventMouseButton:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
@@ -365,6 +394,7 @@ func _mouse(button: MouseButton) -> InputEventMouseButton:
 	return event
 
 
+## Узел и все потомки.
 func _walk(node: Node) -> Array[Node]:
 	var out: Array[Node] = [node]
 	for child in node.get_children():
@@ -372,6 +402,7 @@ func _walk(node: Node) -> Array[Node]:
 	return out
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _fail(msg: String) -> void:
 	_bad += 1
 	push_error(msg)

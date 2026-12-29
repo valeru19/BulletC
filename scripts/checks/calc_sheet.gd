@@ -1,14 +1,19 @@
-## Бумажное время убийства по живым таблицам против полос баланса.
-## Проверка, в игру не входит. Расхождение с BALANCE ожидаемо.
-## Док: docs/DESIGN_BIBLE.md › 5. Оружие › Ориентир TTK. Проверка, в игру не входит
+## Бумажное время убийства по таблицам каталога против полос ориентира TTK.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, relics.gd, harm.gd.
+## Док: docs/DESIGN_BIBLE.md › 5. Оружие › Ориентир TTK.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
 
 
+## Печатает масштаб и строки TTK по видам; расхождение с полосой считает в CALC_DRIFT, выход всегда 0.
 func _init() -> void:
 	var bad := 0
 	print(
@@ -40,6 +45,7 @@ func _init() -> void:
 	quit(0)
 
 
+## Считает секунды убийства вида стволом и патроном; 1 если время вне полосы low–high.
 func _row(kind: StringName, gun: StringName, ammo: StringName, low: float, high: float) -> int:
 	var hp := int(Catalog.enemies()[kind]["hp"])
 	var armor := _armor(kind)
@@ -55,6 +61,7 @@ func _row(kind: StringName, gun: StringName, ammo: StringName, low: float, high:
 	return 0 if ok == 1 else 1
 
 
+## Бумага щита в лицо: пул SHIELD_POOL плюс тело SHIELD_HP, полоса 5–7 с.
 func _shield_face() -> int:
 	var per := _dealt(&"rifle", &"fmj", 0.0)
 	var shield_hits := int(ceil(float(Config.SHIELD_POOL) / float(per)))
@@ -72,6 +79,7 @@ func _shield_face() -> int:
 	return 0 if ok == 1 else 1
 
 
+## Бумага щита сбоку: только SHIELD_HP, полоса 2–3 с.
 func _shield_flank() -> int:
 	var per := _dealt(&"rifle", &"fmj", 0.0)
 	var shots := int(ceil(float(Config.SHIELD_HP) / float(per)))
@@ -87,6 +95,7 @@ func _shield_flank() -> int:
 	return 0 if ok == 1 else 1
 
 
+## Урон одного попадания: карточка ствола, AP_DAMAGE_FACTOR для ap, затем Harm.resist.
 func _dealt(gun: StringName, ammo: StringName, armor: float) -> int:
 	var base := Config.AP_DAMAGE
 	if gun != &"rifle":
@@ -98,12 +107,14 @@ func _dealt(gun: StringName, ammo: StringName, armor: float) -> int:
 	return maxi(1, int(round(float(base) * Harm.resist(armor, ammo))))
 
 
+## Интервал выстрела: FIRE_INTERVAL у штурмовой, иначе interval карточки.
 func _interval(gun: StringName) -> float:
 	if gun == &"rifle":
 		return Config.FIRE_INTERVAL
 	return float(Relics.gun(gun).get("interval", 1.0))
 
 
+## Броня вида: HEAVY_ARMOR, ELITE_ARMOR или 0.
 func _armor(kind: StringName) -> float:
 	if kind == &"heavy":
 		return Config.HEAVY_ARMOR
@@ -112,5 +123,6 @@ func _armor(kind: StringName) -> float:
 	return 0.0
 
 
+## Здоровье после FLOOR_HP объекта, не меньше 1.
 func _scaled(hp: int, floor_index: int) -> int:
 	return maxi(1, int(round(float(hp) * Config.FLOOR_HP[floor_index])))

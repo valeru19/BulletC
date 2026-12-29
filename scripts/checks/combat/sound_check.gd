@@ -1,18 +1,26 @@
-## Выстрел: 8 стволов × 5 патронов, клиппинг, глушитель, стена, режимы штурмовой.
-## Проверка, в игру не входит. Док: docs/WEAPONS.md › Звук выстрела
+## Звук выстрела: пары ствол×патрон, пик, глушитель, стена, режимы штурмовой, радиус слуха.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, shot_synth.gd, sound.gd, weapon.gd.
+## Док: docs/WEAPONS.md › Звук выстрела.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает shot_synth.gd.
 const ShotSynth := preload("res://scripts/fx/shot_synth.gd")
+## Подключает sound.gd.
 const SoundScript := preload("res://scripts/fx/sound.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 
+## Восемь стволов игрока для рендера выстрела.
 const GUNS: Array[StringName] = [
 	&"revolver", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper_rifle", &"machine_gun", &"launcher",
 ]
+## Пять типов патрона для рендера выстрела.
 const AMMO: Array[StringName] = [&"fmj", &"ap", &"fire", &"he", &"shrap"]
 
 
+## Греет синтезатор и гоняет отличия, пик, глушитель, стену, режимы и слух.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	var synth: RefCounted = ShotSynth.new()
@@ -171,6 +179,7 @@ func _hear() -> int:
 	return 0
 
 
+## Две записи совпадают по длине, пику и спектру в допусках проверки.
 func _same(a: Dictionary, b: Dictionary) -> bool:
 	if absf(float(a["dur"]) - float(b["dur"])) > 0.008:
 		return false

@@ -1,19 +1,29 @@
-## Щит держит лицо, рой достаёт до пули, турель после calm молчит.
-## Этап 26: проверка веера убрана вместе с самим оружием (см. docs/PHASE4_TZ.md, 1.1).
-## Док: docs/DESIGN_BIBLE.md › 6. Враги. Проверка, в игру не входит
+## Щит, пластина тяжёлого, высота роя, турель, голова, самоурон, огонь и командиры.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, harm.gd, enemy_profile.gd, enemy_special.gd, fixture.gd, player.gd, bullet.gd, relics.gd, boss.gd.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает enemy_profile.gd.
 const Profile := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
+## Подключает enemy_special.gd.
 const Special := preload("res://scripts/actors/enemies/roles/enemy_special.gd")
+## Подключает fixture.gd.
 const Fixture := preload("res://scripts/world/hazards/fixture.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает boss.gd.
 const Boss := preload("res://scripts/actors/boss.gd")
 
 
+## Гоняет щит, тяжёлого, рой, турель, голову, взрывы, огонь и командиров.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _shield()
@@ -37,11 +47,13 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Поворачивает тело к +Z и возвращает направление взгляда.
 func _aim(body: Node3D) -> Vector3:
 	body.look_at(body.global_position + Vector3(0.0, 0.0, 4.0), Vector3.UP)
 	return -body.global_transform.basis.z
 
 
+## Удар в лицо щита ест пул; сбоку и в спину урон идёт в здоровье.
 func _shield() -> int:
 	var face := _body(Profile, &"shield", Config.SHIELD_HP)
 	var facing := _aim(face)
@@ -67,6 +79,7 @@ func _shield() -> int:
 	return 0
 
 
+## Пластина груди тяжёлого, FMJ и AP в спину, аффиксы plate и raw.
 func _heavy() -> int:
 	var heavy := _body(Profile, &"heavy", Config.HEAVY_HP)
 	var facing := _aim(heavy)
@@ -151,6 +164,7 @@ func _swarm_height() -> int:
 	return 0
 
 
+## Враждебная турель не целится во врага; после capture целится; после calm молчит.
 func _turret() -> int:
 	var turret := StaticBody3D.new()
 	turret.set_script(Fixture)
@@ -180,6 +194,7 @@ func _turret() -> int:
 	return 0
 
 
+## Верх капсулы — голова для DMR и снайперской, не для револьвера; урон DMR с множителем головы.
 func _head_hit() -> int:
 	var body := _body(Profile, &"runner", 200)
 	body.global_position = Vector3.ZERO
@@ -213,6 +228,7 @@ func _head_hit() -> int:
 	return 0
 
 
+## Свой взрыв снимает урон без множителей flow; чужой взрыв проходит множитель.
 func _self_blast() -> int:
 	var flow := Node.new()
 	flow.set_script(DummyFlow)
@@ -238,6 +254,7 @@ func _self_blast() -> int:
 	return 0
 
 
+## Зажигательная не проходит щит и пластину в здоровье, но ставит burn; тик огня снимает здоровье.
 func _ignite_block() -> int:
 	var face := _body(Profile, &"shield", Config.SHIELD_HP)
 	var facing := _aim(face)
@@ -266,6 +283,7 @@ func _ignite_block() -> int:
 	return 0
 
 
+## Прогоняет _one_commander для boss_0 и mini_0.
 func _real_commanders() -> int:
 	var bad := _one_commander(&"boss_0", Config.BOSS_HP)
 	if bad != 0:
@@ -273,6 +291,7 @@ func _real_commanders() -> int:
 	return _one_commander(&"mini_0", Config.MINI_HP)
 
 
+## Живой командир: AP и огонь через пластину, потолки удара, смерть от горения один раз.
 func _one_commander(kind: StringName, hp: int) -> int:
 	for old: Node in root.get_tree().get_nodes_in_group(&"waves"):
 		old.remove_from_group(&"waves")
@@ -343,6 +362,7 @@ func _one_commander(kind: StringName, hp: int) -> int:
 	return 0
 
 
+## Создаёт командира kind с пластиной BOSS_PLATE и выключенной физикой.
 func _commander(kind: StringName, hp: int) -> CharacterBody3D:
 	var body := CharacterBody3D.new()
 	body.set_script(Boss)
@@ -360,6 +380,7 @@ func _commander(kind: StringName, hp: int) -> CharacterBody3D:
 	return body
 
 
+## Пуля штурмовой с буквой letter бьёт target через _damage_once.
 func _fire_letter(target: Node3D, travel: Vector3, letter: String, is_ap: bool) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -376,6 +397,7 @@ func _fire_letter(target: Node3D, travel: Vector3, letter: String, is_ap: bool) 
 	return bullet
 
 
+## Зажигательная пуля штурмовой бьёт target через _damage_once.
 func _fire_round(target: Node3D, travel: Vector3) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -391,6 +413,7 @@ func _fire_round(target: Node3D, travel: Vector3) -> Node:
 	return bullet
 
 
+## Тик огня убивает рядового, снимает с волны и шлёт enemy_killed один раз.
 func _burn_kill() -> int:
 	var waves := Node.new()
 	waves.set_script(DummyWaves)
@@ -415,42 +438,52 @@ func _burn_kill() -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1
 
 
+## Заглушка flow: множители урона 2 и 3, чтобы отличить свой взрыв от чужого.
 class DummyFlow extends Node:
+	## Множитель урона объекта.
 	func damage_mult() -> float:
 		return 2.0
 
 
+	## Множитель повышенной сложности.
 	func hard_damage_mult() -> float:
 		return 3.0
 
 
+## Заглушка волн: считает вызовы enemy_died.
 class DummyWaves extends Node:
 	var died: int = 0
 
 
+	## Увеличивает счётчик смертей.
 	func enemy_died() -> void:
 		died += 1
 
 
+## Заглушка шины: считает сигнал enemy_killed.
 class DummyBus extends Node:
 	var kills: int = 0
 	signal enemy_killed(kind: StringName, place: Vector3, by_ap: bool)
 
 
+	## Кладёт узел в группу bus и слушает enemy_killed.
 	func _ready() -> void:
 		add_to_group(&"bus")
 		enemy_killed.connect(_on_kill)
 
 
+	## Увеличивает счётчик убийств.
 	func _on_kill(_kind: StringName, _place: Vector3, _by_ap: bool) -> void:
 		kills += 1
 
 
+## Создаёт тело с скриптом роли, behavior и hp; при marks ставит affixes.
 func _body(script: Script, behavior: StringName, hp: int, marks: Array = []) -> CharacterBody3D:
 	var body := CharacterBody3D.new()
 	body.set_script(script)
