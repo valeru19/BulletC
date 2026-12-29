@@ -95,7 +95,7 @@ static func hints(page: StringName) -> String:
 	return "Esc — назад    Enter — кнопка в фокусе    Tab — следующий"
 
 
-## Куда ведёт действие pause с этой страницы и состояния.
+## Куда ведёт действие pause (пауза) с этой страницы и состояния.
 static func esc_target(page: StringName, state: int) -> StringName:
 	if page == &"confirm":
 		return &"pause"

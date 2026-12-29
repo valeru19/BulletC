@@ -257,7 +257,7 @@ func _process(delta: float) -> void:
 		_rebuild()
 
 
-## Действие pause разбирает apply_esc.
+## Действие pause (пауза) разбирает apply_esc.
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"pause") or event.is_echo():
 		return
