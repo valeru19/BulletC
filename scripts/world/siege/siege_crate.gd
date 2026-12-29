@@ -1,16 +1,22 @@
-## Ящик осады. Открывается [E]. Волновой, промежуточный или последний.
-## Док: docs/GLOSSARY.md
-## Мир помещения. Ставит main.gd при входе.
+## Ящик осады: открывается клавишей взаимодействия, кладёт ствол и патроны.
+## Ставит siege_boxes.gd. Вид: волновой, промежуточный или последний.
+## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Мир и состояния
 extends Node3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
-## wave, mid, last.
+## Вид ящика: волновой, промежуточный или последний.
 var crate_kind: StringName = &"wave"
+## Номер волны, после которой стоит ящик.
 var wave_n: int = 0
+## Треть осады: склад, цех или двор. От неё зависит добыча.
 var third: int = 0
+## Ящик уже открыт.
 var _open: bool = false
 
 
@@ -70,6 +76,7 @@ func _dump() -> void:
 	_ammo(bag, place + Vector3(0.7, 0.0, 0.0), crate_kind == &"last")
 
 
+## Пул стволов ящика: последний ящик и треть волн задают набор.
 func _guns() -> Array[StringName]:
 	if crate_kind == &"last":
 		return [&"dmr", &"sniper", &"launcher"]
@@ -80,6 +87,7 @@ func _guns() -> Array[StringName]:
 	return [&"dmr", &"sniper", &"launcher"]
 
 
+## Кладёт патроны у ящика. Последний ящик даёт все типы, иначе бросок по таблице.
 func _ammo(bag: Variant, place: Vector3, all_types: bool) -> void:
 	if all_types:
 		bag.spawn_pickup(&"ammo", place, 20, 0.0)

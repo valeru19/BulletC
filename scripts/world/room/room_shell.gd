@@ -1,19 +1,24 @@
-## Внешние стены помещения: укрупнённые коллайдеры контура и квадрат арены.
-## Проёмы дверей вырезает merged_walls. В осаде квадрат гасится.
-## Поле ctx.walls: зажим тел, коробка мира, небо и направленный свет сцены.
-## Камеру этот файл не собирает — это camera_rig.
-## Док: docs/IMPLEMENTED.md › Арены
+## Внешние стены помещения: контур по маске и квадрат арены.
+## Зовут room_run.gd (вход в помещение). extends RefCounted. Камеру не собирает.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_graph.gd.
 const RoomGraph := preload("res://scripts/world/room/room_graph.gd")
+## Подключает room_zones.gd.
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Узел сцены, куда кладутся стены, небо и свет.
 var host: Node3D
 
 
+## Запоминает узел сцены для сборки стен и света.
 func setup(p_host: Node3D) -> void:
 	host = p_host
 
@@ -56,7 +61,7 @@ func build_light() -> void:
 	light.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 
 
-## Тело внутри пола помещения.
+## Держит тело на полу помещения. Без маски зажимает в квадрат арены.
 func clamp_inside(at: Vector3, pad: float) -> Vector3:
 	var layout: Dictionary = { }
 	if SceneContext.current != null:
@@ -186,6 +191,7 @@ static func set_enabled(host: Node, on: bool) -> void:
 		body.collision_layer = Config.LAYER_WORLD if on else 0
 
 
+## Стена квадрата с вырезами под двери. Пустой список проёмов — цельная стена.
 static func _gapped(
 	host: Node3D,
 	materials: Array[StandardMaterial3D],
@@ -246,6 +252,7 @@ static func _gapped(
 			)
 
 
+## Сдвигает стену коридора внутрь или наружу по полю inset_m штампа.
 static func _nudge_corridor(
 	layout: Dictionary,
 	cells: Array,
@@ -277,6 +284,7 @@ static func _nudge_corridor(
 	return mid
 
 
+## Ставит одну коробку стены и запоминает её материал.
 static func _place(
 	host: Node3D,
 	materials: Array[StandardMaterial3D],

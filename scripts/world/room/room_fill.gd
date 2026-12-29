@@ -1,22 +1,32 @@
-## Что лежит на тумбе и у снабженца, и что происходит, когда герой тратит Средства. Поле ctx.fill.
-## Сцену не собирает. Покупка идёт через группы weapon / player / loadout / flow.
-## Док: docs/IMPLEMENTED.md › Прокачка; docs/BALANCE.md › Деньги
+## Ряды тумбы и снабженца: что лежит и что происходит при трате Средств.
+## Поле ctx.fill. Ставит pedestal.gd и merchant.gd. extends RefCounted. Сцену не собирает.
+## Док: docs/BALANCE.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает attachments.gd (каталог обвесов).
 const AttachCatalog := preload("res://scripts/data/attachments.gd")
+## Подключает weapon_attachments.gd.
 const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
+## Подключает pedestal.gd.
 const PedestalScript := preload("res://scripts/world/room/pedestal.gd")
+## Подключает merchant.gd.
 const MerchantScript := preload("res://scripts/world/room/merchant.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Узел сцены. Через него группы и постановка тумбы.
 var host: Node
 
 
+## Запоминает узел сцены для групп и постановки тумбы.
 func setup(p_host: Node) -> void:
 	host = p_host
 

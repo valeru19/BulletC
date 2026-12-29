@@ -1,9 +1,9 @@
-## Вход одного рядового: дверь противника, спуск по верёвке или выход из‑за ящика.
-## Пока locked (ещё входит) — бить нельзя. Не выпуск пачки (wave_manager) и не дверь как меш
-## (door.gd).
-## Док: docs/IMPLEMENTED.md › Арены
+## Вход одного рядового: дверь, спуск по верёвке или выход из-за ящика. Пока входит, бить нельзя.
+## Не узел. Зовёт wave_manager (выпуск групп). Дверь как меш — door.gd, сюда не входит.
+## Док: docs/IMPLEMENTED.md
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
@@ -45,6 +45,7 @@ static func tick(body: Node3D, delta: float) -> void:
 		body.remove_meta(&"rope_mesh")
 
 
+## Рисует или обновляет отрезок верёвки от потолка до текущего положения тела.
 static func _rope_line(body: Node3D, top: Vector3, at: Vector3) -> void:
 	var mesh: MeshInstance3D = null
 	if body.has_meta(&"rope_mesh"):

@@ -1,20 +1,34 @@
-## Стенд помещения для peak/profile: маска, стены, сборки, опасности.
-## Проверки, в игру не входит.
+## Стенд помещения для замера пика: маска, стены, сборки, опасности.
+## Зовут проверки. extends Object. В обычную игру не входит.
+## Док: docs/IMPLEMENTED.md
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает cover_kit.gd.
 const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+## Подключает room_zones.gd.
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает hazard.gd.
 const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+## Подключает fixture.gd.
 const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
+## Подключает door.gd.
 const DoorScript := preload("res://scripts/world/room/door.gd")
+## Подключает cover_fade.gd.
 const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
 
+## Какие формы стенда ищутся перебором кода: кольцо, лабиринт, крест.
 const FORMS: Dictionary = {
 	&"ring": { "biome": 2, "kind": &"ring" },
 	&"maze": { "biome": 0, "kind": &"maze_rect" },
@@ -22,6 +36,7 @@ const FORMS: Dictionary = {
 }
 
 
+## Ищет штамп нужной формы перебором кодов. Не нашёл — пустой словарь.
 static func make(form: StringName) -> Dictionary:
 	var spec: Dictionary = FORMS.get(form, FORMS[&"ring"])
 	var biome := int(spec["biome"])
@@ -35,6 +50,7 @@ static func make(form: StringName) -> Dictionary:
 	return { }
 
 
+## Ставит на стенд пол, стены, двери, укрытия, опасности и при необходимости ночь.
 static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Dictionary:
 	var stats := {
 		"walls": 0,
@@ -179,6 +195,7 @@ static func stamp(host: Node3D, built: Dictionary, night_on: bool = false) -> Di
 	return stats
 
 
+## Точки на полу стенда для расстановки тел. Мало свободных клеток — добивает рядом.
 static func pads(built: Dictionary, n: int) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var mask: Dictionary = built.get("mask", { })
@@ -201,6 +218,7 @@ static func pads(built: Dictionary, n: int) -> Array[Vector3]:
 	return out
 
 
+## Одна стена стенда: столкновение мира без меша.
 static func _wall(host: Node3D, size: Vector3, at: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Config.LAYER_WORLD

@@ -1,14 +1,20 @@
-## Снабженец в пункте снабжения. Покупка за Средства, панель сбоку, бой не на паузе.
-## Ряды считает room_fill. На каждом объекте пункт открыт.
-## Док: docs/BALANCE.md › Деньги и модель склада
+## Снабженец в пункте снабжения: покупка за Средства, панель сбоку, бой не на паузе.
+## Ряды считает room_fill.gd (награды и покупки). extends Node3D. Ставит furnish (расстановка тумб).
+## Док: docs/BALANCE.md
 extends Node3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Покупка снимает ряд. У снабженца ряды остаются, флаг не используется телом.
 var once: bool = false
+## Пункт открыт на этом объекте. Закрытый снабженец серый и панель не открывает.
 var open: bool = true
+## Ряды, которые сейчас продаются.
 var rows: Array = []
 
 
@@ -39,7 +45,7 @@ func refresh_rows() -> void:
 	panel.call(&"show_rows", _stall_title(), trade_rows(), self)
 
 
-## Заголовок пункта снабжения. На последнем объекте он другой.
+## Заголовок пункта снабжения с текущими Средствами.
 func _stall_title() -> String:
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	var purse := 0

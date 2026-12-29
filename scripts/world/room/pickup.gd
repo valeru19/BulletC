@@ -1,26 +1,38 @@
-## Коробка или ствол на полу. kind задаётся до add_child: патроны нужного ствола, спецзапас, подбор
-## оружия, аптечка, броня. У ствола на полу едут его обвесы.
-## Не тумба награды (pedestal) и не ящик осады (siege_crate). Ставит room_loot.
-## Док: docs/DESIGN_BIBLE.md › 4. Патроны
+## Коробка или ствол на полу: патроны, спецзапас, оружие, аптечка, броня.
+## Ставит room_loot.gd (дроп на полу). extends Node3D. Не тумба награды и не ящик осады.
+## Док: docs/IMPLEMENTED.md
 extends Node3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
 
+## Вид содержимого. Задаётся до add_child.
 var kind: StringName = &"ammo"
+## Сколько патронов, лечения или гранат лежит в коробке.
 var amount: int = 0
+## Сколько секунд коробка ещё лежит. Ноль — без срока.
 var life: float = 0.0
+## Ствол, к которому относятся патроны или который лежит на полу.
 var gun_id: StringName = &""
+## Обойма ствола на полу, буквы патронов.
 var rounds: String = ""
+## Вид спецпатрона в коробке.
 var ammo_kind: StringName = &"ap"
+## Сколько бронебойных патронов лежит в коробке.
 var ap_count: int = 0
+## Сколько зажигательных патронов лежит в коробке.
 var fire_count: int = 0
+## Сколько осколочных патронов лежит в коробке.
 var shrap_count: int = 0
 ## Обвесы ствола на полу. Пустой список — ствол без обвесов.
 var attachments: Array = []
 ## Средства за подбор патронов с трупа. Ноль — эта коробка Средств не даёт.
 var scrap_pay: int = 0
+## Ждём ответа экрана замены ствола.
 var _held: bool = false
+## Игрок отказался от замены, повторный вопрос не открываем, пока не отойдёт.
 var _passed: bool = false
 
 
@@ -80,7 +92,7 @@ func _gun_color() -> Color:
 	return Relics.gun(gun_id).get("color", Config.BULLET_COLOR)
 
 
-## Подбирает коробку, когда игрок наступил, и крутит её.
+## Подбирает коробку рядом с игроком. Магнит тянет коробку к герою.
 func _physics_process(delta: float) -> void:
 	if life > 0.0:
 		life -= delta

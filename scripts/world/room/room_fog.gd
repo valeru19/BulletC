@@ -1,21 +1,30 @@
-## Затемнение комнат и коридоров: неоткрытые — тёмный пол, скрыты укрытия, враги, лут, опасности.
-## Открывается входом или взглядом через проём. Стены, двери, пули, лазер, круги, лампа двери видны.
-## Лучи только при смене клетки игрока, соседние комнаты, до FOG_RAYS. Осада не включает.
-## Док: docs/IMPLEMENTED.md › Арены
+## Затемнение неоткрытых комнат и коридоров: тёмный пол, скрыты укрытия, враги, добыча, опасности.
+## Держит room_run.gd (вход в помещение). extends RefCounted. Осада затемнение не включает.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_shape.gd (маска формы помещения).
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает enemy_silhouette.gd (силуэт тела).
 const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
 
+## Открытые номера комнат и коридоров.
 var opened: Dictionary = { }
+## Сетка текущего помещения.
 var _layout: Dictionary = { }
+## Клетка героя на прошлом тике. Смена клетки запускает лучи взгляда.
 var _cell: Vector2i = Vector2i(9999, 9999)
+## Тёмные плиты пола по номеру зоны.
 var _planes: Dictionary = { }
+## Узел помещения, на котором лежит затемнение.
 var _host: Node3D
+## Затемнение включено. В осаде выключено.
 var _on: bool = false
 
 
+## Включает затемнение на новой сетке. Осада затемнение не включает.
 func bind(host: Node3D, layout: Dictionary) -> void:
 	clear()
 	_host = host
@@ -30,6 +39,7 @@ func bind(host: Node3D, layout: Dictionary) -> void:
 	_paint()
 
 
+## Восстанавливает открытые комнаты и коридоры из сейва.
 func restore_ids(ids: Array) -> void:
 	opened.clear()
 	for item: Variant in ids:
@@ -37,6 +47,7 @@ func restore_ids(ids: Array) -> void:
 	_paint()
 
 
+## Открывает все комнаты и коридоры сетки.
 func open_all() -> void:
 	opened.clear()
 	var fog: Dictionary = _layout.get("fog_id", _layout.get("zone_of", { }))
@@ -45,6 +56,7 @@ func open_all() -> void:
 	_paint()
 
 
+## Номера открытых комнат и коридоров для сейва.
 func export_ids() -> Array:
 	var ids: Array = []
 	for key: Variant in opened.keys():
@@ -53,12 +65,14 @@ func export_ids() -> Array:
 	return ids
 
 
+## Точка в уже открытой комнате или коридоре. Без затемнения всегда да.
 func is_open_at(at: Vector3) -> bool:
 	if not _on:
 		return true
 	return bool(opened.get(_id_of(RoomShape.cell_of(at)), false))
 
 
+## При смене клетки открывает текущую зону и соседнюю, если взгляд проходит проём.
 func tick(player: Node3D) -> void:
 	if not _on or player == null or _layout.is_empty():
 		_tick_silhouettes(player)
@@ -75,6 +89,7 @@ func tick(player: Node3D) -> void:
 	_tick_silhouettes(player)
 
 
+## Снимает тёмные плиты и сбрасывает открытые зоны.
 func clear() -> void:
 	for key: Variant in _planes.keys():
 		var mesh: Node = _planes[key]
@@ -86,6 +101,7 @@ func clear() -> void:
 	_on = false
 
 
+## Луч из глаз героя к проёму соседней закрытой зоны. Прошёл — зона открывается.
 func _look(player: Node3D, cell: Vector2i) -> void:
 	var space := player.get_world_3d().direct_space_state
 	if space == null:
@@ -117,6 +133,7 @@ func _look(player: Node3D, cell: Vector2i) -> void:
 				break
 
 
+## Прячет тёмные плиты открытых зон и тела в закрытых зонах.
 func _paint() -> void:
 	for key: Variant in _planes.keys():
 		var mesh := _planes[key] as Node3D
@@ -129,6 +146,7 @@ func _paint() -> void:
 	_hide_movers()
 
 
+## Прячет тела противника в закрытых зонах.
 func _hide_movers() -> void:
 	for node in _tree_nodes(&"enemies"):
 		var body := node as Node3D
@@ -137,6 +155,7 @@ func _hide_movers() -> void:
 		_hide_enemy(body, not is_open_at(body.global_position))
 
 
+## Прячет или показывает укрытие, добычу, тумбу, опасность.
 func _hide_body(body: Node3D, hide: bool) -> void:
 	if body == null:
 		return
@@ -144,6 +163,7 @@ func _hide_body(body: Node3D, hide: bool) -> void:
 	body.visible = not hide
 
 
+## Тело противника остаётся в дереве. Меши гаснут в закрытой зоне; ночью видимость не возвращает.
 func _hide_enemy(body: Node3D, hide: bool) -> void:
 	body.set_meta(&"fog_hide", hide)
 	body.visible = true
@@ -160,6 +180,7 @@ func _hide_enemy(body: Node3D, hide: bool) -> void:
 				mesh.visible = true
 
 
+## Меш, который затемнение не прячет: лазер, прицел, линия, рывок, портал, лампа.
 func _keep(mesh: MeshInstance3D) -> bool:
 	if mesh.has_meta(&"night_keep") or mesh.has_meta(&"fog_keep") or mesh.has_meta(&"warn_lamp"):
 		return true
@@ -167,6 +188,7 @@ func _keep(mesh: MeshInstance3D) -> bool:
 	return n == "Laser" or n == "Aim" or n == "Line" or n.begins_with("Dash") or n == "Portal"
 
 
+## Силуэт противника: зона открыта и ночью герой его видит. В осаде силуэт выключен.
 func _tick_silhouettes(player: Node3D) -> void:
 	if player == null:
 		return
@@ -186,6 +208,7 @@ func _tick_silhouettes(player: Node3D) -> void:
 		EnemySilhouette.paint(body, show)
 
 
+## Тёмные плиты пола по клеткам каждой комнаты и коридора.
 func _build_planes() -> void:
 	var fog: Dictionary = _layout.get("fog_id", _layout.get("zone_of", { }))
 	var cells_of: Dictionary = { }
@@ -214,6 +237,7 @@ func _build_planes() -> void:
 		_planes[int(id)] = parent
 
 
+## Номер зоны затемнения клетки. Вне пола — особое значение.
 func _id_of(cell: Vector2i) -> int:
 	var fog: Dictionary = _layout.get("fog_id", _layout.get("zone_of", { }))
 	if not fog.has(cell):
@@ -221,6 +245,7 @@ func _id_of(cell: Vector2i) -> int:
 	return int(fog[cell])
 
 
+## Соседние зоны затемнения, которые касаются текущей.
 func _neighbors(here: int) -> Array[int]:
 	var out: Array[int] = []
 	var seen: Dictionary = { }
@@ -241,6 +266,7 @@ func _neighbors(here: int) -> Array[int]:
 	return out
 
 
+## Клетки соседней зоны у границы с текущей — цели лучей взгляда.
 func _mouth_cells(here: int, nid: int) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	var fog: Dictionary = _layout.get("fog_id", _layout.get("zone_of", { }))
@@ -258,6 +284,7 @@ func _mouth_cells(here: int, nid: int) -> Array[Vector2i]:
 	return cells
 
 
+## Позиция героя. Нет героя — ноль.
 func _player_pos() -> Vector3:
 	if _host == null:
 		return Vector3.ZERO
@@ -267,12 +294,14 @@ func _player_pos() -> Vector3:
 	return player.global_position
 
 
+## Узлы группы на дереве сцены.
 func _tree_nodes(group: StringName) -> Array:
 	if _host == null:
 		return []
 	return _host.get_tree().get_nodes_in_group(group)
 
 
+## Сейчас идёт осада.
 func _siege() -> bool:
 	if _host == null:
 		return false

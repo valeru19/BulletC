@@ -1,17 +1,25 @@
-## Расстановка укрытий, роли комнат и награды тупиков. Не узел: граф зовёт apply.
-## Не ставит опасности и не меняет контур помещения. Сборные — только Archetypes.assemble.
+## Расстановка укрытий, роли комнат и награды тупиков. Опасности не ставит и контур не меняет.
+## Не узел: граф помещения зовёт apply. Сборные плиты ставит Archetypes.assemble через cover_kit.gd.
 ## Док: docs/ARCHETYPES.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
+## Роль комнаты: перестрелка, низкие укрытия предпочтительны.
 const ROLE_FIRE := &"firefight"
+## Роль комнаты: ближний бой.
 const ROLE_MELEE := &"melee"
+## Роль комнаты: засада.
 const ROLE_AMBUSH := &"ambush"
+## Роль комнаты: опасности пола.
 const ROLE_HAZARD := &"hazard"
+## Роль комнаты: отдых, без дверей противника.
 const ROLE_REST := &"rest"
 
+## Палитра укрытий архетипа: низкое, высокое, крупный объект, бочки.
 const PALETTE: Dictionary = {
 	&"wh_dock": { "low": &"wood", "high": &"box", "prop": &"", "barrel": true },
 	&"wh_maze": { "low": &"wood", "high": &"wood", "prop": &"rack", "barrel": false },
@@ -28,7 +36,7 @@ const PALETTE: Dictionary = {
 }
 
 
-## Ставит укрытия по расстановке архетипа, роли и тупиковый лут. Сборные — G2c.
+## Ставит укрытия по расстановке архетипа, роли и тупиковую добычу. Сборные плиты — Archetypes.assemble.
 static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
 	var id := StringName(built.get("archetype", &""))
 	_roles(built, rng, room_type, id)
@@ -75,6 +83,7 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 	_strip_rest(built)
 
 
+## Число укрытий без бочек.
 static func counted_n(covers: Array) -> int:
 	var n := 0
 	for row: Dictionary in covers:
@@ -84,6 +93,7 @@ static func counted_n(covers: Array) -> int:
 	return n
 
 
+## От первого устья можно дойти до остальных по полу, не заходя в узкие тупики.
 static func aisle_ok(mask: Dictionary, blocked: Dictionary, mouths: Dictionary) -> bool:
 	var keys: Array = mouths.keys()
 	if keys.size() < 2:
@@ -107,6 +117,7 @@ static func aisle_ok(mask: Dictionary, blocked: Dictionary, mouths: Dictionary) 
 	return true
 
 
+## У клетки есть открытый сосед по стороне.
 static func _wide_cell(mask: Dictionary, blocked: Dictionary, cell: Vector2i) -> bool:
 	for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var nxt := cell + step
@@ -170,6 +181,7 @@ static func center_cell(room: Dictionary, cell: Vector2i) -> bool:
 	return dx * dx + dz * dz < r * r
 
 
+## Клетка свободна от keepout, зазора COVER_GAP_M до соседей и стен комнаты.
 static func gap_ok(room: Dictionary, cell: Vector2i, blocked: Dictionary, keep: Dictionary) -> bool:
 	if keep.has(cell):
 		return false
@@ -197,12 +209,14 @@ static func gap_ok(room: Dictionary, cell: Vector2i, blocked: Dictionary, keep: 
 	return true
 
 
+## Сколько укрытий хочет комната: крупная или элита — COVER_LARGE_N, иначе COVER_SMALL_N.
 static func _want(room: Dictionary, rng: RandomNumberGenerator, elite: bool) -> int:
 	if StringName(room.get("kind", &"")) == &"large" or elite:
 		return rng.randi_range(Config.COVER_LARGE_N.x, Config.COVER_LARGE_N.y)
 	return rng.randi_range(Config.COVER_SMALL_N.x, Config.COVER_SMALL_N.y)
 
 
+## Сколько крупных объектов ставить. Без prop в палитре — ноль.
 static func _prop_want(room: Dictionary, rng: RandomNumberGenerator, pal: Dictionary) -> int:
 	if StringName(pal.get("prop", &"")) == &"":
 		return 0
@@ -211,6 +225,7 @@ static func _prop_want(room: Dictionary, rng: RandomNumberGenerator, pal: Dictio
 	return rng.randi_range(0, 1)
 
 
+## Ставит укрытия комнаты по слотам расстановки, затем случайными клетками до want.
 static func _fill_room(
 	built: Dictionary,
 	room: Dictionary,
@@ -261,6 +276,7 @@ static func _fill_room(
 	return put
 
 
+## Пытается поставить одно низкое укрытие в коридор.
 static func _fill_hall(
 	hall: Dictionary,
 	rng: RandomNumberGenerator,
@@ -284,6 +300,7 @@ static func _fill_hall(
 	return 0
 
 
+## Ставит укрытие в клетку, если пол свободен, зазор есть и проходы остаются.
 static func _try_place(
 	cell: Vector2i,
 	mouths: Dictionary,
@@ -334,6 +351,7 @@ static func _try_place(
 	return true
 
 
+## Новая клетка замыкает ряд укрытий от стены до стены внутри комнаты.
 static func _spans(room: Dictionary, blocked: Dictionary, add: Vector2i) -> bool:
 	var x0 := int(room["x"]) + 1
 	var z0 := int(room["z"]) + 1
@@ -360,10 +378,12 @@ static func _spans(room: Dictionary, blocked: Dictionary, add: Vector2i) -> bool
 	return wall
 
 
+## Обёртка center_cell для той же проверки центра.
 static func _center_cell(room: Dictionary, cell: Vector2i) -> bool:
 	return center_cell(room, cell)
 
 
+## Клетка комнаты по долям u и v с отступом от края.
 static func _uv_cell(room: Dictionary, u: float, v: float) -> Vector2i:
 	var uw := maxi(1, int(room["w"]) - 3)
 	var uh := maxi(1, int(room["h"]) - 3)
@@ -373,6 +393,7 @@ static func _uv_cell(room: Dictionary, u: float, v: float) -> Vector2i:
 	)
 
 
+## Поворот долей u,v на четверть оборота.
 static func _rot(u: float, v: float, rot: int) -> Vector2:
 	match rot:
 		1:
@@ -385,6 +406,7 @@ static func _rot(u: float, v: float, rot: int) -> Vector2:
 			return Vector2(u, v)
 
 
+## Слоты выбранной расстановки после поворота.
 static func _slots(layout_name: StringName, rot: int) -> Array:
 	var raw: Array = []
 	match layout_name:
@@ -468,10 +490,12 @@ static func _slots(layout_name: StringName, rot: int) -> Array:
 	return out
 
 
+## Одна запись слота: доли, низкое ли укрытие, назначение, крупный ли объект.
 static func _s(u: float, v: float, low: bool, purpose: StringName, prop: bool) -> Dictionary:
 	return { "u": u, "v": v, "low": low, "purpose": purpose, "prop": prop }
 
 
+## Ставит бочки в углы комнаты, если палитра их разрешает.
 static func _barrels(
 	room: Dictionary,
 	rng: RandomNumberGenerator,
@@ -504,6 +528,7 @@ static func _barrels(
 		covers.append({ "x": cell.x, "z": cell.y, "kind": &"barrel", "purpose": &"flank" })
 
 
+## Клетки, которые нельзя занимать: коридоры, двери, появление, рубильник.
 static func _mouths(built: Dictionary) -> Dictionary:
 	var out: Dictionary = { }
 	for hall: Dictionary in built.get("corridors", []):
@@ -523,6 +548,7 @@ static func _mouths(built: Dictionary) -> Dictionary:
 	return out
 
 
+## Назначает комнатам две роли. Отдых — не больше одной комнаты и не старт.
 static func _roles(
 	built: Dictionary,
 	rng: RandomNumberGenerator,
@@ -570,6 +596,7 @@ static func _roles(
 	built["room_roles"] = out
 
 
+## В тупиковых комнатах с шансом STUB_REWARD_CHANCE кладёт награду в центр.
 static func _stubs(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var deg: Dictionary = { }
 	for room: Dictionary in built.get("rooms", []):
@@ -595,6 +622,7 @@ static func _stubs(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["stub_loot"] = loot
 
 
+## Убирает двери противника из комнат отдыха, если остаётся не меньше двух дверей.
 static func _strip_rest(built: Dictionary) -> void:
 	var roles: Dictionary = built.get("room_roles", { })
 	var rest: Dictionary = { }
@@ -616,6 +644,7 @@ static func _strip_rest(built: Dictionary) -> void:
 	built["enemy_doors"] = kept
 
 
+## Подгоняет вид укрытия под биом и тип помещения.
 static func _biome(covers: Array, biome: int, room_type: StringName) -> void:
 	var elite := room_type == &"elite" or room_type == &"boss" or room_type == &"miniboss"
 	var metal := 0
@@ -639,6 +668,7 @@ static func _biome(covers: Array, biome: int, room_type: StringName) -> void:
 				row["kind"] = &"wood"
 
 
+## С шансом FOREIGN_WEIGHT помечает одно укрытие чужим элементом другого биома.
 static func _foreign(built: Dictionary, rng: RandomNumberGenerator, covers: Array) -> void:
 	if rng.randf() < Archetypes.FOREIGN_WEIGHT and not covers.is_empty():
 		var foreign: Dictionary = Archetypes.pick_foreign(int(built.get("biome", 0)), rng)

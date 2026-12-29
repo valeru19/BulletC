@@ -1,9 +1,12 @@
-## Маска клеток помещения и контур стен. Форма не квадрат оболочки.
-## Док: docs/IMPLEMENTED.md › Арены; docs/ARCHETYPES.md
+## Маска клеток пола и контур стен помещения.
+## Зовут room_graph.gd, room_shell.gd, room_fog.gd. extends Object. Форма не квадрат оболочки.
+## Док: docs/ARCHETYPES.md
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Схемы графа, которые может взять архетип.
 const FORMS: Dictionary = {
 	&"wh_dock": [&"row", &"L"],
 	&"wh_maze": [&"grid_loops", &"L_loop"],
@@ -19,8 +22,10 @@ const FORMS: Dictionary = {
 	&"yd_ruin": [&"irregular_loops", &"ring"],
 }
 
+## Формы одной комнаты элиты на старом пути.
 const ELITE_FORMS: Array[StringName] = [&"ring_column", &"long_niches", &"irregular_pockets"]
 
+## Формы, где ширина прохода берётся как у коридора.
 const CORRIDOR_FORMS: Dictionary = {
 	&"corridor": true,
 	&"corridor_z": true,
@@ -35,7 +40,7 @@ static func variants(arch_id: StringName, _room_type: StringName, _biome: int) -
 	return FORMS.get(arch_id, [&"L", &"T"])
 
 
-## Собирает маску, ядро, двери-кандидаты.
+## Собирает маску пола и ядро стен по имени формы, затем поворачивает.
 static func make(
 	kind: StringName,
 	width_m: Vector2,
@@ -125,10 +130,12 @@ static func make(
 	}
 
 
+## Метры в клетки, не уже прохода плюс запас.
 static func _span(meters: float, lane: int) -> int:
 	return maxi(lane + 4, int(round(meters / Config.GRID_STEP)))
 
 
+## Прямоугольник пола вокруг нуля сетки.
 static func _fill_rect(mask: Dictionary, w: int, l: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
@@ -137,6 +144,7 @@ static func _fill_rect(mask: Dictionary, w: int, l: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
+## Пол буквой Г.
 static func _fill_l_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
@@ -149,6 +157,7 @@ static func _fill_l_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
+## Пол буквой Т.
 static func _fill_t_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
@@ -163,6 +172,7 @@ static func _fill_t_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
+## Пол буквой П.
 static func _fill_u_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
@@ -178,6 +188,7 @@ static func _fill_u_form(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
+## Пол крестом.
 static func _fill_cross(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
@@ -192,6 +203,7 @@ static func _fill_cross(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
+## Прямоугольник со срезанными углами.
 static func _fill_octagon(mask: Dictionary, w: int, l: int) -> void:
 	_fill_rect(mask, w, l)
 	var cut := maxi(1, mini(w, l) / 4)
@@ -209,6 +221,7 @@ static func _fill_octagon(mask: Dictionary, w: int, l: int) -> void:
 			mask.erase(Vector2i(x1 - d, z1 - i))
 
 
+## Трапеция: ряды пола сужаются к одному краю.
 static func _fill_trap(mask: Dictionary, w: int, l: int, rng: RandomNumberGenerator) -> void:
 	var hz := int(floor(float(l - 1) * 0.5))
 	var narrow := maxi(w / 2, 5)
@@ -223,6 +236,7 @@ static func _fill_trap(mask: Dictionary, w: int, l: int, rng: RandomNumberGenera
 			mask[Vector2i(x, -hz + zi)] = true
 
 
+## Узкий прямой коридор.
 static func _fill_corridor(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var long := maxi(w, l)
 	var hz := int(floor(float(long - 1) * 0.5))
@@ -232,6 +246,7 @@ static func _fill_corridor(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
+## Коридор буквой Z.
 static func _fill_z(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var long := maxi(w, l)
 	var hz := int(floor(float(long - 1) * 0.5))
@@ -249,6 +264,7 @@ static func _fill_z(mask: Dictionary, w: int, l: int, lane: int) -> void:
 			mask[Vector2i(x, z)] = true
 
 
+## Ниши по сторонам прямоугольника.
 static func _add_pockets(
 	mask: Dictionary,
 	w: int,
@@ -291,6 +307,7 @@ static func _add_pockets(
 	var _d := depth
 
 
+## Выступ-караулка с одной стороны прямоугольника.
 static func _add_guard(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
@@ -301,6 +318,7 @@ static func _add_guard(mask: Dictionary, w: int, l: int, lane: int) -> void:
 	var _hx := hx
 
 
+## Вырезает ядро в центре: пол вокруг, клетки ядра — стены.
 static func _cut_core(mask: Dictionary, cores: Dictionary, w: int, l: int, lane: int) -> void:
 	var side := maxi(3, mini(w, l) - 2 * lane - 1)
 	if side % 2 == 0:
@@ -315,6 +333,7 @@ static func _cut_core(mask: Dictionary, cores: Dictionary, w: int, l: int, lane:
 				cores[cell] = true
 
 
+## Срезает случайные углы, не сужая проход ниже ширины полосы.
 static func _carve(mask: Dictionary, w: int, l: int, lane: int, rng: RandomNumberGenerator) -> void:
 	var hx := int(floor(float(w - 1) * 0.5))
 	var hz := int(floor(float(l - 1) * 0.5))
@@ -340,12 +359,14 @@ static func _carve(mask: Dictionary, w: int, l: int, lane: int, rng: RandomNumbe
 	var _lane := lane
 
 
+## В этой клетке проход уже полосы и по X, и по Z.
 static func _width_at(mask: Dictionary, cell: Vector2i, lane: int) -> bool:
 	if not mask.has(cell):
 		return false
 	return _run(mask, cell, Vector2i(1, 0)) < lane and _run(mask, cell, Vector2i(0, 1)) < lane
 
 
+## Длина непрерывного пола через клетку вдоль оси.
 static func _run(mask: Dictionary, cell: Vector2i, dir: Vector2i) -> int:
 	var n := 1
 	var a := cell + dir
@@ -359,6 +380,7 @@ static func _run(mask: Dictionary, cell: Vector2i, dir: Vector2i) -> int:
 	return n
 
 
+## Поворот набора клеток на четверть оборота.
 static func _rotate(src: Dictionary, turns: int) -> Dictionary:
 	var out: Dictionary = { }
 	for key: Vector2i in src.keys():
@@ -373,6 +395,7 @@ static func _rotate(src: Dictionary, turns: int) -> Dictionary:
 	return out
 
 
+## Рамка клеток маски.
 static func bounds_of(mask: Dictionary) -> Rect2i:
 	if mask.is_empty():
 		return Rect2i(-1, -1, 3, 3)
@@ -388,6 +411,7 @@ static func bounds_of(mask: Dictionary) -> Rect2i:
 	return Rect2i(min_x, min_z, max_x - min_x + 1, max_z - min_z + 1)
 
 
+## Все клетки пола связаны шагом по стороне.
 static func connected(mask: Dictionary) -> bool:
 	if mask.is_empty():
 		return false
@@ -406,6 +430,7 @@ static func connected(mask: Dictionary) -> bool:
 	return seen.size() == mask.size()
 
 
+## В каждой клетке пола хотя бы одна ось не уже полосы.
 static func lane_ok(mask: Dictionary, lane: int) -> bool:
 	for key: Vector2i in mask.keys():
 		var ew := _run(mask, key, Vector2i(1, 0))
@@ -415,6 +440,7 @@ static func lane_ok(mask: Dictionary, lane: int) -> bool:
 	return true
 
 
+## Маска — полный квадрат без вырезов.
 static func is_square_fill(mask: Dictionary) -> bool:
 	var b := bounds_of(mask)
 	if b.size.x != b.size.y:
@@ -422,18 +448,22 @@ static func is_square_fill(mask: Dictionary) -> bool:
 	return mask.size() == b.size.x * b.size.y
 
 
+## Клетка сетки в мировые координаты.
 static func world_cell(cell: Vector2i, y: float = 0.0) -> Vector3:
 	return Vector3(float(cell.x) * Config.GRID_STEP, y, float(cell.y) * Config.GRID_STEP)
 
 
+## Мировая точка в клетку сетки.
 static func cell_of(at: Vector3) -> Vector2i:
 	return Vector2i(int(round(at.x / Config.GRID_STEP)), int(round(at.z / Config.GRID_STEP)))
 
 
+## Клетка есть в маске пола.
 static func on_floor(mask: Dictionary, cell: Vector2i) -> bool:
 	return mask.has(cell)
 
 
+## По полу можно дойти от одной клетки до другой.
 static func path_exists(mask: Dictionary, a: Vector2i, b: Vector2i) -> bool:
 	if not mask.has(a) or not mask.has(b):
 		return false
@@ -536,10 +566,12 @@ static func merged_walls(mask: Dictionary, doors: Dictionary) -> Array:
 	return runs
 
 
+## Клетка пола, сосед снаружи — не пол.
 static func _edge_of(mask: Dictionary, cell: Vector2i, outward: Vector2i) -> bool:
 	return mask.has(cell) and not mask.has(cell + outward)
 
 
+## Двери на длинных кусках контура: вход, выходы игрока, двери противника.
 static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: int) -> void:
 	var mask: Dictionary = built.get("mask", { })
 	var runs: Array = contour_runs(mask)
@@ -587,6 +619,7 @@ static func place_doors(built: Dictionary, rng: RandomNumberGenerator, exits: in
 	built["doors"] = player
 
 
+## Дверь на случайном куске стены, клетка ещё не занята.
 static func _pick_door(
 	by_wall: Dictionary,
 	walls: Array,
@@ -615,6 +648,7 @@ static func _pick_door(
 	return door
 
 
+## Дверь не на краю куска стены.
 static func _door_from_run(
 	run: Dictionary,
 	role: StringName,
@@ -628,6 +662,7 @@ static func _door_from_run(
 	return { "x": cell.x, "z": cell.y, "wall": wall, "role": role, "slot": slot }
 
 
+## На старом пути переносит укрытия на свободные клетки маски.
 static func snap_covers(built: Dictionary) -> void:
 	if bool(built.get("cover_plan", false)) or int(built.get("layout_ver", 0)) >= 2:
 		return
@@ -661,6 +696,7 @@ static func snap_covers(built: Dictionary) -> void:
 	built["blocked"] = blocked
 
 
+## Переносит клетку старого квадрата внутрь рамки маски.
 static func _map_into(raw: Vector2i, b: Rect2i) -> Vector2i:
 	var tx := inverse_lerp(-6.0, 6.0, float(raw.x))
 	var tz := inverse_lerp(-6.0, 6.0, float(raw.y))
@@ -669,6 +705,7 @@ static func _map_into(raw: Vector2i, b: Rect2i) -> Vector2i:
 	return Vector2i(x, z)
 
 
+## Свободная клетка пола рядом с желаемой.
 static func _free_cell(
 	mask: Dictionary,
 	cores: Dictionary,
@@ -691,6 +728,7 @@ static func _free_cell(
 	return Vector2i(99, 99)
 
 
+## Точка на ближайшей клетке пола, с отступом от края.
 static func nearest_floor(mask: Dictionary, at: Vector3, pad: float) -> Vector3:
 	if mask.is_empty():
 		return at
@@ -711,6 +749,7 @@ static func nearest_floor(mask: Dictionary, at: Vector3, pad: float) -> Vector3:
 	return world
 
 
+## Рёбра стены между полом и не-полом, включая ядро.
 static func wall_segments(mask: Dictionary, cores: Dictionary) -> Array:
 	var edges: Array = []
 	var all: Dictionary = mask.duplicate()
@@ -734,6 +773,7 @@ static func wall_segments(mask: Dictionary, cores: Dictionary) -> Array:
 	return edges
 
 
+## Рамка маски в метрах.
 static func aabb_m(mask: Dictionary) -> Rect2:
 	var b := bounds_of(mask)
 	var step := Config.GRID_STEP

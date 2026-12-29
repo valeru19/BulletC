@@ -1,28 +1,46 @@
-## Турель помещения или рубильник [E]. Рубильник гасит турели (в ночи ещё приглушает свет комнаты).
-## После зачистки турели молчат. Расстановку якорей тоже делает этот файл. Не плита/лужа
-## (hazard.gd).
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
+## Турель, рубильник или створ помещения. Рубильник перехватывает турель. Плита и лужа — hazard.gd.
+## Узел StaticBody3D. Расстановку из штампа делает place. После зачистки турели молчат.
+## Док: docs/IMPLEMENTED.md
 extends StaticBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
+## Подключает hazard.gd.
 const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
+## Режим узла: switch, turret или gate.
 var mode: StringName = &"switch"
+## Прочность турели. Рубильник урон не принимает.
 var hp: int = 4
+## Рубильник уже дёрнули.
 var _used: bool = false
+## Турель больше не стреляет.
 var _calm: bool = false
+## Фаза турели: hostile, captured, off.
 var _phase: StringName = &"hostile"
+## Остаток перехвата турели.
 var _capture_left: float = 0.0
+## Часы паузы и предупреждения турели.
 var _clock: float = 0.0
+## Турель показывает лазер и ждёт выстрела.
 var _aiming: bool = false
+## Текущая цель — игрок.
 var _aim_player: bool = false
+## Направление текущего прицела турели.
 var _aim: Vector3 = Vector3.FORWARD
+## Луч лазера на сцене.
 var _laser: MeshInstance3D
+## Материал коробки узла, цвет фазы турели.
 var _mat: StandardMaterial3D
+## Подпись рубильника.
 var _hint: Label3D
 
 
@@ -119,7 +137,7 @@ func calm() -> void:
 	_show_laser(false)
 
 
-## Рубильник: 15 с по врагам, затем вечный покой. Мёртвая турель не оживает.
+## Рубильник перехватывает турель на TURRET_CAPTURE, затем она гаснет. Мёртвая турель не оживает.
 func capture() -> void:
 	if mode != &"turret" or hp <= 0 or not is_inside_tree():
 		return
@@ -157,6 +175,7 @@ static func add(host: Node3D, mode: StringName, cell: Dictionary) -> void:
 	_room_parent(host, int(cell.get("room", -1))).add_child(body)
 
 
+## Родитель узла: room_N своей комнаты или host, если комнаты нет.
 static func _room_parent(host: Node3D, room_id: int) -> Node3D:
 	if room_id < 0:
 		return host
@@ -170,6 +189,7 @@ static func _room_parent(host: Node3D, room_id: int) -> Node3D:
 	return wrap
 
 
+## Точка мира по клетке сетки.
 static func cell_at(cell: Dictionary, y: float = 0.0) -> Vector3:
 	return Vector3(float(cell["x"]) * Config.GRID_STEP, y, float(cell["z"]) * Config.GRID_STEP)
 
@@ -265,6 +285,7 @@ func _nearest_enemy() -> Node3D:
 	return _nearest_visible_enemy(false)
 
 
+## Ближайший живой враг в радиусе поиска. need_los требует прямую видимость.
 func _nearest_visible_enemy(need_los: bool = true) -> Node3D:
 	var best: Node3D = null
 	var score := 14.0
@@ -340,6 +361,7 @@ func _box(size: Vector3, color: Color) -> void:
 	add_child(mesh_node)
 
 
+## Красит коробку турели или рубильника.
 func _tint(color: Color, energy: float) -> void:
 	if _mat == null:
 		return

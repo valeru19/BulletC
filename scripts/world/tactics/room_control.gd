@@ -1,17 +1,22 @@
-## Состояния комнат HOSTILE / CONTESTED / PLAYER / CONSOLIDATE.
-## Не считает урон, не спавнит, не строит путь. tactics тикает каждый step.
-## Открытая комната (G9) — другой признак: открытая может быть HOSTILE.
+## Состояния комнат HOSTILE, CONTESTED, PLAYER, CONSOLIDATE. Урон не считает и путь не строит.
+## Не узел. tactics.gd (жетоны пачки) тикает каждый step. Открытая комната — другой признак.
 ## Док: docs/ENEMIES.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Состояние каждой зоны комнаты.
 var _st: Dictionary = {}
+## Куда смотрит комната в CONSOLIDATE: зона игрока.
 var _look: Dictionary = {}
+## Секунды в CONSOLIDATE до готовности натиска.
 var _consol_s: Dictionary = {}
+## Зона, где сейчас стоит игрок. Минус один, если зоны нет.
 var _player_room := -1
 
 
+## Сбрасывает состояния, взгляды и таймеры закрепления.
 func reset() -> void:
 	_st.clear()
 	_look.clear()
@@ -19,6 +24,7 @@ func reset() -> void:
 	_player_room = -1
 
 
+## Заводит все зоны комнат в HOSTILE. Коридор (отрицательная зона) пропускает.
 func bind_zones(zone_of: Dictionary) -> void:
 	reset()
 	for cell: Variant in zone_of.keys():
@@ -28,24 +34,29 @@ func bind_zones(zone_of: Dictionary) -> void:
 		_st[z] = Config.ROOM_ST_HOSTILE
 
 
+## Состояние зоны. Неизвестная зона считается HOSTILE.
 func state_of(zone: int) -> StringName:
 	return _st.get(zone, Config.ROOM_ST_HOSTILE) as StringName
 
 
+## Зона, куда комната смотрит в CONSOLIDATE. Минус один, если взгляда нет.
 func look_of(zone: int) -> int:
 	return int(_look.get(zone, -1))
 
 
+## Зона, где сейчас игрок.
 func player_room() -> int:
 	return _player_room
 
 
+## Комната в CONSOLIDATE уже выдержала ROOM_ADVANCE_DELAY и может слать натиск.
 func ready_to_advance(zone: int) -> bool:
 	if state_of(zone) != Config.ROOM_ST_CONSOLIDATE:
 		return false
 	return float(_consol_s.get(zone, 0.0)) + 0.0001 >= Config.ROOM_ADVANCE_DELAY
 
 
+## Копия словаря состояний всех зон.
 func states() -> Dictionary:
 	return _st.duplicate()
 

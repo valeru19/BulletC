@@ -1,17 +1,24 @@
-## Дроп с трупа и коробки/стволы на полу. Поле ctx.loot. Узел коробки — pickup.gd.
-## Ряды тумбы и снабженца — room_fill, не этот файл.
-## Док: docs/IMPLEMENTED.md › Добыча
+## Дроп с трупа и коробки со стволами на полу. Поле ctx.loot.
+## Узел коробки — pickup.gd (подбор с пола). Ряды тумбы считает room_fill.gd. extends RefCounted.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает pickup.gd.
 const PickupScript := preload("res://scripts/world/room/pickup.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
 
+## Узел сцены, куда кладутся коробки.
 var host: Node
+## Сколько коробок спецпатронов уже упало в этом помещении.
 var box_count: int = 0
 
 
+## Запоминает узел сцены для постановки коробок.
 func setup(p_host: Node) -> void:
 	host = p_host
 
@@ -43,7 +50,7 @@ func drop_kill_ammo(place: Vector3, source: Node = null) -> void:
 		spawn_pickup(&"heal", spot + Vector3(0.35, 0.0, 0.2), Config.DROP_HEAL_AMOUNT, 0.0)
 
 
-## Дроп осады: обычные 40%, бронебойные 20%, зажигательные 8%, гранаты 2%.
+## Дроп осады: обычные патроны, бронебойные, зажигательные или граната по броску.
 func _siege_drop(spot: Vector3, gun: StringName) -> void:
 	var roll := randf()
 	if roll < 0.40:

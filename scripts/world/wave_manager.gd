@@ -1,56 +1,84 @@
-## Спавнит группу из каталога. В операции по карте одна стычка на боевое помещение,
-## точки берёт у генератора. Ритм пачек задаёт tension.gd (кривая напряжения помещения).
-## Не выбирает состав пачки — это director.gd. Осада свой таймер 40–60 с не отдаёт сюда.
-## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/IMPLEMENTED.md › Враги и помещения
+## Выпускает группы противника по таймеру в помещение. Состав пачки не выбирает.
+## Узел сцены в группе waves. Состав даёт director.gd, ритм пауз — tension.gd, двери — spawn_doors.gd.
+## Док: docs/IMPLEMENTED.md
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает enemy_factory.gd.
 const EnemyFactory := preload("res://scripts/actors/enemies/core/enemy_factory.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает spawn_entry.gd (вход тела через дверь).
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+## Подключает spawn_doors.gd.
 const SpawnDoors := preload("res://scripts/world/spawn_doors.gd")
+## Подключает room_zones.gd.
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает tension.gd (напряжение помещения).
 const Tension := preload("res://scripts/world/tension.gd")
 
 ## Номер пачки.
 var wave: int = 1
 
+## Очередь видов, которые ещё не поставлены в помещение.
 var _queue: Array[String] = []
+## Счётчик живых тел этой стычки, уменьшается в enemy_died.
 var _alive: int = 0
+## Пауза до следующего тела из очереди.
 var _spawn_wait: float = 0.0
+## Склад пуль, который тела врагов получают при появлении.
 var _pool: Node = null
+## Поток событий операции. Берётся из flow.streams.event.
 var _rng := RandomNumberGenerator.new()
+## Спавн включён: идёт стычка помещения или осада.
 var _armed: bool = false
+## Стычка одного помещения по плану пачек, не осада.
 var _room_mode: bool = false
+## Точки появления текущего помещения.
 var _points: Array[Vector3] = []
+## Курсор обхода точек, если игрока нет.
 var _point_cursor: int = 0
+## Оставшиеся пачки плана, ещё не поставленные в очередь.
 var _pending_waves: Array = []
+## Накопленная пауза до следующей пачки.
 var _wave_gap: float = 0.0
+## Сколько тел ещё можно пометить курьером особой коробки.
 var _couriers: int = 0
+## Таймер возврата тел внутрь стен.
 var _leash: float = 0.0
+## Идёт осада: пачки выпускает узел siege, помещение само не закрывается.
 var _siege: bool = false
+## Раскладка помещения разрешает спуск по верёвке.
 var _allow_rope: bool = false
+## Выбор двери противника для очередного тела.
 var _door_pick := SpawnDoors.new()
-## Кривая этого помещения: linear или peak. Пишется в снимок боя.
+## Кривая этого помещения: linear (ровная) или peak (пик). Пишется в снимок боя.
 var curve: Dictionary = { }
-## Пиковая пауза: спавна нет, враги стоят.
+## Пиковая пауза: появления нет, враги стоят.
 var tension_pause: bool = false
+## Остаток пиковой паузы в секундах.
 var _pause_left: float = 0.0
+## Сколько пачек уже вышло в текущем натиске пиковой кривой.
 var _in_burst: int = 0
+## Сколько пачек плана уже выпущено.
 var _waves_done: int = 0
+## Сколько пачек было в плане на старте стычки.
 var _waves_total: int = 0
 
 
-## Готовит генератор волн.
+## Встаёт в группу waves, чтобы сцена находила выпуск групп.
 func _ready() -> void:
 	add_to_group(&"waves")
 
 
-## Принимает план пачек и точки спавна на этот бой.
-## Старт стычки
+## Принимает план пачек и точки появления на этот бой.
 func fight_waves(plan: Array, points: Array) -> void:
 	_armed = true
 	_room_mode = true
@@ -116,7 +144,7 @@ func _layout_allows_rope() -> bool:
 	return bool(layout.get("rope", false))
 
 
-## Гасит спавн. Живые остаются, новая пачка не выходит.
+## Гасит появление. Живые остаются, новая пачка не выходит.
 func stop_fight() -> void:
 	_armed = false
 	_room_mode = false
@@ -139,7 +167,6 @@ func apply_run(_snap: Dictionary) -> void:
 
 
 ## Снимок живого боя: очередь, оставшиеся пачки, тела.
-## Сейв боя
 func export_fight() -> Dictionary:
 	if not _armed or not _room_mode:
 		return { }
@@ -385,6 +412,7 @@ func debug_force_spawn(kind: String, at: Vector3) -> Node:
 	return _spawn(kind, at)
 
 
+## Потолок живых тел помещения. В осаде ноль: потолок считает узел siege.
 func _room_live_cap() -> int:
 	if _siege:
 		return 0
@@ -397,6 +425,7 @@ func _room_live_cap() -> int:
 	return Config.room_live_cap(floor, difficulty)
 
 
+## Считает живых врагов в группе enemies.
 func _count_live() -> int:
 	var n := 0
 	var tree := get_tree()
@@ -412,7 +441,6 @@ func _count_live() -> int:
 
 
 ## Создаёт врага и сразу ставит его внутрь арены.
-## Появление тел
 func _spawn(kind: String, at: Variant = null, pin: bool = false) -> Node:
 	var spec: Dictionary = EnemyFactory.parse_spec(kind)
 	var base: StringName = spec["id"]
@@ -476,7 +504,7 @@ func _mark_courier(body: Node, base: String) -> void:
 	body.set_meta(&"courier", true)
 
 
-## Дверь 12–30 м пути от игрока, иначе ближайшая.
+## Точка появления в полосе пути от игрока, иначе ближайшая к игроку.
 func _pick_spawn_point() -> Vector3:
 	if _points.is_empty():
 		return _edge_position()
@@ -580,7 +608,7 @@ func _edge_position() -> Vector3:
 	return fallback
 
 
-## Дверь, верёвка или выход из-за укрытия. Способ выбирает спавнер, мета — фабрика.
+## Дверь, верёвка или выход из-за укрытия. Способ выбирает создатель тел, мета — фабрика.
 func _begin_entry(body: Node3D, base: String, spot: Vector3) -> void:
 	var via := &"door"
 	if (
@@ -626,7 +654,7 @@ func _arm_curve(picked: Dictionary) -> void:
 	_clear_pause()
 
 
-## Пиковая пауза: спавна нет, тела стоят, пока не кончится таймер.
+## Пиковая пауза: появления нет, тела стоят, пока не кончится таймер.
 func _start_pause() -> void:
 	tension_pause = true
 	_pause_left = float(curve.get("pause", Config.CURVE_PEAK_PAUSE_EARLY))
@@ -639,6 +667,6 @@ func _clear_pause() -> void:
 	_pause_left = 0.0
 
 
-## Бой идёт, спавн имеет смысл.
+## Бой идёт, появление имеет смысл.
 func _match_running() -> bool:
 	return RunState.is_running(get_tree())

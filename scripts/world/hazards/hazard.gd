@@ -1,21 +1,34 @@
-## Опасность биома. Сначала предупреждает, потом бьёт и игрока, и врагов.
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность
+## Опасность пола: плита, лужа, баллон или обломок. Сначала предупреждает, потом бьёт тела.
+## Узел StaticBody3D в группе hazards. Турель и рубильник — fixture.gd, заряд диверсанта — charge.gd.
+## Док: docs/IMPLEMENTED.md
 extends StaticBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
 
+## Вид ловушки: plate, fire, gas, debris.
 var kind: StringName = &"plate"
+## Ловушка ещё работает. После disarm или взрыва баллона ложь.
 var armed: bool = true
 ## Топливная лужа зажжена. Плита и прочие виды не читают.
 var lit: bool = false
+## Часы цикла плиты, лужи и обломка.
 var _clock: float = 0.0
+## Остаток запала. Сейчас _arm_fuse его пишет, кадр не читает.
 var _fuse: float = 0.0
+## Запал уже заведён.
 var _fusing: bool = false
+## Служебный накопитель. В текущем кадре не читается.
 var _scan: float = 0.0
+## Сетка ловушки.
 var _mesh: MeshInstance3D
+## Материал сетки.
 var _material: StandardMaterial3D
+## Тень обломка на полу, пока он падает.
 var _shadow: MeshInstance3D
+## Накопитель секунды удара плиты.
 var _on_tick: float = 0.0
 
 
@@ -65,7 +78,7 @@ func plate_phase() -> StringName:
 	return &"on"
 
 
-## Доп. стоимость клетки в карте пути G7. 0 — обычный пол.
+## Доп. стоимость клетки в карте пути. Ноль — обычный пол.
 func nav_penalty() -> float:
 	if not armed:
 		return 0.0
@@ -95,7 +108,7 @@ func _physics_process(delta: float) -> void:
 			_debris()
 
 
-## Плита: 1,7 с покой, 0,3 с искры, 2,0 с удар 8/с. Укрытиям не бьёт.
+## Плита: покой, искры, затем удар раз в секунду. Укрытиям не бьёт.
 func _plate(delta: float) -> void:
 	var phase := plate_phase()
 	if phase == &"off":
@@ -119,6 +132,7 @@ func _gas(_delta: float) -> void:
 	_paint(Color(0.55, 0.75, 0.45), 0.5)
 
 
+## Взрывает баллон один раз и снимает узел.
 func _burst() -> void:
 	if not armed:
 		return
@@ -164,7 +178,7 @@ func _arm_fuse() -> void:
 	_fuse = Config.HAZARD_GAS_FUSE
 
 
-## Снимает здоровье тому, кто попал в ловушку, и бьёт укрытия.
+## Снимает здоровье телам в радиусе. Плита и лужа укрытия не бьют. Обломок бьёт укрытия, крыша закрывает тело.
 func _hurt(amount: int, source: String) -> void:
 	var CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
 	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
@@ -191,6 +205,7 @@ func _hurt(amount: int, source: String) -> void:
 		cover.call(&"take_damage", Config.COVER_BULLET_DAMAGE, source)
 
 
+## Поджигает тела в радиусе горящей лужи.
 func _ignite_near() -> void:
 	var Harm := preload("res://scripts/combat/harm.gd")
 	for body: Node3D in _bodies(Config.HAZARD_RADIUS):
@@ -293,7 +308,7 @@ func _build() -> void:
 		add_child(rim)
 
 
-## Объём над лужей: зажигательная пуля на высоте 0,8 м зажигает, обычная нет.
+## Объём над лужей: зажигательная пуля игрока зажигает лужу, обычная нет.
 func _fuel_sensor() -> void:
 	var area := Area3D.new()
 	area.collision_layer = 0
@@ -311,6 +326,7 @@ func _fuel_sensor() -> void:
 	add_child(area)
 
 
+## Пуля вошла в объём лужи. Зажигает только если на пуле метка incendiary.
 func _on_fuel_bullet(body: Node) -> void:
 	if lit or body == null:
 		return

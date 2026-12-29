@@ -1,17 +1,26 @@
-## Выбор двери противника для группы: две комнаты, дальше 8 м, без тел в проёме.
-## Не узел: wave_manager зовёт try_spawn. Верёвка и выход из-за укрытия — spawn_entry.
-## Док: docs/ENEMIES.md › Как противник входит в помещение
+## Выбор двери противника для группы: другая комната, дистанция, свободный проём.
+## Не узел: wave_manager (выпуск групп) зовёт try_spawn. Верёвка и выход из-за укрытия — spawn_entry.gd.
+## Док: docs/ENEMIES.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_portals.gd.
 const RoomPortals := preload("res://scripts/world/room/room_portals.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Сколько уже ждали свободную дверь, если все проёмы заняты или слишком близко.
 var wait_acc: float = 0.0
+## Остаток предупреждения перед появлением тела.
 var warn_left: float = 0.0
+## Зона последней выбранной двери, чтобы следующая была из другой комнаты.
 var last_zone: int = -999
+## Идентификаторы уже использованных дверей этой пачки.
 var last_ids: Array[int] = []
+## Дверь, на которой сейчас идёт предупреждение.
 var _warn_door: Node3D = null
+## Дверь, выбранная после предупреждения, пока проём не освободится.
 var _hold: Node3D = null
 
 
@@ -105,7 +114,7 @@ static func pick_one(tree: SceneTree, player: Node3D, from: Vector3) -> Vector3:
 	return picker._inside(chosen)
 
 
-## Бумага: дверь дальше 8 м, не занята, из другой комнаты если есть.
+## Выбор двери на бумажных строках проверки: дистанция, занятость, другая комната.
 static func paper_pick(rows: Array, player: Vector3, look: Vector3, wait: float) -> Dictionary:
 	var open: Array = []
 	var far: Dictionary = { }
@@ -144,6 +153,7 @@ static func paper_pick(rows: Array, player: Vector3, look: Vector3, wait: float)
 	}
 
 
+## На бумаге предупреждение нужно, если дверь за спиной игрока или вне кадра.
 static func _paper_warn(row: Dictionary, player: Vector3, look: Vector3) -> bool:
 	if row.is_empty():
 		return false
@@ -160,6 +170,7 @@ static func _paper_warn(row: Dictionary, player: Vector3, look: Vector3) -> bool
 	return look.dot(to.normalized()) < 0.0 or bool(row.get("offscreen", false))
 
 
+## Либо запускает предупреждение на двери, либо сразу отдаёт точку появления.
 func _arm(door: Node3D, player: Node3D, camera: Camera3D, fallback: bool) -> Dictionary:
 	if _needs_warn(door, player, camera):
 		warn_left = Config.SPAWN_WARN_TIME
@@ -171,6 +182,7 @@ func _arm(door: Node3D, player: Node3D, camera: Camera3D, fallback: bool) -> Dic
 	return _take(door, player, camera)
 
 
+## Фиксирует выбранную дверь и возвращает точку внутри проёма.
 func _take(door: Node3D, _player: Node3D, _camera: Camera3D) -> Dictionary:
 	_hold = null
 	last_zone = int(door.get(&"zone"))
@@ -178,6 +190,7 @@ func _take(door: Node3D, _player: Node3D, _camera: Camera3D) -> Dictionary:
 	return { "ok": true, "pos": _inside(door), "door": door, "zone": last_zone }
 
 
+## Берёт дверь из другой зоны, чем прошлая. Если такой нет — первую из списка.
 func _pair_pick(open: Array[Node3D]) -> Node3D:
 	if open.is_empty():
 		return null
@@ -189,6 +202,7 @@ func _pair_pick(open: Array[Node3D]) -> Node3D:
 	return open[0]
 
 
+## Дверь годится: достаточно далеко от игрока и проём свободен.
 func _usable(door: Node3D, player: Node3D, tree: SceneTree) -> bool:
 	if player == null:
 		return not _mouth_busy(door, tree, player)
@@ -198,6 +212,7 @@ func _usable(door: Node3D, player: Node3D, tree: SceneTree) -> bool:
 	return not _mouth_busy(door, tree, player)
 
 
+## Проём занят, если рядом игрок или живой враг.
 func _mouth_busy(door: Node3D, tree: SceneTree, player: Node3D) -> bool:
 	if player != null:
 		if _planar(door.global_position, player.global_position) <= Config.SPAWN_MOUTH_PLAYER:
@@ -214,6 +229,7 @@ func _mouth_busy(door: Node3D, tree: SceneTree, player: Node3D) -> bool:
 	return false
 
 
+## Предупреждение нужно, если дверь за спиной игрока или вне кадра камеры.
 func _needs_warn(door: Node3D, player: Node3D, camera: Camera3D) -> bool:
 	if player == null:
 		return false
@@ -234,6 +250,7 @@ func _needs_warn(door: Node3D, player: Node3D, camera: Camera3D) -> bool:
 	return false
 
 
+## Все двери группы enemy_doors на сцене.
 func _enemy_doors(tree: SceneTree) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	if tree == null:
@@ -244,6 +261,7 @@ func _enemy_doors(tree: SceneTree) -> Array[Node3D]:
 	return out
 
 
+## Дверь, самая дальняя от игрока по полу.
 func _farthest(doors: Array[Node3D], player: Node3D) -> Node3D:
 	var best: Node3D = null
 	var score := -1.0
@@ -255,6 +273,7 @@ func _farthest(doors: Array[Node3D], player: Node3D) -> Node3D:
 	return best
 
 
+## Точка появления чуть внутри помещения от двери, по стороне стены.
 func _inside(door: Node3D) -> Vector3:
 	var at := door.global_position
 	var wall := StringName(String(door.get(&"wall")))
@@ -271,10 +290,12 @@ func _inside(door: Node3D) -> Vector3:
 	return at
 
 
+## Расстояние по полу, без высоты.
 func _planar(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
+## Звук предупреждения: сначала у двери, иначе общий ping сцены.
 func _ping(door: Node3D, player: Node3D) -> void:
 	if door != null and door.has_method(&"warn_sound"):
 		door.call(&"warn_sound")

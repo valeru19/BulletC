@@ -1,39 +1,60 @@
-## Жетоны ближнего и дальнего удара. Дальний ход — поле расстояний nav_field, не личный A*.
-## Коридор — AABB отрезка: цель на оси, без поста и выстрела, очередь у входа.
-## Комната: HOSTILE / CONTESTED / PLAYER / CONSOLIDATE (room_control). Натиск — отряд до 5 тел.
-## Учёт тел — Steer.nid: в игре адрес объекта, в стенде fsm_trace мета trace_id.
-## Пересчёт ролей не чаще чем раз в 0,4 с. Карта пути — раз в 0,3 с и при смене клетки игрока.
-## Командир объекта в сетку не встаёт. Выстрел всё равно требует чистую линию.
-## Выстрел: last_known только у тех, кто слышит с затуханием; без сигнала — патруль комнаты.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
+## Жетоны ближнего и дальнего удара, слоты окружения и посты огня. Командир объекта в сетку не встаёт.
+## Узел tactics, extends tactics_grid.gd. Дальний ход — nav_field.gd, слух — sense.gd, комнаты — room_control.gd.
+## Док: docs/ENEMIES.md
 extends "res://scripts/world/tactics/tactics_grid.gd"
 
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает nav_field.gd.
 const NavField := preload("res://scripts/world/tactics/nav_field.gd")
+## Подключает room_control.gd.
 const RoomControl := preload("res://scripts/world/tactics/room_control.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает sense.gd.
 const Sense := preload("res://scripts/world/tactics/sense.gd")
 
+## Низкие укрытия, за которыми можно стоять.
 var _low_covers: Array = []
+## Точки вокруг низких укрытий.
 var _low_posts: Array = []
+## Тела, которым разрешён обход флангом.
 var _flank: Dictionary = {}
+## Поле расстояний nav_field.
 var _nav: RefCounted
+## Посты у проёмов коридоров.
 var _opening_posts: Array[Vector3] = []
+## Счётчик пересчётов поля на прошлом step.
 var _nav_rebuilds := 0
+## Удерживаемый пост стрелка.
 var _hold_goal: Dictionary = {}
+## Когда пост стрелка был записан.
 var _hold_at: Dictionary = {}
+## Зона клетки пола.
 var _zones: Dictionary = {}
+## Клетки коридоров.
 var _hall_cells: Dictionary = {}
+## Ось коридора в клетке.
 var _hall_axis: Dictionary = {}
+## AABB коридоров.
 var _hall_boxes: Array = []
+## Контроль состояний комнат.
 var _rooms_ctl: RefCounted
+## Отряды натиска по индексу коридора.
 var _push: Dictionary = {}
+## Угол обхода без жетона ближнего удара.
 var _orbit_yaw: Dictionary = {}
+## Направление обхода: плюс или минус один.
 var _orbit_dir: Dictionary = {}
+## Пауза смены направления обхода.
 var _orbit_cool: Dictionary = {}
+## Сколько тело ждало жетон ближнего удара.
 var _melee_wait: Dictionary = {}
+## Половина стороны помещения по span или маске.
 var _world_half: float = 0.0
+## Слух и last_known.
 var _sense := Sense.new()
 
 
@@ -346,8 +367,11 @@ func unregister_cover(cover: Node) -> void:
 		cover_gone((cover as Node3D).global_position)
 
 
+## Длительность последнего step в миллисекундах.
 var last_tick_ms: float = 0.0
+## Сколько раз поле пересчитали за последний step.
 var last_paths: int = 0
+## Разбивка времени последнего step по частям.
 var last_parts: Dictionary = {}
 
 
@@ -765,17 +789,19 @@ func _dirty_posts_near(place: Vector3) -> void:
 		_hold_at.erase(id)
 
 
+## Поле расстояний этой тактики.
 func nav_field() -> RefCounted:
 	return _nav
 
 
+## Просвет клетки в точке мира. Без поля — запасное широкое значение.
 func passage_at(world: Vector3) -> float:
 	if _nav == null:
 		return 8.0
 	return float(_nav.passage_at(world))
 
 
-## Граница помещения по маске / span штампа. Квадрат 20 м — только если маски нет.
+## Граница помещения по маске или span штампа. Квадрат ARENA_HALF_EXTENT — только если маски нет.
 func clamp_world(at: Vector3, pad: float) -> Vector3:
 	var h := Config.ARENA_HALF_EXTENT - pad
 	if _world_half > 0.0:
@@ -832,6 +858,7 @@ func hall_goal(body: Variant, hunt: Vector3) -> Vector3:
 	return _next_on_axis(spot, hunt, box)
 
 
+## Тело в коридоре или коридор на пути к цели уже заполнен.
 func _on_hall_duty(body: Variant, hunt: Vector3) -> bool:
 	if not _ok(body) or not (body is Node3D):
 		return false
@@ -848,6 +875,7 @@ func _on_hall_duty(body: Variant, hunt: Vector3) -> bool:
 	return _count_in_box(box) >= Config.CORRIDOR_CAP
 
 
+## AABB коридора, в котором лежит точка. Пусто, если точка не в коридоре.
 func _box_at(world: Vector3) -> Dictionary:
 	for box: Dictionary in _hall_boxes:
 		if _point_in_box(box, world):
@@ -855,6 +883,7 @@ func _box_at(world: Vector3) -> Dictionary:
 	return { }
 
 
+## Коридор у точки from, иначе ближайший по сумме расстояний до from и to.
 func _box_between(from: Vector3, to: Vector3) -> Dictionary:
 	var hit := _box_at(from)
 	if not hit.is_empty():
@@ -870,6 +899,7 @@ func _box_between(from: Vector3, to: Vector3) -> Dictionary:
 	return best
 
 
+## Точка внутри AABB коридора по X и Z.
 func _point_in_box(box: Dictionary, world: Vector3) -> bool:
 	return (
 		world.x >= float(box["minx"])
@@ -879,6 +909,7 @@ func _point_in_box(box: Dictionary, world: Vector3) -> bool:
 	)
 
 
+## Сколько живых тел стоит в этом коридоре.
 func _count_in_box(box: Dictionary) -> int:
 	var n := 0
 	for item: Variant in _bodies:
@@ -889,6 +920,7 @@ func _count_in_box(box: Dictionary) -> int:
 	return n
 
 
+## Точка на оси коридора: t ноль — один конец, единица — другой.
 func _axis_point(box: Dictionary, t: float) -> Vector3:
 	var axis: Vector3 = box.get("axis", Vector3.RIGHT)
 	if absf(axis.x) > absf(axis.z):
@@ -900,6 +932,7 @@ func _axis_point(box: Dictionary, t: float) -> Vector3:
 	return Vector3(x2, 0.0, z2)
 
 
+## Точка ожидания снаружи ближайшего конца коридора.
 func _mouth(box: Dictionary, from: Vector3) -> Vector3:
 	var a := _axis_point(box, 0.0)
 	var b := _axis_point(box, 1.0)
@@ -915,6 +948,7 @@ func _mouth(box: Dictionary, from: Vector3) -> Vector3:
 	return mouth + out * 0.45
 
 
+## Следующая точка вдоль оси коридора к цели. За краем AABB — сама цель.
 func _next_on_axis(from: Vector3, hunt: Vector3, box: Dictionary) -> Vector3:
 	var axis: Vector3 = box.get("axis", Vector3.RIGHT)
 	axis.y = 0.0
@@ -936,6 +970,7 @@ func _next_on_axis(from: Vector3, hunt: Vector3, box: Dictionary) -> Vector3:
 	return nxt
 
 
+## Клетка сетки под точкой мира, без сдвига tactics_grid.
 func _zone_cell(world: Vector3) -> Vector2i:
 	return Vector2i(
 		int(round(world.x / Config.GRID_STEP)),
@@ -956,22 +991,26 @@ func same_room(a: Variant, b: Variant) -> bool:
 	return za == zb
 
 
+## У раскладки есть зоны комнат.
 func has_zones() -> bool:
 	return not _zones.is_empty()
 
 
+## Состояние зоны. Без контроллера — HOSTILE.
 func room_state(zone: int) -> StringName:
 	if _rooms_ctl == null:
 		return Config.ROOM_ST_HOSTILE
 	return _rooms_ctl.state_of(zone)
 
 
+## Словарь состояний всех зон.
 func room_states() -> Dictionary:
 	if _rooms_ctl == null:
 		return {}
 	return _rooms_ctl.states()
 
 
+## Сколько тел сейчас в отрядах натиска.
 func push_squad_n() -> int:
 	var n := 0
 	for pack: Variant in _push.values():
@@ -979,6 +1018,7 @@ func push_squad_n() -> int:
 	return n
 
 
+## Считает живых по зонам и двигает состояния комнат.
 func _tick_rooms() -> void:
 	if _rooms_ctl == null:
 		return
@@ -997,6 +1037,7 @@ func _tick_rooms() -> void:
 	_rooms_ctl.tick(pz, alive, Config.TACTICS_TICK)
 
 
+## Собирает отряд натиска из соседней комнаты в комнату игрока, если коридор свободен.
 func _tick_push() -> void:
 	_prune_push()
 	if _rooms_ctl == null:
@@ -1034,6 +1075,7 @@ func _tick_push() -> void:
 		_push[hi] = {"ids": squad, "from": from_z, "to": to_z}
 
 
+## Снимает отряд, если все мертвы или все уже в целевой комнате и коридор пуст.
 func _prune_push() -> void:
 	var drop: Array = []
 	for hi: Variant in _push.keys():
@@ -1058,6 +1100,7 @@ func _prune_push() -> void:
 		_push.erase(hi)
 
 
+## В этом коридоре уже идут тела другого отряда натиска.
 func _push_hall_busy(box: Dictionary, self_hi: int) -> bool:
 	for hi: Variant in _push.keys():
 		if int(hi) == self_hi:
@@ -1071,6 +1114,7 @@ func _push_hall_busy(box: Dictionary, self_hi: int) -> bool:
 	return false
 
 
+## Набирает отряд из комнаты: чередует ближних и дальних, не больше PUSH_SQUAD_N.
 func _pick_push(from_z: int) -> Array:
 	var melee: Array = []
 	var ranged: Array = []
@@ -1103,6 +1147,7 @@ func _pick_push(from_z: int) -> Array:
 	return out
 
 
+## Тело входит в какой-либо отряд натиска.
 func _in_push(body: Node) -> bool:
 	if body == null or not is_instance_valid(body):
 		return false
@@ -1118,6 +1163,7 @@ func _in_push(body: Node) -> bool:
 	return false
 
 
+## Пост у проёма комнаты. Если комната смотрит в другую, ближе к устью того коридора.
 func _door_post(body: Node, zone: int) -> Vector3:
 	var here := (body as Node3D).global_position
 	var look := -1
@@ -1142,6 +1188,7 @@ func _door_post(body: Node, zone: int) -> Vector3:
 	return _open_post(_snap_floor(best, _kind(body)), _kind(body))
 
 
+## Пост проёма зоны по остатку nid. Если постов нет — шаг поля к игроку.
 func _patrol_post(body: Node, zone: int) -> Vector3:
 	var posts: Array[Vector3] = []
 	for post: Vector3 in _opening_posts:
@@ -1156,6 +1203,7 @@ func _patrol_post(body: Node, zone: int) -> Vector3:
 	return _open_post(_snap_floor(posts[pick], _kind(body)), _kind(body))
 
 
+## Зона комнаты в точке. Коридор и неизвестная клетка дают минус один.
 func _zone_at(world: Vector3) -> int:
 	var cell := Vector2i(
 		int(round(world.x / Config.GRID_STEP)),
@@ -1289,16 +1337,19 @@ func _wish_for(body: Variant, origin: Vector3, slot: int, total: int, player: No
 	return origin
 
 
+## Поле тела — истина.
 func _is_true(body: Node, key: StringName) -> bool:
 	var raw: Variant = body.get(key)
 	return raw is bool and raw == true
 
 
+## Поле тела — ложь.
 func _is_false(body: Node, key: StringName) -> bool:
 	var raw: Variant = body.get(key)
 	return raw is bool and raw == false
 
 
+## Числовое поле тела. Иначе ноль.
 func _num(body: Node, key: StringName) -> float:
 	var raw: Variant = body.get(key)
 	if raw is float or raw is int:
@@ -1343,7 +1394,7 @@ func _assign_slots(player: Node) -> void:
 			_slot_ang.erase(id)
 
 
-## Посты огня: минимум 40° между однотипными, разные дистанции.
+## Посты огня: угол не меньше FIRE_MIN_ANGLE между однотипными, разные дистанции.
 func _assign_fire(player: Node) -> void:
 	var origin := (player as Node3D).global_position
 	_place_posts(&"shooter", origin, Config.SHOOTER_POST_MIN, Config.SHOOTER_POST_MAX, false)
@@ -1353,6 +1404,7 @@ func _assign_fire(player: Node) -> void:
 	_place_posts(&"elite", origin, Config.ELITE_POST_MIN, Config.ELITE_POST_MAX, false)
 
 
+## Раздаёт углы и дистанции постов одному виду. opposite ставит снайперов напротив.
 func _place_posts(
 	kind: StringName,
 	origin: Vector3,
@@ -1404,6 +1456,7 @@ func _place_posts(
 		_fire_rad[id] = rmin + (rmax - rmin) * (0.28 + 0.5 * _hash01(id))
 
 
+## Дробь от нуля до единицы по nid, чтобы дистанция поста не прыгала.
 func _hash01(id: int) -> float:
 	var n: int = (id * 1103515245 + 12345) & 0x7fffffff
 	return float(n) / 2147483647.0
@@ -1415,7 +1468,7 @@ func _front_flank() -> Array[float]:
 	return out
 
 
-## Фланги 45–90° для тарана.
+## Фланговые углы слотов для тарана.
 func _flank_bearings() -> Array[float]:
 	var out: Array[float] = [0.9, -0.9, 1.2, -1.2, 1.45, -1.45]
 	return out
@@ -1603,6 +1656,7 @@ func _advance_orbit() -> void:
 		_orbit_dir[id] = dir_s
 
 
+## Заводит угол обхода от текущего положения тела вокруг игрока.
 func _orbit_ensure(id: int, spatial: Node3D, origin: Vector3) -> void:
 	if _orbit_yaw.has(id):
 		return
@@ -1612,6 +1666,7 @@ func _orbit_ensure(id: int, spatial: Node3D, origin: Vector3) -> void:
 	_orbit_dir[id] = 1
 
 
+## Точка обхода на кольце. Если snap уводит далеко, оставляет сырую точку.
 func _orbit_point(spatial: Node3D, origin: Vector3, radius: float, kind: StringName) -> Vector3:
 	var id: int = Steer.nid(spatial)
 	_orbit_ensure(id, spatial, origin)
@@ -1624,6 +1679,7 @@ func _orbit_point(spatial: Node3D, origin: Vector3, radius: float, kind: StringN
 	return snapped
 
 
+## Обход упирается в стену или в тело с жетоном ближнего удара.
 func _orbit_blocked(from: Vector3, to: Vector3, self_body: Variant) -> bool:
 	if not _line_open(from, to):
 		return true
@@ -1637,7 +1693,7 @@ func _orbit_blocked(from: Vector3, to: Vector3, self_body: Variant) -> bool:
 	return false
 
 
-## Слот собаки всегда на кольце 1,5–3 м по выданному углу, не по клетке snap.
+## Слот собаки на кольце SWARM_SLOT_MIN–SWARM_SLOT_MAX по выданному углу, не по клетке snap.
 func _swarm_ring(post: Vector3, origin: Vector3, body: Node) -> Vector3:
 	var id := Steer.nid(body)
 	var yaw := float(_slot_ang.get(id, 0.0))
@@ -1666,10 +1722,12 @@ func rebuild_low_posts() -> void:
 			_low_posts.append(post)
 
 
+## Копия точек вокруг низких укрытий.
 func low_posts() -> Array:
 	return _low_posts.duplicate()
 
 
+## Запоминает низкое невзрывающееся укрытие и пересобирает точки.
 func _note_low_cover(cover: Node3D) -> void:
 	if not cover.has_method(&"is_low_cover"):
 		return
@@ -1683,6 +1741,7 @@ func _note_low_cover(cover: Node3D) -> void:
 	rebuild_low_posts()
 
 
+## Точка за низким укрытием в полосе дистанций поста. Нет подходящей — ноль.
 func _snap_low_post(origin: Vector3, rmin: float, rmax: float) -> Vector3:
 	var best := Vector3.ZERO
 	var best_score := 1.0e9
@@ -1709,6 +1768,7 @@ func _snap_low_post(origin: Vector3, rmin: float, rmax: float) -> Vector3:
 	return best if found else Vector3.ZERO
 
 
+## Пост проёма в полосе дистанций. Нет подходящего — ноль.
 func _snap_opening_post(origin: Vector3, rmin: float, rmax: float) -> Vector3:
 	var best := Vector3.ZERO
 	var best_score := 1.0e9
@@ -2029,6 +2089,7 @@ func _role(body: Variant) -> StringName:
 	return StringName(Config.TACTIC_ROLES.get(_kind(body), &"pressure"))
 
 
+## Тикает поле расстояний к позиции игрока и красит штраф опасностей.
 func _tick_nav(delta: float) -> void:
 	if _nav == null:
 		return
@@ -2048,6 +2109,7 @@ func note_hazard() -> void:
 	_nav.tick(0.0, at, Callable(self, &"_paint_hazard_cost"))
 
 
+## Сбрасывает штраф и пишет nav_penalty активных опасностей.
 func _paint_hazard_cost() -> void:
 	if _nav == null:
 		return
@@ -2064,6 +2126,7 @@ func _paint_hazard_cost() -> void:
 		_nav.add_hazard_world((node as Node3D).global_position, extra)
 
 
+## Точка охоты: ночью hunt_point, днём позиция игрока.
 func _hunt_origin(body: Node, player: Node) -> Vector3:
 	if player == null:
 		return Vector3.ZERO
@@ -2073,6 +2136,7 @@ func _hunt_origin(body: Node, player: Node) -> Vector3:
 	return (player as Node3D).global_position
 
 
+## Ночью точка охоты далеко от живой позиции игрока.
 func _night_lost(body: Node, player: Node) -> bool:
 	var night := _night()
 	if night == null or player == null or not bool(night.call(&"active")):
@@ -2081,6 +2145,7 @@ func _night_lost(body: Node, player: Node) -> bool:
 	return hunt.distance_to((player as Node3D).global_position) > 0.8
 
 
+## Узел ночи из контекста сцены или группы night.
 func _night() -> Node:
 	if SceneContext.current != null and SceneContext.current.get("night") != null:
 		return SceneContext.current.night as Node
@@ -2090,6 +2155,7 @@ func _night() -> Node:
 	return tree.get_first_node_in_group(&"night")
 
 
+## Следующая точка по полю: широкий проход, узкий, фланг или удар по дереву.
 func _flow_goal(body: Variant, spot: Vector3) -> Vector3:
 	if not _alive_spatial(body):
 		return spot
@@ -2157,28 +2223,33 @@ func note_player_blast(place: Vector3) -> void:
 	_mark_heard(place, Config.HEAR_BLAST)
 
 
+## last_known тела. Нет тела — далёкая метка.
 func heard_at(body: Variant) -> Vector3:
 	if not _alive_spatial(body):
 		return Vector3(0.0, 9999.0, 0.0)
 	return _sense.point(Steer.nid(body))
 
 
+## У тела есть память с достаточной уверенностью.
 func heard_known(body: Variant) -> bool:
 	if not _alive_spatial(body):
 		return false
 	return _sense.informed(Steer.nid(body))
 
 
+## Снимок памяти тела.
 func memory_of(body: Variant) -> Dictionary:
 	if not _alive_spatial(body):
 		return {}
 	return _sense.snapshot(Steer.nid(body))
 
 
+## Слышно ли событие между двумя точками с учётом стен.
 func hear_can(from: Vector3, to: Vector3, base: float) -> bool:
 	return _sense.hear_ok(from, to, base, Callable(self, &"_hear_hits"))
 
 
+## Пишет слух тем, кто слышит, и ставит передачу соседям.
 func _mark_heard(place: Vector3, base: float) -> void:
 	var player := _player_node()
 	var src := player.global_position if player != null else place
@@ -2197,6 +2268,7 @@ func _mark_heard(place: Vector3, base: float) -> void:
 		)
 
 
+## Гасит уверенность, дописывает передачу и отмечает тех, кто видит игрока.
 func _tick_sense(delta: float) -> void:
 	_sense.tick(delta)
 	_sense.flush_share(_bodies)
@@ -2214,6 +2286,7 @@ func _tick_sense(delta: float) -> void:
 		_sense.queue_share(id, _bodies, player.global_position, 0.0, 1.0)
 
 
+## Тело видит игрока. Ночью без ПНВ взгляд в память не пишется.
 func _mem_los(body: Variant, player: Node) -> bool:
 	if not _alive_spatial(body) or player == null:
 		return false
@@ -2224,6 +2297,7 @@ func _mem_los(body: Variant, player: Node) -> bool:
 	return _sees(body, (player as Node3D).global_position)
 
 
+## Точка цели: живой игрок при взгляде, иначе last_known, иначе позиция игрока.
 func _anchor(body: Variant, player: Node) -> Vector3:
 	var id := Steer.nid(body)
 	if _mem_los(body, player) and player != null:
@@ -2235,6 +2309,7 @@ func _anchor(body: Variant, player: Node) -> Vector3:
 	return Vector3.ZERO
 
 
+## Ход по памяти: пост, обход last_known, коридор или поле.
 func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	var id := Steer.nid(body)
 	if not _sense.ready(id) and not _mem_los(body, player):
@@ -2274,6 +2349,7 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	return hunt
 
 
+## Патруль зоны без сигнала. Часть тел идёт к двери, остальные по постам sense.
 func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
 	if in_corridor(spot) and _player_node() != null:
 		return hall_goal(body as Node3D, _player_node().global_position)
@@ -2322,14 +2398,17 @@ func _hear_hits(from: Vector3, to: Vector3) -> Vector2i:
 	return Vector2i(walls, doors)
 
 
+## Точка в углу двух стен по полю.
 func _post_is_corner(world: Vector3) -> bool:
 	return _nav != null and bool(_nav.is_corner(world))
 
 
+## Сдвигает точку поста из угла.
 func _post_uncorner(world: Vector3) -> Vector3:
 	return _open_post(world, &"runner")
 
 
+## Рядом с точкой стоит укрытие.
 func _post_in_cover(world: Vector3) -> bool:
 	for cover: Variant in _covers:
 		if cover is Node3D and (cover as Node3D).global_position.distance_to(world) < 1.1:
@@ -2337,6 +2416,7 @@ func _post_in_cover(world: Vector3) -> bool:
 	return false
 
 
+## Если постов мало, набирает открытые клетки арены не в углу.
 func _fill_arena_posts() -> void:
 	var bag: Array = _sense.posts.get(-1, []) as Array
 	var filled := 0
@@ -2400,6 +2480,7 @@ func _approach_spread(body: Variant, hunt: Vector3) -> Vector3:
 	return hunt + side * float(k) * span
 
 
+## Обновляет посты проёмов рядом со сломанным укрытием.
 func _refresh_openings_near(place: Vector3) -> void:
 	if _nav == null:
 		return
@@ -2412,6 +2493,7 @@ func _refresh_openings_near(place: Vector3) -> void:
 	_opening_posts = keep
 
 
+## Пустой обработчик: слом укрытия путь больше не пересчитывает здесь.
 func _try_break_skip() -> void:
 	pass
 
@@ -2459,6 +2541,7 @@ func _try_break_cover(body: Variant) -> void:
 		best.call(&"take_damage", dmg, "враг")
 
 
+## Ближайшее живое тело к точке, оно бьёт дерево.
 func _nearest_breaker(at: Vector3) -> Node:
 	var best: Node = null
 	var best_d := 99.0

@@ -1,22 +1,30 @@
-## Делает ящик и кусок стены прозрачными, если они загораживают камеру от героя. Только вид.
-## Попадания, взгляд противника и ночь не меняет. Узел CoverFade на главной сцене.
-## Док: docs/IMPLEMENTED.md › Арены
+## Делает ящик и кусок стены прозрачными, если они закрывают камеру от героя. Только вид.
+## Узел CoverFade на главной сцене. Попадания, взгляд противника и ночь не меняет.
+## Док: docs/IMPLEMENTED.md
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Тела, которые сейчас в списке на прозрачность.
 var fading: Array[Node] = []
 
+## Накопитель до следующего прохода лучей.
 var _clock: float = 0.0
+## Тела, которые в этом проходе нужно сделать прозрачными.
 var _want: Dictionary = { }
+## Текущая доля прозрачности тела от нуля до единицы.
 var _blend: Dictionary = { }
 
 
+## Встаёт в группу cover_fade.
 func _ready() -> void:
 	add_to_group(&"cover_fade")
 
 
+## По частоте FADE_HZ ищет заслоны, каждый кадр двигает прозрачность.
 func _process(delta: float) -> void:
 	_clock += delta
 	var step := 1.0 / maxf(1.0, Config.FADE_HZ)
@@ -32,6 +40,7 @@ func scan_now() -> void:
 	_lerp(Config.FADE_TIME)
 
 
+## Пускает лучи от камеры к точкам героя и выбирает тела, которые закрывают большую долю лучей.
 func _scan() -> void:
 	_want.clear()
 	var tree := get_tree()
@@ -78,6 +87,7 @@ func _scan() -> void:
 		_pick(wall_bodies)
 
 
+## Берёт ближайшие к камере тела, пока не кончится лимит FADE_MAX.
 func _pick(bodies: Dictionary) -> void:
 	var rows: Array = []
 	for body: Variant in bodies.keys():
@@ -96,6 +106,7 @@ func _pick(bodies: Dictionary) -> void:
 		left -= 1
 
 
+## Восемь точек вокруг героя: голова, корпус, ноги и четыре стороны.
 func _points(player: Node3D) -> Array[Vector3]:
 	var at := player.global_position
 	var h := Config.PLAYER_HEIGHT * 0.5
@@ -111,6 +122,7 @@ func _points(player: Node3D) -> Array[Vector3]:
 	]
 
 
+## Тело можно сделать прозрачным: укрытие кроме низкого, стена, турель. Двери и опасности нет.
 func _fadable(body: CollisionObject3D) -> bool:
 	if body.is_in_group(&"doors") or body.is_in_group(&"hazards"):
 		return false
@@ -127,6 +139,7 @@ func _fadable(body: CollisionObject3D) -> bool:
 	return (body.collision_layer & Config.LAYER_WORLD) != 0 and body.scale.y > 0.4
 
 
+## Низкое укрытие: метод is_low_cover или высота коллайдера не выше LOW_COVER_HEIGHT.
 func _is_low_cover_body(body: CollisionObject3D) -> bool:
 	if body.has_method(&"is_low_cover"):
 		return bool(body.call(&"is_low_cover"))
@@ -141,6 +154,7 @@ func _is_low_cover_body(body: CollisionObject3D) -> bool:
 	return false
 
 
+## Плавно ведёт прозрачность к цели и возвращает непрозрачность тем, кого больше не закрывают.
 func _lerp(delta: float) -> void:
 	var speed := 1.0 / maxf(0.05, Config.FADE_TIME)
 	var seen: Dictionary = { }
@@ -174,6 +188,7 @@ func _lerp(delta: float) -> void:
 			fading.append(body as Node)
 
 
+## Ставит альфу сеток тела и метки fade_alpha, fade_on.
 func _paint(body: Node, t: float) -> void:
 	var alpha := lerpf(1.0, Config.FADE_ALPHA, clampf(t, 0.0, 1.0))
 	for child in body.get_children():

@@ -1,13 +1,17 @@
-## Сборное укрытие из отдельных плит: лафет, стенка, крыша.
-## Док: docs/ARCHETYPES.md; docs/IMPLEMENTED.md › Арены
+## Сборное укрытие из отдельных плит: лафет, стенка, крыша. Каждая плита — свой узел cover.gd.
+## Не узел. Зовёт Archetypes.assemble и проверки. Прочность берёт из catalog.gd.
+## Док: docs/ARCHETYPES.md
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
 
 
-## Ставит 2–3 плиты в клетку. Соседей прохода не занимает.
+## Ставит плиты шаблона в клетку. Соседей прохода не занимает.
 static func place(host: Node3D, spot: Vector3, row: Dictionary, template: StringName) -> void:
 	var material := StringName(row.get("material_id", &"wood"))
 	if material == &"barrel":
@@ -40,7 +44,7 @@ static func place(host: Node3D, spot: Vector3, row: Dictionary, template: String
 				mat.emission_energy_multiplier = 0.8
 
 
-## Смещения плит внутри клетки 2 м.
+## Смещения плит внутри клетки сетки.
 static func pieces(template: StringName) -> Array:
 	var w := Config.PLATE_WIDTH
 	var h := Config.PLATE_HEIGHT

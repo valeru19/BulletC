@@ -1,14 +1,16 @@
 ## Расстановка проёмов помещения и открытие выхода после зачистки.
-## Узел двери — door.gd: рамка, light_up, группы. Этот файл только ставит и зажигает.
-## Поле main.portals.
-## Док: docs/IMPLEMENTED.md › Арены
+## Узел двери — door.gd (рамка и переход). extends RefCounted. Поле main.portals.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Узел сцены, на который ставятся двери.
 var host: Node
 
 
+## Запоминает узел сцены для постановки дверей.
 func setup(p_host: Node) -> void:
 	host = p_host
 
@@ -24,8 +26,11 @@ func open_doors() -> void:
 	open(host, layout, fill)
 
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает door.gd.
 const DoorScript := preload("res://scripts/world/room/door.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
 
 

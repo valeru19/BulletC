@@ -1,15 +1,16 @@
-## Кривая напряжения одного помещения: линейный рост или пики с паузой.
-## Не спавнит тела и не считает урон. Выбор от кода операции и узла карты.
-## Пики — 40% обычных боевых комнат. Элита и командиры всегда линейные.
-## Атрибуты: kind (линейная / пики), progress (доля пути внутри объекта), pause, burst.
-## Вложение: читает flow и карту; wave_manager (выпуск групп) держит выбранную кривую на бой.
-## Док: docs/IMPLEMENTED.md › Враги и помещения
+## Кривая напряжения одного помещения: линейный рост пауз или пики с паузой. Тела не создаёт.
+## Не узел. Читает flow и карту; wave_manager (выпуск групп) держит выбранную кривую на бой.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
 
+## Линейная кривая: пауза между пачками сжимается к концу боя.
 const LINEAR := &"linear"
+## Пиковая кривая: короткий рывок пачек, затем длинная пауза.
 const PEAK := &"peak"
 
 
@@ -63,7 +64,7 @@ static func from_tree(tree: SceneTree) -> Dictionary:
 	return pick(seed_n, floor_n, node_n, room_type, layer, layers)
 
 
-## Выбор кривой: пики только у обычной боевой комнаты, доля CURVE_PEAK_SHARE от кода.
+## Выбор кривой: пики только у обычной боевой комнаты, доля CURVE_PEAK_SHARE от кода операции.
 static func pick(
 	seed_n: int,
 	floor_n: int,
@@ -146,7 +147,7 @@ static func hold(body: Node) -> bool:
 	return true
 
 
-## Сейчас пиковая пауза: спавна нет, враги не активны.
+## Сейчас пиковая пауза: появления нет, враги не активны.
 static func paused(tree: SceneTree) -> bool:
 	if tree == null:
 		return false

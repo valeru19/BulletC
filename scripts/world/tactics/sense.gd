@@ -1,26 +1,40 @@
-## Слух с затуханием и last_known. Держит tactics, autoload нет.
-## Считает пересечения стена/дверь одним лучом по сетке, только по событию выстрела.
-## Док: docs/ENEMIES.md › Слух и память
+## Слух с затуханием и last_known (последняя известная точка игрока). Тела не двигает.
+## Не узел. Держит tactics.gd (жетоны пачки). Пересечения стен считает tactics по сетке.
+## Док: docs/ENEMIES.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 ## nid → точка, которую враг считает позицией игрока.
 var pos: Dictionary = {}
+## Уверенность в last_known.
 var conf: Dictionary = {}
+## Разброс точки после слуха.
 var spread: Dictionary = {}
+## Время последней записи памяти.
 var at: Dictionary = {}
+## Источник памяти: seen, heard, shared.
 var src: Dictionary = {}
+## Когда тело может начать действовать по памяти.
 var react: Dictionary = {}
+## Тело уже разослало свою память соседям.
 var shared: Dictionary = {}
+## Тело входит в лимит преследующих.
 var hunt: Dictionary = {}
+## Индекс текущего поста патруля.
 var patrol_i: Dictionary = {}
+## Очередь отложенной передачи памяти.
 var share_q: Array = []
+## Посты патруля по зонам комнат.
 var posts: Dictionary = {}
+## Часы слуха.
 var clock: float = 0.0
 
 
+## Сбрасывает память, очередь передачи и посты.
 func clear() -> void:
 	pos.clear()
 	conf.clear()
@@ -36,6 +50,7 @@ func clear() -> void:
 	clock = 0.0
 
 
+## Забывает память одного тела.
 func forget(id: int) -> void:
 	pos.erase(id)
 	conf.erase(id)
@@ -48,24 +63,28 @@ func forget(id: int) -> void:
 	patrol_i.erase(id)
 
 
+## У тела есть точка и уверенность не ниже порога.
 func informed(id: int) -> bool:
 	if not pos.has(id):
 		return false
 	return float(conf.get(id, 0.0)) >= Config.MEM_CONF_MIN
 
 
+## Память есть и время реакции уже прошло.
 func ready(id: int) -> bool:
 	if not informed(id):
 		return false
 	return clock + 0.0001 >= float(react.get(id, 0.0))
 
 
+## Точка last_known. Если памяти нет — далёкая метка, не позиция игрока.
 func point(id: int) -> Vector3:
 	if not pos.has(id):
 		return Vector3(0.0, 9999.0, 0.0)
 	return pos[id] as Vector3
 
 
+## Снимок памяти тела для проверок.
 func snapshot(id: int) -> Dictionary:
 	return {
 		"pos": point(id),
@@ -90,6 +109,7 @@ func tick(delta: float) -> void:
 		hunt.erase(n)
 
 
+## Записывает отложенную передачу памяти, когда подошёл срок.
 func flush_share(bodies: Array) -> void:
 	if share_q.is_empty():
 		return
@@ -118,6 +138,7 @@ func flush_share(bodies: Array) -> void:
 	share_q = keep
 
 
+## Тело видит игрока: точка точная, уверенность полная, разброса нет.
 func mark_seen(id: int, place: Vector3) -> void:
 	if src.get(id, &"") == &"seen" and float(conf.get(id, 0.0)) >= 0.99:
 		pos[id] = place
@@ -128,6 +149,7 @@ func mark_seen(id: int, place: Vector3) -> void:
 	_write(id, place, 1.0, 0.0, &"seen", 0.0)
 
 
+## Тело слышит событие: точка со сдвигом, уверенность слуха, пауза реакции вида.
 func mark_heard(
 	id: int,
 	place: Vector3,
@@ -143,6 +165,7 @@ func mark_heard(
 	_write(id, _jitter(id, place, spr), Config.MEM_HEAR_CONF, spr, &"heard", wait)
 
 
+## Ставит в очередь передачу памяти соседям в радиусе MEM_SHARE_RANGE.
 func queue_share(from_id: int, bodies: Array, place: Vector3, spr: float, confidence: float) -> void:
 	if bool(shared.get(from_id, false)):
 		return
@@ -174,6 +197,7 @@ func queue_share(from_id: int, bodies: Array, place: Vector3, spr: float, confid
 		)
 
 
+## Выбирает ближайших к last_known из ролей давления, танка и ломателя, не больше MEM_PURSUE_CAP.
 func pick_hunters(bodies: Array, kind_of: Callable) -> void:
 	hunt.clear()
 	var cand: Array = []
@@ -195,10 +219,12 @@ func pick_hunters(bodies: Array, kind_of: Callable) -> void:
 		hunt[int(cand[i]["id"])] = true
 
 
+## Тело в списке преследующих.
 func may_chase(id: int) -> bool:
 	return bool(hunt.get(id, false))
 
 
+## Точка обхода вокруг last_known, угол зависит от nid.
 func circle_point(id: int, origin: Vector3, spr: float) -> Vector3:
 	var k := id % 4
 	var yaw := float(k) * PI * 0.5
@@ -213,6 +239,7 @@ func circle_point(id: int, origin: Vector3, spr: float) -> Vector3:
 	return origin + Vector3(sin(yaw), 0.0, cos(yaw)) * reach
 
 
+## Следующий пост патруля зоны. Если тело уже у поста, берёт следующий.
 func next_post(id: int, zone: int, here: Vector3) -> Vector3:
 	var bag: Array = posts.get(zone, []) as Array
 	if bag.is_empty():
@@ -232,6 +259,7 @@ func next_post(id: int, zone: int, here: Vector3) -> Vector3:
 	return want
 
 
+## Собирает посты патруля по зонам: не коридор, не угол, не клетка укрытия.
 func rebuild_posts(
 	zones: Dictionary,
 	is_corner: Callable,
@@ -286,6 +314,7 @@ func rebuild_posts(
 		posts[int(z)] = picked
 
 
+## Слышно ли событие: дальность режется стенами и дверями, лишние пересечения отсекают.
 func hear_ok(from: Vector3, to: Vector3, base: float, hits_of: Callable) -> bool:
 	var hits: Vector2i = hits_of.call(from, to)
 	if hits.x + hits.y > Config.HEAR_MAX_HITS:
@@ -298,11 +327,13 @@ func hear_ok(from: Vector3, to: Vector3, base: float, hits_of: Callable) -> bool
 	return from.distance_to(to) <= reach + 0.05
 
 
+## Разброс точки слуха от дистанции и числа стен.
 func hear_spread(from: Vector3, to: Vector3, hits_of: Callable) -> float:
 	var hits: Vector2i = hits_of.call(from, to)
 	return minf(Config.MEM_SPREAD_CAP, 1.0 + from.distance_to(to) * 0.12 + float(hits.x) * 1.5)
 
 
+## Пишет память тела и срок реакции.
 func _write(id: int, place: Vector3, confidence: float, spr: float, source: StringName, wait: float) -> void:
 	pos[id] = place
 	conf[id] = confidence
@@ -314,6 +345,7 @@ func _write(id: int, place: Vector3, confidence: float, spr: float, source: Stri
 		shared[id] = false
 
 
+## Сдвигает услышанную точку в пределах разброса. Малый разброс точку не трогает.
 func _jitter(id: int, place: Vector3, spr: float) -> Vector3:
 	if spr <= 0.05:
 		return place

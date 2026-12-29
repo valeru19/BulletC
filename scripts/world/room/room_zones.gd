@@ -1,19 +1,28 @@
-## Зоны помещения и капитальные перегородки. Детерминировано rng операции.
+## Зоны старого штампа и капитальные перегородки. На текущей версии только очищает перегородки.
+## Зовут arena_stamp.gd и room_shell.gd. extends Object. Поток rng задаёт нарезку.
 ## Док: docs/ARCHETYPES.md
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
 
+## Нижняя граница числа зон.
 const ZONE_MIN: int = 3
+## Верхняя граница числа зон.
 const ZONE_MAX: int = 6
+## Минимум клеток, чтобы зона считалась достаточной без проверки длины.
 const CELL_MIN: int = 9
+## Длина коридорной зоны в метрах, если клеток мало.
 const CORRIDOR_ZONE_M: float = 8.0
+## Сторона квадрата центра арены командира в клетках.
 const BOSS_ARENA_CELLS: int = 12
+## Насколько далеко от двери нельзя класть опасность, в клетках.
 const DOOR_HAZARD_CELLS: int = 2
 
 
-## Режет маску на зоны, вешает сегменты, раскладывает укрытия и опасности.
+## На текущей версии очищает перегородки. На старом пути режет маску на зоны и ставит стены.
 static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
 	if int(built.get("layout_ver", 0)) >= 2:
 		built["partitions"] = []
@@ -54,7 +63,7 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 			_punch_gaps(lines, segs, along, gaps, 1, maxi(2, gap_len), rng)
 	var zones := _flood(mask, cores, segs)
 	if not lines.is_empty() and not gaps.is_empty():
-		# залить по полным стенам, проёмы уже выбиты — зоны из base cuts
+		# Проёмы уже выбиты в перегородках. Повторной заливки зон здесь нет.
 		pass
 	zones = _merge_small(mask, cores, segs, zones)
 	if zones.size() > want:
@@ -104,6 +113,7 @@ static func path_m(built: Dictionary, from: Vector2i, to: Vector2i) -> float:
 	return float(n) * Config.GRID_STEP
 
 
+## Длина пути по клеткам пола. Стены перегородок не пускают. Нет хода — отрицательное.
 static func path_cells(built: Dictionary, from: Vector2i, to: Vector2i) -> int:
 	var mask: Dictionary = built.get("mask", { })
 	var cores: Dictionary = built.get("cores", { })
@@ -133,24 +143,26 @@ static func path_cells(built: Dictionary, from: Vector2i, to: Vector2i) -> int:
 	return -1
 
 
-## Клетка зоны. −1 вне пола.
+## Метка в blocked — стена перегородки, путь её не проходит.
 static func _is_wall_block(mark: Variant) -> bool:
 	var k := StringName(str(mark))
 	return k == &"partition" or k == &"capital"
 
 
+## Сколько зон просит архетип, в пределах констант файла.
 static func _zone_want(built: Dictionary) -> int:
 	var id := StringName(built.get("archetype", &""))
 	var n := int(Archetypes.row(id).get("zones", 4))
 	return clampi(n, ZONE_MIN, ZONE_MAX)
 
 
+## Номер зоны клетки. Вне пола — −1.
 static func zone_at(built: Dictionary, cell: Vector2i) -> int:
 	var zone_of: Dictionary = built.get("zone_of", { })
 	return int(zone_of.get(cell, -1))
 
 
-## Ставит капитальные перегородки. Тонких и окон нет.
+## Ставит стены из partitions. Ряд thin пропускает. Ряд window ниже полной стены.
 static func stamp(host: Node3D, layout: Dictionary) -> void:
 	var step := Config.GRID_STEP
 	var h := Config.PARTITION_HEIGHT
@@ -188,6 +200,7 @@ static func stamp(host: Node3D, layout: Dictionary) -> void:
 		host.add_child(body)
 
 
+## Клетки дверей и игрока, куда перегородку не ставят.
 static func _reserved(built: Dictionary) -> Dictionary:
 	var out: Dictionary = { }
 	var rows: Array = (
@@ -203,6 +216,7 @@ static func _reserved(built: Dictionary) -> Dictionary:
 	return out
 
 
+## Клетки центра арены командира, куда перегородку не ставят.
 static func _boss_arena(mask: Dictionary, boss: bool) -> Dictionary:
 	var out: Dictionary = { }
 	if not boss:
@@ -216,6 +230,7 @@ static func _boss_arena(mask: Dictionary, boss: bool) -> Dictionary:
 	return out
 
 
+## Случайная линия клеток под будущую перегородку.
 static func _pick_cut(
 	mask: Dictionary,
 	cores: Dictionary,
@@ -254,6 +269,7 @@ static func _pick_cut(
 	return []
 
 
+## Клетку можно занять перегородкой.
 static func _can_cut(
 	cell: Vector2i,
 	mask: Dictionary,
@@ -272,6 +288,7 @@ static func _can_cut(
 	return true
 
 
+## Записывает линию перегородки и ось стены.
 static func _commit_wall(line: Array[Vector2i], segs: Array[Vector2i], along: Dictionary) -> void:
 	if line.is_empty():
 		return
@@ -285,6 +302,7 @@ static func _commit_wall(line: Array[Vector2i], segs: Array[Vector2i], along: Di
 		along[cell] = &"z" if horiz else &"x"
 
 
+## Выбивает проёмы в линиях перегородок.
 static func _punch_gaps(
 	lines: Array,
 	segs: Array[Vector2i],
@@ -311,6 +329,7 @@ static func _punch_gaps(
 				gaps[cell] = true
 
 
+## Возвращает клетки проёмов в перегородки и очищает список проёмов.
 static func _clear_gaps_back(gaps: Dictionary, segs: Array[Vector2i], along: Dictionary) -> void:
 	for key: Vector2i in gaps.keys():
 		if not segs.has(key):
@@ -319,6 +338,7 @@ static func _clear_gaps_back(gaps: Dictionary, segs: Array[Vector2i], along: Dic
 	gaps.clear()
 
 
+## Все свободные клетки пола связаны, стены перегородок не считаются полом.
 static func _walk_one(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]) -> bool:
 	var wall: Dictionary = { }
 	for cell: Vector2i in segs:
@@ -353,6 +373,7 @@ static func _walk_one(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]
 	return walk >= need
 
 
+## Снимает одну линию перегородки и её проёмы.
 static func _revert_cut(
 	line: Array[Vector2i],
 	segs: Array[Vector2i],
@@ -367,6 +388,7 @@ static func _revert_cut(
 		gaps.erase(cell)
 
 
+## Связные куски пола между перегородками — будущие зоны.
 static func _flood(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]) -> Array:
 	var used: Dictionary = { }
 	var zones: Array = []
@@ -394,11 +416,13 @@ static func _flood(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]) -
 	return zones
 
 
+## Пол либо одна зона, либо зоны связаны проходами.
 static func _connected(mask: Dictionary, cores: Dictionary, segs: Array[Vector2i]) -> bool:
 	var zones := _flood(mask, cores, segs)
 	return zones.size() == 1 or _graph_linked(zones, segs, mask, cores)
 
 
+## Зоны связаны соседством клеток разных номеров.
 static func _graph_linked(
 	zones: Array,
 	segs: Array[Vector2i],
@@ -437,6 +461,7 @@ static func _graph_linked(
 	return seen.size() == zones.size()
 
 
+## Мелкую зону сливает с соседом, у которого больше общих сторон.
 static func _merge_small(
 	mask: Dictionary,
 	cores: Dictionary,
@@ -465,6 +490,7 @@ static func _merge_small(
 	return zones
 
 
+## Пока зон больше нужного числа, мелкую сливает с крупной.
 static func _merge_down(mask: Dictionary, zones: Array, want: int) -> Array:
 	var _m := mask
 	want = maxi(1, want)
@@ -492,6 +518,7 @@ static func _merge_down(mask: Dictionary, zones: Array, want: int) -> Array:
 	return zones
 
 
+## Крупную зону режет пополам, пока зон меньше нужного числа.
 static func _split_large(zones: Array, want: int, rng: RandomNumberGenerator) -> Array:
 	while zones.size() < want:
 		var big := 0
@@ -519,6 +546,7 @@ static func _split_large(zones: Array, want: int, rng: RandomNumberGenerator) ->
 	return zones
 
 
+## Добавляет клетки перегородок на границах зон, не разрывая проход.
 static func _seed_border_segs(
 	mask: Dictionary,
 	cores: Dictionary,
@@ -568,6 +596,7 @@ static func _seed_border_segs(
 		added += 1
 
 
+## Зона достаточно крупная или это длинный коридор.
 static func _zone_ok(cells: Array) -> bool:
 	if cells.size() >= CELL_MIN:
 		var b := _cells_bounds(cells)
@@ -578,6 +607,7 @@ static func _zone_ok(cells: Array) -> bool:
 	return long_m >= CORRIDOR_ZONE_M and cells.size() >= 4
 
 
+## Соседняя зона с наибольшим числом общих сторон.
 static func _neighbor_zone(
 	cells: Array,
 	zone_of: Dictionary,
@@ -603,6 +633,7 @@ static func _neighbor_zone(
 	return best
 
 
+## Номер зоны на каждой клетке.
 static func _zone_map(zones: Array) -> Dictionary:
 	var out: Dictionary = { }
 	for i: int in zones.size():
@@ -611,6 +642,7 @@ static func _zone_map(zones: Array) -> Dictionary:
 	return out
 
 
+## Каждая клетка перегородки — капитальная стена из бетона.
 static func _kind_rows(
 	segs: Array[Vector2i],
 	along: Dictionary,
@@ -641,6 +673,7 @@ static func _kind_rows(
 	return rows
 
 
+## Зона без капитальной стены у края получает капитальный вид у соседней клетки.
 static func _ensure_capital(
 	rows: Array,
 	zone_of: Dictionary,
@@ -678,6 +711,7 @@ static func _ensure_capital(
 				break
 
 
+## Карточки зон: самая большая плотная, самая малая транзитная, остальные редкие.
 static func _zone_rows(zones: Array, rng: RandomNumberGenerator) -> Array:
 	var ranked: Array = []
 	for i: int in zones.size():
@@ -712,6 +746,7 @@ static func _zone_rows(zones: Array, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
+## Клетки перегородок помечает в blocked как partition.
 static func _block_from_cells(built: Dictionary, segs: Array[Vector2i]) -> void:
 	var blocked: Dictionary = built.get("blocked", { })
 	for cell: Vector2i in segs:
@@ -719,6 +754,7 @@ static func _block_from_cells(built: Dictionary, segs: Array[Vector2i]) -> void:
 	built["blocked"] = blocked
 
 
+## Снимает перегородки с конца списка, пока вход не связан с выходом и дверями противника.
 static func _trim_segs_for_paths(
 	built: Dictionary,
 	segs: Array[Vector2i],
@@ -753,6 +789,7 @@ static func _trim_segs_for_paths(
 		built["blocked"] = blocked
 
 
+## Раскладывает уже собранные укрытия по зонам: плотной больше, транзитной меньше.
 static func _place_covers(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var covers: Array = built.get("covers", [])
 	if covers.is_empty():
@@ -810,6 +847,7 @@ static func _place_covers(built: Dictionary, rng: RandomNumberGenerator) -> void
 	built["covers"] = covers
 
 
+## Зона, которой ещё не хватает укрытий и есть свободные клетки.
 static func _next_zone(
 	want: Dictionary,
 	placed: Dictionary,
@@ -829,6 +867,7 @@ static func _next_zone(
 	return pool[rng.randi() % pool.size()]
 
 
+## Переносит опасности на свободные клетки вдали от дверей и проёмов зон.
 static func _place_hazards(built: Dictionary, reserved: Dictionary) -> void:
 	var hazards: Array = built.get("hazards", [])
 	if hazards.is_empty():
@@ -853,6 +892,7 @@ static func _place_hazards(built: Dictionary, reserved: Dictionary) -> void:
 		row["z"] = cell.y
 
 
+## Клетка близко к двери или точке игрока.
 static func _near_reserved(cell: Vector2i, reserved: Dictionary, dist: int) -> bool:
 	for key: Vector2i in reserved.keys():
 		if absi(cell.x - key.x) + absi(cell.y - key.y) <= dist:
@@ -860,6 +900,7 @@ static func _near_reserved(cell: Vector2i, reserved: Dictionary, dist: int) -> b
 	return false
 
 
+## Если вход и выход в одной зоне, режет её надвое и не даёт зонам превысить потолок.
 static func _separate_entry_exit(built: Dictionary, zones: Array) -> Array:
 	if zones.is_empty():
 		return zones
@@ -923,6 +964,7 @@ static func _separate_entry_exit(built: Dictionary, zones: Array) -> Array:
 	return zones
 
 
+## Клетка двери, если она пол, иначе соседняя клетка пола.
 static func _inside_cell(built: Dictionary, door: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cell := Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
@@ -934,6 +976,7 @@ static func _inside_cell(built: Dictionary, door: Dictionary) -> Vector2i:
 	return cell
 
 
+## Пишет зоны входа, выхода и число зон с дверями противника.
 static func _tag_doors(built: Dictionary, zone_of: Dictionary) -> void:
 	var entry: Dictionary = built.get("entry_door", { })
 	var player_doors: Array = built.get("player_doors", [])
@@ -949,6 +992,7 @@ static func _tag_doors(built: Dictionary, zone_of: Dictionary) -> void:
 	built["enemy_door_zones"] = ez.size()
 
 
+## Зона двери: клетка двери, сосед или ближайшая клетка с зоной.
 static func _door_zone(row: Dictionary, zone_of: Dictionary) -> int:
 	if row.is_empty() or zone_of.is_empty():
 		return -1
@@ -968,6 +1012,7 @@ static func _door_zone(row: Dictionary, zone_of: Dictionary) -> int:
 	return best
 
 
+## Вход и выход лежат в разных зонах.
 static func _entry_exit_split(built: Dictionary, zones: Array) -> bool:
 	var zone_of := _zone_map(zones)
 	var e := _door_zone(built.get("entry_door", { }), zone_of)
@@ -978,6 +1023,7 @@ static func _entry_exit_split(built: Dictionary, zones: Array) -> bool:
 	return e != x
 
 
+## Рамка клеток маски.
 static func _bounds(mask: Dictionary) -> Rect2i:
 	var minx := 999
 	var minz := 999
@@ -991,6 +1037,7 @@ static func _bounds(mask: Dictionary) -> Rect2i:
 	return Rect2i(minx, minz, maxx - minx + 1, maxz - minz + 1)
 
 
+## Рамка списка клеток.
 static func _cells_bounds(cells: Array) -> Rect2i:
 	if cells.is_empty():
 		return Rect2i()
@@ -1006,6 +1053,7 @@ static func _cells_bounds(cells: Array) -> Rect2i:
 	return Rect2i(minx, minz, maxx - minx + 1, maxz - minz + 1)
 
 
+## Четыре соседние клетки по стороне.
 static func _neigh(cell: Vector2i) -> Array[Vector2i]:
 	return [
 		Vector2i(cell.x + 1, cell.y),

@@ -1,36 +1,53 @@
-## Поле расстояний по клеткам 2 м от игрока. Обычный и широкий; фланг выключен (G-fix1).
-## Владелец tactics зовёт tick/rebuild. Своего _process нет, autoload нет.
-## Просвет (ширина прохода = 2×дистанция до препятствия) считается шагом NAV_CLEARANCE_STEP,
-## не клетками 2 м: иначе 2,4 м и 3,2 м не различить.
-## Точка пути сдвигается на радиус тела + NAV_CORNER_MARGIN от выпуклого угла.
-## Док: docs/ENEMIES.md › Навигация
+## Поле расстояний по клеткам сетки от игрока. Обычный ход и широкий проход. Фланг выключен.
+## Не узел. tactics.gd (жетоны пачки) зовёт tick и force_rebuild. Своего _process нет.
+## Док: docs/ENEMIES.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Сколько раз поле уже пересчитывали.
 var rebuilt: int = 0
 ## Длительность последнего tick в мс (замер фриза).
 var last_ms: float = 0.0
 
+## Сдвиг клеток сетки от центра.
 var _shift := 0
+## Ширина сетки в клетках.
 var _w := 0
+## Непроходимые клетки крупной сетки.
 var _solid: PackedByteArray = PackedByteArray()
+## Просвет клетки: ширина прохода.
 var _width: PackedFloat32Array = PackedFloat32Array()
+## Расстояние до игрока по обычному полю.
 var _dist: PackedFloat32Array = PackedFloat32Array()
+## Расстояние только по широким проходам.
 var _dist_wide: PackedFloat32Array = PackedFloat32Array()
+## Расстояние обхода, если фланг включён.
 var _dist_flank: PackedFloat32Array = PackedFloat32Array()
+## Штраф активной плиты и горящей лужи.
 var _hazard: PackedFloat32Array = PackedFloat32Array()
+## Ширина мелкой сетки просвета.
 var _fine_w := 0
+## Сдвиг мелкой сетки.
 var _fine_shift := 0
+## Непроходимые клетки мелкой сетки.
 var _fine_solid: PackedByteArray = PackedByteArray()
+## Дистанция до препятствия на мелкой сетке.
 var _fine_dist: PackedFloat32Array = PackedFloat32Array()
+## Клетка игрока на прошлом пересчёте.
 var _player_cell := Vector2i(-99999, -99999)
+## Накопитель до NAV_FLOW_TICK.
 var _clock := 0.0
+## Поле нужно пересчитать.
 var _dirty := true
+## Просвет нужно пересчитать после смены стен.
 var _solids_dirty := true
+## Клетки основного пути, штраф для фланга.
 var _main_mark: PackedByteArray = PackedByteArray()
 
 
+## Строит сетку по span, маске пола и ядрам. Все клетки сначала непроходимы.
 func bind(span: int, shift: int, mask: Dictionary, cores: Dictionary) -> void:
 	_shift = shift
 	_w = span * 2 + 1
@@ -67,7 +84,7 @@ func bind(span: int, shift: int, mask: Dictionary, cores: Dictionary) -> void:
 	_player_cell = Vector2i(-99999, -99999)
 
 
-## Стены коридора в метрах, не клетки 2 м.
+## Стены коридора в метрах, не клетки крупной сетки.
 func apply_layout_walls(layout: Dictionary) -> void:
 	for row: Dictionary in layout.get("corridor_walls", []):
 		var a: Vector2 = row.get("min", Vector2.ZERO)
@@ -86,7 +103,7 @@ func mark_world(world: Vector3, blocked: bool) -> void:
 	_dirty = true
 
 
-## Прямоугольник стен в метрах (проверка 2,39 / 2,4).
+## Красит прямоугольник стен в метрах на мелкой сетке просвета.
 func paint_rect(min_xz: Vector2, max_xz: Vector2, blocked: bool) -> void:
 	var step := Config.NAV_CLEARANCE_STEP
 	var x0 := mini(_fine_of(min_xz.x), _fine_of(max_xz.x))
@@ -104,6 +121,7 @@ func paint_rect(min_xz: Vector2, max_xz: Vector2, blocked: bool) -> void:
 	_sync_coarse_from_fine()
 
 
+## Помечает поле грязным после слома или постановки укрытия.
 func note_cover_change() -> void:
 	_dirty = true
 	_solids_dirty = true
@@ -115,6 +133,7 @@ func clear_hazard_cost() -> void:
 		_hazard.fill(0.0)
 
 
+## Кладёт штраф опасности на клетку, если он больше уже записанного.
 func add_hazard_world(world: Vector3, extra: float) -> void:
 	var i := _idx(_cell(world))
 	if i < 0:
@@ -123,7 +142,7 @@ func add_hazard_world(world: Vector3, extra: float) -> void:
 		_hazard[i] = extra
 
 
-## Для стенда: просвет открытых клеток, без пересчёта с шага 0,4 м.
+## Для стенда: задаёт просвет открытых клеток без пересчёта мелкой сетки.
 func set_open_width(width: float) -> void:
 	for i: int in _solid.size():
 		if _solid[i] == 0:
@@ -132,6 +151,7 @@ func set_open_width(width: float) -> void:
 	_dirty = true
 
 
+## Пересчитывает поле, если сменилась клетка игрока, вышел тик или стены.
 func tick(delta: float, player: Vector3, paint: Callable = Callable()) -> void:
 	_clock += delta
 	var cell := _cell(player)
@@ -169,6 +189,7 @@ func force_rebuild(player: Vector3) -> void:
 	last_ms = float(Time.get_ticks_usec() - mark) / 1000.0
 
 
+## Расстояние клетки до игрока по выбранному полю.
 func dist_at(world: Vector3, wide: bool = false, flank: bool = false) -> float:
 	var i := _idx(_cell(world))
 	if i < 0:
@@ -180,6 +201,7 @@ func dist_at(world: Vector3, wide: bool = false, flank: bool = false) -> float:
 	return _dist[i]
 
 
+## Просвет клетки в этой точке мира.
 func passage_at(world: Vector3) -> float:
 	var i := _idx(_cell(world))
 	if i < 0:
@@ -187,10 +209,12 @@ func passage_at(world: Vector3) -> float:
 	return _width[i]
 
 
+## До клетки есть путь по обычному или широкому полю.
 func reachable(world: Vector3, wide: bool) -> bool:
 	return dist_at(world, wide, false) < Config.NAV_INF * 0.5
 
 
+## Следующая точка по убыванию выбранного поля расстояний.
 func step_toward(from: Vector3, wide: bool = false, flank: bool = false) -> Vector3:
 	return _step_field(from, _dist_wide if wide else (_dist_flank if flank else _dist))
 
@@ -285,6 +309,7 @@ func uncorner(world: Vector3, pad: float) -> Vector3:
 	return clear_wall(at, pad)
 
 
+## Стороны клетки, где стена или край сетки.
 func _wall_dirs(world: Vector3) -> Array[Vector2i]:
 	var cell := _cell(world)
 	var out: Array[Vector2i] = []
@@ -295,7 +320,7 @@ func _wall_dirs(world: Vector3) -> Array[Vector2i]:
 	return out
 
 
-## Соседняя клетка с большим просветом: обход, когда тела нет продвижения 1 с.
+## Соседняя открытая клетка с большим просветом, если путь к игроку не становится сильно длиннее.
 func wider_step(from: Vector3) -> Vector3:
 	var here := _cell(from)
 	var i := _idx(here)
@@ -324,6 +349,7 @@ func wider_step(from: Vector3) -> Vector3:
 	return _nudge_open(from, pick)
 
 
+## Ближайшая клетка с просветом не уже NAV_NARROW_M.
 func nearest_wide(world: Vector3) -> Vector3:
 	var here := _cell(world)
 	var best := here
@@ -345,6 +371,7 @@ func nearest_wide(world: Vector3) -> Vector3:
 	return at
 
 
+## Обход не длиннее основного пути больше чем в NAV_FLANK_STRETCH.
 func flank_ok(from: Vector3) -> bool:
 	var main := dist_at(from, false, false)
 	var side := dist_at(from, false, true)
@@ -353,6 +380,7 @@ func flank_ok(from: Vector3) -> bool:
 	return side <= main * Config.NAV_FLANK_STRETCH + 0.01
 
 
+## Клетки у проёма: есть стена, есть открытые соседи, просвет достаточный.
 func opening_posts() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for i: int in _solid.size():
@@ -364,6 +392,7 @@ func opening_posts() -> Array[Vector3]:
 	return out
 
 
+## Посты проёмов в радиусе от точки.
 func neighbor_posts(world: Vector3, radius: float) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for at: Vector3 in opening_posts():
@@ -372,6 +401,7 @@ func neighbor_posts(world: Vector3, radius: float) -> Array[Vector3]:
 	return out
 
 
+## Считает обычное поле, широкое и фланг, если фланг включён.
 func _rebuild() -> void:
 	var src := _idx(_nearest_open(_player_cell))
 	_bfs(_dist, src, false, false)
@@ -388,6 +418,7 @@ func _rebuild() -> void:
 		_main_mark.fill(0)
 
 
+## Обход в ширину от клетки игрока с шагом и штрафами.
 func _bfs(field: PackedFloat32Array, src: int, wide_only: bool, penal: bool) -> void:
 	field.fill(Config.NAV_INF)
 	if src < 0:
@@ -426,6 +457,7 @@ func _bfs(field: PackedFloat32Array, src: int, wide_only: bool, penal: bool) -> 
 					q.append(j)
 
 
+## Помечает клетки основного спуска к игроку для штрафа фланга.
 func _mark_main() -> void:
 	_main_mark.fill(0)
 	var seeds: Array[int] = []
@@ -465,6 +497,7 @@ func _mark_main() -> void:
 			here = nxt
 
 
+## Считает просвет каждой открытой клетки по мелкой сетке.
 func _fill_width() -> void:
 	_rebuild_fine_dist()
 	for i: int in _solid.size():
@@ -474,6 +507,7 @@ func _fill_width() -> void:
 		_width[i] = _fine_width(_world(Vector2i(i % _w, int(i / _w))))
 
 
+## Просвет как удвоенная дистанция до препятствия, минимум по соседям шага.
 func _fine_width(at: Vector3) -> float:
 	var d := _fine_clear(at)
 	var step := Config.NAV_CLEARANCE_STEP
@@ -482,6 +516,7 @@ func _fine_width(at: Vector3) -> float:
 	return minf(d * 2.0, 8.0)
 
 
+## Дистанция мелкой клетки до ближайшего препятствия.
 func _fine_clear(at: Vector3) -> float:
 	var j := _fine_idx(_fine_of(at.x), _fine_of(at.z))
 	if j < 0:
@@ -491,7 +526,7 @@ func _fine_clear(at: Vector3) -> float:
 	return _fine_dist[j]
 
 
-## Просвет по мелкой сетке двумя проходами, не квадратом 21×21 на каждую клетку.
+## Просвет по мелкой сетке двумя проходами: сначала вперёд, затем назад.
 func _rebuild_fine_dist() -> void:
 	var n := _fine_solid.size()
 	if _fine_dist.size() != n:
@@ -521,6 +556,7 @@ func _rebuild_fine_dist() -> void:
 			_fine_dist[j] = d
 
 
+## Переносит открытые клетки крупной сетки на мелкую.
 func _paint_fine_from_coarse() -> void:
 	_fine_solid.fill(1)
 	for i: int in _solid.size():
@@ -530,6 +566,7 @@ func _paint_fine_from_coarse() -> void:
 		_paint_fine_box(at, Config.GRID_STEP * 0.49, false)
 
 
+## Красит квадрат мелкой сетки вокруг точки.
 func _paint_fine_box(at: Vector3, half: float, blocked: bool) -> void:
 	var bit := 1 if blocked else 0
 	var x0 := _fine_of(at.x - half)
@@ -543,6 +580,7 @@ func _paint_fine_box(at: Vector3, half: float, blocked: bool) -> void:
 				_fine_solid[j] = bit
 
 
+## Если центр открытой крупной клетки на мелкой стене, клетка становится стеной.
 func _sync_coarse_from_fine() -> void:
 	for i: int in _solid.size():
 		if _solid[i] != 0:
@@ -552,6 +590,7 @@ func _sync_coarse_from_fine() -> void:
 			_solid[i] = 1
 
 
+## Сосед с меньшим значением поля. Нет соседа — остаёмся на месте.
 func _step_field(from: Vector3, field: PackedFloat32Array) -> Vector3:
 	var here := _cell(from)
 	var i := _idx(here)
@@ -577,6 +616,7 @@ func _step_field(from: Vector3, field: PackedFloat32Array) -> Vector3:
 	return _nudge_open(from, pick)
 
 
+## Клетка у стены с несколькими открытыми соседями и достаточным просветом.
 func _is_opening(i: int) -> bool:
 	var x := i % _w
 	var y := int(i / _w)
@@ -593,6 +633,7 @@ func _is_opening(i: int) -> bool:
 	return wall >= 1 and open >= 2 and _width[i] + 0.001 >= 1.6
 
 
+## Диагональ разрешена, если оба ортогональных соседа открыты.
 func _diag_ok(here: Vector2i, dx: int, dz: int) -> bool:
 	if dx == 0 or dz == 0:
 		return true
@@ -601,6 +642,7 @@ func _diag_ok(here: Vector2i, dx: int, dz: int) -> bool:
 	return a >= 0 and b >= 0 and _solid[a] == 0 and _solid[b] == 0
 
 
+## Ближайшая открытая клетка, если текущая стена.
 func _nearest_open(cell: Vector2i) -> Vector2i:
 	var i := _idx(cell)
 	if i >= 0 and _solid[i] == 0:
@@ -620,16 +662,19 @@ func _nearest_open(cell: Vector2i) -> Vector2i:
 	return best
 
 
+## Клетка со сдвигом от центра сетки.
 func _stored(raw: Vector2i) -> Vector2i:
 	return Vector2i(raw.x + _shift, raw.y + _shift)
 
 
+## Клетка сетки под точкой мира.
 func _cell(world: Vector3) -> Vector2i:
 	return _stored(
 		Vector2i(int(round(world.x / Config.GRID_STEP)), int(round(world.z / Config.GRID_STEP)))
 	)
 
 
+## Центр клетки в координатах мира.
 func _world(cell: Vector2i) -> Vector3:
 	return Vector3(
 		float(cell.x - _shift) * Config.GRID_STEP,
@@ -662,25 +707,30 @@ func _nudge_open(from: Vector3, cell: Vector2i) -> Vector3:
 	return at
 
 
+## Индекс клетки в плоских массивах. Вне сетки — минус один.
 func _idx(cell: Vector2i) -> int:
 	if cell.x < 0 or cell.y < 0 or cell.x >= _w or cell.y >= _w:
 		return -1
 	return cell.y * _w + cell.x
 
 
+## Индекс клетки по координатам сетки.
 func _at(x: int, y: int) -> int:
 	return _idx(Vector2i(x, y))
 
 
+## Индекс мелкой сетки по метру.
 func _fine_of(m: float) -> int:
 	return int(round(m / Config.NAV_CLEARANCE_STEP)) + _fine_shift
 
 
+## Индекс мелкой клетки. Вне сетки — минус один.
 func _fine_idx(x: int, z: int) -> int:
 	if x < 0 or z < 0 or x >= _fine_w or z >= _fine_w:
 		return -1
 	return z * _fine_w + x
 
 
+## Манхэттенская дистанция двух клеток.
 func _manhattan(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)

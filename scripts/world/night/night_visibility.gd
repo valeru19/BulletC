@@ -1,18 +1,22 @@
-## Скрытие мешей вне света и вне 2 м, маркеры ПНВ, ИК-подсветка.
-## Вызывает владелец из своего тика. Ссылка на ночь — n.
-## Вспышка дула: часы Predict стенда, иначе Time.get_ticks_msec.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Скрытие мешей вне света, маркеры ПНВ зовёт night.gd отдельно.
+## Не узел. Зовёт night.gd из своего тика. Ссылка на night.gd — n.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
+## Часы вспышки: стенд Predict, иначе Time.get_ticks_msec.
 func _now() -> int:
 	return Predict.now_msec if Predict.now_msec >= 0 else Time.get_ticks_msec()
 
 
+## Игрок видит точку: свет комнаты, близко, вспышка дула или луч фонаря.
 func camera_lit(n: Node, place: Vector3, player: Node3D) -> bool:
 	if not n.active() or n.room_lit:
 		return true
@@ -25,6 +29,7 @@ func camera_lit(n: Node, place: Vector3, player: Node3D) -> bool:
 	return n.player_beam_on(player, place)
 
 
+## Затемняет постройки, добычу, двери и героя в тёмном помещении.
 func paint_world(n: Node) -> void:
 	var dark: bool = not n.room_lit
 	n.night_shade = dark
@@ -39,6 +44,7 @@ func paint_world(n: Node) -> void:
 		player_shadow(n, dark)
 
 
+## Показывает врага, если он освещён. Ставит ПНВ, лампу патруля, ослепление. При взгляде снимает поиск.
 func paint_enemies(n: Node) -> void:
 	var dark: bool = not n.room_lit
 	for node in n.get_tree().get_nodes_in_group(&"enemies"):
@@ -56,6 +62,7 @@ func paint_enemies(n: Node) -> void:
 				n.search.erase(Steer.nid(body))
 
 
+## Показывает или прячет сетки тела. Сетки с метой night_keep не прячет.
 func set_meshes(body: Node, show: bool) -> void:
 	shade_node(body, false)
 	for child in body.get_children():
@@ -69,6 +76,7 @@ func set_meshes(body: Node, show: bool) -> void:
 			pass
 
 
+## Обходит сетки узла и детей и применяет shade_mesh.
 func shade_node(body: Node, dark: bool, revealed: bool = true) -> void:
 	for child in body.get_children():
 		if child is MeshInstance3D:
@@ -77,6 +85,7 @@ func shade_node(body: Node, dark: bool, revealed: bool = true) -> void:
 			shade_node(child, dark, revealed)
 
 
+## Прячет сетку вне света. Туман fog_hide прячет всё, кроме keep-меток. Сигнальные сетки не гасит.
 func shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void:
 	var parent := mesh.get_parent()
 	while parent != null:
@@ -125,6 +134,7 @@ func shade_mesh(mesh: MeshInstance3D, dark: bool, revealed: bool = true) -> void
 		mat.emission_energy_multiplier = float(mesh.get_meta(&"night_emit"))
 
 
+## В темноте сетки героя не отбрасывают тень.
 func player_shadow(n: Node, dark: bool) -> void:
 	if n.player == null:
 		return
@@ -138,6 +148,7 @@ func player_shadow(n: Node, dark: bool) -> void:
 			(child as MeshInstance3D).cast_shadow = mode
 
 
+## Возвращает дневной вид построек, врагов и героя.
 func restore_shade(n: Node) -> void:
 	for group: StringName in [
 		&"pickups",
@@ -155,6 +166,7 @@ func restore_shade(n: Node) -> void:
 		player_shadow(n, false)
 
 
+## Тело освещено своей вспышкой, лучом героя, вспышкой дула или конусом патруля.
 func body_lit(n: Node, body: Node3D) -> bool:
 	if self_flash(body):
 		return true
@@ -179,6 +191,7 @@ func body_lit(n: Node, body: Node3D) -> bool:
 	return false
 
 
+## Тело само светится: метка вспышки, замах, очередь, линия прицела или лазер.
 func self_flash(body: Node) -> bool:
 	if body.has_meta(&"night_flash") and _now() < int(body.get_meta(&"night_flash")):
 		return true
@@ -199,6 +212,7 @@ func self_flash(body: Node) -> bool:
 	return false
 
 
+## Ставит метку вспышки тела на время MUZZLE_FLASH.
 func mark_flash(body: Node) -> void:
 	if body == null:
 		return

@@ -1,13 +1,17 @@
-## Слух ночи: выстрел в HEAR_SHOT, взрыв 20, бег 6. Пишет search, не цель тактики днём.
-## День: last_known через tactics.note_player_shot с затуханием, не всем в помещении. Ссылка на ночь — n.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Слух ночи: выстрел, взрыв, бег. Пишет search, не дневной last_known тактики.
+## Не узел. Зовёт night.gd. Ссылка на night.gd — n.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
+## Выстрел: ставит вспышку дула и слух в радиусе HEAR_SHOT с множителем оружия.
 func hear_shot(n: Node, place: Vector3) -> void:
 	n.muzzle = Config.MUZZLE_FLASH
 	var reach: float = Config.HEAR_SHOT
@@ -17,16 +21,19 @@ func hear_shot(n: Node, place: Vector3) -> void:
 	hear(n, place, reach)
 
 
+## Взрыв слышен в радиусе HEAR_BLAST.
 func hear_blast(n: Node, place: Vector3) -> void:
 	hear(n, place, Config.HEAR_BLAST)
 
 
+## Бег героя слышен в радиусе HEAR_RUN. Шаг без бега не пишет поиск.
 func hear_run(n: Node, player: Node3D, running: bool) -> void:
 	if not running:
 		return
 	hear(n, player.global_position, Config.HEAR_RUN)
 
 
+## Пишет поиск всем врагам в радиусе от точки шума.
 func hear(n: Node, place: Vector3, radius: float) -> void:
 	if not n.active():
 		return
@@ -39,6 +46,7 @@ func hear(n: Node, place: Vector3, radius: float) -> void:
 		n.search[Steer.nid(body)] = { "pos": place, "left": Config.SEARCH_TIME }
 
 
+## Уменьшает остаток поиска и снимает истёкшие записи.
 func age_search(n: Node, delta: float) -> void:
 	var drop: Array[int] = []
 	for id: Variant in n.search.keys():
@@ -52,6 +60,7 @@ func age_search(n: Node, delta: float) -> void:
 		n.search.erase(id)
 
 
+## Куда идти: ПНВ — к игроку, взгляд — к игроку, иначе last_known или точка блуждания рядом.
 func hunt_point(n: Node, body: Node3D, player: Node3D) -> Vector3:
 	var kind := StringName(str(body.get(&"kind")))
 	if Catalog.nvg(kind):
@@ -76,10 +85,12 @@ func hunt_point(n: Node, body: Node3D, player: Node3D) -> Vector3:
 	return wander
 
 
+## У тела есть запись поиска.
 func searching(n: Node, body: Node3D) -> bool:
 	return n.search.has(Steer.nid(body))
 
 
+## Причина обнаружения: свет комнаты, ПНВ, дистанция, луч, конус патруля, шум, вспышка.
 func detect_reason(n: Node, body: Node3D, player: Node3D) -> StringName:
 	if not n.active() or body == null or player == null:
 		return &""
@@ -106,10 +117,12 @@ func detect_reason(n: Node, body: Node3D, player: Node3D) -> StringName:
 	return &""
 
 
+## Ночь активна и тело видит героя.
 func detected(n: Node, body: Node3D, player: Node3D) -> bool:
 	return n.active() and n.sees_player(body, player)
 
 
+## Тело видит героя: свет комнаты, ПНВ, близко, вспышка, луч героя или конус патруля, плюс линия взгляда.
 func sees_player(n: Node, body: Node3D, player: Node3D) -> bool:
 	if not n.active() or n.room_lit:
 		return true
@@ -130,5 +143,6 @@ func sees_player(n: Node, body: Node3D, player: Node3D) -> bool:
 	return false
 
 
+## Атака разрешена, если тело видит героя.
 func may_attack(n: Node, body: Node3D, player: Node3D) -> bool:
 	return n.sees_player(body, player)

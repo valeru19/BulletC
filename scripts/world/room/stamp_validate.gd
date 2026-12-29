@@ -1,12 +1,15 @@
-## Приёмка прохода (`lane_ok`), плотность, видимость спавна.
-## Вызывает штамп арены. Ссылка на план не нужна.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Приёмка штампа: связность маски, проход, плотность укрытий, видимость появления.
+## Зовут arena_stamp.gd (оркестр штампа) и stamp_cover.gd (шаблоны укрытий). extends RefCounted.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
 
 
+## Маска связна, укрытия и двери лежат на полу. На старом пути ещё проверяет ширину прохода.
 static func shape_ok(built: Dictionary) -> bool:
 	var mask: Dictionary = built.get("mask", { })
 	if mask.is_empty() or not RoomShape.connected(mask):
@@ -37,6 +40,7 @@ static func shape_ok(built: Dictionary) -> bool:
 	return true
 
 
+## Квадратная арена: плотность, карманы, двери, награда, появление не слишком близко и не все на виду.
 static func valid(built: Dictionary, radius: int) -> bool:
 	var blocked: Dictionary = built["blocked"]
 	var width: int = radius * 2 + 1
@@ -99,6 +103,7 @@ static func valid(built: Dictionary, radius: int) -> bool:
 	return true
 
 
+## Вокруг клетки двери нет укрытий в соседних клетках.
 static func pad_clear(blocked: Dictionary, x: int, z: int, radius: int) -> bool:
 	for dz: int in range(-1, 2):
 		for dx: int in range(-1, 2):
@@ -110,6 +115,7 @@ static func pad_clear(blocked: Dictionary, x: int, z: int, radius: int) -> bool:
 	return true
 
 
+## Клетки квадрата, до которых можно дойти от старта, обходя занятые.
 static func flood(blocked: Dictionary, radius: int, sx: int, sz: int) -> Dictionary:
 	var seen: Dictionary = { }
 	var queue: Array[Vector2i] = [Vector2i(sx, sz)]
@@ -127,6 +133,7 @@ static func flood(blocked: Dictionary, radius: int, sx: int, sz: int) -> Diction
 	return seen
 
 
+## Прямая между двумя клетками не пересекает занятую клетку.
 static func sees(blocked: Dictionary, x0: int, z0: int, x1: int, z1: int) -> bool:
 	var dx: int = absi(x1 - x0)
 	var dz: int = absi(z1 - z0)
@@ -151,6 +158,7 @@ static func sees(blocked: Dictionary, x0: int, z0: int, x1: int, z1: int) -> boo
 	return true
 
 
+## Сколько отдельных групп соседних занятых клеток.
 static func clusters(blocked: Dictionary) -> int:
 	var seen: Dictionary = { }
 	var count: int = 0
@@ -176,6 +184,7 @@ static func clusters(blocked: Dictionary) -> int:
 	return count
 
 
+## Доля занятых клеток, у которых есть зеркальная пара по оси X.
 static func symmetry(blocked: Dictionary) -> float:
 	if blocked.is_empty():
 		return 0.0

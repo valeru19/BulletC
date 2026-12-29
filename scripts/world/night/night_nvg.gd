@@ -1,13 +1,17 @@
-## ПНВ-флаги по видам, ослепление (+1,5 с / +2,5 с), разброс прицела 0,18/0,32.
-## Вызывает владелец из своего тика. Ссылка на ночь — n.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Точки ПНВ на теле, ослепление лучом в лицо, разброс прицела, маркер обнаружения.
+## Не узел. Зовёт night.gd из своего тика. Ссылка на night.gd — n.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
+## В тёмной комнате вешает две светящиеся точки ПНВ. Иначе прячет их. Лампу IrLight гасит.
 func nvg_dots(n: Node, body: Node3D) -> void:
 	var lamp: Light3D = body.get_node_or_null("IrLight") as Light3D
 	if lamp != null:
@@ -48,6 +52,7 @@ func nvg_dots(n: Node, body: Node3D) -> void:
 	hold.visible = true
 
 
+## Если луч героя бьёт в лицо, пишет остаток ослепления: BLIND_NVG или BLIND_PLAIN.
 func apply_blind(n: Node, body: Node3D, player: Node3D) -> void:
 	if player == null:
 		return
@@ -57,6 +62,7 @@ func apply_blind(n: Node, body: Node3D, player: Node3D) -> void:
 	n.blind[Steer.nid(body)] = extra
 
 
+## Уменьшает остаток ослепления и снимает истёкшие записи.
 func age_blind(n: Node, delta: float) -> void:
 	var drop: Array[int] = []
 	for id: Variant in n.blind.keys():
@@ -69,6 +75,7 @@ func age_blind(n: Node, delta: float) -> void:
 		n.blind.erase(id)
 
 
+## Разброс прицела, пока ослепление не кончилось. Иначе ноль.
 func aim_error(n: Node, body: Node3D) -> float:
 	var left: float = float(n.blind.get(Steer.nid(body), 0.0))
 	if left <= 0.0:
@@ -78,6 +85,7 @@ func aim_error(n: Node, body: Node3D) -> float:
 	return Config.BLIND_SPREAD
 
 
+## Тело смотрит на героя: скаляр взгляда и направления к игроку выше порога.
 func facing_us(body: Node3D, player: Node3D) -> bool:
 	var to_player: Vector3 = player.global_position - body.global_position
 	to_player.y = 0.0
@@ -88,6 +96,7 @@ func facing_us(body: Node3D, player: Node3D) -> bool:
 	return face.normalized().dot(to_player.normalized()) > 0.35
 
 
+## Показывает или прячет маркер DetectMark над телом.
 func mark(_n: Node, body: Node3D, on: bool) -> void:
 	var mark_mesh: MeshInstance3D = body.get_node_or_null("DetectMark") as MeshInstance3D
 	if mark_mesh == null:

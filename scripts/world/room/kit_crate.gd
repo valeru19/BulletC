@@ -1,14 +1,18 @@
-## Ящик с аптечками у входа в помещение командира объекта. Подбор [E] до боя и в бою.
-## Не меняет правила лечения и случайные аптечки. Лимит запаса KIT_CAP: лишнее остаётся здесь.
+## Ящик с аптечками у входа в помещение командира объекта. Подбор клавишей взаимодействия.
+## Ставит room_run.gd (вход в помещение). extends StaticBody3D. Правила лечения не меняет.
 ## Док: docs/ARCHETYPES.md
 extends StaticBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Сколько аптечек ещё лежит в ящике.
 var left: int = 2
+## Модель ящика аптечек.
 var _mesh: MeshInstance3D
 
 
+## Собирает ящик: столкновение укрытия, зелёный меш, группа kit_crates.
 func _ready() -> void:
 	add_to_group(&"kit_crates")
 	collision_layer = Config.LAYER_COVER
@@ -33,6 +37,7 @@ func _ready() -> void:
 	_paint()
 
 
+## Рядом с игроком по клавише кладёт аптечку в запас, если лимит ещё не полный.
 func _physics_process(_delta: float) -> void:
 	if left <= 0:
 		return
@@ -52,6 +57,7 @@ func _physics_process(_delta: float) -> void:
 	_paint()
 
 
+## Пустой ящик гасит свечение, полный остаётся зелёным.
 func _paint() -> void:
 	if _mesh == null or _mesh.material_override == null:
 		return

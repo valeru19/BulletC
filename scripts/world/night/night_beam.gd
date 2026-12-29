@@ -1,9 +1,11 @@
-## Конус фонаря, луч в стены/укрытия, попадание во врага и в игрока.
-## Вызывает владелец из своего тика. Ссылка на ночь — n.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Конус фонаря, проверка стен, лампа на герое, вспышка дула.
+## Не узел. Зовёт night.gd из своего тика. Ссылка на night.gd — n.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
 
@@ -22,6 +24,7 @@ static func in_cone(from: Vector3, facing: Vector3, to: Vector3, reach: float, h
 	return facing.normalized().dot(offset.normalized()) >= cos(half)
 
 
+## Точка в конусе фонаря героя и луч до неё свободен. Слабая батарея укорачивает дальность.
 func player_beam_on(n: Node, player: Node3D, place: Vector3) -> bool:
 	if not n.lamp_on or n.battery <= 0.0:
 		return false
@@ -34,6 +37,7 @@ func player_beam_on(n: Node, player: Node3D, place: Vector3) -> bool:
 	return beam_clear(player, player.global_position, place)
 
 
+## Точка в конусе патруля и луч до неё свободен.
 func patrol_beam_on(n: Node, body: Node3D, place: Vector3) -> bool:
 	if not n.is_patrol(body):
 		return false
@@ -43,12 +47,14 @@ func patrol_beam_on(n: Node, body: Node3D, place: Vector3) -> bool:
 	return beam_clear(body, body.global_position, place)
 
 
+## Точки ближе FLASHLIGHT_CLOSE по полу.
 func close_to(a: Vector3, b: Vector3) -> bool:
 	var offset: Vector3 = a - b
 	offset.y = 0.0
 	return offset.length() <= Config.FLASHLIGHT_CLOSE
 
 
+## Вспышка дула ещё горит и точки ближе MUZZLE_FLASH_RANGE.
 func muzzle_lit(n: Node, from: Vector3, to: Vector3) -> bool:
 	if n.muzzle <= 0.0:
 		return false
@@ -57,12 +63,14 @@ func muzzle_lit(n: Node, from: Vector3, to: Vector3) -> bool:
 	return offset.length() <= Config.MUZZLE_FLASH_RANGE
 
 
+## Прямая видимость Steer.sees. Без мира считает, что видно.
 func los(body: Node3D, target: Vector3) -> bool:
 	if body.get_world_3d() == null:
 		return true
 	return Steer.sees(body, target)
 
 
+## Луч на высоте глаз не упирается в стену. Попадание в игрока или врага луч не рвёт.
 func beam_clear(from_body: Node3D, from: Vector3, to: Vector3) -> bool:
 	var world: World3D = from_body.get_world_3d()
 	if world == null:
@@ -84,6 +92,7 @@ func beam_clear(from_body: Node3D, from: Vector3, to: Vector3) -> bool:
 	return false
 
 
+## Ставит лампы на героя, включает конус в тёмной комнате, мигает при слабой батарее.
 func apply_player_light(n: Node) -> void:
 	if n.player == null:
 		return
@@ -139,6 +148,7 @@ func apply_player_light(n: Node) -> void:
 	n.flash.shadow_enabled = flash_on
 
 
+## Создаёт SpotLight, OmniLight и сетку фонаря на герое, если их нет или родитель сменился.
 func ensure_lamp(n: Node, player: Node3D) -> void:
 	if not is_instance_valid(n.spot) or n.spot.get_parent() != player:
 		if is_instance_valid(n.spot):
@@ -181,6 +191,7 @@ func ensure_lamp(n: Node, player: Node3D) -> void:
 		player.add_child(n.lamp_mesh)
 
 
+## Собирает сетку FlashLamp: корпус и линза с метой night_keep.
 func make_lamp_mesh(n: Node) -> Node3D:
 	var hold := Node3D.new()
 	hold.name = "FlashLamp"
@@ -221,6 +232,7 @@ func make_lamp_mesh(n: Node) -> Node3D:
 	return hold
 
 
+## Ставит видимость ламп и сетки фонаря в force.
 func hide_gear(n: Node, force: bool) -> void:
 	if is_instance_valid(n.spot):
 		n.spot.visible = force
