@@ -465,8 +465,11 @@ const ROWS: Dictionary = {
 
 ## Четыре архетипа каждого объекта: склад, цех, двор.
 const BY_BIOME: Array = [
+	## Архетипы склада.
 	[&"wh_dock", &"wh_maze", &"wh_office", &"wh_cold"],
+	## Архетипы цеха.
 	[&"sh_line", &"sh_hall", &"sh_booth", &"sh_tools"],
+	## Архетипы двора.
 	[&"yd_load", &"yd_park", &"yd_fence", &"yd_ruin"],
 ]
 
@@ -674,12 +677,12 @@ const PLANS: Dictionary = {
 }
 
 
-## Карточка архетипа по id.
+## Карточка архетипа по ключу.
 static func row(id: StringName) -> Dictionary:
 	return ROWS.get(id, { })
 
 
-## Четыре id объекта.
+## Четыре ключа архетипов объекта.
 static func ids_for(biome: int) -> Array:
 	return BY_BIOME[clampi(biome, 0, BY_BIOME.size() - 1)]
 
@@ -835,6 +838,7 @@ static func assembled_count(total: int, rng: RandomNumberGenerator) -> int:
 	var want := int(round(float(total) * share))
 	var best := want
 	var best_err := 99.0
+	# Ищем число сборных, чтобы доля попала в 20–30% и была ближе к четверти.
 	for n: int in range(0, total + 1):
 		var ratio := float(n) / float(total)
 		var in_band := ratio >= Config.ASSEMBLED_SHARE_MIN and ratio <= Config.ASSEMBLED_SHARE_MAX

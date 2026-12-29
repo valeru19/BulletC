@@ -285,7 +285,7 @@ static func reserve_start(id: StringName) -> int:
 	return int(gun(id).get("reserve", 0))
 
 
-## Этап 33: восемь стволов. id "rifle" остаётся штурмовой (см. slot()), чтобы старый сейв
+## Этап 33: восемь стволов. Ключ "rifle" остаётся штурмовой (см. slot()), чтобы старый сейв
 ## не терял основной слот. Снайперская игрока — "sniper_rifle"; "sniper" в сейве читается как она.
 const GUNS: Dictionary = {
 	## Пистолет-пулемёт: удержание огня, частые слабые пули, ранний спад урона.
@@ -456,7 +456,7 @@ static func item(id: StringName) -> Dictionary:
 	return { }
 
 
-## id ствола игрока. Старый сейв "sniper" — снайперская игрока, не враг.
+## Ключ ствола игрока. Старый сейв "sniper" — снайперская игрока, не враг.
 static func live_id(id: StringName) -> StringName:
 	if id == &"sniper":
 		return &"sniper_rifle"
@@ -476,9 +476,10 @@ static func gun(id: StringName) -> Dictionary:
 
 
 ## Профиль перезарядки слотового ствола. Тип патрона зашит в ствол
-## (поле "kind"), а не в способ перезарядки R. "fast"/"long" — только тайминги, не буквы.
+## (поле "kind"), а не в способ перезарядки R. "fast"/"long" — только длительности, не буквы.
 ## У дробовика своё старое правило (мешаный тип по способу перезарядки) остаётся без изменений.
 static func slot(id: StringName) -> Dictionary:
+	## Штурмовая винтовка: три режима огня, числа в config, карточки нет в GUNS.
 	if id == &"rifle":
 		return {
 			"feed": &"batch",
@@ -504,6 +505,7 @@ static func slot(id: StringName) -> Dictionary:
 			"falloff_end": 40.0,
 			"falloff_min": 0.6,
 		}
+	## Дробовик: гильзы по одной, мешаный тип, дробь, карточки нет в GUNS.
 	if id == &"shotgun":
 		return {
 			"feed": &"shell",

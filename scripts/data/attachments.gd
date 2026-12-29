@@ -29,20 +29,28 @@ const IDS: Array[StringName] = [
 static func title(id: StringName) -> String:
 	match id:
 		&"optic":
+			## Полное имя оптики.
 			return "Оптика"
 		&"laser":
+			## Полное имя лазера.
 			return "Лазер"
 		&"collimator":
+			## Полное имя коллиматора.
 			return "Коллиматор"
 		&"suppressor":
+			## Полное имя глушителя.
 			return "Глушитель"
 		&"ext_mag":
+			## Полное имя расширенной обоймы.
 			return "Расширенная обойма"
 		&"fast_reload":
+			## Полное имя быстрой перезарядки.
 			return "Быстрая перезарядка"
 		&"lightweight":
+			## Полное имя облегчённой накладки.
 			return "Облегчённая"
 		_:
+			## Запасное имя неизвестного обвеса.
 			return String(id)
 
 
@@ -50,20 +58,28 @@ static func title(id: StringName) -> String:
 static func hud_tag(id: StringName) -> String:
 	match id:
 		&"optic":
+			## Метка оптики на панели ствола.
 			return "Оптика"
 		&"laser":
+			## Метка лазера на панели ствола.
 			return "Лазер"
 		&"collimator":
+			## Метка коллиматора на панели ствола.
 			return "Коллиматор"
 		&"suppressor":
+			## Метка глушителя на панели ствола.
 			return "Глушитель"
 		&"ext_mag":
+			## Метка расширенной обоймы на панели ствола.
 			return "Расш. обойма"
 		&"fast_reload":
+			## Метка быстрой перезарядки на панели ствола.
 			return "Быстр. пер."
 		&"lightweight":
+			## Метка облегчённой накладки на панели ствола.
 			return "Облегч."
 		_:
+			## Запасная метка неизвестного обвеса.
 			return String(id)
 
 
@@ -88,7 +104,7 @@ static func price(id: StringName) -> int:
 			return 0
 
 
-## Этот id есть в каталоге.
+## Этот ключ есть в каталоге.
 static func known(id: StringName) -> bool:
 	return IDS.has(id)
 
