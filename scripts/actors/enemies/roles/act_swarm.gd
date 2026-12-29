@@ -16,8 +16,6 @@ const EDGES := {
 }
 
 var fsm: RefCounted = Fsm.new()
-## Длина отскока на это тело. Повторный randf срывает счётчик fsm_trace.
-var _bounce_span: float = 0.0
 
 
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
@@ -73,9 +71,10 @@ func try_bite(body: CharacterBody3D, player: Node3D, offset: Vector3) -> void:
 	if away.length_squared() < 0.01:
 		away = Vector3.FORWARD
 	body.bounce_dir = away.normalized()
-	if _bounce_span < 0.05:
-		_bounce_span = RngTap.rr(Config.SWARM_BOUNCE_MIN, Config.SWARM_BOUNCE_MAX)
-	body.bounce = _bounce_span / maxf(body.speed, 0.4)
+	## Каждый отскок бросает длину: эталон fsm_trace считает rr на укус, не один раз на тело.
+	body.bounce = RngTap.rr(Config.SWARM_BOUNCE_MIN, Config.SWARM_BOUNCE_MAX) / maxf(
+		body.speed, 0.4
+	)
 
 
 ## Дуга к цели, чтобы собаки не шли одной ниткой.
