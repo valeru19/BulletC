@@ -1,42 +1,57 @@
-## Пуля из пула. Бронебойная пробивает и рикошетит. Сырая останавливается на первом враге.
-## launch() сбрасывает возраст, исключения и пробития, потому что тело используется снова.
-## Док: docs/DESIGN_BIBLE.md › 4. Патроны
-## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь
+## Пуля в полёте: летит, бьёт тела и укрытия, затем возвращается в склад.
+## extends CharacterBody3D. Тело выдаёт pool.gd (склад пуль); урон считает harm.gd (формула удара).
+## Док: docs/WEAPONS.md › 4. Как пуля бьёт врага; docs/DESIGN_BIBLE.md › 4. Патроны
 extends CharacterBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает weapon_attachments.gd.
 const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
+## Подключает tension.gd (напряжение помещения).
 const Tension := preload("res://scripts/world/tension.gd")
 
-## Куда летит.
+## Куда летит пуля в плоскости пола.
 var direction: Vector3 = Vector3.FORWARD
-## Бронебойная: пробивает дерево и рикошетит.
+## Бронебойная пуля игрока: может пробить тело и отскочить от твёрдого укрытия.
 var is_ap: bool = true
-## Урон этой пули.
+## Урон этой пули до падения по дистанции.
 var damage: int = 1
-## Своя пуля, а не чужая.
+## Пуля героя, а не врага.
 var from_player: bool = true
-## Дробь: не пробивает, веер.
+## Дробина дробовика: не пробивает и не рикошетит.
 var is_pellet: bool = false
+## Ствол, с которого вылетела пуля игрока. Нужен карточке relics.gd.
 var _gun: StringName = &"rifle"
 
+## Сколько секунд пуля уже в полёте.
 var _age: float = 0.0
+## Скорость полёта этой пули.
 var _speed: float = 0.0
+## Сколько рикошетов уже было в этом полёте.
 var _ricochets: int = 0
+## Тела, которые эта пуля уже ударила в этом полёте.
 var _hit_ids: Array[int] = []
+## Материал сетки пули: цвет зависит от стороны и вида патрона.
 var _material: StandardMaterial3D
+## След за бронебойной пулей. Снимается при возврате в склад.
 var _tracer: MeshInstance3D
-## Склад, куда вернуться после полёта.
+## Склад, куда пуля возвращается после полёта.
 var pool: Node = null
+## Полёт закончен: пулю нужно вернуть в склад.
 var _spent: bool = false
+## Герой, рядом с которым чужая пуля трясёт прицел.
 var _player_node: Node3D
+## Пауза до следующей тряски прицела от близкой чужой пули.
 var _suppress_left: float = 0.0
+## Тела, которые пуля в этом полёте больше не задевает.
 var _exceptions: Array[CollisionObject3D] = []
 
 
-## Готовит пулю из пула: слой, маска и сетка. Сам выстрел делает launch.
+## Ставит слой, маску и сетку новой пули. Сам выстрел делает launch (пуск пули).
 func _ready() -> void:
 	collision_layer = Config.LAYER_PLAYER_BULLET
 	collision_mask = Config.MASK_PLAYER_BULLET
@@ -45,8 +60,7 @@ func _ready() -> void:
 	_build_body()
 
 
-## Сбрасывает возраст и пробития и пускает эту пулю заново.
-## Полёт и попадание
+## Сбрасывает возраст, пробития и исключения и пускает это тело заново.
 func launch(
 	travel_direction: Vector3,
 	origin: Vector3,
@@ -111,7 +125,7 @@ func launch(
 	_face_direction()
 
 
-## Двигает пулю, пока она не потрачена и бой идёт.
+## Двигает пулю, пока она не потрачена. Чужая пуля стоит, пока бой на паузе.
 func _physics_process(delta: float) -> void:
 	if not from_player and Tension.paused(get_tree()):
 		return
@@ -124,7 +138,7 @@ func _physics_process(delta: float) -> void:
 		_release()
 
 
-## Шаг полёта и проверка, во что пуля упёрлась.
+## Шаг полёта: столкновение, луч если физика не поймала тело, высота над полом.
 func _fly(delta: float) -> bool:
 	_age += delta
 	if _age >= Config.BULLET_LIFETIME:
@@ -151,7 +165,7 @@ func _fly(delta: float) -> bool:
 	return _spent
 
 
-## Луч вдоль шага, если Jolt не поймал капсулу move_and_collide.
+## Луч вдоль шага, если move_and_collide не поймал тело.
 func _ray_hit(from: Vector3, motion: Vector3) -> bool:
 	var world := get_world_3d()
 	if world == null or world.direct_space_state == null:
@@ -182,7 +196,7 @@ func _ray_hit(from: Vector3, motion: Vector3) -> bool:
 	return true
 
 
-## Решает попадание: враг, игрок, укрытие или стена.
+## Решает попадание: враг, герой, укрытие, рикошет от стены или остановка.
 func _resolve_hit(hit: KinematicCollision3D) -> bool:
 	var body := hit.get_collider()
 	if from_player and _is_layer(body, Config.LAYER_ENEMY):
@@ -207,7 +221,7 @@ func _resolve_hit(hit: KinematicCollision3D) -> bool:
 	return false
 
 
-## Одно тело получает урон один раз за этот полёт.
+## Одно тело получает урон один раз за этот полёт. Дальше зовёт hurt, absorb_hit или take_damage.
 func _damage_once(body: Object) -> void:
 	if not body is Node:
 		return
@@ -258,7 +272,7 @@ func _damage_once(body: Object) -> void:
 	_emit_hit(victim, source, place, damage)
 
 
-## Попадание в верх капсулы. Множитель считает Harm.strike после брони.
+## Попадание в верх капсулы. Множитель головы считает Harm.strike (итог удара) после брони.
 func _is_head(target: Node) -> bool:
 	if not bool(Relics.slot(_gun).get("head", false)):
 		return false
@@ -274,7 +288,7 @@ func _is_head(target: Node) -> bool:
 	return global_position.y >= body.global_position.y + height * 0.2
 
 
-## Пуля ушла ниже пола и снимается.
+## Урон после падения по дистанции от точки выстрела и множителя ближней дистанции карточки.
 func _fallen(amount: int) -> int:
 	var prof := Relics.slot(_gun)
 	var start := float(prof.get("falloff_start", 9999.0))
@@ -296,7 +310,7 @@ func _fallen(amount: int) -> int:
 	return maxi(1, int(round(scaled)))
 
 
-## Рикошет от стены или твёрдого укрытия.
+## Разворачивает полёт от нормали стены или твёрдого укрытия и сдвигает пулю от поверхности.
 func _bounce(normal: Vector3) -> void:
 	direction = direction.bounce(normal)
 	direction.y = 0.0
@@ -310,14 +324,14 @@ func _bounce(normal: Vector3) -> void:
 	_face_direction()
 
 
-## Столкновение на этом слое коллизии.
+## Тело стоит на этом слое коллизии.
 func _is_layer(body: Object, layer: int) -> bool:
 	if not body is CollisionObject3D:
 		return false
 	return ((body as CollisionObject3D).collision_layer & layer) != 0
 
 
-## Поворачивает сетку пули по полёту.
+## Поворачивает сетку пули по направлению полёта.
 func _face_direction() -> void:
 	if direction.length_squared() < Config.AIM_RAY_EPSILON:
 		return
@@ -328,8 +342,7 @@ func _face_direction() -> void:
 	look_at(aim, Vector3.UP)
 
 
-## Собирает капсулу пули.
-## Сетка и след
+## Собирает сферу столкновения и светящуюся сетку пули.
 func _build_body() -> void:
 	var shape_node := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
@@ -351,7 +364,7 @@ func _build_body() -> void:
 	add_child(mesh_node)
 
 
-## Собирает след за пулей.
+## Собирает след за бронебойной пулей.
 func _build_tracer() -> void:
 	_tracer = MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -362,7 +375,7 @@ func _build_tracer() -> void:
 	add_child(_tracer)
 
 
-## Гасит след, когда пуля вернулась в пул.
+## Снимает след, когда пуля снова уходит в полёт из склада.
 func _clear_tracer() -> void:
 	if _tracer == null:
 		return
@@ -388,19 +401,19 @@ func _clear_exceptions() -> void:
 	_exceptions.clear()
 
 
-## Включает или прячет форму, когда пуля в пуле.
+## Включает форму в полёте и выключает, когда пуля лежит в складе.
 func _set_shape_enabled(enabled: bool) -> void:
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = not enabled
 
 
-## Пуля закончила полёт и возвращается в пул.
+## Помечает, что полёт закончен.
 func _spend() -> void:
 	_spent = true
 
 
-## Отдаёт тело обратно в пул.
+## Отдаёт тело обратно в склад или удаляет узел, если склада нет.
 func _release() -> void:
 	if pool != null:
 		pool.call("release", self)
@@ -408,17 +421,14 @@ func _release() -> void:
 	queue_free()
 
 
-## Сообщает шине о попадании.
+## Сообщает шине о попадании, если здоровье цели изменилось.
 func _emit_hit(victim: StringName, source: StringName, place: Vector3, amount: int) -> void:
 	var bus := get_tree().get_first_node_in_group(&"bus")
 	if bus != null:
 		bus.emit_signal(&"entity_hit", victim, source, place, amount)
 
 
-## Укрытие получает урон. Дерево бронебойный проходит, бетон и металл отбивают.
-## Низкое: стрелок ≤ REACH — поверх; цель ≤ PROTECT — блок; цель > PROTECT — поверх.
-## Бочка всегда принимает удар. Пустая плита — как раньше.
-## Укрытия и поверхности
+## Укрытие получает урон. Дерево бронебойная проходит, бетон и металл отбивают или останавливают.
 func _hit_cover(body: Object) -> bool:
 	if not body is Node:
 		_spend()
@@ -463,7 +473,7 @@ func _hit_cover(body: Object) -> bool:
 	return false
 
 
-## Низкое укрытие: поверх у стрелка, защита у цели, иначе удар.
+## Низкое укрытие: поверх у стрелка, блок если цель близко за ним, иначе поверх если цель дальше.
 func _overfly_low(cover: Node) -> bool:
 	if not cover is Node3D:
 		return false
@@ -489,6 +499,7 @@ func _overfly_low(cover: Node) -> bool:
 	return far
 
 
+## Живые тела, которых низкое укрытие может закрыть: враги для пули героя, герой для чужой.
 func _protect_bodies() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	var group := &"enemies" if from_player else &"player"
@@ -503,6 +514,7 @@ func _protect_bodies() -> Array[Node3D]:
 	return out
 
 
+## Цель стоит за укрытием по линии от точки выстрела и смотрит туда же, куда летит пуля.
 func _behind_cover(cover: Node3D, target: Node3D) -> bool:
 	var born: Vector3 = get_meta(&"born", global_position)
 	var c := cover.global_position
@@ -526,11 +538,12 @@ func _behind_cover(cover: Node3D, target: Node3D) -> bool:
 	return along.normalized().dot(past.normalized()) > 0.15
 
 
+## Расстояние между двумя точками в плоскости пола.
 func _xz(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-## Снимает прочность укрытия и не играет удар дважды.
+## Снимает прочность укрытия. Зажигательный по пластине укрытия прочность не трогает.
 func _chip_cover(cover: Node) -> bool:
 	if not cover.has_method(&"take_damage"):
 		return false
@@ -555,7 +568,7 @@ func _chip_cover(cover: Node) -> bool:
 	return true
 
 
-## Сколько тел эта пуля ещё может пробить.
+## Сколько тел эта бронебойная пуля ещё может пробить. Число берёт из карточки или config.gd плюс бонус ствола.
 func _pierce_limit() -> int:
 	var bonus := 0
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -566,7 +579,7 @@ func _pierce_limit() -> int:
 	return Config.AP_PIERCE_LIMIT + bonus
 
 
-## Сколько рикошетов у этой пули осталось.
+## Сколько рикошетов этой пуле ещё можно. Без поля ricochet у карточки рикошета нет.
 func _ricochet_limit() -> int:
 	var bonus := 0
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
@@ -579,7 +592,7 @@ func _ricochet_limit() -> int:
 	return Config.AP_MAX_RICOCHETS + bonus
 
 
-## Искра рикошета.
+## Искра и звук рикошета в точке отскока.
 func _ricochet_fx(place: Vector3) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
@@ -592,7 +605,7 @@ func _ricochet_fx(place: Vector3) -> void:
 			sound.call(&"ricochet")
 
 
-## След на стене, которая остановила пулю.
+## След и звук на стене, которая остановила пулю.
 func _mark_wall(place: Vector3, normal: Vector3) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
@@ -606,7 +619,7 @@ func _mark_wall(place: Vector3, normal: Vector3) -> void:
 		sound.call(&"material", &"concrete")
 
 
-## Отдача и вспышка попадания для ствола, который стрелял.
+## Вспышка, метка панели, звук и толчок тела после попадания пули героя.
 func _feel_hit(
 	target: Node,
 	before: int,
@@ -656,7 +669,7 @@ func _feel_hit(
 		sound.call(&"material", tone)
 
 
-## Тембр тела: щит без звона, пластина звенит, иначе мясо.
+## Тембр тела: щит, пластина или мясо.
 func _body_tone(target: Node) -> StringName:
 	var label := StringName(str(target.get("kind")))
 	if label == &"shield":
@@ -672,7 +685,7 @@ func _body_tone(target: Node) -> StringName:
 	return &"flesh"
 
 
-## Короткий толчок камеры на попадании.
+## Короткий толчок тела цели по направлению пули. Тяжёлые тела получают меньший сдвиг.
 func _jerk(target: Node) -> void:
 	if not ("_knock" in target):
 		return
@@ -695,7 +708,7 @@ func _jerk(target: Node) -> void:
 			target.set("_stagger", bump)
 
 
-## Звук и искра по материалу, если укрытие не забрало удар само.
+## Звук и искра по материалу укрытия, если прочность уже снял _chip_cover (крошение укрытия).
 func _surface(cover: Node, bounced: bool) -> void:
 	if cover.is_in_group(&"hazards"):
 		return
@@ -712,7 +725,7 @@ func _surface(cover: Node, bounced: bool) -> void:
 	_surface_kind(kind, place, not bounced)
 
 
-## Какой материал встретила пуля.
+## Искра и звук материала в точке попадания. voiced выключает звук при рикошете.
 func _surface_kind(kind: StringName, place: Vector3, voiced: bool = true) -> void:
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null and effects.has_method(&"impact"):
@@ -726,7 +739,7 @@ func _surface_kind(kind: StringName, place: Vector3, voiced: bool = true) -> voi
 		sound.call(&"material", kind)
 
 
-## Своя пуля не бьёт игрока в упор в первые мгновения.
+## Чужая пуля рядом с героем трясёт прицел и мигает панель урона.
 func _suppress_near_player() -> void:
 	_suppress_left -= get_physics_process_delta_time()
 	if _suppress_left > 0.0:

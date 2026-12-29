@@ -1,15 +1,17 @@
-## Сериализация и миграция слотов. Восьмое поле — обвесы ствола. Старые ключи без поля читаются пустыми.
-## Вызывает владелец. Ссылка на оружие — аргумент w.
-## Док: docs/DESIGN_BIBLE.md › 5. Оружие
+## Сейв и миграция слотов стволов, букв обоймы и обвесов.
+## extends RefCounted. Не узел. Зовут weapon_fire.gd (выстрел и перезарядка); аргумент w — тот же узел Weapon.
+## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/IMPLEMENTED.md › Оружие
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает weapon_attachments.gd.
 const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 
-## Сейв: slot_a..slot_d. Три слота читаются как четыре, четвёртый пустой.
-## fan вычёркивается. Слоты без классов: ствол остаётся в своей ячейке.
+## Читает сейв операции в поля ствола: слоты, запас, Средства, строка стволов, режим штурмовой.
 func apply_run(w: Node, data: Dictionary) -> void:
 	w.reload_time = Config.RELOAD_TIME
 	w.mag_size = Config.MAG_SIZE
@@ -65,7 +67,7 @@ func apply_run(w: Node, data: Dictionary) -> void:
 	w.queued_shot = false
 
 
-## Старый сейв: веер вычёркивается. `sniper:` — снайперская игрока, не штурмовая.
+## Старый сейв: веер вычёркивается. Ключ sniper читается как снайперская игрока.
 func migrate_blob(text: String) -> String:
 	var kept: PackedStringArray = []
 	for piece: String in text.split("|", false):
@@ -77,7 +79,7 @@ func migrate_blob(text: String) -> String:
 	return "|".join(kept)
 
 
-## Старый id ствола: веер вычёркивается. `sniper` читается как снайперская игрока.
+## Старый id ствола: веер вычёркивается. Дальше id приводит Relics.live_id (живой id ствола).
 func migrate_id(id: StringName) -> StringName:
 	if id == &"fan":
 		return &""
@@ -93,7 +95,7 @@ func read_fire_mode(w: Node, data: Dictionary) -> void:
 	w.fire_single = w.fire_mode == &"single"
 
 
-## Читает строку сейва стволов в словарь.
+## Читает строку сейва стволов в словарь записей.
 func read_blob(w: Node, blob: String) -> void:
 	for piece: String in blob.split("|", false):
 		var bits: PackedStringArray = piece.split(":")
@@ -150,7 +152,7 @@ func read_blob(w: Node, blob: String) -> void:
 		}
 
 
-## Идентификатор типа из сейва. Номер позиции колеса не хранится.
+## Идентификатор типа патрона из сейва. Неизвестное значение читается как обычные.
 func wheel_id(value: StringName) -> StringName:
 	if value == &"ap" or value == &"fire" or value == &"shrap":
 		return value
@@ -168,7 +170,7 @@ func digits(text: String) -> bool:
 	return true
 
 
-## Оставляет в обойме только буквы r, a и f.
+## Оставляет в обойме только буквы r, a, f и s.
 func letters_only(text: String) -> String:
 	if text == ".":
 		return ""
@@ -180,7 +182,7 @@ func letters_only(text: String) -> String:
 	return out
 
 
-## Строка сейва: каждый ствол, его запас и буквы обоймы.
+## Строка сейва: каждый ствол, его запас, буквы обоймы, спецпатроны, колесо и обвесы.
 func guns_blob(w: Node) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for id: Variant in w.guns.keys():

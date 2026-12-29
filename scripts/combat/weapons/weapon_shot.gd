@@ -1,19 +1,22 @@
-## Один выстрел ствола в руках: спуск, отдача, буква обоймы, надпись «мало патронов».
-## Не узел. Вызывает weapon_fire; аргумент w — тот же Weapon. Слоты — в weapon.gd.
+## Один выстрел: спуск, отдача, буквы обоймы, запас патронов и Средства.
+## extends RefCounted. Не узел. Зовут weapon_fire.gd (выстрел и перезарядка); аргумент w — тот же узел Weapon.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Cfg := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает weapon_attachments.gd.
 const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 
-## Спуск отвергнут: пусто, перезарядка или курсор на интерфейсе.
+## Спуск отвергнут: ещё горит вспышка отказа.
 func reject_active(w: Node) -> bool:
 	return float(w.get("_reject")) > 0.0
 
 
-## Ствол ещё достают после смены.
+## Ствол ещё достают после смены слота.
 func drawing(w: Node) -> bool:
 	return float(w.get("_draw_left")) > 0.0
 
@@ -32,7 +35,7 @@ func turn_rate(w: Node) -> float:
 	return float(Relics.feel(id).get("turn", 14.0)) * Attach.turn_mult(w, id)
 
 
-## Множитель шага от веса ствола.
+## Множитель шага от веса ствола и обвесов.
 func walk_scale(w: Node) -> float:
 	var id: StringName = w.active_gun()
 	return float(Relics.feel(id).get("walk", 1.0)) * Attach.walk_mult(w, id)
@@ -43,12 +46,12 @@ func recoil_yaw(w: Node) -> float:
 	return float(w.get("_recoil_yaw"))
 
 
-## Буква патрона, который вылетит следующим.
+## Строка букв обоймы ствола в руках. Правый край — следующий выстрел.
 func chamber(w: Node) -> String:
 	return rounds(w, w.active_gun())
 
 
-## Строка обоймы для клеток на панели.
+## Строка обоймы для клеток на панели: буквы и точки пустых мест.
 func mag_markup(w: Node) -> String:
 	var id: StringName = w.active_gun()
 	var text: String = rounds(w, id)
@@ -56,8 +59,7 @@ func mag_markup(w: Node) -> String:
 	return text + ".".repeat(gap)
 
 
-## Курсор над панелью, спуск не стреляет.
-## Пока открыт ящик / тумба / снабженец или вопрос замены ствола — тоже не стреляет.
+## Курсор над панелью или открыт вопрос замены ствола, пункт снабжения: спуск не стреляет.
 func pointer_on_hud(w: Node) -> bool:
 	if bool(w.call(&"offer_waiting")):
 		return true
@@ -73,7 +75,7 @@ func pointer_on_hud(w: Node) -> bool:
 	return false
 
 
-## Спуск зажат и это не клик по интерфейсу.
+## Спуск зажат и это не клик по интерфейсу. Штурмовая в одиночном режиме и стволы без hold ждут новое нажатие.
 func trigger_down(w: Node) -> bool:
 	var down: bool = Input.is_action_pressed(&"fire")
 	if down and pointer_on_hud(w):
@@ -92,7 +94,7 @@ func trigger_down(w: Node) -> bool:
 	return pressed
 
 
-## Берёт пулю из пула и пускает её с этим уроном и смещением.
+## Берёт пулю из склада и пускает её с этим уроном и смещением. Конус берёт из разброса.
 func spawn_bullet(
 	w: Node,
 	is_ap: bool,
@@ -127,7 +129,7 @@ func spawn_bullet(
 	return true
 
 
-## Собирает одну пулю и отдаёт её в полёт.
+## Собирает одну пулю и отдаёт её в полёт. Смещение уже посчитано вызывающим.
 func launch(
 	w: Node,
 	damage: int,
@@ -157,7 +159,7 @@ func launch(
 	return true
 
 
-## Урон одной пули этого ствола и этой буквы.
+## Урон одной пули этого ствола и этой буквы. Числа в relics.gd и config.gd.
 func shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
 	if letter == "a":
 		return int(prof.get("ap_damage", prof.get("damage", 1)))
@@ -168,7 +170,7 @@ func shot_damage(id: StringName, letter: String, prof: Dictionary) -> int:
 	return int(prof.get("damage", 1))
 
 
-## Сводит разброс, пока не стреляют.
+## На ходу разброс растёт, в покое сводится. Потолок задаёт spread_cap (потолок разброса).
 func recover_spread(w: Node, delta: float) -> void:
 	var feel: Dictionary = Relics.feel(w.active_gun())
 	var body: CharacterBody3D = w.get_parent() as CharacterBody3D
@@ -181,19 +183,19 @@ func recover_spread(w: Node, delta: float) -> void:
 		w.spread = maxf(0.0, w.spread - recover * delta)
 
 
-## Потолок разброса этого ствола.
+## Потолок разброса этого ствола с множителем обвесов.
 func spread_cap(w: Node) -> float:
 	var id: StringName = w.active_gun()
 	var limit: float = float(Relics.feel(id).get("spread_max", Cfg.SPREAD_MAX))
 	return maxf(limit * Attach.spread_mult(w, id), 0.001)
 
 
-## Конус текущего выстрела: накопленный разброс и синергия первого выстрела.
+## Конус текущего выстрела: накопленный разброс и синергия первого выстрела после перезарядки.
 func _shot_cone(w: Node) -> float:
 	return float(w.spread) * Attach.first_shot_spread_mult(w, w.active_gun())
 
 
-## Начинает доставание ствола после смены слота.
+## Начинает доставание ствола после смены слота. Время доставания в relics.gd.
 func begin_draw(w: Node) -> void:
 	var feel: Dictionary = Relics.feel(w.active_gun())
 	w.set("_draw_left", float(feel.get("draw", 0.0)))
@@ -203,7 +205,7 @@ func begin_draw(w: Node) -> void:
 	w.set("_low_sent", false)
 
 
-## Один раз сообщает, что обойма почти пуст.
+## Один раз сообщает звуком, что обойма почти пуста.
 func warn_low(w: Node) -> void:
 	if bool(w.get("_low_sent")):
 		return
@@ -220,7 +222,7 @@ func dry(w: Node) -> void:
 		sound.call(&"dry")
 
 
-## Отказ спуска с короткой вспышкой.
+## Отказ спуска с короткой вспышкой и сухим щелчком.
 func deny(w: Node) -> void:
 	w.set("_reject", Cfg.REJECT_FLASH_TIME)
 	var sound: Node = w.get_tree().get_first_node_in_group(&"sound")
@@ -228,7 +230,7 @@ func deny(w: Node) -> void:
 		sound.call(&"dry")
 
 
-## Отдача и тряска камеры под этот ствол.
+## Отдача и тряска камеры под этот ствол. Разброс растёт на шаг карточки.
 func apply_feel(w: Node, id: StringName) -> void:
 	var feel: Dictionary = Relics.feel(id)
 	var step: float = float(feel.get("spread_step", 0.0)) * Attach.spread_mult(w, id)
@@ -243,7 +245,7 @@ func apply_feel(w: Node, id: StringName) -> void:
 		w.set("_low_sent", false)
 
 
-## Толчок ствола назад в момент выстрела.
+## Толчок ствола назад, тряска камеры и вспышка у дула в момент выстрела.
 func punch(w: Node, id: StringName, direction: Vector3) -> void:
 	var feel: Dictionary = Relics.feel(id)
 	var flat: Vector3 = direction
@@ -274,7 +276,7 @@ func emit_shot(w: Node, is_ap: bool, place: Vector3, direction: Vector3) -> void
 		bus.emit_signal(&"shot_fired", is_ap, place, direction)
 
 
-## Запись ствола в словаре: буквы обоймы и запас.
+## Запись ствола в словаре: буквы обоймы и запас. Нет записи — создаёт пустую.
 func row(w: Node, id: StringName) -> Dictionary:
 	var guns: Dictionary = w.get("_guns")
 	if not guns.has(id):
@@ -282,7 +284,7 @@ func row(w: Node, id: StringName) -> Dictionary:
 	return guns[id]
 
 
-## Пустая запись нового ствола по его карточке.
+## Пустая запись нового ствола по его карточке: полная обойма обычными и стартовый запас.
 func blank(w: Node, id: StringName) -> Dictionary:
 	return {
 		"rounds": "r".repeat(fresh_count(w, id)),
@@ -295,13 +297,13 @@ func blank(w: Node, id: StringName) -> Dictionary:
 	}
 
 
-## Берёт выбранный тип из записи активного ствола.
+## Берёт выбранный тип патрона из записи активного ствола.
 func sync_wheel(w: Node) -> void:
 	var packed: StringName = StringName(String(row(w, w.active_gun()).get("wheel", "fmj")))
 	w.wheel = w.call("_wheel_id", packed)
 
 
-## Сколько патронов новый ствол получает в обойма.
+## Сколько патронов новый ствол получает в обойму.
 func fresh_count(w: Node, id: StringName) -> int:
 	if id == &"rifle":
 		return w.mag_cap()
@@ -329,7 +331,7 @@ func stock(w: Node, id: StringName) -> int:
 	return int(row(w, id).get("reserve", 0))
 
 
-## Переписывает буквы обоймы.
+## Переписывает буквы обоймы и обновляет зеркало сейва.
 func set_rounds(w: Node, id: StringName, text: String) -> void:
 	var rec: Dictionary = row(w, id)
 	rec["rounds"] = text
@@ -339,7 +341,7 @@ func set_rounds(w: Node, id: StringName, text: String) -> void:
 	mirror(w)
 
 
-## Переписывает запас и не даёт ему уйти ниже нуля.
+## Переписывает запас. Нижнюю границу здесь не режет: её держат вызывающие.
 func set_stock(w: Node, id: StringName, amount: int) -> void:
 	var rec: Dictionary = row(w, id)
 	rec["reserve"] = amount
@@ -348,7 +350,7 @@ func set_stock(w: Node, id: StringName, amount: int) -> void:
 	mirror(w)
 
 
-## Копирует активный ствол в старые поля mag и reserve, их ещё читает сейв.
+## Копирует штурмовую и дробовик в старые поля mag, reserve, tube, shotgun_reserve. Их ещё читает сейв.
 func mirror(w: Node) -> void:
 	var guns: Dictionary = w.get("_guns")
 	if guns.has(&"rifle"):
@@ -368,7 +370,7 @@ func mirror(w: Node) -> void:
 	Attach.sync_active(w)
 
 
-## Ёмкость обоймы конкретного ствола, не обязательно того, что в руках.
+## Ёмкость обоймы конкретного ствола с обвесами, не обязательно того, что в руках.
 func cap(w: Node, id: StringName) -> int:
 	var base: int = 1
 	if id == &"rifle":
@@ -439,7 +441,7 @@ func announce_reserve(w: Node, delta: int, reason: StringName) -> void:
 		bus.emit_signal(&"reserve_changed", delta, w.reserve, reason)
 
 
-## Просит панель показать прибавку патронов.
+## Просит панель показать прибавку патронов или Средств.
 func popup(w: Node, amount: int) -> void:
 	if amount == 0:
 		return
@@ -448,7 +450,7 @@ func popup(w: Node, amount: int) -> void:
 		hud.call("popup_reserve", amount)
 
 
-## Обрезает запас потолком, если он задан.
+## Обрезает запас каждого ствола заданным потолком.
 func clamp_reserve(w: Node, limit: int) -> void:
 	var guns: Dictionary = w.get("_guns")
 	for id: StringName in guns:
@@ -458,7 +460,7 @@ func clamp_reserve(w: Node, limit: int) -> void:
 	mirror(w)
 
 
-## Пишет число спецпатронов этого вида.
+## Пишет число спецпатронов этого вида, не ниже нуля.
 func set_side(w: Node, id: StringName, pool: StringName, amount: int) -> void:
 	var rec: Dictionary = row(w, id)
 	var key: String = "ap"

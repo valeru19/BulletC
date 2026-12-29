@@ -1,14 +1,15 @@
-## Обвесы одного ствола: слоты, запрет дублей, множители из базы GUNS/FEEL.
-## Не второй реестр: список лежит в записи ствола, на узле только зеркало рук.
-## Эффекты множатся: итог = база × (1±доля) по каждому обвесу. Синергия — поверх пары.
+## Обвесы ствола: слоты, запрет дублей и множители к разбросу, отдаче, урону и обойме.
+## extends RefCounted. Не узел. Список лежит в записи ствола; зовут weapon.gd, bullet.gd и модули выстрела.
 ## Док: docs/WEAPONS.md › Обвесы
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает attachments.gd (каталог обвесов).
 const Catalog := preload("res://scripts/data/attachments.gd")
 
 
-## Список обвесов этого ствола. Пустой, если записи ещё нет.
+## Список обвесов этого ствола. Пустой, если записи ещё нет. Неизвестные id отбрасывает.
 static func list_of(w: Node, id: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
 	var guns: Dictionary = w.get("_guns")
@@ -46,7 +47,7 @@ static func sync_active(w: Node) -> void:
 	w.set("attachments", packed)
 
 
-## Можно ли поставить этот обвес на ствол в руках.
+## Можно ли поставить этот обвес на ствол в руках: известный id, есть место, нет дубля.
 static func can_install(w: Node, att: StringName) -> bool:
 	if not Catalog.known(att):
 		return false
@@ -76,7 +77,7 @@ static func has_pair(w: Node, id: StringName, a: StringName, b: StringName) -> b
 	return have.has(a) and have.has(b)
 
 
-## Множитель разброса без синергии первого выстрела.
+## Множитель разброса без синергии первого выстрела. Доли в config.gd.
 static func spread_mult(w: Node, id: StringName) -> float:
 	var mult := 1.0
 	var have: Array[StringName] = list_of(w, id)
@@ -93,7 +94,7 @@ static func spread_mult(w: Node, id: StringName) -> float:
 	return mult
 
 
-## Разброс на ходу: база × обвесы × синергия «Лёгкая точка».
+## Разброс на ходу: множитель обвесов и синергия пары коллиматор плюс облегчённая.
 static func move_spread_mult(w: Node, id: StringName) -> float:
 	var mult := spread_mult(w, id)
 	if has_pair(w, id, &"collimator", &"lightweight"):
@@ -101,21 +102,21 @@ static func move_spread_mult(w: Node, id: StringName) -> float:
 	return mult
 
 
-## Первый выстрел после перезарядки при паре Оптика + Лазер.
+## Первый выстрел после перезарядки при паре оптика плюс лазер. Иначе множитель единица.
 static func first_shot_spread_mult(w: Node, id: StringName) -> float:
 	if has_pair(w, id, &"optic", &"laser") and bool(w.get("after_reload")):
 		return 1.0 - Config.ATTACH_PAIR_MARKSMAN_SPREAD
 	return 1.0
 
 
-## Множитель отдачи.
+## Множитель отдачи. Облегчённая снижает отдачу. Доля в config.gd.
 static func recoil_mult(w: Node, id: StringName) -> float:
 	if list_of(w, id).has(&"lightweight"):
 		return 1.0 - Config.ATTACH_LIGHT_RECOIL
 	return 1.0
 
 
-## Множитель хода. «Лёгкая точка» ставит +15% вместо +10% облегчённой.
+## Множитель хода. Расширенный магазин замедляет, облегчённая ускоряет. Пара с коллиматором даёт свою долю.
 static func walk_mult(w: Node, id: StringName) -> float:
 	var mult := 1.0
 	var have: Array[StringName] = list_of(w, id)
@@ -129,21 +130,21 @@ static func walk_mult(w: Node, id: StringName) -> float:
 	return mult
 
 
-## Множитель скорости поворота оружия.
+## Множитель скорости поворота оружия. Коллиматор ускоряет поворот.
 static func turn_mult(w: Node, id: StringName) -> float:
 	if list_of(w, id).has(&"collimator"):
 		return 1.0 + Config.ATTACH_COLLIMATOR_TURN
 	return 1.0
 
 
-## Множитель времени перезарядки.
+## Множитель времени перезарядки. Ускоренная перезарядка сокращает шаг.
 static func reload_mult(w: Node, id: StringName) -> float:
 	if list_of(w, id).has(&"fast_reload"):
 		return 1.0 - Config.ATTACH_FAST_RELOAD_TIME
 	return 1.0
 
 
-## Множитель урона. «Тихий барабан» снимает штраф глушителя.
+## Множитель урона. Глушитель режет урон, пока нет пары с расширенным магазином. Облегчённая тоже режет.
 static func damage_mult(w: Node, id: StringName) -> float:
 	var mult := 1.0
 	var have: Array[StringName] = list_of(w, id)
@@ -154,12 +155,12 @@ static func damage_mult(w: Node, id: StringName) -> float:
 	return mult
 
 
-## Урон после множителей, не ниже 1.
+## Урон после множителей обвесов, не ниже единицы.
 static func scaled_damage(w: Node, id: StringName, base: int) -> int:
 	return maxi(1, int(round(float(base) * damage_mult(w, id))))
 
 
-## Ёмкость обоймы: +40%, минимум +1 патрон.
+## Ёмкость обоймы с расширенным магазином. Доля и минимум прибавки в config.gd.
 static func mag_of(_w: Node, id: StringName, base: int, have: Array[StringName] = []) -> int:
 	var ids: Array[StringName] = have
 	if ids.is_empty() and _w != null:
@@ -170,14 +171,14 @@ static func mag_of(_w: Node, id: StringName, base: int, have: Array[StringName] 
 	return maxi(base + 1, grown)
 
 
-## Начало падения урона. Оптика отодвигает его на 10%.
+## Начало падения урона. Оптика отодвигает его. Доля в config.gd.
 static func falloff_start(w: Node, id: StringName, base: float) -> float:
 	if list_of(w, id).has(&"optic"):
 		return base * (1.0 + Config.ATTACH_OPTIC_FALLOFF)
 	return base
 
 
-## Дистанция слуха выстрела. Глушитель режет 40%.
+## Дистанция слуха выстрела. Глушитель режет её. Доля в config.gd.
 static func hear_mult(w: Node, id: StringName) -> float:
 	if list_of(w, id).has(&"suppressor"):
 		return 1.0 - Config.ATTACH_SUPPRESSOR_HEAR
@@ -189,7 +190,7 @@ static func tempo_mult(_w: Node, _id: StringName) -> float:
 	return 1.0
 
 
-## Обвесы, которых ещё нет на стволе в руках.
+## Обвесы, которых ещё нет на стволе в руках. Полные слоты — пустой список.
 static func missing_on_active(w: Node) -> Array[StringName]:
 	var out: Array[StringName] = []
 	var id: StringName = StringName(w.call(&"active_gun")) if w.has_method(&"active_gun") else &""
@@ -204,7 +205,7 @@ static func missing_on_active(w: Node) -> Array[StringName]:
 	return out
 
 
-## Разбор поля сейва: известные id, без дублей, не больше трёх.
+## Разбор поля сейва: известные id, без дублей, не больше числа слотов обвесов.
 static func parse_field(text: String) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if text.strip_edges().is_empty():
@@ -219,7 +220,7 @@ static func parse_field(text: String) -> Array[StringName]:
 	return out
 
 
-## Поле сейва: id через запятую.
+## Поле сейва: id обвесов через запятую.
 static func pack_field(ids: Array[StringName]) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for item: StringName in ids:
@@ -227,7 +228,7 @@ static func pack_field(ids: Array[StringName]) -> String:
 	return ",".join(parts)
 
 
-## Метки HUD. Пустой список — пустая строка.
+## Метки обвесов для панели. Пустой список — пустая строка.
 static func hud_marks(ids: Array[StringName]) -> String:
 	if ids.is_empty():
 		return ""
