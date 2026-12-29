@@ -1,11 +1,12 @@
-## Таблица клавиш вкладки «Игра»: дефолты и запись [input] в settings.cfg. Не узел сцены.
-## main.gd зовёт Binds.register() при старте. Колесо (тип патрона) и Esc (пауза) не переназначаются.
+## Таблица клавиш вкладки «Игра»: исходные назначения и запись секции input в settings.cfg. Не узел сцены.
+## main.gd (главная сцена) зовёт register при старте. Колесо (тип патрона) и пауза не переназначаются.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
-## Действия вкладки «Игра» в порядке таблицы I.
+## Действия вкладки «Игра» в порядке списка на экране.
 const LIST: Array = [
 	{ &"id": &"move_forward", &"key": KEY_W, &"mouse": 0, &"remap": true },
 	{ &"id": &"move_back", &"key": KEY_S, &"mouse": 0, &"remap": true },
@@ -33,10 +34,11 @@ const LIST: Array = [
 	{ &"id": &"zoom_out", &"key": KEY_MINUS, &"mouse": 0, &"remap": true },
 ]
 
+## Дополнительные клавиши зума на цифровой клавиатуре.
 const EXTRA: Dictionary = { &"zoom_in": [KEY_KP_ADD], &"zoom_out": [KEY_KP_SUBTRACT] }
 
 
-## Объявляет действия, ставит дефолты, читает [input].
+## Объявляет действия, ставит исходные назначения, читает секцию input.
 static func register() -> void:
 	for row: Dictionary in LIST:
 		_ensure(StringName(row[&"id"]))
@@ -50,13 +52,13 @@ static func register() -> void:
 	apply_file()
 
 
-## Ставит таблицу I без записи на диск.
+## Ставит таблицу LIST без записи на диск.
 static func reset_listed() -> void:
 	for row: Dictionary in LIST:
 		_apply_row(row)
 
 
-## Читает [input]. Нет ключа — дефолт. Чужой ключ не трогает.
+## Читает секцию input. Нет ключа — исходное назначение. Чужой ключ не трогает.
 static func apply_file() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(UserFiles.file("settings.cfg")) != OK:
@@ -83,7 +85,7 @@ static func apply_file() -> void:
 		_set_primary(id, event)
 
 
-## Пишет [input], остальные секции файла не трогает.
+## Пишет секцию input, остальные секции файла не трогает.
 static func save_file() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(UserFiles.file("settings.cfg"))
@@ -93,7 +95,7 @@ static func save_file() -> void:
 	cfg.save(UserFiles.file("settings.cfg"))
 
 
-## Код для settings.cfg: число клавиши, mouse_left/right/middle, пусто, mouse_wheel.
+## Код для settings.cfg: число клавиши, mouse_left, mouse_right, mouse_middle, пусто, mouse_wheel.
 static func encode_action(action: StringName) -> String:
 	var row := _row(action)
 	if not row.is_empty() and bool(row.get(&"wheel", false)):
@@ -121,7 +123,7 @@ static func encode(event: InputEvent) -> String:
 	return ""
 
 
-## Событие из строки файла. Неизвестное — null.
+## Событие из строки файла. Неизвестное — пусто.
 static func decode(raw: String) -> InputEvent:
 	var text := raw.strip_edges()
 	if text == "" or text == "mouse_wheel":
@@ -182,7 +184,7 @@ static func owner_of(event: InputEvent, skip: StringName = &"") -> StringName:
 	return &""
 
 
-## Ставит одно событие. steal=true снимает его с другого действия списка.
+## Ставит одно событие. Если steal истинно, снимает его с другого действия списка.
 static func assign(action: StringName, event: InputEvent, steal: bool) -> bool:
 	var row := _row(action)
 	if row.is_empty() or not bool(row[&"remap"]):
@@ -203,7 +205,7 @@ static func assign(action: StringName, event: InputEvent, steal: bool) -> bool:
 	return true
 
 
-## События нельзя назначить: Esc и колесо.
+## События нельзя назначить: клавиша паузы и колесо.
 static func blocked(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		return (event as InputEventKey).physical_keycode == KEY_ESCAPE
@@ -268,7 +270,7 @@ static func _set_primary(action: StringName, event: InputEvent) -> void:
 	_restore_extras(action)
 
 
-## Numpad у зума и X у колеса, если клавиша свободна.
+## Клавиши цифровой клавиатуры у зума и клавиша X у колеса, если клавиша свободна.
 static func _restore_extras(action: StringName) -> void:
 	if bool(_row(action).get(&"wheel", false)):
 		for button: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -288,6 +290,7 @@ static func _restore_extras(action: StringName) -> void:
 		InputMap.action_add_event(action, extra)
 
 
+## Событие — скрытая дополнительная клавиша, её не показывают как основную.
 static func _is_hidden_extra(event: InputEvent, extras: Array) -> bool:
 	if not event is InputEventKey:
 		return false
@@ -295,12 +298,14 @@ static func _is_hidden_extra(event: InputEvent, extras: Array) -> bool:
 	return extras.has(code)
 
 
+## Клавиша X у действия колеса: скрытая, не основная.
 static func _is_wheel_extra_key(action: StringName, event: InputEvent) -> bool:
 	if not bool(_row(action).get(&"wheel", false)):
 		return false
 	return event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_X
 
 
+## Добавляет действие в InputMap, если его ещё нет.
 static func _ensure(action: StringName) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
@@ -324,6 +329,7 @@ static func _bind_wheel() -> void:
 		InputMap.action_add_event(&"wheel_ammo", _key(KEY_X))
 
 
+## Собирает событие клавиши для InputMap.
 static func _key(key: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = key
@@ -332,6 +338,7 @@ static func _key(key: Key) -> InputEventKey:
 	return event
 
 
+## Собирает событие кнопки мыши для InputMap.
 static func _mouse(button: MouseButton) -> InputEventMouseButton:
 	var event := InputEventMouseButton.new()
 	event.button_index = button

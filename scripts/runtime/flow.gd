@@ -1,18 +1,22 @@
-## Состояния операции: меню, карта, помещение, зачистка, пауза, конец.
-## Единственное место, которое меняет state. Сейв и счёт — в flow_store.gd.
-## После save_and_leave сцена перезагружается; снимок живёт в pending_snapshot.
+## Ход операции: меню, карта, помещение, зачистка, пауза, конец. Единственное место, которое меняет state.
+## Наследует flow_store.gd (сейв, настройки, счёт). После save_and_leave сцена перезагружается; снимок живёт в pending_snapshot.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends "res://scripts/runtime/flow_store.gd"
 
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
+## Код операции на следующую загрузку сцены. −1 — нет заказа.
 static var pending_seed: int = -1
+## Снимок продолжения на следующую загрузку сцены.
 static var pending_snapshot: Dictionary = { }
+## Сценарий, сложность и стартовый ствол до загрузки сцены.
 static var pending_rules: Dictionary = { }
+## Снимок боя, который waves.restore_fight заберёт на первом входе после продолжения.
 var _fight_restore: Dictionary = { }
 
 
-## Встаёт в группу flow и описывает, из какого состояния куда можно перейти.
+## Встаёт в группу flow и описывает, из какого состояния куда можно перейти. Подписывается на шину.
 func _ready() -> void:
 	add_to_group(&"flow")
 	_edges = {
@@ -43,8 +47,7 @@ static func accepts(current: int, next: int) -> bool:
 	return edges.has(current) and (edges[current] as Array).has(next)
 
 
-## Единственная запись состояния. Никто больше state не пишет.
-## Переходы состояний
+## Единственная запись state (текущее состояние). Никто больше state не пишет.
 func change(next: int) -> bool:
 	var allowed: Array = _edges.get(state, [])
 	if not allowed.has(next):
@@ -62,7 +65,7 @@ func change(next: int) -> bool:
 	return true
 
 
-## После сборки сцены: продолжение, новый сид или меню.
+## После сборки сцены: продолжение, новый зерно или меню.
 func boot() -> void:
 	get_tree().paused = false
 	if not pending_snapshot.is_empty():
@@ -154,7 +157,7 @@ func resume() -> bool:
 	return change(_resume_state)
 
 
-## Бой кончился, состояние CLEARED.
+## Бой кончился: помечает помещение зачищенным и переходит в CLEARED (зачистка).
 func on_room_cleared() -> void:
 	if state != State.ROOM:
 		return
@@ -232,7 +235,7 @@ func current_node() -> Dictionary:
 	return node_at(node_id)
 
 
-## Комната по номеру.
+## Помещение текущего объекта по номеру.
 func node_at(target: int) -> Dictionary:
 	var nodes := _nodes()
 	if target < 0 or target >= nodes.size():
@@ -248,7 +251,7 @@ func floor_title() -> String:
 	return "Объект %d. %s" % [floor_index + 1, floors[floor_index]["name"]]
 
 
-## Номер объекта 0, 1 или 2.
+## Номер биома текущего объекта.
 func current_biome() -> int:
 	var floors: Array = run_map.get("floors", [])
 	if floor_index < 0 or floor_index >= floors.size():
@@ -256,7 +259,7 @@ func current_biome() -> int:
 	return int(floors[floor_index]["biome"])
 
 
-## Создаёт карту и потоки от сида и входит на карту.
+## Создаёт карту и потоки от зерна и входит на карту.
 func _open_run(seed: int) -> void:
 	seed_value = seed
 	streams = Streams.new()
@@ -287,7 +290,6 @@ func _nodes() -> Array:
 
 
 ## Пишет сейв и перезагружает сцену в меню.
-## Сейв и снимок
 func save_and_leave() -> void:
 	_write_run()
 	pending_seed = -1
@@ -310,6 +312,7 @@ func _restore_place(place: String) -> void:
 			_rebuild_cleared()
 
 
+## Входит в зачищенное помещение и открывает двери.
 func _rebuild_cleared() -> void:
 	var run = null if SceneContext.current == null else SceneContext.current.room_run
 	if run != null:
@@ -319,6 +322,7 @@ func _rebuild_cleared() -> void:
 		doors.open_doors()
 
 
+## Помещение есть в книге текущего объекта.
 func _room_in(book: Dictionary, room: int) -> bool:
 	return book.get(floor_index, { }).has(room)
 
@@ -416,7 +420,7 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	_load_crate(String(snap.get("crate_left", "")))
 
 
-## Читает run.cfg и сразу удаляет файл.
+## Читает run.cfg и сразу удаляет файл, чтобы продолжение не повторилось само.
 static func take_run() -> Dictionary:
 	var cfg := ConfigFile.new()
 	if cfg.load(UserFiles.file("run.cfg")) != OK:
@@ -498,8 +502,7 @@ func arm_rules(data: Dictionary) -> void:
 	pending_rules = data.duplicate(true)
 
 
-## Множитель здоровья рядовых по объекту.
-## Множители сложности
+## Множитель здоровья рядовых по объекту и сложности.
 func hp_mult() -> float:
 	return _floor_factor(Config.FLOOR_HP) * hard_hp_mult()
 
@@ -538,7 +541,7 @@ func _floor_factor(table: Array) -> float:
 	return float(table[index])
 
 
-## Цена пункта снабжения. Повышенная сложность ×1,4 с округлением вверх.
+## Цена пункта снабжения. На повышенной сложности умножает на HARD_PRICE и округляет вверх.
 func priced(base: int) -> int:
 	if base <= 0 or difficulty != &"hard":
 		return base

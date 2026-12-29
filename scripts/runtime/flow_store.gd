@@ -1,18 +1,21 @@
 ## Запись на диск: сейв операции, настройки, таблица результатов. Не меняет, в каком экране игрок.
-## flow.gd (ход операции) наследует этот файл — один узел Flow. Проверки не трогают профиль игрока.
-## Файлы: run.cfg, settings.cfg, records.cfg через user_files.gd. Счёт B1 — compute_score.
+## flow.gd (ход операции) наследует этот файл — один узел Flow. Файлы run.cfg, settings.cfg, records.cfg через user_files.gd.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends Node
 
-## Единственная запись состояния операции. В помещение пускает только карта.
-## Сид переживает одну перезагрузку сцены статическим пакетом, это не автозагрузка.
-
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает modes.gd (сценарии и сложность).
 const Modes := preload("res://scripts/data/modes.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Состояния операции.
@@ -30,12 +33,19 @@ enum State {
 var state: int = State.MAIN_MENU
 ## Код операции.
 var seed_value: int = 0
+## Шесть генераторов от кода операции (streams.gd).
 var streams: RefCounted
+## Текст причины конца операции.
 var reason: String = ""
+## Операция завершилась победой.
 var victory: bool = false
+## Метка старта боя в миллисекундах. 0 — ещё не входили в помещение.
 var started_msec: int = 0
+## Счётчик убийств этой операции.
 var kills: int = 0
+## Счётчик выстрелов этой операции.
 var shots: int = 0
+## Счётчик попаданий пули героя.
 var hits: int = 0
 ## Карта объектов.
 var run_map: Dictionary = { }
@@ -43,22 +53,32 @@ var run_map: Dictionary = { }
 var floor_index: int = 0
 ## Номер помещения на объекте.
 var node_id: int = -1
+## Сценарий: операция, ночь или осада.
 var mode: StringName = &"operation"
+## Второй ствол со старта. Пусто — только револьвер.
 var start_gun: StringName = &""
+## Старт без второго ствола: множитель счёта.
 var start_solo: bool = false
+## Последний посчитанный счёт операции.
 var last_score: int = 0
+## Сложность операции.
 var difficulty: StringName = &"normal"
 ## Для проверки счёта: число волн осады, −1 значит взять узел siege.
 var score_waves: int = -1
 ## Для проверки счёта: секунды операции, −1 значит время с старта.
 var score_elapsed: int = -1
 
+## Таблица разрешённых переходов state.
 var _edges: Dictionary = { }
+## Посещённые помещения по объекту.
 var _visited: Dictionary = { }
+## Зачищенные помещения по объекту.
 var _done: Dictionary = { }
+## Помещения, где награду уже взяли.
 var _rewarded: Dictionary = { }
 ## Остаток рядов ящика зачистки по «объект:помещение».
 var _crate_left: Dictionary = { }
+## Состояние, в которое возвращает resume после паузы.
 var _resume_state: int = State.ROOM
 
 
@@ -447,7 +467,7 @@ func _write_run() -> void:
 	cfg.save(UserFiles.file("run.cfg"))
 
 
-## Счёт операции по B1. Сложность не влияет. Множитель старта — в конце.
+## Счёт операции по правилам B1. Сложность не влияет. Множитель старта применяется в конце.
 func compute_score() -> int:
 	var score := kills * Config.SCORE_KILL
 	if mode == &"siege":

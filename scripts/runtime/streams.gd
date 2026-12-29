@@ -1,20 +1,23 @@
-## Шесть независимых генераторов от кода операции: карта, арена, враги, лут, события, косметика.
-## Чтение карты не сдвигает врагов. Это не «рандом игры одним randf».
+## Шесть независимых генераторов от кода операции: карта, арена, враги, добыча, события, косметика.
+## Чтение карты не сдвигает врагов. flow.gd открывает потоки при старте операции.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
-## Шесть независимых потоков от одного показанного сида.
-## Чтение карты не сдвигает врагов. Ноль сюда не приходит: его заменяет resolve.
-
+## Генератор карты объектов и помещений.
 var map := RandomNumberGenerator.new()
+## Генератор раскладки арены.
 var arena := RandomNumberGenerator.new()
+## Генератор состава противника.
 var enemy := RandomNumberGenerator.new()
+## Генератор добычи и ящиков.
 var loot := RandomNumberGenerator.new()
+## Генератор событий помещения.
 var event := RandomNumberGenerator.new()
+## Генератор косметики, не влияющей на бой.
 var cosmetic := RandomNumberGenerator.new()
 
 
-## Шесть генераторов от одного сида: карта, арены, враги, лут, события, косметика.
+## Шесть генераторов от одного зерна: карта, арены, враги, добыча, события, косметика.
 func open(seed_value: int) -> void:
 	map.seed = seed_value
 	arena.seed = seed_value ^ 0x9E3779B9
@@ -24,7 +27,7 @@ func open(seed_value: int) -> void:
 	cosmetic.seed = seed_value ^ 0x165667B1
 
 
-## Ноль заменяет случайным ненулевым сидом.
+## Ноль заменяет случайным ненулевым зерном.
 static func resolve(requested: int) -> int:
 	if requested > 0:
 		return requested

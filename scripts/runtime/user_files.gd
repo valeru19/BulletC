@@ -1,9 +1,11 @@
-## Куда писать сейв, настройки и результаты. В игре — user://. В проверках — временная папка
-## процесса, профиль игрока не трогать.
+## Куда писать сейв, настройки и результаты. В игре — user://. В проверках — временная папка процесса.
+## Профиль игрока проверки не трогают. Пути читают flow_store.gd, binds.gd и экраны оболочки.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends Object
 
+## Временная папка проверки. Пусто — писать в user://.
 static var _root: String = ""
+## Каталог уже выбран: повторно _boot не считает.
 static var _done: bool = false
 
 
@@ -49,6 +51,7 @@ static func real_records_hash() -> String:
 	return FileAccess.get_md5(path)
 
 
+## Один раз выбирает user:// или временную папку проверки.
 static func _boot() -> void:
 	if _done:
 		return
@@ -59,6 +62,7 @@ static func _boot() -> void:
 	DirAccess.make_dir_recursive_absolute(_root)
 
 
+## Запуск из scripts/checks/: писать во временную папку, не в профиль.
 static func _is_check() -> bool:
 	for arg: String in OS.get_cmdline_args():
 		if arg.replace("\\", "/").contains("scripts/checks/"):
