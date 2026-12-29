@@ -635,7 +635,7 @@ func _wav(data: PackedVector2Array, looped: bool) -> AudioStreamWAV:
 ## Создаёт проигрыватель.
 func _make_player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
-	# Режим SAMPLE даёт предупреждение, что драйвер не поддерживает воспроизведение семпла, на AMD и WASAPI.
+	# Режим SAMPLE даёт предупреждение, что драйвер не поддерживает воспроизведение семпла, на AMD и WASAPI (имена драйверов).
 	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	player.max_polyphony = 12
 	player.volume_db = 0.0
