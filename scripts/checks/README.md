@@ -62,6 +62,7 @@ Headless (`godot --headless --script`) не требует открытый ре
 | `freed_body_check.gd` | Удалённые враги: free/queue_free, тактика и ход 5 с без SCRIPT ERROR |
 | `g4_corner_check.gd` | G-fix4: 20 карт Склад/Цех, углы, касание стены, застревание |
 | `g4_room_check.gd` | G-fix4: HOSTILE/CONTESTED/PLAYER/CONSOLIDATE, отряд, тихий ход |
+| `signal_check.gd` | F3: смежные знают позицию; дальние — по волне сигнала, не по смежности |
 | `shot_reveal_check.gd` | G-fix6: слух по порогу, ошибка spread, патруль без сигнала, не в углу |
 | `hearing_check.gd` | G-fix6: за стеной слышат по порогу, за двумя — тишина, цель ≠ игрок |
 | `memory_check.gd` | G-fix6: к точке слуха, через 10 с уверенность < 0,30 и патруль |
