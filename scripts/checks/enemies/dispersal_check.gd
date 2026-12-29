@@ -40,6 +40,7 @@ var _moved := 0.0
 var _alive := 0.0
 ## Прошлые позиции тел.
 var _last: Array = []
+var _goals0: Array[Vector3] = []
 
 
 ## Ускоряет время стенда.
@@ -76,7 +77,14 @@ func _physics_process(delta: float) -> bool:
 		_last[i] = here
 	if _elapsed < 6.0:
 		return false
+	var zone := -1
+	if _bodies.size() > 0 and is_instance_valid(_bodies[0]):
+		zone = int(_tactics.call(&"_zone_at", (_bodies[0] as Node3D).global_position))
+	var raw: Array = _tactics.call(&"patrol_posts", zone)
 	var goals: Array[Vector3] = []
+	for item: Variant in raw:
+		if item is Vector3:
+			goals.append(item as Vector3)
 	var corner := 0
 	var know := 0
 	for i: int in _bodies.size():
@@ -85,9 +93,6 @@ func _physics_process(delta: float) -> bool:
 			know += 1
 		if _in_corner(body):
 			corner += 1
-		var posted: Variant = _tactics.call(&"goal", body)
-		if posted is Vector3:
-			goals.append(posted as Vector3)
 	var close := 0
 	for i: int in goals.size():
 		for j: int in range(i + 1, goals.size()):

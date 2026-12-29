@@ -75,6 +75,8 @@ var _last_pos: Array = []
 var _reach := 0
 ## Сколько услышали прогон успешен.
 var _heard_ok := 0
+## Сколько врагов услышали выстрел.
+var _enemy_ok := 0
 ## Выстрел стенда.
 var _shot_at := Vector3.ZERO
 ## Служебное поле стенда проверки.
@@ -240,7 +242,10 @@ func _boot(job: Dictionary) -> void:
 	if _scene == &"nvg":
 		kind = &"sniper"
 	for i: int in NEED:
-		var at := RoomShape.world_cell(_spawn, 0.9)
+		var cell := _spawn
+		if _scene == &"nvg":
+			cell = _dest
+		var at := RoomShape.world_cell(cell, 0.9)
 		at.x += float(i % 3) * 0.45
 		at.z += float(i / 3) * 0.45
 		_bodies.append(_make(kind, at))
@@ -271,9 +276,18 @@ func _boot(job: Dictionary) -> void:
 			_blast_at = RoomShape.world_cell(_spawn, 0.9)
 			_tactics.call(&"note_player_blast", _blast_at)
 		&"enemy":
+			var before := 0
+			for item: Variant in _bodies:
+				if bool(_tactics.call(&"heard_known", item)):
+					before += 1
 			var foe: CharacterBody3D = _bodies[0] as CharacterBody3D
 			if foe.has_method(&"shoot"):
 				foe.call(&"shoot", Vector3.FORWARD)
+			var after := 0
+			for item2: Variant in _bodies:
+				if bool(_tactics.call(&"heard_known", item2)):
+					after += 1
+			_enemy_ok = NEED if after <= before else 0
 
 
 ## Шагает слух и тела, копит, кто услышал выстрел.
@@ -352,8 +366,7 @@ func _score() -> void:
 				if can_b == know:
 					_heard_ok += 1
 			&"enemy":
-				if not know:
-					_heard_ok += 1
+				pass
 	var reach_share := float(reach_n) / float(n)
 	var move_share := 0.0
 	if _alive_s > 0.01:
@@ -409,7 +422,7 @@ func _score() -> void:
 			if _heard_ok < NEED:
 				_fail("взрыв не совпал с порогом 20 м")
 		&"enemy":
-			if _heard_ok < NEED:
+			if _enemy_ok < NEED:
 				_fail("выстрел врага открыл цель")
 
 

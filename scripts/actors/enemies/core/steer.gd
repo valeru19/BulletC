@@ -587,9 +587,9 @@ static func chase_hall(body: Variant, player: Variant) -> bool:
 	var spatial: CharacterBody3D = body as CharacterBody3D
 	var hunter: Node3D = player as Node3D
 	wake(spatial)
+	## dest уже hall_goal из tactics.goal. Второй hall_goal в move_target сажает у рта AABB.
 	var dest := Squad.goal(spatial, hunter.global_position)
-	var steered := move_target(spatial, dest)
-	var pull: Vector3 = steered - spatial.global_position
+	var pull: Vector3 = dest - spatial.global_position
 	pull.y = 0.0
 	if pull.length() > Config.AIM_RAY_EPSILON:
 		spatial.velocity = pull.normalized() * pace(

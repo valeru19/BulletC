@@ -244,19 +244,22 @@ func next_post(id: int, zone: int, here: Vector3) -> Vector3:
 	var bag: Array = posts.get(zone, []) as Array
 	if bag.is_empty():
 		bag = posts.get(-1, []) as Array
+	var ang := float(absi(id) % 6) * TAU / 6.0
+	var side := Vector3(sin(ang), 0.0, cos(ang)) * Config.MEM_POST_GAP
 	if bag.is_empty():
-		return here
-	var i := int(patrol_i.get(id, 0))
-	if i < 0 or i >= bag.size():
-		i = id % bag.size()
-	var want: Vector3 = bag[i]
+		return here + side
+	var i := absi(id) % bag.size()
+	var cur := int(patrol_i.get(id, i))
+	if cur < 0 or cur >= bag.size():
+		cur = i
+	var want: Vector3 = bag[cur]
 	if here.distance_to(want) < 0.85:
-		i = (i + 1) % bag.size()
-		patrol_i[id] = i
-		want = bag[i]
+		cur = (cur + 1) % bag.size()
+		patrol_i[id] = cur
+		want = bag[cur]
 	else:
-		patrol_i[id] = i
-	return want
+		patrol_i[id] = cur
+	return want + side
 
 
 ## Собирает посты патруля по зонам: не коридор, не угол, не клетка укрытия.

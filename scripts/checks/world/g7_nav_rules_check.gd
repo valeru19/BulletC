@@ -209,7 +209,7 @@ func _night_hunt() -> int:
 	return 0
 
 
-## Выстрел слышен на 40 м, взрыв на 18 м слышен, на 25 м нет; HEAR_BLAST равен 20.
+## Ночь: выстрел слышен на HEAR_SHOT, не дневные 18 м с затуханием.
 func _hear() -> int:
 	var night := Node.new()
 	night.set_script(NightScript)

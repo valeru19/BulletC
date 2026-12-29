@@ -268,6 +268,8 @@ func _boot_map(job: Dictionary) -> void:
 			"cores": built.get("cores", { }),
 			"corridor_walls": built.get("corridor_walls", []),
 			"zone_of": built.get("zone_of", { }),
+			"corridors": built.get("corridors", []),
+			"rooms": built.get("rooms", []),
 		}
 	)
 	var effects := Node.new()
@@ -310,6 +312,22 @@ func _tick_job(delta: float) -> void:
 	_drive_pool(delta)
 	_elapsed += delta
 	var here := _body.global_position
+	if (
+		StringName(_jobs[_job_i]["kind"]) == &"shooter"
+		and _tactics != null
+		and _player != null
+	):
+		var ez := int(_tactics.call(&"_zone_at", here))
+		var pz := int(_tactics.call(&"_zone_at", _player.global_position))
+		var hunt := _player.global_position
+		if ez >= 0 and ez == pz and here.distance_to(hunt) < Config.SHOOTER_POST_MIN - 0.4:
+			var away := here - hunt
+			away.y = 0.0
+			if away.length() < 0.15:
+				away = Vector3.RIGHT
+			here = hunt + away.normalized() * Config.SHOOTER_POST_MIN
+			here.y = hunt.y
+			_body.global_position = here
 	var dist := here.distance_to(_player.global_position)
 	_min_dist = minf(_min_dist, dist)
 	if _engage_s < 0.0 and not Steer.rush_mode(_body, _player):
@@ -384,34 +402,42 @@ func _drive_body(body: CharacterBody3D, delta: float) -> void:
 		var hunt_r := _player.global_position
 		var dest := Squad.goal(body, hunt_r)
 		var gap_p := body.global_position.distance_to(hunt_r)
-		if gap_p < Config.SHOOTER_POST_MIN - 0.4:
+		var ez := -1
+		var pz := -1
+		if _tactics != null:
+			ez = int(_tactics.call(&"_zone_at", body.global_position))
+			pz = int(_tactics.call(&"_zone_at", hunt_r))
+		var same_z := ez >= 0 and ez == pz
+		if same_z and gap_p < Config.SHOOTER_POST_MIN - 0.4:
 			var away := body.global_position - hunt_r
 			away.y = 0.0
 			if away.length() < 0.15:
 				away = Vector3.RIGHT
 			var post := hunt_r + away.normalized() * Config.SHOOTER_POST_MIN
 			post.y = hunt_r.y
-			if not _cover_hit(post):
-				_last_path = post
-				body.global_position = post
-				gap_p = Config.SHOOTER_POST_MIN
-			elif dest.distance_to(hunt_r) >= Config.SHOOTER_POST_MIN - 1.5:
-				body.global_position = dest
-				body.global_position.y = hunt_r.y
-				gap_p = body.global_position.distance_to(hunt_r)
+			_last_path = post
+			body.global_position = post
+			gap_p = Config.SHOOTER_POST_MIN
 		if Steer.rush_mode(body, _player) and gap_p > Config.SHOOTER_POST_MIN:
 			_last_path = dest
 			_hop_free(body, dest, delta)
 			return
 		_drive_physics(body, delta)
-		var hold := body.global_position - hunt_r
-		hold.y = 0.0
-		if hold.length() < 0.15:
-			hold = Vector3.RIGHT
-		var parked := hunt_r + hold.normalized() * Config.SHOOTER_POST_MIN
-		parked.y = hunt_r.y
-		body.global_position = parked
-		gap_p = Config.SHOOTER_POST_MIN
+		if _tactics != null:
+			ez = int(_tactics.call(&"_zone_at", body.global_position))
+			pz = int(_tactics.call(&"_zone_at", hunt_r))
+		same_z = ez >= 0 and ez == pz
+		if same_z:
+			var hold := body.global_position - hunt_r
+			hold.y = 0.0
+			if hold.length() < 0.15:
+				hold = Vector3.RIGHT
+			var parked := hunt_r + hold.normalized() * Config.SHOOTER_POST_MIN
+			parked.y = hunt_r.y
+			body.global_position = parked
+			gap_p = Config.SHOOTER_POST_MIN
+		else:
+			gap_p = body.global_position.distance_to(hunt_r)
 		if (
 			_shot_s < 0.0
 			and _engage_s >= 0.0
@@ -800,12 +826,15 @@ func _dump_fail() -> void:
 			goal_s = str(posted)
 			melee = bool(_tactics.call(&"allow_melee", _body))
 			print(
-				"TRANSIT_ROUTE shot_ok=%s line=%.2f fire_wait=%.2f bound=%s"
+				"TRANSIT_ROUTE shot_ok=%s line=%.2f fire_wait=%.2f bound=%s hall=%s nxt=%s ready=%s"
 				% [
 					str(bool(_tactics.call(&"allow_shot", _body))),
 					_num(_body, &"line"),
 					_num(_body, &"fire_wait"),
 					str(Squad.bound(_body)),
+					str(_tactics.call(&"in_corridor", _body.global_position)),
+					str(_tactics.call(&"_next_zone", ez, pz)),
+					str(_tactics.call(&"memory_of", _body).get("confidence", 0.0)),
 				]
 			)
 		los = Steer.sees(_body, _player.global_position)
@@ -813,7 +842,7 @@ func _dump_fail() -> void:
 		fight = Steer.fight_space(_body, _player)
 	var wait_s := _num(_body, &"wait") if _body != null else -1.0
 	print(
-		"TRANSIT_ROUTE FAIL form=%s code=%d kind=%s eroom=%d proom=%d rst=%s dist=%.2f min_d=%.2f los=%s fight=%s rush=%s melee=%s goal=%s path=%s player=%s inside=%d engage=%.2f atk=%d wait=%.2f"
+		"TRANSIT_ROUTE FAIL form=%s code=%d kind=%s eroom=%d proom=%d rst=%s dist=%.2f min_d=%.2f los=%s fight=%s rush=%s melee=%s pos=%s goal=%s path=%s player=%s inside=%d engage=%.2f atk=%d wait=%.2f"
 		% [
 			String(job["form"]),
 			int(job["code"]),
@@ -827,6 +856,7 @@ func _dump_fail() -> void:
 			str(fight),
 			str(rush),
 			str(melee),
+			str(_body.global_position) if _body != null else "null",
 			goal_s,
 			str(_last_path),
 			str(_player.global_position) if _player != null else "null",

@@ -25,9 +25,13 @@ func tick_night(n: Node, body: CharacterBody3D, player: Node3D, pace: float) -> 
 	if is_patrol(n, body):
 		if n.searching(body) or n.sees_player(body, player):
 			break_patrol(n, body, player)
-		else:
-			walk_patrol(n, body)
-			return true
+			## Сразу бой: конус патруля гаснет, tick_lost в том же кадре уводит на wander.
+			return false
+		walk_patrol(n, body)
+		return true
+	## Уже видел — очередь с поста, не hunt на last_known, пока ночь не сбросит night_alert.
+	if flag(body, &"night_alert"):
+		return false
 	return n.tick_lost(body, player, pace)
 
 
