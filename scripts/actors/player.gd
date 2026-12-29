@@ -1,44 +1,68 @@
-## Сущность: герой (группа player). Ходит, целится лучом камеры в пол, получает урон.
-## На перезарядке ствола ход медленнее; смена слота сначала возвращает патрон из перезарядки.
-## Атрибуты: hp, armor (пул бронежилета 100), grenades (ручные гранаты G).
-## Ствол в руках — дочерний узел Weapon (combat/weapons/weapon.gd), не поля этого файла.
-## Док: docs/DESIGN_BIBLE.md › 1. Шкала, объекты, сложность; docs/IMPLEMENTED.md › Мир и состояния
+## Герой: ходит, целится лучом камеры в пол, получает урон, бьёт и кидает гранату.
+## Главная сцена кладёт героя в группу player. Ствол — дочерний узел Weapon из combat/weapons/weapon.gd. Аптечка — player_heal.gd (применение аптечки). Прыжок — player_vault.gd (прыжок через низкое укрытие). extends CharacterBody3D.
+## Док: docs/DESIGN_BIBLE.md
+
 extends CharacterBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает grenade.gd (граната).
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает player_heal.gd (применение аптечки).
 const PlayerHeal := preload("res://scripts/actors/player_heal.gd")
+## Подключает player_vault.gd (прыжок через низкое укрытие).
 const PlayerVault := preload("res://scripts/actors/player_vault.gd")
 
 ## Текущее здоровье.
 var hp: int = 0
 ## Пул бронежилета. Снимает входящий урон, пока не кончится. Потолок max_armor().
 var armor: int = 0
-## Усиленный жилет: потолок 150. Иначе базовый 100.
+## Усиленный жилет надет. Потолок брони тогда выше базового.
 var armor_heavy: bool = false
 ## Сколько гранат в кармане.
 var grenades: int = 0
+## Остаток дрожания прицела после удара.
 var _aim_shake: float = 0.0
+## Точка на полу под курсором.
 var _aim_point: Vector3 = Vector3.ZERO
+## Секунды неуязвимости после рывка.
 var _iframe: float = 0.0
+## Секунды текущего рывка.
 var _dodge: float = 0.0
+## Скорость текущего рывка.
 var _dash_speed: float = 0.0
 
+## Материал тела героя. Меняет цвет при уроне.
 var _body_material: StandardMaterial3D
+## Модель ствола в руках героя.
 var _gun: MeshInstance3D
+## Коробка модели ствола. Меняет размер под класс оружия.
 var _gun_mesh: BoxMesh
+## Материал модели ствола в руках.
 var _gun_material: StandardMaterial3D
+## Какой ствол сейчас показан в руках.
 var _shown_gun: StringName = &""
+## Покой ствола в руках.
 var _gun_rest: Vector3 = Vector3.ZERO
+## Анимация отдачи ствола в руках.
 var _gun_tween: Tween
+## Пауза до следующего звука шага.
 var _step_wait: float = 0.0
+## Остаток замаха удара V.
 var _melee_left: float = 0.0
+## Помощник применения аптечки.
 var _heal := PlayerHeal.new()
+## Помощник прыжка через низкое укрытие.
 var _vault := PlayerVault.new()
 
 
@@ -315,7 +339,7 @@ func dodge_ratio() -> float:
 	return 1.0 - clampf(left / span, 0.0, 1.0)
 
 
-## Скорость рывка. На перезарядке на 20% медленнее.
+## Скорость рывка. На перезарядке ствола множитель из config.gd.
 func dash_speed() -> float:
 	var scale := _dash_reload_scale()
 	var board := get_tree().get_first_node_in_group(&"loadout")
@@ -324,11 +348,12 @@ func dash_speed() -> float:
 	return Config.DODGE_SPEED * scale
 
 
-## Длительность рывка. На перезарядке на 20% короче.
+## Длительность рывка. На перезарядке ствола множитель из config.gd.
 func dash_time() -> float:
 	return Config.DODGE_IFRAME * _dash_reload_scale()
 
 
+## Множитель рывка: на перезарядке ствола короче и медленнее, иначе единица.
 func _dash_reload_scale() -> float:
 	var weapon := get_node_or_null("Weapon")
 	if weapon != null and bool(weapon.call(&"is_reloading")):
@@ -349,7 +374,7 @@ func add_armor(amount: int, cap: int = -1) -> int:
 	return armor - before
 
 
-## Потолок текущего жилета: 100 или 150.
+## Потолок текущего жилета: базовый или усиленный, числа в config.gd.
 func max_armor() -> int:
 	return Config.PLAYER_ARMOR_HEAVY if armor_heavy else Config.PLAYER_ARMOR_MAX
 
@@ -359,7 +384,7 @@ func has_heavy_armor() -> bool:
 	return armor_heavy
 
 
-## Надевает усиленный жилет и восполняет пул до 150. Повторно нельзя.
+## Надевает усиленный жилет и восполняет пул до его потолка. Повторно нельзя.
 func wear_heavy_armor() -> bool:
 	if armor_heavy:
 		return false
@@ -378,18 +403,22 @@ func vaulting() -> bool:
 	return _vault.busy()
 
 
+## Позиция героя для сейва: в прыжке — точка старта.
 func vault_save_pos() -> Vector3:
 	return _vault.save_pos(self)
 
 
+## Снимает прыжок: столкновение с укрытием и дуга модели.
 func reset_vault() -> void:
 	_vault.restore(self)
 
 
+## Укрытие сломали во время прыжка: снимает исключение столкновения.
 func on_cover_gone(cover: Node) -> void:
 	_vault.on_cover_gone(self, cover)
 
 
+## Затемнение неоткрытых комнат: room_run.fog.tick, если помещение его держит.
 func _tick_fog() -> void:
 	if SceneContext.current == null or SceneContext.current.room_run == null:
 		return

@@ -1,8 +1,10 @@
-## Командир объекта и командир группы. Две или три фазы, крупный удар только после замаха.
-## Док: docs/DESIGN_BIBLE.md › 8. Боссы; docs/BALANCE.md › Чем какая цель берётся
-## Связан с: catalog.gd и wave_manager.gd.
+## Командир объекта и командир группы: фазы, замах, удар и вызов свиты.
+## extends boss_attacks.gd (набор приёмов). catalog.gd ставит карточку, wave_manager.gd (выпуск групп противника по таймеру) создаёт тело. Крупный удар только после замаха.
+## Док: docs/ENEMIES.md
+
 extends "res://scripts/actors/boss_attacks.gd"
 
+## Подключает tension.gd (напряжение помещения).
 const Tension := preload("res://scripts/world/tension.gd")
 
 
@@ -20,12 +22,19 @@ func _ready() -> void:
 	_cue(float(Config.SPAWN_HZ.get(behavior, 85.0)))
 
 
+## Броня командира: Harm.strike (расчёт удара) читает её до здоровья.
 var armor: float = 0.0
+## Пул щита, если карточка его задала.
 var shield_hp: int = 0
+## Пластина спереди: сколько ударов ещё держит.
 var plate_front: int = 0
+## Пластина сбоку: сколько ударов ещё держит.
 var plate_side: int = 0
+## Передняя пластина уже пробита.
 var front_open: bool = false
+## Боковая пластина уже пробита.
 var side_open: bool = false
+## Тип последнего удара по командиру.
 var last_hit_kind: StringName = &""
 
 

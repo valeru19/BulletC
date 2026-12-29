@@ -1,9 +1,10 @@
-## Регистрация рядового в тактике пачки: роль «щит», «стрелок», «давит». Не координатор боя.
-## Тело в _ready зовёт Squad.attach(self). Без этого тактика не выдаёт жетоны — остаётся простая
-## погоня.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/IMPLEMENTED.md › Враги и помещения
+## Регистрация рядового в тактике пачки: цель, жетон удара, напарник и офицер рядом.
+## Тело в _ready зовёт attach. Без этого тактика не выдаёт жетоны, тело идёт простой погоней. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
@@ -37,12 +38,17 @@ static func bound(body: Node) -> bool:
 	return _node(body) != null
 
 
+## Кадр, на котором собран кэш живых тел.
 static var _live_frame: int = -1
+## Живые тела этого кадра.
 static var _live_cache: Array = []
+## Кадр, на котором найден офицер.
 static var _off_frame: int = -1
+## Найденный офицер этого кадра.
 static var _off_cache: Node3D = null
 
 
+## Сбрасывает кэш живых тел и офицера. Стенд зовёт при сбросе.
 static func reset_cache() -> void:
 	_live_frame = -1
 	_live_cache = []
@@ -168,6 +174,7 @@ static func nearest_officer(body: Node) -> Node3D:
 	return _off_cache
 
 
+## Ищет ближайшего живого офицера среди живых тел или группы enemies.
 static func _scan_officer(body: Node, spatial: Node3D) -> Node3D:
 	var pack: Array = living(body)
 	if pack.is_empty():

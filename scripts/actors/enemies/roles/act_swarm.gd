@@ -1,13 +1,21 @@
-## Служебные собаки: поиск, укус, отскок. Тело зовёт tick, своего _process нет.
-## Док: docs/ENEMIES.md › Состояния
+## Служебные собаки: погоня, укус, отскок. Своего _process нет.
+## enemy_special.gd (особые роли) зовёт tick. Состояния ведёт fsm.gd (помощник явных состояний). extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает rng_tap.gd (поток случайных чисел).
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
+## Подключает fsm.gd (состояния роли).
 const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
 
+## Разрешённые переходы состояний роя.
 const EDGES := {
 	&"search": [&"chase", &"bounce"],
 	&"chase": [&"bite", &"search", &"bounce"],
@@ -15,9 +23,11 @@ const EDGES := {
 	&"bounce": [&"chase", &"search"],
 }
 
+## Помощник явных состояний этого роя.
 var fsm: RefCounted = Fsm.new()
 
 
+## Кадр роя: отскок, укус в упоре или погоня к слоту и дуге.
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
 	var offset: Vector3 = body.flat(player)
@@ -86,5 +96,6 @@ func walk_arc(body: CharacterBody3D, dest: Vector3) -> void:
 	body.walk(body.global_position + to * 0.55 + side)
 
 
+## Меняет явное состояние роя.
 func _go(body: CharacterBody3D, next: StringName) -> void:
 	fsm.change(body, next)

@@ -1,12 +1,19 @@
-## Стрелок: перезарядка, пост, линия, очередь. Транзит — к посту, не к 6 м. Тело зовёт tick.
-## Ветви те же, что были в _physics_process. Док: docs/ENEMIES.md › Состояния
+## Стрелок: перезарядка, пост, линия, очередь. Транзит — к посту. Своего _process нет.
+## enemy_shooter.gd (тело стрелка) зовёт tick каждый кадр. Состояния ведёт fsm.gd (помощник явных состояний). extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает fsm.gd (состояния роли).
 const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
 
+## Разрешённые переходы состояний стрелка.
 const EDGES := {
 	&"reload": [&"post", &"hunt", &"aim"],
 	&"post": [&"line", &"reload"],
@@ -16,9 +23,11 @@ const EDGES := {
 	&"aim": [&"reload", &"hunt"],
 }
 
+## Помощник явных состояний этого стрелка.
 var fsm: RefCounted = Fsm.new()
 
 
+## Кадр стрелка: коридор, перезарядка, оглушение, пост или прицел без тактики.
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
 	if Steer.chase_hall(body, player):
@@ -183,6 +192,7 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	body.paint(hunting, false)
 
 
+## Бой на посту: шаг к точке тактики, линия перед очередью, два выстрела.
 func posted(body: CharacterBody3D, delta: float, player: Node3D, shot_gap: float) -> void:
 	var dest := Squad.goal(body, player.global_position)
 	var to_post := dest - body.global_position
@@ -238,6 +248,7 @@ func posted(body: CharacterBody3D, delta: float, player: Node3D, shot_gap: float
 		body.face(body.aim_dir(direction))
 
 
+## Меняет явное состояние стрелка. Пока горит линия, уходит только в линию или перезарядку.
 func _go(body: CharacterBody3D, next: StringName) -> void:
 	if next == fsm.id:
 		return

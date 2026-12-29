@@ -1,13 +1,16 @@
-## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
-## где луч дальше проходит, и ближе к цели.
-## Стенд fsm_trace задаёт часы, nid и кинематический шаг меткой trace_id.
-## Без метки путь игры тот же: instance_id, кадры движка, move_and_slide.
-## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
+## Шаг противника по полу: обход укрытия, расталкивание, высота и удержание внутри арены.
+## Тела зовут move_target, finish_move и keep_height. Стенд fsm_trace задаёт часы и метку trace_id. Без метки путь игры тот же. extends RefCounted.
+## Док: docs/DESIGN_BIBLE.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает spawn_entry.gd (вход тела через дверь).
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 
@@ -21,10 +24,12 @@ static var now_msec: int:
 		_now_msec = value
 
 
+## Задаёт часы стенда. Отрицательное значение возвращает часы движка.
 static func set_now(msec: int) -> void:
 	_now_msec = msec
 
 
+## Сбрасывает часы, кэш взгляда, сетку расталкивания и кэш тактики. Стенд зовёт между прогонами.
 static func reset_stand() -> void:
 	_now_msec = 0
 	_see_until.clear()
@@ -33,6 +38,7 @@ static func reset_stand() -> void:
 	Squad.reset_cache()
 
 
+## Текущие миллисекунды: часы стенда или Time.get_ticks_msec.
 static func _now() -> int:
 	return _now_msec if _now_msec >= 0 else Time.get_ticks_msec()
 
@@ -54,20 +60,21 @@ static func phys_frame(body: Object) -> int:
 	return Engine.get_physics_frames()
 
 
-## Скорость шага. Аура офицера +20% бега у рядовых в 7 м с прямой видимостью.
+## Скорость шага. Аура офицера ускоряет рядовых в радиусе с прямой видимостью. Числа — config.gd.
 static func pace(_tree: SceneTree, base: float, body: Node = null) -> float:
 	if body != null and _officer_aura(body):
 		return base * (1.0 + Config.OFFICER_SPEED_BONUS)
 	return base
 
 
-## Пауза атаки короче на 15%, телеграф не сжимается.
+## Шаг паузы атаки. Аура офицера сокращает паузу. Замах не сжимается. Числа — config.gd.
 static func cool_delta(body: Node, delta: float) -> float:
 	if _officer_aura(body):
 		return delta / (1.0 - Config.OFFICER_WAIT_CUT)
 	return delta
 
 
+## Рядом живой офицер и взгляд до него доходит.
 static func _officer_aura(body: Node) -> bool:
 	var off := Squad.nearest_officer(body)
 	if off == null:
@@ -88,7 +95,7 @@ static func wake(body: CharacterBody3D) -> void:
 		body.remove_meta(&"post_rest")
 
 
-## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
+## Тело стоит в коридоре по данным тактики.
 static func in_corridor(body: Variant) -> bool:
 	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is Node3D):
 		return false
@@ -99,6 +106,7 @@ static func in_corridor(body: Variant) -> bool:
 	return bool(tactics.call(&"in_corridor", spatial.global_position))
 
 
+## Стенд без Jolt: сдвиг по скорости. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
 static func _slide(body: CharacterBody3D) -> void:
 	if not in_corridor(body):
 		_nav_rules(body)
@@ -139,7 +147,7 @@ static func _slide(body: CharacterBody3D) -> void:
 	body.velocity.z = keep.z
 
 
-## Если слева или справа стена ближе 0,45 м — убирает шаг в неё.
+## Если слева или справа стена близко, убирает шаг в неё.
 static func _slide_along_wall(body: CharacterBody3D) -> void:
 	var v := Vector3(body.velocity.x, 0.0, body.velocity.z)
 	if v.length_squared() < 0.04:
@@ -294,6 +302,7 @@ static func _apart_along(body: CharacterBody3D, push: Vector3) -> Vector3:
 	return along * push.dot(along)
 
 
+## Собирает живые тела кадра в ячейки сетки расталкивания.
 static func _fill_apart(body: CharacterBody3D) -> void:
 	var frame := phys_frame(body)
 	if frame == _apart_frame:
@@ -310,6 +319,7 @@ static func _fill_apart(body: CharacterBody3D) -> void:
 		(_apart_grid[key] as Array).append(mate)
 
 
+## Ячейка сетки расталкивания по точке на полу.
 static func _apart_cell(at: Vector3) -> Vector2i:
 	var size := Config.APART_CELL
 	return Vector2i(int(floor(at.x / size)), int(floor(at.z / size)))
@@ -320,10 +330,14 @@ static func sees(body: Node3D, target: Vector3) -> bool:
 	return sees_from(body, body.global_position, target)
 
 
-## Тот же взгляд, но из заданной точки, не из глаз тела.
+## Кэш закрытого взгляда: ключ тела и квантованные точки.
 static var _see_until: Dictionary = { }
 
 
+## Тот же взгляд, но из заданной точки, не из глаз тела.
+
+
+## Взгляд из точки from до цели. Один ящик пропускает, второй и стена закрывают.
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	var id := nid(body)
 	var qx := int(floor(target.x * 2.0)) + 128
@@ -537,6 +551,7 @@ static func _ray(
 	return world.direct_space_state.intersect_ray(params)
 
 
+## Ось коридора в этой точке. Нет тактики — нулевой вектор.
 static func _hall_axis(body: Node3D) -> Vector3:
 	var tactics := _tactics_of(body)
 	if tactics == null or not tactics.has_method(&"corridor_axis"):
@@ -562,7 +577,7 @@ static func hall_duty(body: Variant, player: Variant) -> bool:
 	return in_corridor(spatial)
 
 
-## Шаг по оси коридора. true — этот кадр уже закрыт, стрелять нельзя.
+## Шаг по оси коридора. да — этот кадр уже закрыт, стрелять нельзя.
 static func chase_hall(body: Variant, player: Variant) -> bool:
 	if not hall_duty(body, player):
 		return false
@@ -709,7 +724,7 @@ static func inside(at: Vector3, pad: float) -> Vector3:
 		var tactics := tree.get_first_node_in_group(&"tactics")
 		if tactics != null and tactics.has_method(&"clamp_world"):
 			return tactics.call(&"clamp_world", at, pad) as Vector3
-	## Нет маски и тактики: осада / меню / стенд без layout — квадрат 20 м.
+	## Нет маски и тактики: осада, меню или стенд без layout — квадрат арены из config.gd.
 	var h := Config.ARENA_HALF_EXTENT - pad
 	return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
 
@@ -907,7 +922,7 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 	return motion.length() * hit[0]
 
 
-## Узкий проход: протискивание ×0,6. Нет продвижения 1 с — соседняя клетка карты.
+## Узкий проход: скорость режется. Нет продвижения дольше порога — соседняя клетка карты. Числа — config.gd.
 static func _nav_rules(body: CharacterBody3D) -> void:
 	if body.has_meta(&"trace_id"):
 		return
@@ -933,6 +948,7 @@ static func _nav_rules(body: CharacterBody3D) -> void:
 	_note_progress(body, tactics)
 
 
+## Если тело долго не сдвигается, ставит скорость к соседней клетке с большим просветом.
 static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 	var last: Vector3 = body.get_meta(&"nav_at", body.global_position)
 	var moved := body.global_position.distance_to(last)
@@ -961,6 +977,7 @@ static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 	body.velocity = pull.normalized() * cap
 
 
+## В узком проходе тело без жетона или дальше от игрока останавливается и уступает соседу.
 static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
 	if in_corridor(body):
 		return false
@@ -996,7 +1013,7 @@ static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
 	return true
 
 
-## Скорость с тела; нет поля — 2,4. Не float(null).
+## Скорость с тела. Нет поля или слишком мало — запасное значение в коде.
 static func _pace_cap(body: Object) -> float:
 	var raw: Variant = body.get(&"speed")
 	if raw is float or raw is int:
@@ -1006,6 +1023,7 @@ static func _pace_cap(body: Object) -> float:
 	return 2.4
 
 
+## Узел тактики из SceneContext или группы tactics.
 static func _tactics_of(_body: Variant) -> Node:
 	if SceneContext.current != null and SceneContext.current.tactics != null:
 		return SceneContext.current.tactics

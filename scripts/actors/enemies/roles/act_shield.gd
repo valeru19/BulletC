@@ -1,13 +1,18 @@
-## Щит: очередь 3×6, щит опущен на замахе/очереди/1 с/перезарядке 2,5 с, разброс 0,06.
-## Вызывает владелец из своего тика. Ссылка на тело — body.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Щит: очередь с поста, щит опущен на замахе, очереди, паузе после очереди и перезарядке.
+## enemy_profile.gd (общий каркас ролей) зовёт run из своего кадра. Числа очереди и щита — config.gd. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 
 
+## Кадр щита: удар в упор, перезарядка, очередь, замах или шаг к посту.
 func run(
 	body: CharacterBody3D,
 	delta: float,
@@ -62,6 +67,7 @@ func run(
 		body.gun_wait_ready(delta, &"shield_burst")
 
 
+## Удар в упор: шаг к цели, замах, затем урон, если игрок ещё в радиусе.
 func melee(
 	body: CharacterBody3D,
 	delta: float,

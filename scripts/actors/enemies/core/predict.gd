@@ -1,11 +1,17 @@
-## Предсказанная точка игрока по сглаженной скорости и луч до препятствия.
-## Док: docs/ENEMIES.md › Как они думают
+## Предсказанная точка игрока: сглаженная скорость, ошибка прицела и луч до препятствия.
+## Таран, стрелок, снайпер, гранатомётчик и командир зовут point или intercept. note пишет положение игрока. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Окно положений игрока: время и точка.
 static var _stamp: Array = []
+## Последнее направление хода игрока.
 static var _head: Vector3 = Vector3.FORWARD
 ## ≥ 0: часы проверки, чтобы пакет 500 прогонов не жил в одном кадре.
 static var _now_msec: int = -1

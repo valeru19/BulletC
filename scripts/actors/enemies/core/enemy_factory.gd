@@ -1,8 +1,12 @@
-## Сборка тел врагов из каталога. Точку и способ входа задаёт спавнер.
-## Док: docs/IMPLEMENTED.md › Враги и помещения
+## Сборка тел противника из карточки каталога: скрипт, здоровье, метки и вход.
+## Фабрика вызывает create_body и init_body. catalog.gd даёт карточку. extends Object.
+## Док: docs/IMPLEMENTED.md
+
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
 
 
@@ -30,7 +34,7 @@ static func create_body(id: StringName) -> CharacterBody3D:
 	return body
 
 
-## Карточка, шкала HP, метки, пул пуль. Вход — если спавнер уже выбрал способ.
+## Карточка, шкала здоровья, метки, пул пуль. Вход — если создатель тел уже выбрал способ.
 static func init_body(body: Node, id: StringName, params: Dictionary = { }) -> void:
 	if body == null:
 		return
@@ -74,7 +78,7 @@ static func init_body(body: Node, id: StringName, params: Dictionary = { }) -> v
 	apply_entry(body, params)
 
 
-## Мета входа. Спавнер передаёт способ; фабрика не бросает верёвку сама.
+## Мета входа. Фабрика передаёт способ; фабрика не бросает верёвку сама.
 static func apply_entry(body: Node, params: Dictionary) -> void:
 	if body == null or not params.has("entry"):
 		return

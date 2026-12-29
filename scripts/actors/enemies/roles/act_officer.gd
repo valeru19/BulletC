@@ -1,14 +1,18 @@
-## Офицер: аура, слабые очереди, отход от ближнего, без удара в упор.
-## Отдельно от элиты: нет приклада, нет сдвига, другие урон/очередь/пауза.
-## Вызывает владелец из своего тика. Ссылка на тело — body.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Офицер: аура для рядовых рядом, слабые очереди, отход если игрок близко, без удара в упор.
+## enemy_profile.gd (общий каркас ролей) зовёт run, build_body и dress_shape. Числа ауры и очереди — config.gd. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает enemy_silhouette.gd (силуэт тела).
 const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
 
 
+## Кадр офицера: показ ауры, отход вблизи, перезарядка, очередь, замах или пост.
 func run(
 	body: CharacterBody3D,
 	delta: float,
@@ -55,6 +59,7 @@ func run(
 	body.gun_wait_ready(delta, &"officer_burst")
 
 
+## Собирает капсулу, сетку по роли, круги удара и падения, кольцо ауры офицера.
 func build_body(body: CharacterBody3D) -> void:
 	var shape_node: CollisionShape3D = CollisionShape3D.new()
 	var shape: CapsuleShape3D = CapsuleShape3D.new()
@@ -137,6 +142,7 @@ func build_body(body: CharacterBody3D) -> void:
 		body.add_child(body.aura_mark)
 
 
+## Добавляет отличительную деталь сетки: шлем ветерана, шар гранатомётчика, шар медика, ранец подрывника, приплюснутый диверсант.
 func dress_shape(body: CharacterBody3D, body_mesh: MeshInstance3D) -> void:
 	var material: StandardMaterial3D = body.material
 	if body.behavior == &"elite":

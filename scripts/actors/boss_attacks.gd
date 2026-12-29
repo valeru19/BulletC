@@ -1,64 +1,110 @@
-## Набор приёмов командира (луч, таран, миномёт, дуга, круг, свита). Не отдельное тело на арене:
-## boss.gd (командир) наследует этот файл, фазы и выбор удара живут там.
-## Громила склада — тот же узел, свой замах и таран.
-## Док: docs/DESIGN_BIBLE.md › 8. Боссы
+## Набор приёмов командира: луч, таран, миномёт, дуга, круг. Не отдельное тело на арене.
+## boss.gd (командир) наследует этот файл. Фазы и выбор удара живут в boss.gd. extends CharacterBody3D.
+## Док: docs/ENEMIES.md
+
 extends CharacterBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает affix.gd (усиление тела).
 const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает grenade.gd (граната).
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает spawn_entry.gd (вход тела через дверь).
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
 ## Какой это босс объекта.
 var kind: StringName = &"boss_0"
 ## Какой набор ударов: склад, сварщик, смотритель.
 var behavior: StringName = &"stock"
+## Имя на экране.
 var title: String = "Командир объекта"
 ## Текущее здоровье.
 var hp: int = 36
+## Шаг по полу.
 var speed: float = 2.4
+## Цвет тела вне замаха.
 var color: Color = Color.WHITE
 ## Сколько фаз у этого босса.
 var phases: int = 3
+## Склад пуль противника.
 var bullet_pool: Node = null
+## Убит бронебойным патроном.
 var killed_by_ap: bool = false
+## Метки на теле. У командира обычно пусто.
 var affixes: Array = []
 
+## Текущая фаза по остатку здоровья.
 var phase: int = 1
+## Здоровье на старте, для доли фазы.
 var _max_hp: int = 36
+## Остаток замаха.
 var _wind: float = 0.0
+## Остаток исполнения удара после замаха.
 var _busy: float = 0.0
+## Пауза до следующего замаха.
 var _cool: float = 0.0
+## Имя текущего приёма.
 var _attack: StringName = &""
+## Направление удара по полу.
 var _aim: Vector3 = Vector3.FORWARD
+## Идёт таран.
 var _charging: bool = false
+## Идёт боковой рывок.
 var _sliding: bool = false
+## Направление бокового рывка.
 var _slide_dir: Vector3 = Vector3.RIGHT
+## Таран уже ударил игрока в этом рывке.
 var _hurt: bool = false
+## Остаток оглушения после стены.
 var _stun: float = 0.0
+## Чередование удара по земле и удара в упор у склада.
 var _alt: bool = false
+## Фаза, на которой уже вызвали свиту.
 var _called_phase: int = 1
+## Таймер пополнения свиты.
 var _escort: float = 0.0
+## Обломок в укрытие уже брошен в этой фазе.
 var _threw: bool = false
+## Укрытие, в которое летит обломок.
 var _rubble: Node = null
+## Сколько тиков луча ещё осталось.
 var _volley: int = 0
+## Пауза между тиками луча.
 var _volley_tick: float = 0.0
+## Остаток отбрасывания.
 var _knock: Vector3 = Vector3.ZERO
+## Луч замаха командира на полу.
 var _laser: MeshInstance3D
+## Линия рывка командира на полу.
 var _dash_line: MeshInstance3D
+## Метка точки призыва командира.
 var _portal: MeshInstance3D
+## Материал тела командира.
 var _material: StandardMaterial3D
+## Точка, куда смотрит таран или очередь.
 var _charge_at: Vector3 = Vector3.ZERO
+## Точка метки призыва.
 var _portal_at: Vector3 = Vector3.ZERO
+## Сколько выстрелов очереди ещё осталось.
 var _burst_left: int = 0
+## Пауза между выстрелами очереди.
 var _burst_gap: float = 0.0
+## Пауза до следующей очереди.
 var _burst_cool: float = 0.0
+## Сколько выстрелов очереди уже выпущено.
 var _burst_fired: int = 0
 
 
@@ -355,7 +401,7 @@ func _open_portal(at: Vector3) -> void:
 	_portal.global_position = at
 
 
-## Ближайшая дверь, иначе ближайшая точка спавна.
+## Ближайшая дверь, иначе ближайшая точка появления.
 func _summon_at() -> Vector3:
 	var best := Vector3.ZERO
 	var score := 999.0
@@ -459,9 +505,7 @@ func _apply_knock(delta: float) -> void:
 ## Держит корпус на высоте пола, без провала и взлёта.
 func _lock_y() -> void:
 	Steer.unstick(self)
-	# The capsule is taller than a regular enemy. Locking to the shared
-	# eye height buried the body in the floor, so move_and_slide never
-	# closed to melee range.
+	# Капсула командира выше рядового. Общая высота глаз рядового утапливала тело в пол, и move_and_slide не доходил до удара в упор.
 	var stand := Config.ENEMY_HEIGHT * 0.5
 	var shape_node := get_child(0) as CollisionShape3D
 	if shape_node != null and shape_node.shape is CapsuleShape3D:

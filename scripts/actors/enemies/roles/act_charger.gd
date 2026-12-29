@@ -1,16 +1,23 @@
-## Таран: явные состояния chase → wind → dash → rest. Тело зовёт tick, своего _process нет.
-## Таймеры те же, что у прежнего _charger. Док: docs/ENEMIES.md › Состояния
+## Таран: погоня, замах, рывок, отдых. Своего _process нет.
+## enemy_special.gd (особые роли) зовёт tick. Состояния ведёт fsm.gd (помощник явных состояний). extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает rng_tap.gd (поток случайных чисел).
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
+## Подключает fsm.gd (состояния роли).
 const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
 
-## Таблица: chase→wind (коридор и слот), wind→dash (таймер),
-## dash→rest (таймер+RngTap), rest→chase (таймер).
+## Разрешённые переходы: погоня в замах, замах в рывок, рывок в отдых, отдых в погоню.
 const EDGES := {
 	&"chase": [&"wind"],
 	&"wind": [&"dash"],
@@ -18,9 +25,11 @@ const EDGES := {
 	&"rest": [&"chase"],
 }
 
+## Помощник явных состояний этого тарана.
 var fsm: RefCounted = Fsm.new()
 
 
+## Кадр тарана: рывок, замах, отдых или погоня.
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
 	var offset: Vector3 = body.flat(player)
@@ -40,10 +49,12 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	_chase(body, player, offset)
 
 
+## Меняет явное состояние тарана.
 func _go(body: CharacterBody3D, next: StringName) -> void:
 	fsm.change(body, next)
 
 
+## Рывок по зафиксированному направлению. Один удар игроку за рывок.
 func _dash(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	body.dash -= delta
 	body.velocity = body.aim * Config.CHARGER_DASH
@@ -55,6 +66,7 @@ func _dash(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 		body.show_dash_line(Vector3.ZERO, false)
 
 
+## Замах на месте с линией рывка. По окончании начинает рывок.
 func _wind(body: CharacterBody3D, delta: float) -> void:
 	body.wind -= delta
 	body.paint(true)
@@ -67,6 +79,7 @@ func _wind(body: CharacterBody3D, delta: float) -> void:
 		body.show_dash_line(Vector3.ZERO, false)
 
 
+## Отдых после рывка: медленный шаг к цели тактики.
 func _rest(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	body.rest -= delta
 	body.show_dash_line(Vector3.ZERO, false)
@@ -80,6 +93,7 @@ func _rest(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	) * 0.55 * rest_step.normalized()
 
 
+## Погоня к предсказанной точке. Если полоса рывка свободна — начинает замах.
 func _chase(body: CharacterBody3D, player: Node3D, offset: Vector3) -> void:
 	var predicted: Vector3 = Predict.point(body, player, Config.LEAD_CHARGER, Steer.nid(body))
 	var to_pred: Vector3 = predicted - body.global_position
@@ -102,6 +116,7 @@ func _chase(body: CharacterBody3D, player: Node3D, offset: Vector3) -> void:
 		body.velocity = Steer.pace(body.get_tree(), body.speed, body) * step.normalized()
 
 
+## Дистанция и угол к ходу игрока позволяют начать рывок.
 func _lane(body: CharacterBody3D, player: Node3D, offset: Vector3) -> bool:
 	if offset.length() < Config.CHARGER_MIN_RANGE or offset.length() > Config.CHARGER_MAX_RANGE:
 		return false
@@ -118,6 +133,7 @@ func _lane(body: CharacterBody3D, player: Node3D, offset: Vector3) -> bool:
 	return ang >= Config.CHARGER_FLANK_MIN and ang <= Config.CHARGER_FLANK_MAX
 
 
+## Точка сбоку от предсказанного хода игрока, чтобы выйти на полосу рывка.
 func _flank(body: CharacterBody3D, player: Node3D) -> Vector3:
 	var head: Vector3 = Predict.heading()
 	if head.length_squared() < 0.01:
