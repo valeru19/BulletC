@@ -176,7 +176,7 @@ func has_run_file() -> bool:
 	return FileAccess.file_exists(UserFiles.file("run.cfg"))
 
 
-## Читает видео и звук из settings.cfg. Клавиши читает binds.gd из [input].
+## Читает видео и звук из settings.cfg. Клавиши читает binds.gd из [input] (секция клавиш).
 func load_settings() -> Dictionary:
 	var data := {
 		"fullscreen": true,
@@ -205,7 +205,7 @@ func load_settings() -> Dictionary:
 	return data
 
 
-## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом. [input] не затирает.
+## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом. [input] (секция клавиш) не затирает.
 func store_settings(data: Dictionary) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(UserFiles.file("settings.cfg"))

@@ -1,4 +1,4 @@
-## Таблица клавиш вкладки «Игра»: исходные назначения и запись секции input в settings.cfg. Не узел сцены.
+## Таблица клавиш вкладки «Игра»: исходные назначения и запись секции input (клавиши) в settings.cfg. Не узел сцены.
 ## main.gd (главная сцена) зовёт register при старте. Колесо (тип патрона) и пауза не переназначаются.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
@@ -38,7 +38,7 @@ const LIST: Array = [
 const EXTRA: Dictionary = { &"zoom_in": [KEY_KP_ADD], &"zoom_out": [KEY_KP_SUBTRACT] }
 
 
-## Объявляет действия, ставит исходные назначения, читает секцию input.
+## Объявляет действия, ставит исходные назначения, читает секцию input (клавиши).
 static func register() -> void:
 	for row: Dictionary in LIST:
 		_ensure(StringName(row[&"id"]))
@@ -58,7 +58,7 @@ static func reset_listed() -> void:
 		_apply_row(row)
 
 
-## Читает секцию input. Нет ключа — исходное назначение. Чужой ключ не трогает.
+## Читает секцию input (клавиши). Нет ключа — исходное назначение. Чужой ключ не трогает.
 static func apply_file() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(UserFiles.file("settings.cfg")) != OK:
@@ -85,7 +85,7 @@ static func apply_file() -> void:
 		_set_primary(id, event)
 
 
-## Пишет секцию input, остальные секции файла не трогает.
+## Пишет секцию input (клавиши), остальные секции файла не трогает.
 static func save_file() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(UserFiles.file("settings.cfg"))
