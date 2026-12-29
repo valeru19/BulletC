@@ -223,7 +223,7 @@ func _battery(night: Node) -> int:
 	night.set(&"battery", 0.0)
 	night.call(&"_tick_charge", 0.0)
 	night.set(&"charging", true)
-	# _tick_charge читает Input; линейный набор батареи без удержания клавиши.
+	# _tick_charge читает Input (ввод); линейный набор батареи без удержания клавиши.
 	night.set(&"battery", 0.0)
 	var step := Config.FLASHLIGHT_BATTERY / Config.FLASHLIGHT_CHARGE
 	night.set(&"battery", minf(Config.FLASHLIGHT_BATTERY, step * Config.FLASHLIGHT_CHARGE))

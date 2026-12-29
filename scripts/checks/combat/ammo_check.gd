@@ -84,7 +84,7 @@ func _tap_fmj(weapon: Node) -> int:
 	return 0
 
 
-## cycle_wheel крутит fmj → ap → fire и обратно.
+## cycle_wheel крутит обычный fmj → бронебойный ap → зажигательный fire и обратно.
 func _cycle(weapon: Node) -> int:
 	weapon.set(&"wheel", &"fmj")
 	weapon.call(&"cycle_wheel", 1)
@@ -117,7 +117,7 @@ func _hold_ap(weapon: Node) -> int:
 	return 0
 
 
-## Удержание R при колесе fire списывает зажигательный запас; preview_shell буквы f.
+## Удержание R при колесе fire (зажигательный) списывает зажигательный запас; preview_shell буквы f.
 func _hold_fire(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 40)
@@ -417,7 +417,7 @@ func _step(weapon: Node, delta: float) -> void:
 	weapon.call(&"_physics_process", delta)
 
 
-## Нажимает или отпускает действие reload, если состояние изменилось.
+## Нажимает или отпускает действие reload (перезарядка), если состояние изменилось.
 func _press(down: bool) -> void:
 	if down == _reload_down:
 		return

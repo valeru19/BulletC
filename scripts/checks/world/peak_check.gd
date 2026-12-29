@@ -463,7 +463,7 @@ func _worst_from(values: Array[float], start: int) -> float:
 	return worst
 
 
-## Первый индекс с start, где значение равно target, иначе −1.
+## Первый индекс с start, где значение равно цели target, иначе −1.
 func _index_of_from(values: Array[float], target: float, start: int) -> int:
 	for index: int in range(start, values.size()):
 		if is_equal_approx(values[index], target):

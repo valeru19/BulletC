@@ -380,7 +380,7 @@ func _commander(kind: StringName, hp: int) -> CharacterBody3D:
 	return body
 
 
-## Пуля штурмовой с буквой letter бьёт target через _damage_once.
+## Пуля штурмовой с буквой letter бьёт цель target через _damage_once.
 func _fire_letter(target: Node3D, travel: Vector3, letter: String, is_ap: bool) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -397,7 +397,7 @@ func _fire_letter(target: Node3D, travel: Vector3, letter: String, is_ap: bool) 
 	return bullet
 
 
-## Зажигательная пуля штурмовой бьёт target через _damage_once.
+## Зажигательная пуля штурмовой бьёт цель target через _damage_once.
 func _fire_round(target: Node3D, travel: Vector3) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)

@@ -315,7 +315,7 @@ func _death(weapon: Node, player: Node3D) -> int:
 
 
 ## Этап 26: ствол + дробовик теперь в одном классе (main), не могут держаться вместе — второй
-## ствол для этого теста берём из другого класса (smg/revolver, light), а слоты задаём явно
+## ствол для этого теста берём из другого класса (smg/revolver, лёгкий класс light), а слоты задаём явно
 ## новым (slot_c) форматом, чтобы не зависеть от миграции.
 func _switch(weapon: Node) -> int:
 	_idle(weapon)
@@ -733,7 +733,7 @@ func _step(weapon: Node, delta: float) -> void:
 	weapon.call(&"_physics_process", delta)
 
 
-## Нажимает или отпускает действие reload.
+## Нажимает или отпускает действие reload (перезарядка).
 func _press_reload(down: bool) -> void:
 	if down == _reload_down:
 		return
@@ -744,7 +744,7 @@ func _press_reload(down: bool) -> void:
 		Input.action_release(&"reload")
 
 
-## Нажимает или отпускает действие fire.
+## Нажимает или отпускает действие fire (огонь).
 func _press_fire(down: bool) -> void:
 	if down == _fire_down:
 		return

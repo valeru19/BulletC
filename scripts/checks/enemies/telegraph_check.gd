@@ -73,7 +73,7 @@ func _expect(attack: StringName, owner: StringName) -> void:
 		_bad += 1
 
 
-## Ближние атаки на жетоне melee, очереди на shot; очередь офицера без жетона.
+## Ближние атаки на жетоне melee (ближний бой), очереди на shot (выстрел); очередь офицера без жетона.
 func _tokens() -> void:
 	var melee: Array[StringName] = [&"runner_dash", &"shield_bash"]
 	for attack: StringName in melee:
@@ -109,7 +109,7 @@ func _no_group_scan() -> void:
 		_bad += 1
 
 
-## В теле функции header файла path есть подстрока needle; нет функции — тоже истина.
+## В теле функции header файла path есть подстрока needle (искомый кусок); нет функции — тоже истина.
 func _body_has(path: String, header: String, needle: String) -> bool:
 	var text := FileAccess.get_file_as_string(path)
 	var start := text.find(header)

@@ -16,7 +16,7 @@ const ShotSynth := preload("res://scripts/fx/shot_synth.gd")
 const GUNS: Array[StringName] = [
 	&"revolver", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper_rifle", &"machine_gun", &"launcher",
 ]
-## Материалы попадания для рендера hit.
+## Материалы попадания для отрисовки звука hit.
 const HITS: Array[StringName] = [
 	&"flesh", &"head", &"armor", &"shield", &"wood", &"metal", &"concrete", &"gas",
 ]

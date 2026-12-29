@@ -66,7 +66,7 @@ func _time() -> int:
 	return 0
 
 
-## ×1,25 в конце: int(round(float)). 0.5 от нуля вверх для положительных.
+## ×1,25 в конце: округление int(round(float)). 0.5 от нуля вверх для положительных.
 func _round_rule() -> int:
 	var half := int(round(2.5))
 	print("ROUND rule=int(round) half_2.5=%d sample_3162.5=%d" % [half, int(round(3162.5))])

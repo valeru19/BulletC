@@ -68,7 +68,7 @@ func _data() -> int:
 		var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
 		var radius := int(built.get("radius", 6))
 		var mask: Dictionary = built.get("mask", { })
-		# Было: край квадрата radius. Стало: контур пола комнаты. Причина: G1.
+		# Было: край квадрата radius (радиус). Стало: контур пола комнаты. Причина: G1.
 		for door: Dictionary in built.get("player_doors", []):
 			if not _on_edge(door, radius, mask):
 				bad += _fail("дверь игрока не в стене")
@@ -118,7 +118,7 @@ func _data() -> int:
 	return bad
 
 
-## Клетка двери на маске и сосед по стороне wall вне пола; без маски — край квадрата radius.
+## Клетка двери на маске и сосед по стороне wall вне пола; без маски — край квадрата radius (радиус).
 func _on_edge(door: Dictionary, radius: int, mask: Dictionary = { }) -> bool:
 	var x := int(door.get("x", 0))
 	var z := int(door.get("z", 0))

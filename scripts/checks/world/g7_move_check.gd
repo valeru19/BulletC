@@ -332,7 +332,7 @@ func _num(body: Node, key: StringName) -> float:
 	return 0.0
 
 
-## Тело в замахе, отходе, отскоке, перезарядке или в состоянии bite/wind/aim/line/post.
+## Тело в замахе, отходе, отскоке, перезарядке или в состоянии bite/wind/aim/line/post (укус, замах, прицел, линия, пост).
 func _combat_reason(body: Node) -> bool:
 	if _num(body, &"wind") > 0.0:
 		return true

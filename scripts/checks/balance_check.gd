@@ -262,7 +262,7 @@ func _charger(body: Dictionary, delta: float, player_speed: float) -> int:
 	return hurt
 
 
-## Сближает тело с игроком на (speed − player_speed) × delta, не ближе range и не дальше 11 м.
+## Сближает тело с игроком на (speed − player_speed) × delta, не ближе дальности range и не дальше 11 м.
 func _close(body: Dictionary, speed: float, player_speed: float, delta: float) -> void:
 	var gap := float(body["dist"]) - (speed - player_speed) * delta
 	body["dist"] = clampf(gap, float(body["range"]), 11.0)

@@ -107,7 +107,7 @@ func _dealt(gun: StringName, ammo: StringName, armor: float) -> int:
 	return maxi(1, int(round(float(base) * Harm.resist(armor, ammo))))
 
 
-## Интервал выстрела: FIRE_INTERVAL у штурмовой, иначе interval карточки.
+## Интервал выстрела: FIRE_INTERVAL у штурмовой, иначе interval (пауза) карточки.
 func _interval(gun: StringName) -> float:
 	if gun == &"rifle":
 		return Config.FIRE_INTERVAL

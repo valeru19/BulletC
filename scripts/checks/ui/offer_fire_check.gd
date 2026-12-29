@@ -69,7 +69,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## Добавляет действие fire, если его ещё нет.
+## Добавляет действие fire (огонь), если его ещё нет.
 func _ensure_fire() -> void:
 	if not InputMap.has_action(&"fire"):
 		InputMap.add_action(&"fire")

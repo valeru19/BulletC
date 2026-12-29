@@ -78,7 +78,7 @@ func _spread(weapon: Node, player: CharacterBody3D) -> int:
 	return 0
 
 
-## Этап 26: "sniper" слит в "rifle" (см. relics.gd), равно как и 1-арг. equip_slot(id) —
+## Этап 26: "sniper" слит в "rifle" (см. relics.gd), равно как и вызов equip_slot с одним ключом —
 ## слот теперь выбирается по классу ствола, не передаётся отдельным индексом.
 func _draw(weapon: Node, pool: Pool) -> int:
 	pool.shots.clear()
@@ -172,7 +172,7 @@ func _camera_and_sparks() -> int:
 	return 0
 
 
-## Нажимает или отпускает действие fire, если состояние изменилось.
+## Нажимает или отпускает действие fire (огонь), если состояние изменилось.
 func _press_fire(down: bool) -> void:
 	if down == _fire_down:
 		return

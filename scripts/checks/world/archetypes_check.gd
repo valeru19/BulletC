@@ -198,7 +198,7 @@ func _door_blocked(built: Dictionary) -> bool:
 	return false
 
 
-## На краях квадрата ±radius в полосе шириной 5 клеток есть blocked.
+## На краях квадрата ±radius в полосе шириной 5 клеток есть закрытые клетки blocked.
 func _blocks_door(blocked: Dictionary, radius: int) -> bool:
 	for z: int in [-radius, radius]:
 		for x: int in range(-2, 3):

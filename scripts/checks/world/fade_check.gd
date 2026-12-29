@@ -1,4 +1,4 @@
-## Прозрачность камеры: пороги укрытия и стены, alpha FADE_ALPHA, потолок FADE_MAX, урон и ночь не меняются.
+## Прозрачность камеры: пороги укрытия и стены, прозрачность alpha равна FADE_ALPHA, потолок FADE_MAX, урон и ночь не меняются.
 ## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/cover/cover_fade.gd, scripts/fx/effects.gd, scripts/world/cover/cover_kit.gd.
 ## Док: docs/IMPLEMENTED.md
 extends SceneTree
@@ -103,7 +103,7 @@ func _mid() -> Vector3:
 	return (_cam.global_position + _player.global_position) * 0.5
 
 
-## Крупный ящик на линии камера–игрок включает fade_on и alpha около FADE_ALPHA.
+## Крупный ящик на линии камера–игрок включает fade_on и прозрачность alpha около FADE_ALPHA.
 func _blocked() -> int:
 	_aim_cam()
 	var cover := _box(_mid(), Vector3(6.0, 6.0, 2.4), Config.LAYER_COVER, &"covers")
@@ -176,7 +176,7 @@ func _wall() -> int:
 	return 0
 
 
-## Капитальная перегородка с метой partition включает fade_on и alpha около FADE_ALPHA.
+## Капитальная перегородка с метой partition включает fade_on и прозрачность alpha около FADE_ALPHA.
 func _capital() -> int:
 	_aim_cam()
 	var wall := _box(

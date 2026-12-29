@@ -60,7 +60,7 @@ func _wide_gap() -> int:
 	return 0
 
 
-## Красит две стены с просветом width и сравнивает reachable(..., true) с ожиданием.
+## Красит две стены с просветом width и сравнивает достижимость reachable(..., true) с ожиданием.
 func _corridor(width: float, expect_wide: bool) -> bool:
 	var tactics := _tactics()
 	tactics.call(&"bind", { "radius": 12, "span": 12, "mask": { }, "cores": { } })
