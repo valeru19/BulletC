@@ -469,7 +469,12 @@ func goal(body: Variant) -> Variant:
 		and _in_hall_or_gap(spot)
 	):
 		var hunt := (player as Node3D).global_position
-		if spot.distance_to(hunt) <= Config.SHOOTER_POST_MIN + Config.GRID_STEP:
+		## Пост только в комнате игрока. В щели у плиты двери — ось, иначе кольцо тянет в косяк.
+		if (
+			not in_corridor(spot)
+			and same_room(body, player)
+			and spot.distance_to(hunt) <= Config.SHOOTER_POST_MIN + Config.GRID_STEP
+		):
 			return _fire_ring(body, hunt)
 		return hall_goal(body as Node3D, hunt)
 	if player != null and _on_hall_duty(body as Node3D, _anchor(body, player)):
@@ -856,12 +861,7 @@ func hall_goal(body: Variant, hunt: Vector3) -> Vector3:
 		var gap := Vector3(mouth.x - spot.x, 0.0, mouth.z - spot.z)
 		if gap.length_squared() > 0.36:
 			return mouth
-		var a := _axis_point(box, 0.0)
-		a.y = spot.y
-		var b := _axis_point(box, 1.0)
-		b.y = spot.y
-		var t := 0.2 if spot.distance_squared_to(a) <= spot.distance_squared_to(b) else 0.8
-		var inside := _axis_point(box, t)
+		var inside := _hall_enter(box, spot)
 		inside.y = spot.y
 		return inside
 	return _next_on_axis(spot, hunt, box)
@@ -1017,6 +1017,18 @@ func _axis_point(box: Dictionary, t: float) -> Vector3:
 	var z2 := lerpf(float(box["minz"]), float(box["maxz"]), t)
 	var x2 := (float(box["minx"]) + float(box["maxx"])) * 0.5
 	return Vector3(x2, 0.0, z2)
+
+
+## Точка на оси сразу за своим ртом: вход в коридор, не стойка у косяка.
+func _hall_enter(box: Dictionary, from: Vector3) -> Vector3:
+	var a := _axis_point(box, 0.0)
+	a.y = from.y
+	var b := _axis_point(box, 1.0)
+	b.y = from.y
+	var t := 0.22 if from.distance_squared_to(a) <= from.distance_squared_to(b) else 0.78
+	var inside := _axis_point(box, t)
+	inside.y = from.y
+	return inside
 
 
 func _mouth(box: Dictionary, from: Vector3) -> Vector3:
@@ -2416,11 +2428,14 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 		if _in_hall_or_gap(spot):
 			if (
 				player != null
-				and _zone_at(hunt) >= 0
+				and same_room(body, player)
 				and spot.distance_to(hunt) <= Config.SHOOTER_POST_MIN + Config.GRID_STEP
 			):
 				return _fire_ring(body, hunt)
 			return hall_goal(body as Node3D, hunt)
+		## Чужая комната: сначала проём и ось, даже если игрок виден сквозь коридор.
+		if player != null and not same_room(body, player):
+			return _zone_patrol(body, spot)
 		if _mem_los(body, player):
 			var wish := _snap_floor(_wish.get(id, hunt), kind)
 			if in_corridor(wish):
@@ -2428,8 +2443,6 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 			if _nav != null:
 				return _nav.step_to(spot, wish)
 			return wish
-		if player != null and not same_room(body, player):
-			return _zone_patrol(body, spot)
 		return _fire_ring(body, hunt)
 	if not _sense.may_chase(id) and not _mem_los(body, player):
 		var spr := float(_sense.spread.get(id, 0.0))
@@ -2464,6 +2477,7 @@ func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
 		var door := _door_post(body as Node, zone)
 		door.y = spot.y
 		var gap := Vector3(door.x - spot.x, 0.0, door.z - spot.z).length()
+		## Пока далеко — к проёму. У косяка — hall_goal внутрь оси, не рот.
 		if gap >= 1.35:
 			return door
 		return hall_goal(body as Node3D, player.global_position)
