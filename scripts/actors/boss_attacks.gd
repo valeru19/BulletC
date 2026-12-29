@@ -127,6 +127,7 @@ func _player_cover(player: Node3D) -> Node:
 func _mortar(player: Node3D) -> void:
 	for index: int in 5:
 		var angle := float(index) / 5.0 * TAU
+		# Пять точек кольцом в 2,2 м вокруг игрока.
 		var spot := player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * 2.2
 		_lob(spot)
 
@@ -170,6 +171,7 @@ func _on_beam(player: Node3D) -> bool:
 	var along := offset.dot(_aim)
 	if along < 0.4 or along > Config.BOSS_BEAM_LENGTH:
 		return false
+	# Поперечное расстояние до оси луча не больше ширины луча.
 	return (offset - _aim * along).length() <= Config.BOSS_BEAM_WIDTH
 
 
@@ -239,6 +241,7 @@ func _hit_wall() -> bool:
 		if not other is CollisionObject3D:
 			continue
 		var layer := (other as CollisionObject3D).collision_layer
+		# Стена мира, не укрытие и не пол: нормаль почти горизонтальная.
 		if (layer & Config.LAYER_WORLD) == 0 or (layer & Config.LAYER_COVER) != 0:
 			continue
 		if absf(hit.get_normal().y) < 0.45:

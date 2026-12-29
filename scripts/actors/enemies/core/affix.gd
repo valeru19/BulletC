@@ -115,6 +115,7 @@ static func tick(body: Node3D, delta: float) -> void:
 			state["regen"] = 0.0
 			var hp := int(body.get("hp"))
 			var cap := int(state.get("max_hp", hp))
+			# Реген не поднимает мёртвое тело и не спорит с замком лечения.
 			if hp > 0 and hp < cap and float(body.get_meta(&"heal_lock", 0.0)) <= 0.0:
 				body.set("hp", hp + 1)
 	if list.has(&"blink"):

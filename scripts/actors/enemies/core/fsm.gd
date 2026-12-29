@@ -1,5 +1,5 @@
 ## Помощник явных состояний противника: смена имени состояния и запись в мету.
-## act_*.gd (поведение роли) делает preload и зовёт change и tick. Своего _process нет. enter и exit — по одному разу на смену. Имя в мете state_name для стенда. extends RefCounted.
+## act_*.gd (поведение роли) подключает файл заранее и зовёт change и tick. Своего _process нет. enter и exit — по одному разу на смену. Имя в мете state_name для стенда. extends RefCounted.
 ## Док: docs/ENEMIES.md
 
 extends RefCounted

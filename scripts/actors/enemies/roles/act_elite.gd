@@ -25,6 +25,7 @@ func run(
 		body.telegraph = 0.0
 		body.gun_left = 0
 		return
+	# Вблизи без патронов и без замаха ветеран бьёт или отходит на пост.
 	if distance < Config.ELITE_CLOSE and body.gun_left <= 0 and body.telegraph <= 0.0:
 		if Squad.may_melee(body) and randf() < Config.ELITE_BASH_CHANCE:
 			body.act_melee(delta, player, direction, distance)

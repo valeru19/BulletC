@@ -99,6 +99,7 @@ func _chase(body: CharacterBody3D, player: Node3D, offset: Vector3) -> void:
 	var to_pred: Vector3 = predicted - body.global_position
 	to_pred.y = 0.0
 	body.face(to_pred)
+	# Рывок только вне натиска, если жетон ближнего боя свободен и полоса сбоку открыта.
 	if not Steer.rush_mode(body, player) and Squad.may_melee(body) and _lane(body, player, offset):
 		body.aim = body.dir(to_pred)
 		body.wind = Config.attack_warn(&"charger_dash")
@@ -126,6 +127,7 @@ func _lane(body: CharacterBody3D, player: Node3D, offset: Vector3) -> bool:
 	if from_player.length_squared() < 0.01 or head.length_squared() < 0.01:
 		return false
 	var ang := absf(head.normalized().angle_to(from_player.normalized()))
+	# Сводим угол к острому: рывок идёт сбоку, не в лоб и не в спину.
 	if ang > PI:
 		ang = TAU - ang
 	if ang > PI * 0.5:

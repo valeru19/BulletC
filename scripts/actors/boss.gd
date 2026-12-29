@@ -102,6 +102,7 @@ func _physics_process(delta: float) -> void:
 			step.y = 0.0
 			if step.length_squared() > 0.04:
 				velocity = Steer.pace(get_tree(), speed) * step.normalized()
+		# На замахе дальних ударов командир шагает вбок, чтобы не стоять на месте.
 		elif _attack == &"shot" or _attack == &"laser" or _attack == &"lob" or _attack == &"blink":
 			_sidestep()
 		if _wind <= 0.0:
@@ -169,6 +170,7 @@ func _physics_process(delta: float) -> void:
 	var dist := offset.length()
 	if dist > 0.01:
 		_face(offset.normalized())
+		# На третьей фазе командир склада ходит быстрее на четверть.
 		var pace := speed * (1.25 if phase >= 3 and behavior == &"stock" else 1.0)
 		var heading := offset.normalized()
 		if behavior == &"stock" and dist >= 5.0 and dist <= 9.0:
@@ -285,6 +287,7 @@ func _resolve(player: Node3D) -> void:
 			_burst_gap = 0.0
 			_burst_fired = 0
 			_burst_cool = Config.BOSS_BURST_WAIT
+			# Занятость очереди: паузы между выстрелами плюс короткий хвост.
 			_busy = float(Config.BOSS_BURST_COUNT - 1) * Config.BOSS_BURST_GAP + 0.2
 		&"slam":
 			_slam(player)

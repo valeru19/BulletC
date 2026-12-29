@@ -191,6 +191,7 @@ func _physics_process(delta: float) -> void:
 		_throw()
 	if weapon != null:
 		_show_carried_weapon(weapon)
+	# Магнит добычи работает только в бою, когда доска операции на месте.
 	if Input.is_action_just_pressed(&"magnet") and _in_fight() and board != null:
 		var aim := _aim_point
 		if aim == Vector3.ZERO:

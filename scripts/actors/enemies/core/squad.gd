@@ -165,6 +165,7 @@ static func nearest_officer(body: Node) -> Node3D:
 	if frame != _off_frame:
 		_off_frame = frame
 		_off_cache = _scan_officer(body, spatial)
+	# Кэш кадра сбрасываем, если офицер уже мёртв.
 	if _off_cache != null and is_instance_valid(_off_cache) and int(_off_cache.get(&"hp")) <= 0:
 		_off_cache = _scan_officer(body, spatial)
 	if _off_cache == null or not is_instance_valid(_off_cache):

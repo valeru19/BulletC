@@ -106,7 +106,7 @@ static func in_corridor(body: Variant) -> bool:
 	return bool(tactics.call(&"in_corridor", spatial.global_position))
 
 
-## Стенд без Jolt: сдвиг по скорости. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
+## Стенд без физического движка Jolt: сдвиг по скорости. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
 static func _slide(body: CharacterBody3D) -> void:
 	if not in_corridor(body):
 		_nav_rules(body)
@@ -337,9 +337,10 @@ static var _see_until: Dictionary = { }
 ## Тот же взгляд, но из заданной точки, не из глаз тела.
 
 
-## Взгляд из точки from до цели. Один ящик пропускает, второй и стена закрывают.
+## Взгляд из точки from (откуда смотрим) до цели. Один ящик пропускает, второй и стена закрывают.
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	var id := nid(body)
+	# Квант 0,5 м и упаковка четырёх байт в один ключ кэша взгляда.
 	var qx := int(floor(target.x * 2.0)) + 128
 	var qz := int(floor(target.z * 2.0)) + 128
 	var fx := int(floor(from.x * 2.0)) + 128
@@ -933,6 +934,7 @@ static func _nav_rules(body: CharacterBody3D) -> void:
 	var passage := 8.0
 	if tactics != null and tactics.has_method(&"passage_at"):
 		passage = float(tactics.call(&"passage_at", body.global_position))
+	# Не каждый кадр: таран и командир в узком проходе всё равно режут скорость.
 	if (phys_frame(body) + nid(body)) % Config.AI_STRIDE != 0:
 		if not (Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M):
 			return

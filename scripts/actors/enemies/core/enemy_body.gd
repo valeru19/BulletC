@@ -663,6 +663,7 @@ func _paint(wind: bool) -> void:
 		return
 	var tint := Color(1.0, 0.85, 0.4) if wind else color
 	if behavior == &"summoner" and not wind:
+		# Радист пульсирует цветом, чтобы его было видно среди своих.
 		var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
 		tint = color.lerp(Color(0.85, 0.7, 1.0), pulse)
 	_material.albedo_color = tint
