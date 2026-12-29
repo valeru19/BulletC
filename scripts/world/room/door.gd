@@ -1,29 +1,47 @@
-## Одна дверь в стене: вход героя (песочная), выход после зачистки или вход противника (красная).
-## Рамка и полотно. Ставит room_portals. После зачистки полотно выхода открывается (light_up).
-## Док: docs/IMPLEMENTED.md › Арены
+## Дверь в стене помещения: вход героя, выход после зачистки или вход противника.
+## Ставит room_portals.gd (расстановка проёмов). extends Node3D: рамка, полотно, зона перехода.
+## Док: docs/IMPLEMENTED.md
 extends Node3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
 
+## Куда ведёт выход игрока. Отрицательное значение — конец объекта.
 var target_id: int = -1
+## Подпись выхода на карте. Пишет room_portals.gd (открытие после зачистки).
 var title: String = ""
+## Роль проёма: игрок, вход или противник.
 var role: StringName = &"player"
+## Выход игрока уже открыт после зачистки.
 var lit: bool = false
+## Сторона стены, на которой стоит проём.
 var wall: StringName = &"n"
 
+## Материал рамки проёма.
 var _frame_mat: StandardMaterial3D
+## Материал полотна двери.
 var _panel_mat: StandardMaterial3D
+## Полотно двери.
 var _panel: MeshInstance3D
+## Ручка двери.
 var _handle: MeshInstance3D
+## Полотно закрытого выхода игрока. Снимается в light_up (открытие выхода).
 var _barrier: StaticBody3D
+## Фаза мигания лампы предупреждения.
 var _pulse: float = 0.0
+## Переход уже запущен, повторный вход не зовёт flow.
 var _busy: bool = false
 ## Номер комнаты штампа. Выбор двух дверей группы.
 var zone: int = -1
+## Сколько ещё мигает лампа предупреждения.
 var _warn_left: float = 0.0
+## Модель лампы предупреждения.
 var _lamp: MeshInstance3D
+## Свет лампы предупреждения.
 var _lamp_light: OmniLight3D
+## Материал лампы предупреждения.
 var _warn_mat: StandardMaterial3D
 
 
@@ -53,6 +71,7 @@ func light_up() -> void:
 				(child as CollisionShape3D).disabled = true
 
 
+## Крутит свечение открытой рамки и шаг мигания лампы.
 func _process(delta: float) -> void:
 	if _warn_left > 0.0:
 		tick_warn(delta)
@@ -65,7 +84,7 @@ func _process(delta: float) -> void:
 		_panel_mat.emission_energy_multiplier = glow * 0.35
 
 
-## Лампа над дверью: 1,5 с мигает, видна в темноте (night_keep).
+## Лампа над дверью: мигает заданное время, видна в темноте (night_keep).
 func begin_warn(seconds: float) -> void:
 	_warn_left = seconds
 	if _lamp != null:
@@ -106,6 +125,7 @@ func warn_sound() -> void:
 	player.queue_free()
 
 
+## Красит рамку и полотно по роли. Открытый выход прячет полотно и ручку.
 func _paint() -> void:
 	if _frame_mat == null:
 		return
@@ -149,6 +169,7 @@ func _physics_process(_delta: float) -> void:
 	_go()
 
 
+## Игрок вошёл в зону открытого выхода — переход без клавиши.
 func _on_body(body: Node) -> void:
 	if role != &"player" or not lit or _busy:
 		return
@@ -157,6 +178,7 @@ func _on_body(body: Node) -> void:
 	_go()
 
 
+## Просит flow перейти в следующее помещение или закончить объект.
 func _go() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
@@ -173,6 +195,7 @@ func _go() -> void:
 		_busy = false
 
 
+## Поворачивает проём лицом внутрь помещения по стороне стены.
 func _face_inward() -> void:
 	match wall:
 		&"s":
@@ -185,6 +208,7 @@ func _face_inward() -> void:
 			rotation.y = 0.0
 
 
+## Собирает рамку, полотно и ручку проёма.
 func _build_visual() -> void:
 	_frame_mat = StandardMaterial3D.new()
 	_panel_mat = StandardMaterial3D.new()
@@ -220,6 +244,7 @@ func _build_visual() -> void:
 	add_child(_handle)
 
 
+## Один брусок рамки или полотна.
 func _part(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -231,6 +256,7 @@ func _part(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
 	return node
 
 
+## Закрывает выход игрока и вход, пока помещение не зачищено.
 func _build_barrier() -> void:
 	if role != &"player" and role != &"entry":
 		return
@@ -246,6 +272,7 @@ func _build_barrier() -> void:
 	add_child(_barrier)
 
 
+## Зона перед выходом игрока: вход тела запускает переход.
 func _build_trigger() -> void:
 	if role != &"player":
 		return
@@ -264,12 +291,13 @@ func _build_trigger() -> void:
 	add_child(area)
 
 
+## Расстояние до точки по полу, без высоты.
 func _planar(at: Vector3) -> float:
 	var here := global_position
 	return Vector2(at.x - here.x, at.z - here.z).length()
 
 
-## Лампа предупреждения: unshaded + OmniLight, ночь её не гасит.
+## Лампа предупреждения: материал без затенения и OmniLight3D, ночь её не гасит.
 func _build_lamp() -> void:
 	if role != &"enemy":
 		return

@@ -1,17 +1,26 @@
-## Вход в помещение через отдельную дверь: спавн внутри, барьер, нет автоперехода.
-## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+## Входная дверь: появление внутри, барьер, нет автоперехода, выход зажигается после зачистки.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/room/layout.gd, scripts/world/room/room_shape.gd, scripts/world/room/door.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает door.gd.
 const DoorScript := preload("res://scripts/world/room/door.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Число ошибок.
 var _bad := 0
 
 
+## Кадр 0 собирает мир; кадр 1 ищет старый open_doors, проверяет раскладки и живые двери.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_world = Node3D.new()
@@ -32,6 +41,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## 80 кодов × 3 объекта: вход на полу, появление рядом, вход не на той же стене что выходы если стен две и больше.
 func _layouts() -> int:
 	var bad := 0
 	var rooms := 0
@@ -66,6 +76,7 @@ func _layouts() -> int:
 	return bad
 
 
+## Одна арена: вход и появление на маске, появление не дальше 8 клеток от входа, вход не совпадает с выходом.
 func _one_layout(built: Dictionary) -> int:
 	# Было: вход на оболочке квадрата. Стало: entry_door стартовой комнаты. Причина: G1.
 	var mask: Dictionary = built.get("mask", { })
@@ -99,6 +110,7 @@ func _one_layout(built: Dictionary) -> int:
 	return 0
 
 
+## Множество сторон контура маски.
 func _wall_types(built: Dictionary) -> Dictionary:
 	var walls: Dictionary = { }
 	var mask: Dictionary = built.get("mask", { })
@@ -107,6 +119,7 @@ func _wall_types(built: Dictionary) -> Dictionary:
 	return walls
 
 
+## Точка на 1,9 м внутрь от портала входа.
 func _spawn_pose(entry: Dictionary) -> Vector3:
 	var at := _portal_world(entry)
 	var wall := StringName(entry.get("wall", &"n"))
@@ -122,6 +135,7 @@ func _spawn_pose(entry: Dictionary) -> Vector3:
 	return at
 
 
+## Мировая точка на внешней грани клетки двери по стороне wall.
 func _portal_world(row: Dictionary) -> Vector3:
 	var wall := StringName(row.get("wall", &"n"))
 	var x := float(row.get("x", 0)) * Config.GRID_STEP
@@ -138,6 +152,7 @@ func _portal_world(row: Dictionary) -> Vector3:
 			return Vector3(x, 0.0, z - half)
 
 
+## Вход держит барьер и не вызывает travel; закрытый выход не пускает; после light_up выход снимает барьер и даёт один переход.
 func _doors() -> int:
 	var stub := _FlowStub.new()
 	stub.name = "flow_stub"
@@ -203,6 +218,7 @@ func _doors() -> int:
 	return 0
 
 
+## Первый StaticBody3D среди детей двери.
 func _barrier_of(door: Node) -> StaticBody3D:
 	for child in door.get_children():
 		if child is StaticBody3D:
@@ -210,6 +226,7 @@ func _barrier_of(door: Node) -> StaticBody3D:
 	return null
 
 
+## Есть ли у двери Area3D.
 func _has_area(door: Node) -> bool:
 	for child in door.get_children():
 		if child is Area3D:
@@ -217,11 +234,13 @@ func _has_area(door: Node) -> bool:
 	return false
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1
 
 
+## Ищет в игровых скриптах старые has_method open_doors.
 func _old_open_calls() -> int:
 	var needles := PackedStringArray(["has_method(&\"open_doors\")", "has_method(\"open_doors\")"])
 	var hits := _scan_dir("res://scripts", needles)
@@ -230,6 +249,7 @@ func _old_open_calls() -> int:
 	return 0
 
 
+## Обходит .gd вне папки проверок и считает вхождения игл.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)
@@ -258,16 +278,19 @@ class _FlowStub extends Node:
 	var trips: int = 0
 
 
+	## Считает вызов перехода и возвращает да.
 	func travel(_id: int) -> bool:
 		trips += 1
 		return true
 
 
+	## Считает вызов конца объекта и возвращает да.
 	func finish_floor() -> bool:
 		trips += 1
 		return true
 
 
+	## Считает выход на карту и возвращает да.
 	func leave_to_map() -> bool:
 		trips += 1
 		return true

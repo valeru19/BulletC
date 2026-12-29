@@ -1,16 +1,23 @@
-## Полный набор снаряжения не должен снимать ветерана или командира объекта с одного удара.
-## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 3. Потолки
-## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки. Проверка, в игру не входит
+## Полный набор снаряжения не снимает ветерана или командира с одного удара; потолок BOSS_HIT_CAP_WEAK.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, relics.gd, harm.gd, loadout.gd, enemy_profile.gd, boss.gd.
+## Док: docs/DESIGN_BIBLE.md › 3. Потолки.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает loadout.gd.
 const Loadout := preload("res://scripts/runtime/loadout.gd")
+## Подключает enemy_profile.gd.
 const Profile := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
+## Подключает boss.gd.
 const Boss := preload("res://scripts/actors/boss.gd")
 
 
+## Надевает все предметы, бьёт ветерана и командиров, сверяет потолок урона.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	var board := Node.new()

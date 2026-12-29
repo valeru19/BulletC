@@ -1,36 +1,63 @@
-## Сетка помещения и путь врага в обход ящиков.
-## reset_roster чистит тела и пробы игрока между прогонами стенда. Ключи — Steer.nid.
-## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
+## Сетка помещения и учёт тел: клетки твёрдости, путь в обход ящиков. Жетоны удара сюда не входят.
+## Узел сцены. tactics.gd (жетоны пачки) наследует этот файл. Ключи учёта — Steer.nid.
+## Док: docs/ENEMIES.md
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Сколько путей уже построено за жизнь узла.
 var paths_built: int = 0
 
+## Сетка AStarGrid2D помещения.
 var _grid: AStarGrid2D
+## Сдвиг клеток, чтобы отрицательные координаты попали в сетку.
 var _shift: int = 0
+## Тела на учёте тактики.
 var _bodies: Array = []
+## Текущий командир объекта, отдельно от рядовых.
 var _boss: Node = null
+## Укрытия на учёте.
 var _covers: Array = []
+## Тело уже регистрировали.
 var _known: Dictionary = { }
+## Тело уже получило роль на этом шаге.
 var _rated: Dictionary = { }
+## Желаемая точка тела.
 var _wish: Dictionary = { }
+## Жетон ближнего удара.
 var _melee: Dictionary = { }
+## Жетон выстрела.
 var _shots: Dictionary = { }
+## Клетки пути тела.
 var _paths: Dictionary = { }
+## Сколько раз путь тела пересчитывали.
 var _stamps: Dictionary = { }
+## Пост стрелка нужно сменить.
 var _post_dirty: Dictionary = { }
+## Тело в паре с гранатомётчиком.
 var _favored: Dictionary = { }
+## Угол слота давления.
 var _slot_ang: Dictionary = { }
+## Угол поста огня.
 var _fire_ang: Dictionary = { }
+## Дистанция поста огня.
 var _fire_rad: Dictionary = { }
+## Пробы скорости и укрытия игрока за окно тактики.
 var _samples: Array = []
+## Тело игрока.
 var _player: Node3D
+## Подмена опасности перезарядки для проверок. Отрицательное — брать с оружия.
 var _danger_override: float = -1.0
+## Ответ тактики: press (натиск), hide (укрытие), still (стойка), circle (круг).
 var _mode: StringName = &"press"
+## Накопитель до следующего step.
 var _clock: float = 0.0
+## Угол вращения кольца танков и фланга.
 var _spin: float = 0.0
+## Курсор очереди пересчёта путей.
 var _cursor: int = 0
 
 
@@ -61,7 +88,7 @@ func reset_roster() -> void:
 func _refresh_paths() -> void:
 	var pending: Array = []
 	for body: Variant in _bodies:
-		if not _alive(body):
+		if not _alive_spatial(body):
 			continue
 		var id: int = Steer.nid(body)
 		if not _wish.has(id):
@@ -185,14 +212,29 @@ func _segment(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 	return cells
 
 
-## У тела ещё есть здоровье.
-func _alive(body: Node) -> bool:
-	if body == null or not is_instance_valid(body):
+## Ссылка ещё в дереве. До `is` / `as` / полей.
+func _ok(body: Variant) -> bool:
+	return body != null and is_instance_valid(body)
+
+
+## У тела ещё есть здоровье. Variant: освобождённый Object нельзя передать как Node.
+func _alive(body: Variant) -> bool:
+	if not _ok(body):
 		return false
-	var value = body.get("hp")
+	var node := body as Object
+	var value = node.get("hp")
+	if value == null and body is Node:
+		value = (body as Node).get_meta(&"hp", 1)
 	if value == null:
-		value = body.get_meta(&"hp", 1)
+		return false
 	return int(value) > 0
+
+
+## Живое тело в мире: сначала здоровье, потом `is Node3D`.
+func _alive_spatial(body: Variant) -> bool:
+	if not _alive(body):
+		return false
+	return body is Node3D
 
 
 ## Помечает клетку непроходимой.

@@ -1,19 +1,30 @@
 ## Транзит через два коридора без остановок и разворотов. Стая в проёме.
-## Ближе ENGAGE собаки расходятся веером по слотам. Проверка, в игру не входит.
+## Проверка, в игру не входит. Ближе порога боя собаки расходятся по слотам.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Постоянная проверки: метры.
 const STEP_M := 0.55
+## Постоянная проверки: секунды.
 const STOP_S := 0.2
+## Порог резкого поворота, градусы.
 const TURN_DEG := 90.0
+## Служебное поле стенда проверки.
 const DT := 1.0 / 60.0
 
 
+## Берёт карту, гоняет дальний ход, стаю в проёме и веер слотов.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	var built := _pick()
@@ -35,6 +46,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Ищет карту с двумя коридорами.
 func _pick() -> Dictionary:
 	for biome: int in 3:
 		for code: int in 80:
@@ -61,6 +73,7 @@ func _pick() -> Dictionary:
 	return { }
 
 
+## Тело проходит два коридора без долгой остановки.
 func _far_run(built: Dictionary) -> int:
 	var rooms: Array = built.get("rooms", [])
 	var player_cell := _open_in_room(built, rooms[0])
@@ -119,6 +132,7 @@ func _far_run(built: Dictionary) -> int:
 	return 0
 
 
+## Стая в проёме не запирает коридор.
 func _pack_hall(built: Dictionary) -> int:
 	var halls: Array = built.get("corridors", [])
 	var rooms: Array = built.get("rooms", [])
@@ -181,6 +195,7 @@ func _pack_hall(built: Dictionary) -> int:
 	return 0
 
 
+## Ближе порога боя собаки расходятся по слотам.
 func _fan(built: Dictionary) -> int:
 	var rooms: Array = built.get("rooms", [])
 	var player_cell := _open_in_room(built, rooms[0])
@@ -248,6 +263,7 @@ func _fan(built: Dictionary) -> int:
 	return 0
 
 
+## Ставит мир, тактику, героя и тела.
 func _boot(built: Dictionary, player_cell: Vector2i, rows: Array) -> Dictionary:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -286,6 +302,7 @@ func _boot(built: Dictionary, player_cell: Vector2i, rows: Array) -> Dictionary:
 	return { "world": world, "tactics": tactics, "player": player, "bodies": bodies }
 
 
+## Один шаг тактики и цель тела.
 func _step_body(tactics: Node, body: Node3D) -> Vector3:
 	tactics.call(&"_tick_nav", 0.35)
 	tactics.call(&"step")
@@ -304,6 +321,7 @@ func _step_body(tactics: Node, body: Node3D) -> Vector3:
 	return moved
 
 
+## Свободная клетка комнаты.
 func _open_in_room(built: Dictionary, room: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cores: Dictionary = built.get("cores", { })
@@ -320,6 +338,7 @@ func _open_in_room(built: Dictionary, room: Dictionary) -> Vector2i:
 	return Vector2i(999, 999)
 
 
+## Клетка пола без ядра укрытия.
 func _walkable(built: Dictionary, cell: Vector2i) -> bool:
 	var mask: Dictionary = built.get("mask", { })
 	var cores: Dictionary = built.get("cores", { })

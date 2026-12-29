@@ -1,11 +1,15 @@
-## Бюджет угрозы. Ранние волны не шире трёх типов, у каждого вида свой потолок.
-## Снайпер не остаётся без ближнего боя, медик не выходит один.
-## Док: docs/DESIGN_BIBLE.md › 7. Масштаб
+## Состав группы противника: бюджет угрозы, потолки видов, пары ролей. Тела не создаёт.
+## Не узел. Зовёт wave_manager (выпуск групп) и siege.gd. Виды берёт из biomes.gd.
+## Док: docs/ENEMIES.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает affix.gd (усиление тела).
 const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
+## Подключает biomes.gd (карточки объектов).
 const Biomes := preload("res://scripts/data/biomes.gd")
 
 
@@ -63,8 +67,7 @@ static func plan(
 		var packed := _repair(_fill(Config.THREAT_BASE, pool, floor, room_type, rng), floor)
 		var faced := _repair(_with_face(packed, "mini_%d" % floor), floor)
 		return [_pair(faced, Config.THREAT_BASE, pool, floor)]
-	## Stage 26, 1.4: many short waves until the floor's body target. Each wave stays
-	## on THREAT_BASE so the live count stays one small pack, not the whole room.
+	# Много коротких пачек, пока не наберётся цель тел объекта. Каждая пачка на THREAT_BASE.
 	var k := clampf(body_k, 1.0, 2.0)
 	var target := int(
 		round(float(Config.ROOM_BODIES[mini(floor, Config.ROOM_BODIES.size() - 1)]) * k)
@@ -209,7 +212,7 @@ static func _repair(kinds: Array, floor_index: int) -> Array:
 	return out
 
 
-## Swap one extra runner for a partner when the wave still has budget and a type slot.
+## Меняет лишнего бегуна на напарника, если в пачке ещё есть бюджет и слот вида.
 static func _pair(kinds: Array, budget: int, pool: Array[StringName], floor_index: int) -> Array:
 	var out: Array = kinds.duplicate()
 	var counts: Dictionary = { }
@@ -288,6 +291,7 @@ static func _melee_after(counts: Dictionary, partner: String) -> int:
 	return total
 
 
+## Вид из CONTACT_KINDS: ближний бой.
 static func _is_contact(id: String) -> bool:
 	return Config.CONTACT_KINDS.has(id)
 

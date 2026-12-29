@@ -1,54 +1,96 @@
-## Склад, обычная операция, 5 кодов: фризы, метание, застревание, тела в укрытии.
-## Живая сцена с физикой. На g-broken обязана падать. Проверка, в игру не входит.
+## Живая сцена склада: 5 кодов плюс командир объекта; метания, застревание, тела в укрытии, кадры длиннее 33 и 100 мс.
+## Проверка, в игру не входит. Зовётся без окна. Читает scenes/main.tscn, scripts/data/config.gd, scripts/runtime/scene_context.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Коды операции живого прогона.
 const SEEDS: Array[int] = [2, 7, 11, 42, 99]
+## Код операции помещения командира.
 const BOSS_SEED: int = 2
+## Длительность одного шага прогона, секунды.
 const PHASE_S := 4.0
+## Порог застревания, секунды.
 const STUCK_S := 1.5
+## Порог сдвига при застревании, метры.
 const STUCK_M := 0.5
+## Порог резкого поворота, градусы.
 const TURN_DEG := 120.0
+## Потолок резких поворотов за секунду.
 const TURN_PER_S := 2.0
+## Порог длинного кадра 33 мс.
 const FRAME_33 := 0.033
+## Порог очень длинного кадра 100 мс.
 const FRAME_100 := 0.100
 
+## Ход операции стенда.
 var _flow: Node
+## Шаг прогона.
 var _phase := 0
+## Номер кода операции в списке.
 var _seed_i := 0
+## Накопленное время.
 var _acc := 0.0
+## Текущий режим стенда.
 var _mode := &"boot"
+## Число ошибок.
 var _bad := 0
 
+## Счётчик кадров длиннее 33 мс.
 var _over33 := 0
+## Счётчик кадров длиннее 100 мс.
 var _over100 := 0
+## Худший кадр, миллисекунды.
 var _peak_ms := 0.0
+## Что заняло худший кадр.
 var _peak_why := ""
+## Счётчик резких метаний тела.
 var _thrash := 0
+## Счётчик застреваний.
 var _stuck := 0
+## Счётчик тел внутри укрытия.
 var _inside := 0
+## Время первого выхода бегуна.
 var _first_runner := -1.0
+## Время первого выхода стрелка.
 var _first_shooter := -1.0
+## Служебное поле стенда проверки.
 var _first_swarm := -1.0
+## Служебное поле стенда проверки.
 var _saw_runner := false
+## Служебное поле стенда проверки.
 var _saw_shooter := false
+## Служебное поле стенда проверки.
 var _saw_swarm := false
+## Служебное поле стенда проверки.
 var _clock := 0.0
+## Служебное поле стенда проверки.
 var _hist: Dictionary = {}
+## Служебное поле стенда проверки.
 var _logged: Dictionary = {}
+## Служебное поле стенда проверки.
 var _fight := false
+## Служебное поле стенда проверки.
 var _spawned := false
+## Минимум.
 var _min_runner := 99.0
+## Минимум.
 var _min_swarm := 99.0
+## Служебное поле стенда проверки.
 var _fight_age := 0.0
+## Командир стенда.
 var _boss_pass := false
-## Секунды ожидания сцены / врагов. Headless не зависит от открытого редактора.
+## Секунды ожидания сцены / врагов. Без окна не зависит от открытого редактора.
 var _boot_wait := 0.0
+## Появление пауза.
 var _spawn_wait := 0.0
 
 
+## Грузит сцену, входит в комнату кода, 4 с стоит, 4 с бежит, 4 с прячется, затем следующий код и проход к командиру.
 func _process(delta: float) -> bool:
 	if _phase == 0:
 		change_scene_to_file("res://scenes/main.tscn")
@@ -140,6 +182,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Держит hp 8000; в run двигает игрока по кругу; в hide ведёт к точке в 1,7 м от ближайшего укрытия.
 func _drive_player(delta: float) -> void:
 	var player := get_first_node_in_group(&"player") as Node3D
 	if player == null:
@@ -161,6 +204,7 @@ func _drive_player(delta: float) -> void:
 			player.global_position = player.global_position.move_toward(hold, 4.0 * delta)
 
 
+## Считает длинные кадры после 0,8 с боя; у бегуна, стрелка и собак в 12 м копит развороты, стояние и попадание в укрытие.
 func _sample(delta: float) -> void:
 	var enemies := get_nodes_in_group(&"enemies")
 	if enemies.is_empty():
@@ -264,6 +308,7 @@ func _sample(delta: float) -> void:
 		_hist[id] = row
 
 
+## Начальная запись слежения за телом в текущей точке.
 func _fresh(here: Vector3) -> Dictionary:
 	return {
 		"anchor": here,
@@ -279,6 +324,7 @@ func _fresh(here: Vector3) -> Dictionary:
 	}
 
 
+## Числовое поле тела или 0.
 func _num(body: Node, key: StringName) -> float:
 	var raw: Variant = body.get(key)
 	if raw is float or raw is int:
@@ -286,6 +332,7 @@ func _num(body: Node, key: StringName) -> float:
 	return 0.0
 
 
+## Тело в замахе, отходе, отскоке, перезарядке или в состоянии bite/wind/aim/line/post (укус, замах, прицел, линия, пост).
 func _combat_reason(body: Node) -> bool:
 	if _num(body, &"wind") > 0.0:
 		return true
@@ -303,6 +350,7 @@ func _combat_reason(body: Node) -> bool:
 	return false
 
 
+## Запоминает минимальную дистанцию и время первого замаха или прицеливания.
 func _note_attack(kind: StringName, body: Node, player: Node3D) -> void:
 	var offset: Vector3 = (body as Node3D).global_position - player.global_position
 	offset.y = 0.0
@@ -322,6 +370,7 @@ func _note_attack(kind: StringName, body: Node, player: Node3D) -> void:
 			_first_swarm = _clock
 
 
+## Имя состояния fsm у _act тела или пустая строка.
 func _fsm_state(body: Node) -> String:
 	var act: Variant = body.get("_act")
 	if act == null:
@@ -332,6 +381,7 @@ func _fsm_state(body: Node) -> String:
 	return ""
 
 
+## Тело ближе 0,32 м по X и Z к центру какого-либо укрытия.
 func _buried(body: Node3D) -> bool:
 	for cover in get_nodes_in_group(&"covers"):
 		if cover == null or not (cover is Node3D):
@@ -344,6 +394,7 @@ func _buried(body: Node3D) -> bool:
 	return false
 
 
+## Строка времени тактики, карты пути и last_parts для длинного кадра.
 func _busy() -> String:
 	var tactics := get_first_node_in_group(&"tactics")
 	if tactics == null:
@@ -359,6 +410,7 @@ func _busy() -> String:
 	return "tactics=%.1f nav_ms=%.1f rebuilt=%d parts=%s" % [tick, nav_ms, rebuilt, str(parts)]
 
 
+## Один раз на вид печатает состояние, цель, скорость и признак боя.
 func _dump_one(
 	body: Node, tactics: Node, kind: StringName, vel: Vector3, face: Vector3, combat: bool
 ) -> void:
@@ -391,6 +443,7 @@ func _dump_one(
 	)
 
 
+## Ближайшее укрытие группы covers к точке.
 func _nearest_cover(from: Vector3) -> Node3D:
 	var best: Node3D = null
 	var score := 99.0
@@ -404,6 +457,7 @@ func _nearest_cover(from: Vector3) -> Node3D:
 	return best
 
 
+## Печатает накопленные метания, стояние, тела в укрытии и длинные кадры текущего кода.
 func _score_seed() -> void:
 	print(
 		(
@@ -427,6 +481,7 @@ func _score_seed() -> void:
 	)
 
 
+## Ищет последний узел type boss на карте и входит в ROOM.
 func _enter_boss() -> bool:
 	var i := 0
 	var last := -1
@@ -443,6 +498,7 @@ func _enter_boss() -> bool:
 	return bool(_flow.call(&"change", _flow.State.ROOM))
 
 
+## Следующий код или проход к командиру; перезагружает main.tscn.
 func _next_seed() -> void:
 	if _boss_pass:
 		_seed_i = SEEDS.size()
@@ -457,11 +513,13 @@ func _next_seed() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
 
 
+## Пишет причину в журнал ошибок и увеличивает _bad.
 func _fail(msg: String) -> void:
 	push_error(msg)
 	_bad += 1
 
 
+## Сверяет пороги метаний, стояния, тел в укрытии и кадров длиннее 100 мс и выходит.
 func _finish() -> void:
 	if not _fight:
 		_fail("бой не начался")

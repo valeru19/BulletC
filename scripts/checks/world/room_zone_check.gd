@@ -1,25 +1,42 @@
-## Зоны, капитальные перегородки, граната о стену. 1000 кодов × 3 объекта.
-## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
+## Зоны комнат, отсутствие внутренних перегородок, путь вход–выход, граната о стену и в проём. 1000 кодов × 3 объекта.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/world/room/room_zones.gd, scripts/combat/grenade.gd, scripts/fx/effects.gd, scripts/world/tactics/director.gd.
+## Док: docs/ARCHETYPES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_zones.gd.
 const RoomZones := preload("res://scripts/world/room/room_zones.gd")
+## Подключает grenade.gd (граната).
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Узел эффектов.
 var _fx: Node
+## Число ошибок.
 var _bad := 0
+## Пауза.
 var _wait := 0.0
+## Служебное поле стенда проверки.
 var _grenade: Node3D
+## Куда.
 var _grenade_to: Vector3
+## Служебное поле стенда проверки.
 var _live_step := 0
 
 
+## Кадр 0 считает данные зон; затем живые броски гранаты в стену и в проём.
 func _process(delta: float) -> bool:
 	if _phase == 0:
 		_bad += _data()
@@ -47,6 +64,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## 1000 кодов × 3 объекта: повтор, зоны, план тел директора, арена командира; печатает время сборки.
 func _data() -> int:
 	var bad := 0
 	var usec_max := 0
@@ -155,6 +173,7 @@ func _data() -> int:
 	return bad
 
 
+## Число зон в пределах архетипа, перегородок нет, вход и выход в разных зонах, путь от входа к выходу и от дверей противника.
 func _row(built: Dictionary, biome: int, code: int) -> int:
 	# Было: капитальные перегородки режут маску. Стало: зоны = комнаты графа, перегородок нет.
 	# Причина: G1 внутренние стены убраны.
@@ -192,6 +211,7 @@ func _row(built: Dictionary, biome: int, code: int) -> int:
 	return 0
 
 
+## Арена командира: одна зона и большая комната.
 func _boss(built: Dictionary) -> int:
 	var zones: Array = built.get("zones", [])
 	if zones.size() != 1:
@@ -205,6 +225,7 @@ func _boss(built: Dictionary) -> int:
 	return 0
 
 
+## Клетка двери, если она на маске, иначе соседняя клетка пола.
 func _inside_door(built: Dictionary, door: Dictionary) -> Vector2i:
 	var mask: Dictionary = built.get("mask", { })
 	var cell := Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
@@ -221,6 +242,7 @@ func _inside_door(built: Dictionary, door: Dictionary) -> Vector2i:
 	return cell
 
 
+## Отпечаток архетипа, числа зон, схемы и размера маски.
 func _sig(built: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	parts.append(String(built.get("scheme", &"")))
@@ -232,6 +254,7 @@ func _sig(built: Dictionary) -> String:
 	]
 
 
+## Бросок в стену: граната не уходит дальше z 3,5; бросок без стены: проходит дальше 3,5.
 func _tick_live(_delta: float) -> bool:
 	if _live_step == 0:
 		_live_step = 1
@@ -257,6 +280,7 @@ func _tick_live(_delta: float) -> bool:
 	return true
 
 
+## При blocked ставит стену на z=2; запускает гранату к z=6 и запоминает точку исчезновения.
 func _throw_grenade(blocked: bool) -> void:
 	if is_instance_valid(_grenade):
 		_grenade.queue_free()
@@ -271,6 +295,7 @@ func _throw_grenade(blocked: bool) -> void:
 	g.call(&"launch", Vector3(0, 0.9, 0), Vector3(0, 0.2, 6.0), 40, 4.0, 90)
 	_grenade = g
 	_grenade_to = Vector3(0, 0.2, 6.0)
+	# При удалении гранаты запоминаем последнюю позицию.
 	g.tree_exiting.connect(
 		func() -> void:
 			if g != null:
@@ -278,6 +303,7 @@ func _throw_grenade(blocked: bool) -> void:
 	)
 
 
+## Коробка коллизии заданного слоя в группе arena_shell.
 func _wall_at(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = layer
@@ -293,6 +319,7 @@ func _wall_at(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 	return body
 
 
+## Пол 80×80 слоя LAYER_WORLD.
 func _floor() -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Config.LAYER_WORLD
@@ -305,6 +332,7 @@ func _floor() -> void:
 	_world.add_child(body)
 
 
+## Печатает причину и возвращает 1.
 func _fail(why: String) -> int:
 	print("ROOM_ZONE fail %s" % why)
 	return 1

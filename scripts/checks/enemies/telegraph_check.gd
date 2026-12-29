@@ -1,14 +1,18 @@
-## Каждая атака каждого типа, включая боссов, предупреждает не короче 0.4 с. Рой — исключение.
-## Док: docs/DESIGN_BIBLE.md › 8. Боссы. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Каждая атака предупреждает не короче TELEGRAPH_MIN; укус роя — исключение; жетоны и реестры без скана групп.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, tactics.gd, pool.gd, hud_edge_arrows.gd.
+## Док: docs/DESIGN_BIBLE.md › 8. Боссы.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
 
+## Число ошибок.
 var _bad := 0
 
 
+## Обходит каталог и таблицу телеграфов, жетоны и запрет get_nodes_in_group в реестрах.
 func _initialize() -> void:
 	_walk_catalog()
 	_walk_table()
@@ -22,6 +26,7 @@ func _initialize() -> void:
 	quit(0)
 
 
+## Для каждого вида каталога проверяет список ATTACKS_FOR и каждую атаку через _expect.
 func _walk_catalog() -> void:
 	for id: Variant in Catalog.enemies():
 		var kind := StringName(id)
@@ -41,11 +46,13 @@ func _walk_catalog() -> void:
 			_expect(StringName(attack), kind)
 
 
+## Каждая запись TELEGRAPHS проходит _expect.
 func _walk_table() -> void:
 	for attack: Variant in Config.TELEGRAPHS:
 		_expect(StringName(attack), StringName(attack))
 
 
+## Атака есть в TELEGRAPHS; warn не короче TELEGRAPH_MIN, кроме swarm_bite.
 func _expect(attack: StringName, owner: StringName) -> void:
 	if not Config.TELEGRAPHS.has(attack):
 		push_error("%s ссылается на неизвестную атаку %s" % [String(owner), String(attack)])
@@ -66,6 +73,7 @@ func _expect(attack: StringName, owner: StringName) -> void:
 		_bad += 1
 
 
+## Ближние атаки на жетоне melee (ближний бой), очереди на shot (выстрел); очередь офицера без жетона.
 func _tokens() -> void:
 	var melee: Array[StringName] = [&"runner_dash", &"shield_bash"]
 	for attack: StringName in melee:
@@ -84,6 +92,7 @@ func _tokens() -> void:
 		_bad += 1
 
 
+## marked, enemy_live и edge_arrows не вызывают get_nodes_in_group.
 func _no_group_scan() -> void:
 	if _body_has("res://scripts/world/tactics/tactics.gd", "func marked", "get_nodes_in_group"):
 		push_error("реестр стрелок ищет группу")
@@ -100,6 +109,7 @@ func _no_group_scan() -> void:
 		_bad += 1
 
 
+## В теле функции header файла path есть подстрока needle (искомый кусок); нет функции — тоже истина.
 func _body_has(path: String, header: String, needle: String) -> bool:
 	var text := FileAccess.get_file_as_string(path)
 	var start := text.find(header)

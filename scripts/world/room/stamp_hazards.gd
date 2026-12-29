@@ -1,14 +1,19 @@
-## Особые опасности в комнате «Опасная зона». Бочки не ставит.
-## Вызывает штамп арены. План дверей — plan (старый путь layout_ver < 2).
-## Док: docs/ARCHETYPES.md › Опасности
+## Особые опасности в комнате с ролью опасной зоны. Бочки не ставит.
+## Зовут arena_stamp.gd (оркестр штампа). extends RefCounted. Старый путь — _legacy.
+## Док: docs/ARCHETYPES.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает stamp_cover.gd.
 const StampCover := preload("res://scripts/world/room/stamp_cover.gd")
+## Подключает cover_stamp.gd.
 const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
 
 
+## На текущей версии штампа кладёт опасности в зону, иначе идёт старый путь.
 static func spread(built: Dictionary, rng: RandomNumberGenerator, plan: Dictionary) -> void:
 	if int(built.get("layout_ver", 0)) >= 2:
 		place_zone(built, rng)
@@ -16,7 +21,7 @@ static func spread(built: Dictionary, rng: RandomNumberGenerator, plan: Dictiona
 	_legacy(built, rng, plan)
 
 
-## 1–2 особые опасности только в комнате с ролью hazard.
+## Особые опасности только в комнате с ролью hazard, если карта дала флаг.
 static func place_zone(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["hazards"] = []
 	built["gate"] = { }
@@ -59,6 +64,7 @@ static func place_zone(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["hazard_units"] = units
 
 
+## Сколько особых опасностей стоит. Обломки считаются одной единицей.
 static func unit_count(built: Dictionary) -> int:
 	if int(built.get("hazard_units", -1)) >= 0 and built.has("hazard_units"):
 		var stored := int(built.get("hazard_units", 0))
@@ -78,6 +84,7 @@ static func unit_count(built: Dictionary) -> int:
 	return n
 
 
+## Номер комнаты с ролью hazard. Нет такой — отрицательное значение.
 static func _hazard_room(built: Dictionary) -> int:
 	var roles: Dictionary = built.get("room_roles", { })
 	for rid: Variant in roles.keys():
@@ -86,6 +93,7 @@ static func _hazard_room(built: Dictionary) -> int:
 	return -1
 
 
+## Одна опасность выбранного вида на свободной клетке комнаты.
 static func _place_one(built: Dictionary, rng: RandomNumberGenerator, rid: int, kind: StringName) -> bool:
 	var solid := kind == &"gas"
 	var cells := _candidates(built, rid, solid)
@@ -100,6 +108,7 @@ static func _place_one(built: Dictionary, rng: RandomNumberGenerator, rid: int, 
 	return true
 
 
+## Несколько точек обломков в той же комнате. Мало точек — постановка не удалась.
 static func _place_debris(built: Dictionary, rng: RandomNumberGenerator, rid: int) -> bool:
 	var n := rng.randi_range(Config.HAZARD_DEBRIS_POINTS_MIN, Config.HAZARD_DEBRIS_POINTS_MAX)
 	var cells := _candidates(built, rid, false)
@@ -117,6 +126,7 @@ static func _place_debris(built: Dictionary, rng: RandomNumberGenerator, rid: in
 	return put >= Config.HAZARD_DEBRIS_POINTS_MIN
 
 
+## Турель и рубильник в одной комнате, с проходом между устьями и до рубильника.
 static func _place_turret(built: Dictionary, rng: RandomNumberGenerator, rid: int) -> bool:
 	if not (built.get("turret", { }) as Dictionary).is_empty():
 		return false
@@ -148,6 +158,7 @@ static func _place_turret(built: Dictionary, rng: RandomNumberGenerator, rid: in
 	return false
 
 
+## Свободные клетки комнаты: не устье, не запрет, на арене не центр.
 static func _candidates(built: Dictionary, rid: int, solid: bool) -> Array:
 	var mask: Dictionary = built.get("mask", { })
 	var blocked: Dictionary = built.get("blocked", { })
@@ -173,6 +184,7 @@ static func _candidates(built: Dictionary, rid: int, solid: bool) -> Array:
 	return out
 
 
+## Строка комнаты по номеру id, иначе по месту в списке.
 static func _room_row(built: Dictionary, rid: int) -> Dictionary:
 	for room: Dictionary in built.get("rooms", []):
 		if int(room.get("id", -1)) == rid:
@@ -183,10 +195,12 @@ static func _room_row(built: Dictionary, rid: int) -> Dictionary:
 	return { }
 
 
+## Штамп — одна арена командира или элиты, без графа комнат.
 static func _arena_layout(built: Dictionary) -> bool:
 	return StringName(built.get("scheme", &"")) == &"arena"
 
 
+## Клетки коридоров, дверей и точек появления, куда опасность не ставится.
 static func _mouths(built: Dictionary) -> Dictionary:
 	var out: Dictionary = { }
 	for hall: Dictionary in built.get("corridors", []):
@@ -203,6 +217,7 @@ static func _mouths(built: Dictionary) -> Dictionary:
 	return out
 
 
+## От устьев коридоров можно дойти до клетки рубильника внутри комнаты.
 static func _reach(built: Dictionary, rid: int, goal: Vector2i) -> bool:
 	var mask: Dictionary = built.get("mask", { })
 	var blocked: Dictionary = built.get("blocked", { })
@@ -243,16 +258,19 @@ static func _reach(built: Dictionary, rid: int, goal: Vector2i) -> bool:
 	return false
 
 
+## Копия занятых клеток с одной добавленной клеткой.
 static func _with(blocked: Dictionary, cell: Vector2i) -> Dictionary:
 	var copy := blocked.duplicate()
 	copy[cell] = true
 	return copy
 
 
+## Расстояние между клетками в метрах.
 static func _cell_m(a: Vector2i, b: Vector2i) -> float:
 	return Vector2(float(a.x - b.x), float(a.y - b.y)).length() * Config.GRID_STEP
 
 
+## Перемешивает список потоком штампа.
 static func _shuffle(rng: RandomNumberGenerator, arr: Array) -> void:
 	for i: int in range(arr.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -261,6 +279,7 @@ static func _shuffle(rng: RandomNumberGenerator, arr: Array) -> void:
 		arr[j] = tmp
 
 
+## Старый путь: опасности архетипа на свободных клетках вне стартовой комнаты.
 static func _legacy(built: Dictionary, rng: RandomNumberGenerator, plan: Dictionary) -> void:
 	var radius: int = int(built.get("radius", 6))
 	var blocked: Dictionary = built.get("blocked", { })

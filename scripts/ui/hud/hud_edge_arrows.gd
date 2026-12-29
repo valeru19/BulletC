@@ -1,9 +1,11 @@
-## Стрелки края к врагам за экраном.
-## Вызывает владелец из своего тика. Ссылка на HUD — аргумент v.
+## Стрелки края к снайперу, гранатомётчику и командиру за экраном.
+## Вызывает hud_view.gd из кадра hud.gd. Ссылка на панели боя — аргумент v.
 ## Док: docs/DESIGN_BIBLE.md › 8. Боссы
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 
@@ -66,6 +68,7 @@ func edge_arrows(v: Node) -> void:
 		v.arrows[index].visible = false
 
 
+## Тело скрыто туманом помещения: стрелку не ставить.
 func _fog_hidden(v: Node, body: Node3D) -> bool:
 	if body.has_meta(&"fog_hide") and bool(body.get_meta(&"fog_hide")):
 		return true

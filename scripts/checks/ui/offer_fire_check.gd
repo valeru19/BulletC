@@ -1,14 +1,20 @@
-## Спуск не стреляет, пока открыт ящик / тумба / снабженец или вопрос замены ствола.
-## Проверка, в игру не входит. Путеводитель: docs/CODE_GUIDE.md.
+## Спуск не стреляет, пока открыт ящик, тумба, снабженец или вопрос замены ствола.
+## Проверка, в игру не входит. Читает weapon.gd, weapon_shot.gd, side_panel.gd.
+## Док: docs/WEAPONS.md; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает weapon_shot.gd.
 const ShotScript := preload("res://scripts/combat/weapons/weapon_shot.gd")
+## Подключает side_panel.gd.
 const OffersScript := preload("res://scripts/ui/side_panel.gd")
 
+## Прогон закончен.
 var _done := false
 
 
+## Один раз сверяет спуск при открытом предложении и без него.
 func _process(_delta: float) -> bool:
 	if _done:
 		return true
@@ -63,11 +69,13 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Добавляет действие fire (огонь), если его ещё нет.
 func _ensure_fire() -> void:
 	if not InputMap.has_action(&"fire"):
 		InputMap.add_action(&"fire")
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

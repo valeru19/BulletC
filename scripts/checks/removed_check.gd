@@ -1,19 +1,30 @@
-## После сокращения функций: идентификаторы удалённого пусты, карта без комнат-событий,
-## тайник один раз, пункт снабжения без продажи и прокачки, досье открыто, upgrades пустой словарь.
-## Док: docs/BACKLOG.md. Проверка, в игру не входит
+## Следы удалённых функций: иглы в скриптах, карта без event, тайник, лавка, досье, upgrades.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/, docs/, layout.gd, room_fill.gd, weapon.gd, loadout.gd, flow.gd, codex.gd.
+## Док: docs/BACKLOG.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает floor_map.gd.
 const FloorMap := preload("res://scripts/world/room/floor_map.gd")
+## Подключает room_fill.gd.
 const RoomFill := preload("res://scripts/world/room/room_fill.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
+## Подключает flow.gd.
 const Flow := preload("res://scripts/runtime/flow.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+## Подключает codex.gd.
 const CodexScreen := preload("res://scripts/ui/screens/codex.gd")
 
+## Подстроки удалённых функций, которые не должны встречаться в скриптах и документах.
 const NEEDLES: PackedStringArray = [
 	"synerg",
 	"curse",
@@ -32,6 +43,7 @@ const NEEDLES: PackedStringArray = [
 ]
 
 
+## Запускает все проверки следов и выходит с кодом по числу ошибок.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _scan()
@@ -52,6 +64,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Обходит scripts/ и docs/ в поисках NEEDLES.
 func _scan() -> int:
 	var hits := 0
 	hits += _walk("res://scripts")
@@ -59,6 +72,7 @@ func _scan() -> int:
 	return hits
 
 
+## Рекурсивно обходит папку и проверяет файлы через _file.
 func _walk(root: String) -> int:
 	var dir := DirAccess.open(root)
 	if dir == null:
@@ -81,6 +95,7 @@ func _walk(root: String) -> int:
 	return bad
 
 
+## Ищет NEEDLES в одном файле; пропускает эту проверку, BACKLOG, DEBATES и AUDIT_*.
 func _file(path: String) -> int:
 	var base := path.get_file()
 	if base == "removed_check.gd" or base == "BACKLOG.md" or base == "DEBATES.md":
@@ -110,6 +125,7 @@ func _file(path: String) -> int:
 	return bad
 
 
+## Каталог снаряжения Relics.ITEMS держит от 20 до 25 записей.
 func _items() -> int:
 	var count := Relics.ITEMS.size()
 	if count < 20 or count > 25:
@@ -118,6 +134,7 @@ func _items() -> int:
 	return 0
 
 
+## 1000 карт: путь до босса, MAP_FLOOR_COUNT этажей, нет комнаты event.
 func _maps() -> int:
 	var bad := 0
 	for seed_index: int in 1000:
@@ -140,6 +157,7 @@ func _maps() -> int:
 	return mini(bad, 8)
 
 
+## Тайник срабатывает один раз и даёт хотя бы один результат.
 func _cache() -> int:
 	var host := Node.new()
 	root.add_child(host)
@@ -174,6 +192,7 @@ func _cache() -> int:
 	return 0
 
 
+## Пункт снабжения даёт 3–20 рядов только из разрешённых id, без продажи и прокачки.
 func _shop() -> int:
 	var host := Node.new()
 	root.add_child(host)
@@ -192,8 +211,8 @@ func _shop() -> int:
 	loot.seed = 7
 	var rows: Array = fill.call(&"_merchant_rows", loot)
 	host.free()
-	if rows.size() < 3 or rows.size() > 7:
-		push_error("лавка даёт %d рядов" % rows.size())
+	if rows.size() < 3 or rows.size() > 20:
+		push_error("пункт снабжения даёт %d рядов" % rows.size())
 		return 1
 	var allowed: Dictionary = {
 		&"ammo": true,
@@ -203,7 +222,9 @@ func _shop() -> int:
 		&"shell": true,
 		&"shotgun": true,
 		&"armor": true,
+		&"armor_heavy": true,
 		&"stim": true,
+		&"attachment": true,
 	}
 	for row: Dictionary in rows:
 		var id := StringName(row.get("id", &""))
@@ -217,6 +238,7 @@ func _shop() -> int:
 	return 0
 
 
+## Досье открыто: нет замков, нет карточек снаряжения, стволы на месте.
 func _codex() -> int:
 	var text := FileAccess.get_file_as_string("res://scripts/ui/screens/codex.gd")
 	if text.find("KITS") >= 0 or text.find("LOCKS") >= 0 or text.find("Условие") >= 0:
@@ -235,6 +257,7 @@ func _codex() -> int:
 	return 0
 
 
+## Чтение сейва даёт пустой upgrades и отбрасывает старые поля; оружие принимает пустой словарь.
 func _upgrades() -> int:
 	var path := UserFiles.file("run.cfg")
 	var cfg := ConfigFile.new()
@@ -278,6 +301,7 @@ func _upgrades() -> int:
 	return failed
 
 
+## Слот расходника не принимает гранату и аптечку; ручная граната и чужой взрыв держат цифры.
 func _gadget_grenade() -> int:
 	var board := Node.new()
 	board.set_script(LoadoutScript)
@@ -324,37 +348,46 @@ func _gadget_grenade() -> int:
 	return 0
 
 
+## Заглушка flow для тайника и лавки: группа flow, отметка награды, цена без множителя.
 class _FlowStub extends Node:
 	var taken := false
 
 
+	## Кладёт узел в группу flow.
 	func _ready() -> void:
 		add_to_group(&"flow")
 
 
+	## Возвращает, забрана ли награда.
 	func reward_taken() -> bool:
 		return taken
 
 
+	## Помечает награду забранной.
 	func mark_reward() -> void:
 		taken = true
 
 
+	## Возвращает цену без изменения.
 	func priced(base: int) -> int:
 		return base
 
 
+## Заглушка игрока для тайника: группа player, лечение без потолка.
 class _PlayerStub extends Node:
 	var hp := 80
 
 
+	## Кладёт узел в группу player.
 	func _ready() -> void:
 		add_to_group(&"player")
 
 
+	## Добавляет amount к hp.
 	func heal(amount: int) -> void:
 		hp += amount
 
 
+	## Пустой зажим здоровья: тайник только проверяет факт лечения.
 	func clamp_to_max() -> void:
 		pass

@@ -1,14 +1,16 @@
-## Экран паузы (атрибут shell): продолжить, настройки, прервать, сохранить и выйти. В осаде
-## сохранения нет.
+## Экран паузы: продолжить, настройки, прервать, сохранить и выйти. В осаде сохранения нет.
+## Атрибут shell.gd (оболочка меню). Команды зовут оболочку. Бой не считает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
+## Оболочка меню, которая открыла этот экран.
 var _host: Node
 
 
-## Карточка паузы. Esc из списка продолжает бой. В осаде сохранения нет.
+## Карточка паузы. Пауза из списка продолжает бой. В осаде сохранения нет.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -57,7 +59,7 @@ func open(host: Node) -> void:
 		box.add_child(save)
 
 
-## Вопрос о прерывании. Esc возвращает к списку паузы.
+## Вопрос о прерывании. Пауза возвращает к списку паузы.
 func _confirm(title_px: int, body_px: int, height: float, wide: float) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(wide, 0)

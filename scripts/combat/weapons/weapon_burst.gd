@@ -1,11 +1,16 @@
-## Три режима штурмовой, дробь, дуга гранатомёта.
-## Вызывает владелец из своего тика. Ссылка на оружие — аргумент w.
+## Режимы штурмовой, веер дроби и дуга гранатомёта.
+## extends RefCounted. Не узел. Зовут weapon_fire.gd (выстрел и перезарядка); аргумент w — тот же узел Weapon. Создаёт grenade.gd.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает grenade.gd (граната).
 const GrenadeScript := preload("res://scripts/combat/grenade.gd")
+## Подключает weapon_attachments.gd.
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
 
 
 ## Останавливает очередь штурмовой. Невыпущенные патроны не списываются.
@@ -28,7 +33,7 @@ func toggle_fire_mode(w: Node) -> void:
 	w.burst_left = 0
 
 
-## Пауза до следующего выстрела этого ствола.
+## Пауза до следующего выстрела этого ствола. У пулемёта пауза длиннее, пока лента не раскрутилась.
 func shot_gap(w: Node) -> float:
 	var id: StringName = w.active_gun()
 	var prof: Dictionary = Relics.slot(id)
@@ -48,7 +53,7 @@ func shot_gap(w: Node) -> float:
 	return float(prof.get("interval", Config.FIRE_INTERVAL))
 
 
-## Выстрел из ствола в руках: одна пуля, очередь или дробь.
+## Выстрел из ствола в руках: одна пуля, очередь, дробь или граната. Списывает правую букву обоймы.
 func fire_active(w: Node) -> void:
 	var id: StringName = w.active_gun()
 	if w.draw_left > 0.0:
@@ -83,7 +88,8 @@ func fire_active(w: Node) -> void:
 		var yaw: float = 0.0
 		if id == &"smg" or id == &"machine_gun":
 			yaw = randf_range(-Config.SMG_YAW, Config.SMG_YAW)
-		yaw += randf_range(-w.spread, w.spread)
+		var cone: float = float(w.spread) * Attach.first_shot_spread_mult(w, id)
+		yaw += randf_range(-cone, cone)
 		var prof: Dictionary = Relics.slot(id)
 		var damage: int = w.shot_damage(id, letter, prof)
 		fired = w.launch(
@@ -95,6 +101,7 @@ func fire_active(w: Node) -> void:
 		)
 	if not fired:
 		return
+	w.set("after_reload", false)
 	w.set_rounds(id, text.substr(0, text.length() - 1))
 	if id != &"launcher":
 		w.apply_feel(id)
@@ -118,21 +125,23 @@ func fire_active(w: Node) -> void:
 	w.arm_cooldown(gap)
 
 
-## Веер дроби одним спуском.
+## Веер дроби одним спуском. Число дробин и урон одной берёт pellet_pack (пачка дроби).
 func fire_pellets(w: Node, letter: String) -> bool:
 	var pack: Vector2i = pellet_pack(letter)
 	var count: int = pack.x
-	var pellet_damage: int = pack.y
+	var pellet_damage: int = Attach.scaled_damage(w, w.active_gun(), pack.y)
+	var fan: float = Config.SHOTGUN_SPREAD * Attach.spread_mult(w, w.active_gun())
+	fan *= Attach.first_shot_spread_mult(w, w.active_gun())
 	var fired: bool = false
 	for index: int in count:
 		var along: float = 0.5 if count <= 1 else float(index) / float(count - 1)
-		var yaw: float = lerpf(-Config.SHOTGUN_SPREAD, Config.SHOTGUN_SPREAD, along)
+		var yaw: float = lerpf(-fan, fan, along)
 		if w.spawn_bullet(letter == "a", pellet_damage, yaw, not fired, true):
 			fired = true
 	return fired
 
 
-## Сколько дробин и какой урон у одной для этой буквы.
+## Сколько дробин и какой урон у одной для этой буквы. Числа в config.gd.
 func pellet_pack(letter: String) -> Vector2i:
 	if letter == "a":
 		return Vector2i(Config.SHOTGUN_AP_PELLETS, Config.SHOTGUN_AP_DAMAGE)
@@ -141,14 +150,14 @@ func pellet_pack(letter: String) -> Vector2i:
 	return Vector2i(Config.SHOTGUN_PELLETS, Config.SHOTGUN_RAW_DAMAGE)
 
 
-## Этап 26: гранатомёт стреляет через общий спуск/R, как любой другой ствол в слоте.
+## Выстрел гранатомёта через общий спуск: ставит ствол для подсчёта и пускает дугу.
 func fire_grenade(w: Node) -> bool:
 	w.set_meta(&"scoring_gun", &"launcher")
 	lob(w, false, true)
 	return true
 
 
-## Выстрел гранатомёта: дуга до точки, не прямая пуля.
+## Выстрел гранатомёта: дуга до точки, не прямая пуля. Шрапнель меняет урон, радиус и урон укрытию.
 func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 	var shooter: Node3D = w.get_parent() as Node3D
 	if shooter == null or w.get_tree().current_scene == null:
@@ -165,11 +174,15 @@ func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 	var shell := Node3D.new()
 	shell.set_script(GrenadeScript)
 	w.get_tree().current_scene.add_child(shell)
+	shell.set_meta(&"from_player", true)
+	shell.set_meta(&"from_launcher", true)
 	var origin: Vector3 = from + Vector3(0.0, 1.1, 0.0)
-	var damage: int = int(prof.get("damage", 12))
+	var damage: int = Attach.scaled_damage(w, &"launcher", int(prof.get("damage", 12)))
 	var radius: float = float(prof.get("radius", 4.8))
 	var cover: int = int(prof.get("cover", 5))
 	var shrap: bool = bool(w.get_meta(&"lob_shrap", false))
+	shell.set_meta(&"lob_shrap", shrap)
+	shell.set_meta(&"blast_kind", &"shrap" if shrap else &"he")
 	if shrap:
 		damage = int(round(float(damage) * Config.SHRAPNEL_DAMAGE_MULT))
 		radius *= Config.SHRAPNEL_RADIUS_MULT
@@ -189,7 +202,7 @@ func lob(w: Node, at_feet: bool, tuned: bool = false) -> void:
 	w.punch(&"launcher", lob_dir)
 
 
-## Куда гранатомёт кладёт снаряд.
+## Куда гранатомёт кладёт снаряд: точка прицела, обрезанная дальностью карточки.
 func lob_aim(shooter: Node3D, from: Vector3, reach: float) -> Vector3:
 	var point: Vector3 = shooter.get(&"_aim_point")
 	var flat: Vector3 = point - from

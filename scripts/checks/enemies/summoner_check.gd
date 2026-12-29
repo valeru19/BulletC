@@ -1,13 +1,19 @@
-## Радист: 1,5 с, через дверь, отмена смертью, cap боевиков, fallback.
-## Проверка, в игру не входит.
+## Радист: подготовка призыва, метка у двери, отмена смертью, запасная точка в осаде.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, player.gd, door.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает door.gd.
 const DoorScript := preload("res://scripts/world/room/door.gd")
 
 
+## Сверяет замах summon_portal, метку у двери, отмену смертью и запасной путь осады.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	if not is_equal_approx(Config.attack_warn(&"summon_portal"), 1.5):
@@ -63,6 +69,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Создаёт радиста в at с выключенной физикой.
 func _radio(at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"summoner"]
 	var body := CharacterBody3D.new()
@@ -78,6 +85,7 @@ func _radio(at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Создаёт игрока в at в группе player.
 func _player(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -88,11 +96,15 @@ func _player(at: Vector3) -> CharacterBody3D:
 	return player
 
 
+## Заглушка осады: active всегда истина.
 class DummySiege extends Node:
+	## Осада считается включённой.
 	func active() -> bool:
 		return true
 
 
+## Заглушка арены: одна точка появления для запасного пути радиста.
 class DummyArena extends Node3D:
+	## Возвращает запасную точку призыва.
 	func _spawn_points() -> Array:
 		return [Vector3(8.0, 0.0, 0.0)]

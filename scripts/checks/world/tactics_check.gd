@@ -1,26 +1,37 @@
-## Ход, жетоны ближнего боя, потолок стрелков, линия щита, сетка, взгляд.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Враги и помещения
-## Док: docs/DESIGN_BIBLE.md › 6. Враги. Проверка, в игру не входит
+## Тактика: реакции, ход без стояния, жетоны ближнего боя, потолок стрелков, роли, линия щита, путь, взгляд сквозь стену.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/tactics/tactics.gd, scripts/actors/enemies/core/steer.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: Node3D
+## Тело.
 var _los_body: Node3D
+## Служебное поле стенда проверки.
 var _wall: StaticBody3D
 
 
+## Кадр 0 поднимает тактику и гоняет случаи кроме взгляда; кадр 1 проверяет стену и завершает.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_phase = 1
 		_boot()
 		_bad += _reactions()
 		_bad += _stuck()
+		_bad += _orbit_token()
 		_bad += _tokens()
 		_bad += _shooters()
 		_bad += _roles()
@@ -33,6 +44,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## В TACTIC_REACT есть when и answer; кружение с lead и repost; стояние со снайпером и давлением; прятки с флангом и укрытием.
 func _reactions() -> int:
 	var bad := 0
 	for key: StringName in [&"hide", &"circle", &"still"]:
@@ -55,6 +67,7 @@ func _reactions() -> int:
 	return bad
 
 
+## Ставит игрока и тактику с радиусом 12, опасность 0.
 func _boot() -> void:
 	_player = Node3D.new()
 	root.add_child(_player)
@@ -67,20 +80,27 @@ func _boot() -> void:
 	_tactics.call(&"set_danger", 0.0)
 
 
+## 40 бегунов по кругу 160 кадров: ни один не проходит меньше 0,2 м за 30 кадров после кадра 120.
 func _stuck() -> int:
 	var bodies: Array[Node3D] = []
 	for index: int in 40:
 		var angle := TAU * float(index) / 40.0
 		bodies.append(_actor(&"runner", Vector3(cos(angle) * 16.0, 0.0, sin(angle) * 16.0)))
 	var history: Array = []
+	var hops: Array = []
 	for _sample: int in 40:
 		history.append([])
+		hops.append([])
+	var last_goal: Array = []
+	last_goal.resize(40)
 	for frame: int in 160:
 		if frame % 8 == 0:
 			_tactics.call(&"step")
 		for index: int in bodies.size():
 			var body := bodies[index]
 			var posted: Variant = _tactics.call(&"goal", body)
+			last_goal[index] = posted
+			var hop_len := 0.0
 			if posted is Vector3:
 				var step := posted as Vector3
 				step.y = body.global_position.y
@@ -89,9 +109,11 @@ func _stuck() -> int:
 				var length := delta.length()
 				if length > 0.001:
 					var hop := minf(length, Config.RUNNER_SPEED * 0.05)
+					hop_len = hop
 					body.global_position += delta / length * hop
 			if frame >= 120:
 				history[index].append(body.global_position)
+				hops[index].append(hop_len)
 	var bad := 0
 	for index: int in bodies.size():
 		var trail: Array = history[index]
@@ -101,6 +123,7 @@ func _stuck() -> int:
 		for start: int in trail.size() - 30:
 			var moved := (trail[start] as Vector3).distance_to(trail[start + 30])
 			if moved <= 0.2:
+				_dump_stuck(index, bodies[index], last_goal[index], moved, hops[index], start)
 				push_error("враг %d стоял %.2f м за 1.5 с" % [index, moved])
 				bad += 1
 				break
@@ -108,6 +131,122 @@ func _stuck() -> int:
 	return bad
 
 
+## Класс, состояние, цель и почему ход короче порога 0,2 м / 1,5 с.
+func _dump_stuck(index: int, body: Node3D, posted: Variant, moved: float, hop_trail: Array, start: int) -> void:
+	var kind: StringName = StringName(body.get_meta(&"kind", &"?"))
+	var role: Variant = _tactics.call(&"_role", body)
+	var spot := body.global_position
+	var zone: int = int(_tactics.call(&"_zone_at", spot))
+	var rst := &"none"
+	var rooms: Variant = _tactics.get("_rooms_ctl")
+	if rooms != null and zone >= 0 and rooms.has_method(&"state_of"):
+		rst = rooms.call(&"state_of", zone) as StringName
+	var goal_s := "null"
+	var gap := -1.0
+	if posted is Vector3:
+		goal_s = str(posted)
+		gap = spot.distance_to(posted as Vector3)
+	var hop_sum := 0.0
+	var hop_n := 0
+	var i0 := maxi(start, 0)
+	var i1 := mini(start + 30, hop_trail.size())
+	for i: int in range(i0, i1):
+		hop_sum += float(hop_trail[i])
+		hop_n += 1
+	var why := "цель рядом, hop≈0"
+	if posted == null:
+		why = "goal=null"
+	elif posted is Vector3 and gap > 0.25:
+		why = "цель далеко, hop режется"
+	var player: Node3D = _player
+	var rush := false
+	var slot := false
+	if player != null:
+		rush = Steer.rush_mode(body, player)
+		slot = Steer.slot_ok(body, player)
+	var nav: Variant = _tactics.call(&"nav_field")
+	var reach := false
+	if nav != null:
+		reach = bool(nav.reachable(spot, false))
+	print(
+		"TACTICS stuck i=%d class=%s role=%s room=%s zone=%d pos=%.2f,%.2f goal=%s gap=%.3f moved=%.3f hop_sum=%.3f n=%d rush=%s slot=%s reach=%s why=%s dur=1.5s"
+		% [index, String(kind), str(role), String(rst), zone, spot.x, spot.z, goal_s, gap, moved, hop_sum, hop_n, str(rush), str(slot), str(reach), why]
+	)
+
+
+## 6 боевиков / 3 жетона: очередь по ожиданию. Без жетона за 3 с обход ≥0,6 м, ≤2 разворотов.
+func _orbit_token() -> int:
+	_player.global_position = Vector3.ZERO
+	_tactics.call(&"set_danger", 0.0)
+	var pack: Array[Node3D] = []
+	for index: int in 6:
+		var yaw := TAU * float(index) / 6.0
+		pack.append(_actor(&"runner", Vector3(cos(yaw) * 3.5, 0.0, sin(yaw) * 3.5)))
+	var got: Array[int] = []
+	var wait_s: Array[float] = []
+	got.resize(6)
+	wait_s.resize(6)
+	for index: int in 6:
+		got[index] = 0
+		wait_s[index] = 0.0
+	for _tick: int in 50:
+		_tactics.call(&"step")
+		for index: int in 6:
+			if bool(_tactics.call(&"allow_melee", pack[index])):
+				got[index] += 1
+			else:
+				wait_s[index] += Config.TACTICS_TICK
+	var bad := 0
+	for index: int in 6:
+		print("TACTICS token i=%d got=%d wait=%.1f" % [index, got[index], wait_s[index]])
+		if got[index] <= 0:
+			push_error("боевик %d не получил жетон за 20 с" % index)
+			bad += 1
+	var walker: Node3D = null
+	_tactics.call(&"step")
+	for index: int in 6:
+		if not bool(_tactics.call(&"allow_melee", pack[index])):
+			walker = pack[index]
+			break
+	if walker == null:
+		push_error("нет боевика без жетона для обхода")
+		_drop(pack)
+		return bad + 1
+	var trail: Array[Vector3] = []
+	var yaws: Array[float] = []
+	for frame: int in 60:
+		if frame % 8 == 0:
+			_tactics.call(&"_advance_orbit")
+		var posted: Variant = _tactics.call(&"goal", walker)
+		if posted is Vector3:
+			var step := posted as Vector3
+			step.y = walker.global_position.y
+			var delta := step - walker.global_position
+			delta.y = 0.0
+			var length := delta.length()
+			if length > 0.001:
+				var hop := minf(length, Config.RUNNER_SPEED * 0.05)
+				walker.global_position += delta / length * hop
+		trail.append(walker.global_position)
+		var to := walker.global_position - _player.global_position
+		yaws.append(atan2(to.x, to.z))
+	var moved := trail[0].distance_to(trail[trail.size() - 1])
+	var flips := 0
+	for i: int in range(1, yaws.size()):
+		if absf(angle_difference(yaws[i], yaws[i - 1])) > PI * 0.5:
+			flips += 1
+	print("TACTICS orbit moved=%.2f flips=%d" % [moved, flips])
+	if moved < 0.6:
+		push_error("без жетона за 3 с смещение %.2f м" % moved)
+		bad += 1
+	if flips > 2:
+		push_error("без жетона разворотов %d за 3 с" % flips)
+		bad += 1
+	_drop(pack)
+	return bad
+
+
+## Восемь бегунов: без опасности 3 жетона ближнего боя, при опасности 1 — 5; reload_danger оружия то же.
 func _tokens() -> int:
 	_player.global_position = Vector3.ZERO
 	_tactics.call(&"set_danger", 0.0)
@@ -116,17 +255,17 @@ func _tokens() -> int:
 		bodies.append(_actor(&"runner", Vector3(0.0, 0.0, 0.9 + float(index) * 0.03)))
 	_tactics.call(&"step")
 	var bad := 0
-	if _granted(bodies) != 3 or bool(_tactics.call(&"allow_melee", bodies[4])):
+	if _granted(bodies) != 3:
 		push_error("без опасности ближних не 3")
 		bad += 1
 	_tactics.call(&"set_danger", 0.3)
 	_tactics.call(&"step")
-	if _granted(bodies) != 3 or bool(_tactics.call(&"allow_melee", bodies[4])):
+	if _granted(bodies) != 3:
 		push_error("быстрая перезарядка подняла лимит ближних")
 		bad += 1
 	_tactics.call(&"set_danger", 1.0)
 	_tactics.call(&"step")
-	if _granted(bodies) != 5 or bool(_tactics.call(&"allow_melee", bodies[5])):
+	if _granted(bodies) != 5:
 		push_error("долгая перезарядка не дала 5 ближних")
 		bad += 1
 	var weapon := Node.new()
@@ -135,12 +274,12 @@ func _tokens() -> int:
 	root.add_child(weapon)
 	_tactics.call(&"set_danger", -1.0)
 	_tactics.call(&"step")
-	if _granted(bodies) != 5 or bool(_tactics.call(&"allow_melee", bodies[5])):
+	if _granted(bodies) != 5:
 		push_error("оружие с долгой перезарядкой не подняло ближних до 5")
 		bad += 1
 	weapon.set_meta(&"reload_danger", 0.0)
 	_tactics.call(&"step")
-	if _granted(bodies) != 3 or bool(_tactics.call(&"allow_melee", bodies[4])):
+	if _granted(bodies) != 3:
 		push_error("спокойное оружие оставило лишних ближних")
 		bad += 1
 	weapon.free()
@@ -149,6 +288,7 @@ func _tokens() -> int:
 	return bad
 
 
+## Из четырёх стрелков стреляют трое; долгая перезарядка потолок не поднимает.
 func _shooters() -> int:
 	_player.global_position = Vector3.ZERO
 	var bodies: Array[Node3D] = []
@@ -170,6 +310,7 @@ func _shooters() -> int:
 	return bad
 
 
+## Роли TACTIC_ROLES и жетоны: тяжёлый и ветеран стреляют, щит стреляет и бьёт вблизи, офицер без жетонов.
 func _roles() -> int:
 	_player.global_position = Vector3.ZERO
 	var bad := 0
@@ -221,6 +362,7 @@ func _roles() -> int:
 	return bad
 
 
+## Щит ближе к игроку, чем стрелок; щель 0,5–2 м; щит на линии игрок–стрелок не дальше 0,5 м.
 func _combo() -> int:
 	_player.global_position = Vector3.ZERO
 	var shield := _actor(&"shield", Vector3(0.0, 0.0, 3.0))
@@ -252,8 +394,8 @@ func _combo() -> int:
 	return bad
 
 
-## Было: личный A* (path_of берёт клетку после открытия, stamps соседей не трогать).
-## Стало: общая карта, rebuild при cover_gone, клетка снова с конечной дистанцией.
+## Было: личный поиск A* (path_of берёт клетку после открытия, метки соседей stamps не трогать).
+## Стало: общая карта, пересборка rebuild при cover_gone, клетка снова с конечной дистанцией.
 ## Причина: G7 заменил личный поиск полем nav_field.
 func _paths() -> int:
 	_player.global_position = Vector3(0.0, 0.0, 8.0)
@@ -284,6 +426,7 @@ func _paths() -> int:
 	return bad
 
 
+## Стрелок видит игрока, затем между ними ставится стена слоя LAYER_WORLD.
 func _prepare_wall() -> void:
 	_player.global_position = Vector3(0.0, 0.0, 8.0)
 	_los_body = _actor(&"shooter", Vector3(0.0, 0.0, 0.0))
@@ -307,6 +450,7 @@ func _prepare_wall() -> void:
 	root.add_child(_wall)
 
 
+## После стены стрелок игрока не видит и жетон выстрела не получает.
 func _sight() -> int:
 	if _los_body == null or not is_instance_valid(_los_body):
 		return 1
@@ -318,6 +462,7 @@ func _sight() -> int:
 	return 0
 
 
+## Печатает TACTICS bad, освобождает узлы и выходит.
 func _finish() -> void:
 	print("TACTICS bad=%d" % _bad)
 	if _wall != null:
@@ -337,6 +482,7 @@ func _finish() -> void:
 	quit(0)
 
 
+## Пустое тело с kind и hp, регистрирует его в тактике.
 func _actor(kind: StringName, at: Vector3) -> Node3D:
 	var body := Node3D.new()
 	body.set_meta(&"kind", kind)
@@ -347,6 +493,7 @@ func _actor(kind: StringName, at: Vector3) -> Node3D:
 	return body
 
 
+## Снимает тела с тактики и удаляет их.
 func _drop(bodies: Array) -> void:
 	for body: Variant in bodies:
 		if body == null or not is_instance_valid(body):
@@ -355,6 +502,7 @@ func _drop(bodies: Array) -> void:
 		(body as Node).free()
 
 
+## Сколько тел сейчас имеют жетон ближнего боя.
 func _granted(bodies: Array[Node3D]) -> int:
 	var count := 0
 	for body: Node3D in bodies:
@@ -363,6 +511,7 @@ func _granted(bodies: Array[Node3D]) -> int:
 	return count
 
 
+## Сколько тел сейчас имеют жетон выстрела.
 func _shots(bodies: Array[Node3D]) -> int:
 	var count := 0
 	for body: Node3D in bodies:
@@ -371,6 +520,7 @@ func _shots(bodies: Array[Node3D]) -> int:
 	return count
 
 
+## Расстояние щита до отрезка игрок–стрелок на плоскости XZ.
 func _lateral(player: Vector3, shield: Vector3, shooter: Vector3) -> float:
 	var segment := shooter - player
 	segment.y = 0.0

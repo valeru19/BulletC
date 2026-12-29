@@ -1,44 +1,78 @@
-## Шрифт, рамка и кнопка меню от высоты окна. Один масштаб на все экраны оболочки. HUD боя не
-## читает.
+## Шрифт, рамка и кнопка меню от высоты окна. Один масштаб на все экраны оболочки.
+## Панели боя этот файл не читают. Экраны зовут label (подпись), button (кнопка), panel (рамка), chain (ряд).
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Цвет фона оболочки.
 const BG := Color("1a1c1e")
+## Цвет панели меню.
 const PANEL := Color("24282c")
+## Полупрозрачный цвет стекла меню.
 const GLASS := Color(0.14, 0.16, 0.18, 0.94)
+## Песочный цвет акцента меню.
 const SAND := Color("c4b08a")
+## Тёмный цвет текста на песочном фоне.
 const SAND_INK := Color("1a1610")
+## Цвет опасного действия.
 const DANGER := Color("a85a5a")
+## Тёмный цвет текста на опасном фоне.
 const DANGER_INK := Color("1a1010")
+## Основной цвет текста меню.
 const TEXT := Color("d0d4d8")
+## Приглушённый цвет второстепенного текста.
 const MUTED := Color("8a9096")
+## Ещё более тусклый цвет подписей.
 const DIM := Color("6e747a")
+## Цвет линий и рамок меню.
 const LINE := Color("2c3238")
+## Цвет выделенной кнопки.
 const FOCUS := Color("e4dcc8")
+## Старое имя песочного акцента.
 const CYAN := SAND
+## Старое имя песочного акцента.
 const AMBER := SAND
+## Старое имя тёмного текста на акценте.
 const AMBER_INK := SAND_INK
 
+## Отступ страницы меню от края окна.
 const PAGE_PAD := 48.0
+## Отступ колонки меню слева.
 const MENU_LEFT := 80.0
+## Ширина колонки меню.
 const MENU_WIDTH := 340.0
+## Высота кнопки меню.
 const BUTTON_H := 48.0
+## Размер шрифта заголовка.
 const TITLE_PX := 32
+## Размер шрифта основного текста.
 const BODY_PX := 18
+## Размер шрифта мелкой подписи.
 const CAPTION_PX := 16
+## Шаг сетки отступов меню.
 const STEP := 8
+## Размер окна настроек.
 const SETTINGS_SIZE := Vector2(840, 560)
+## Размер окна досье.
 const CODEX_SIZE := Vector2(800, 520)
+## Размер переключателя настроек.
 const SWITCH_SIZE := Vector2(48, 26)
+## Ширина колонки значения в настройках.
 const VALUE_W := 72.0
+## Ширина колонки имени в настройках.
 const NAME_W := 300.0
+## Высота строки настроек.
 const ROW_H := 46.0
+## Прозрачность затемнения под окном.
 const DIM_A := 0.6
 
+## Текущий размер шрифта тела после bind.
 static var text_px: int = 18
+## Текущее поле рамки после bind.
 static var frame: int = 8
+## Текущий зазор после bind.
 static var gap: int = 8
 
 
@@ -72,7 +106,7 @@ static func button_h(view_h: float, user: float) -> float:
 	return BUTTON_H * scale_of(view_h, user)
 
 
-## Поле стекла.
+## Безопасный отступ от края окна.
 static func margin(view: Vector2) -> float:
 	return maxf(Config.UI_SAFE_MIN, view.y * Config.UI_SAFE_MARGIN)
 
@@ -294,18 +328,19 @@ static func _switch_box(fill: Color, border: Color, thickness: int) -> StyleBoxF
 	return style
 
 
-## Точка шага в цепочке нового операции.
+## Силуэт ствола на карточке старта новой операции.
 class Mark extends Control:
+	## Ствол, чей силуэт рисуют.
 	var gun: StringName = &"revolver"
 
 
-	## Готовит метку.
+	## Готовит силуэт ствола.
 	func _ready() -> void:
 		custom_minimum_size = Vector2(84, 32)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-	## Рисует метку.
+	## Рисует силуэт ствола.
 	func _draw() -> void:
 		var ink := Color(0.82, 0.84, 0.86)
 		draw_rect(Rect2(6, 12, 46, 8), ink)

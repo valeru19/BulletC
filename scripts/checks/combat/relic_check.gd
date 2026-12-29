@@ -1,12 +1,15 @@
-## Сиды наград: разные предметы из каталога.
-## Док: docs/IMPLEMENTED.md › Прокачка. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Каталог снаряжения сохранён, выдача offer_relic пустая, боевые обработчики сняты.
+## Проверка, в игру не входит. Зовётся без окна. Читает relics.gd и loadout.gd.
+## Док: docs/IMPLEMENTED.md › Прокачка.
 extends SceneTree
 
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 
 
+## Сверяет размер каталога, разброс 40 кодов, пустую выдачу и отсутствие боевых методов снаряжения.
 func _init() -> void:
 	var items := Relics.ITEMS.size()
 	var guns := Relics.GUNS.size()

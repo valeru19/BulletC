@@ -1,17 +1,26 @@
-## F3 карта арены, F4 превью, F6 окно, F7 стресс-пачка. Поле main.debug.
-## Тик зовёт main, своего _process нет.
-## Док: docs/IMPLEMENTED.md › Отладка
+## Отладочные клавиши: карта арены, превью раскладки, размер окна, стресс-пачка.
+## Не узел: поле main.debug (отладка). Тик зовёт main, своего _process нет.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Главная сцена, на неё вешается слой подписи.
 var host: Node3D
+## Подпись отладки в углу экрана.
 var overlay: Label
+## Индекс текущего тестового размера окна.
 var window_slot: int = 0
+## Индекс текущей ступени стресс-пачки.
 var stress_slot: int = 0
+## Сколько тел стресс-пачки ещё не выпущено.
 var stress_left: int = 0
+## Виды, которые чередует стресс-пачка F7.
 var stress_kinds: Array[StringName] = [
 	&"runner",
 	&"shooter",
@@ -24,14 +33,17 @@ var stress_kinds: Array[StringName] = [
 ]
 
 
+## Запоминает главную сцену.
 func setup(p_host: Node3D) -> void:
 	host = p_host
 
 
+## Каждый кадр дожимает очередь стресс-пачки.
 func tick(_delta: float) -> void:
 	drain_stress()
 
 
+## Обрабатывает F3, F4, F6 и F7 только в отладочной сборке.
 func handle_key(key: InputEventKey) -> void:
 	if not OS.is_debug_build() or host == null:
 		return
@@ -44,7 +56,9 @@ func handle_key(key: InputEventKey) -> void:
 			overlay.visible = not overlay.visible
 			overlay.text = debug_text()
 		KEY_F4:
-			host.preview_salt += 1
+			var bag := SceneContext.current
+			if bag != null:
+				bag.preview_salt += 1
 			preview_arena()
 		KEY_F6:
 			cycle_window()
@@ -52,11 +66,13 @@ func handle_key(key: InputEventKey) -> void:
 			start_stress()
 
 
+## Обновляет текст карты, если подпись сейчас видна.
 func refresh_if_visible() -> void:
 	if overlay != null and overlay.visible:
 		overlay.text = debug_text()
 
 
+## Создаёт слой и скрытую подпись отладки.
 func build_layer() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 25
@@ -68,6 +84,7 @@ func build_layer() -> void:
 	layer.add_child(overlay)
 
 
+## Переключает окно на следующий тестовый размер. Без окна ничего не делает.
 func cycle_window() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -80,27 +97,29 @@ func cycle_window() -> void:
 	DisplayServer.window_set_size(next)
 
 
+## Собирает новую раскладку арены на карте или после зачистки и показывает сетку.
 func preview_arena() -> void:
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
-	var layout: Dictionary = host.layout
+	var bag := SceneContext.current
+	var layout: Dictionary = { } if bag == null else bag.layout
 	if flow == null or layout.is_empty():
 		return
 	var state := int(flow.get("state"))
 	if state != int(flow.State.CLEARED) and state != int(flow.State.MAP):
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = host.arena_seed + host.preview_salt
+	rng.seed = bag.arena_seed + bag.preview_salt
 	var exits := (layout.get("doors", []) as Array).size()
-	host.layout = Layout.make_arena(
+	bag.layout = Layout.make_arena(
 		rng,
 		int(layout.get("biome", 0)),
 		int(layout.get("radius", Config.ARENA_SIZE_SMALL)),
 		maxi(1, exits),
 		StringName(layout.get("room_type", Layout.ROOM_COMBAT)),
 	)
-	var run = null if SceneContext.current == null else SceneContext.current.room_run
+	var run = bag.room_run
 	if run != null:
-		run.apply_layout(host.layout)
+		run.apply_layout(bag.layout)
 	if state == int(flow.State.CLEARED):
 		var portals = null if SceneContext.current == null else SceneContext.current.portals
 		if portals != null:
@@ -110,8 +129,10 @@ func preview_arena() -> void:
 		overlay.text = debug_text()
 
 
+## Ставит в очередь следующую ступень стресс-пачки вокруг героя.
 func start_stress() -> void:
-	if not OS.is_debug_build() or not host.is_running() or host.player_body == null:
+	var hero: Node3D = null if SceneContext.current == null else SceneContext.current.player as Node3D
+	if not OS.is_debug_build() or not host.is_running() or hero == null:
 		return
 	var sizes: Array[int] = Config.STRESS_PACK
 	stress_slot = (stress_slot + 1) % sizes.size()
@@ -121,11 +142,13 @@ func start_stress() -> void:
 		overlay.text = "F7 стресс %d (очередь %d)" % [stress_left, stress_left]
 
 
+## Выпускает несколько тел стресс-пачки за кадр через debug_force_spawn.
 func drain_stress() -> void:
 	if not OS.is_debug_build() or not host.is_running():
 		stress_left = 0
 		return
-	if stress_left <= 0 or host.player_body == null:
+	var hero: Node3D = null if SceneContext.current == null else SceneContext.current.player as Node3D
+	if stress_left <= 0 or hero == null:
 		return
 	var waves := host.get_tree().get_first_node_in_group(&"waves")
 	if waves == null or not waves.has_method(&"debug_force_spawn"):
@@ -135,7 +158,7 @@ func drain_stress() -> void:
 	for index: int in burst:
 		var kind: StringName = stress_kinds[(stress_left + index) % stress_kinds.size()]
 		var yaw := TAU * float(stress_left) / 12.0
-		var at: Vector3 = host.player_body.global_position + Vector3(
+		var at: Vector3 = hero.global_position + Vector3(
 			cos(yaw) * 10.0,
 			0.0,
 			sin(yaw) * 10.0,
@@ -150,8 +173,10 @@ func drain_stress() -> void:
 		]
 
 
+## Текстовая сетка арены: игрок, появление, двери, укрытия.
 func debug_text() -> String:
-	var layout: Dictionary = host.layout
+	var bag := SceneContext.current
+	var layout: Dictionary = { } if bag == null else bag.layout
 	if layout.is_empty():
 		return "Арена ещё не собрана"
 	var radius := int(layout.get("radius", 6))
@@ -168,7 +193,7 @@ func debug_text() -> String:
 	var start := Vector2i(int(player_cell.get("x", 0)), int(player_cell.get("z", 0)))
 	var lines: PackedStringArray = PackedStringArray()
 	var tries := int(layout.get("attempts", 1))
-	lines.append("Код арены %d, попытка %d" % [host.arena_seed + host.preview_salt, tries])
+	lines.append("Код арены %d, попытка %d" % [bag.arena_seed + bag.preview_salt, tries])
 	var template_names: PackedStringArray = layout.get("names", PackedStringArray())
 	lines.append("Шаблоны: %s" % ", ".join(template_names))
 	for z: int in range(radius, -radius - 1, -1):

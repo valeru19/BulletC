@@ -1,12 +1,16 @@
 ## Карточки стволов (урон, обойма, отдача) и каталог снаряжения. Боевые эффекты предметов выключены.
-## Числа силы здесь, не в weapon.gd. Штурмовая в сейве — id rifle.
+## Числа силы здесь, не в weapon.gd. Штурмовая в сейве — ключ rifle.
 ## Док: docs/DESIGN_BIBLE.md › 5. Оружие; docs/DESIGN_BIBLE.md › 3. Потолки прокачки
 extends RefCounted
 
+## Числа стволов и потолков.
 const Config := preload("res://scripts/data/config.gd")
+## Имена и редкость на экране.
 const Text := preload("res://scripts/data/text_ru.gd")
 
+## Карточки снаряжения. Боевые эффекты выключены, каталог остаётся для досье.
 const ITEMS: Array = [
+	## Зажигательный состав: слабый ожог.
 	{
 		"id": &"spark_round",
 		"name": "Зажигательный состав",
@@ -16,6 +20,7 @@ const ITEMS: Array = [
 		"effect": &"burn",
 		"power": 1,
 	},
+	## Зажигательная насадка: сильнее ожог.
 	{
 		"id": &"incendiary",
 		"name": "Зажигательная насадка",
@@ -25,6 +30,7 @@ const ITEMS: Array = [
 		"effect": &"burn",
 		"power": 2,
 	},
+	## Бронебойный сердечник: слабое пробитие.
 	{
 		"id": &"soft_lead",
 		"name": "Бронебойный сердечник",
@@ -34,6 +40,7 @@ const ITEMS: Array = [
 		"effect": &"pierce",
 		"power": 1,
 	},
+	## Экспансивный патрон: сильнее пробитие.
 	{
 		"id": &"hollow_point",
 		"name": "Экспансивный патрон",
@@ -43,6 +50,7 @@ const ITEMS: Array = [
 		"effect": &"pierce",
 		"power": 2,
 	},
+	## Масло затвора: чуть быстрее перезарядка.
 	{
 		"id": &"oil_spring",
 		"name": "Масло затвора",
@@ -52,6 +60,7 @@ const ITEMS: Array = [
 		"effect": &"reload",
 		"power": 1,
 	},
+	## Облегчённый спуск: сильнее ускоряет перезарядку.
 	{
 		"id": &"hair_trigger",
 		"name": "Облегчённый спуск",
@@ -61,6 +70,7 @@ const ITEMS: Array = [
 		"effect": &"reload",
 		"power": 2,
 	},
+	## Облегчённый затвор: короткий рывок скорости после уничтожения.
 	{
 		"id": &"light_bolt",
 		"name": "Облегчённый затвор",
@@ -70,6 +80,7 @@ const ITEMS: Array = [
 		"effect": &"kill_speed",
 		"power": 1,
 	},
+	## Беговые подмётки: сильнее рывок скорости после уничтожения.
 	{
 		"id": &"sprinter",
 		"name": "Беговые подмётки",
@@ -79,6 +90,7 @@ const ITEMS: Array = [
 		"effect": &"kill_speed",
 		"power": 2,
 	},
+	## Дополнительный патрон: плюс один к обойме.
 	{
 		"id": &"extra_round",
 		"name": "Дополнительный патрон",
@@ -88,6 +100,7 @@ const ITEMS: Array = [
 		"effect": &"mag",
 		"power": 1,
 	},
+	## Запасная обойма: плюс два к обойме.
 	{
 		"id": &"spare_clip",
 		"name": "Запасная обойма",
@@ -97,6 +110,7 @@ const ITEMS: Array = [
 		"effect": &"mag",
 		"power": 2,
 	},
+	## Полевой бинт: малое лечение за уничтожение.
 	{
 		"id": &"salt_pack",
 		"name": "Полевой бинт",
@@ -106,6 +120,7 @@ const ITEMS: Array = [
 		"effect": &"kill_heal",
 		"power": 2,
 	},
+	## Полевая аптечка: большее лечение за уничтожение.
 	{
 		"id": &"blood_price",
 		"name": "Полевая аптечка",
@@ -115,6 +130,7 @@ const ITEMS: Array = [
 		"effect": &"kill_heal",
 		"power": 6,
 	},
+	## Трофейная гильза: среднее лечение за уничтожение.
 	{
 		"id": &"lucky_case",
 		"name": "Трофейная гильза",
@@ -124,6 +140,7 @@ const ITEMS: Array = [
 		"effect": &"kill_heal",
 		"power": 3,
 	},
+	## Метка рикошета: слабый урон рикошета.
 	{
 		"id": &"chalk_sight",
 		"name": "Метка рикошета",
@@ -133,6 +150,7 @@ const ITEMS: Array = [
 		"effect": &"spark",
 		"power": 1,
 	},
+	## Плита рикошета: сильнее урон рикошета.
 	{
 		"id": &"bounce_plate",
 		"name": "Плита рикошета",
@@ -142,6 +160,7 @@ const ITEMS: Array = [
 		"effect": &"spark",
 		"power": 2,
 	},
+	## Бронепластина: одна пластина с укрытия.
 	{
 		"id": &"cracked_plate",
 		"name": "Бронепластина",
@@ -151,6 +170,7 @@ const ITEMS: Array = [
 		"effect": &"cover_plate",
 		"power": 1,
 	},
+	## Составной щит: две пластины с укрытия.
 	{
 		"id": &"scrap_shield",
 		"name": "Составной щит",
@@ -160,6 +180,7 @@ const ITEMS: Array = [
 		"effect": &"cover_plate",
 		"power": 2,
 	},
+	## Запасной заряд: слабый взрыв при пустом стволе.
 	{
 		"id": &"loose_powder",
 		"name": "Запасной заряд",
@@ -169,6 +190,7 @@ const ITEMS: Array = [
 		"effect": &"empty_blast",
 		"power": 1,
 	},
+	## Усиленный заряд: сильнее взрыв при пустом стволе.
 	{
 		"id": &"barrel_tap",
 		"name": "Усиленный заряд",
@@ -178,6 +200,7 @@ const ITEMS: Array = [
 		"effect": &"empty_blast",
 		"power": 2,
 	},
+	## Трофей подрывника: щит после уничтожения подрывника.
 	{
 		"id": &"sapper_tooth",
 		"name": "Трофей подрывника",
@@ -187,6 +210,7 @@ const ITEMS: Array = [
 		"effect": &"sapper",
 		"power": 15,
 	},
+	## Расширенный боезапас: плюс три к обойме.
 	{
 		"id": &"ghost_load",
 		"name": "Расширенный боезапас",
@@ -198,43 +222,52 @@ const ITEMS: Array = [
 	},
 ]
 
+## Стартовое оружие на экране новой операции.
 const KITS: Array = [
+	## Только револьвер. Счёт в конце выше.
 	{
 		"name": "Без второго оружия",
 		"weapon": &"",
 		"role": "Только револьвер.",
 		"score_mult": true,
 	},
+	## Пистолет-пулемёт: ближний бой, частый огонь, слабо против брони.
 	{
 		"name": "Пистолет-пулемёт",
 		"weapon": &"smg",
 		"role": "Ближний бой. Высокая скорострельность. Слабое против брони.",
 	},
+	## Штурмовая винтовка: средняя дистанция, три режима огня.
 	{
 		"name": "Штурмовая винтовка",
 		"weapon": &"rifle",
 		"role": "Универсальное. Средняя дистанция. Слабое против брони.",
 	},
+	## Дробовик: ближний бой, дробь, слабеет с дистанцией.
 	{
 		"name": "Дробовик",
 		"weapon": &"shotgun",
 		"role": "Ближний бой. Высокий урон. Неэффективен на дистанции.",
 	},
+	## Полуавтоматическая снайперская винтовка: средняя и дальняя дистанция.
 	{
 		"name": "Полуавтоматическая снайперская винтовка",
 		"weapon": &"dmr",
 		"role": "Средняя и дальняя дистанция. Точный урон. Слабое вблизи.",
 	},
+	## Снайперская винтовка: дальний тяжёлый выстрел, долгая перезарядка.
 	{
 		"name": "Снайперская винтовка",
 		"weapon": &"sniper_rifle",
 		"role": "Дальняя дистанция. Максимальный урон за выстрел. Долгая перезарядка.",
 	},
+	## Пулемёт: подавление, большая лента, медленная смена и перезарядка.
 	{
 		"name": "Пулемёт",
 		"weapon": &"machine_gun",
 		"role": "Подавление. Большой боезапас. Тяжёлый. Медленная перезарядка.",
 	},
+	## Гранатомёт: площадной взрыв, опасен вблизи, малый запас.
 	{
 		"name": "Гранатомёт",
 		"weapon": &"launcher",
@@ -243,7 +276,7 @@ const KITS: Array = [
 ]
 
 
-## Стартовый запас ствола. Числа те же, что поле reserve.
+## Стартовый запас ствола. Числа те же, что поле запаса.
 static func reserve_start(id: StringName) -> int:
 	if id == &"rifle":
 		return Config.START_RESERVE
@@ -252,9 +285,10 @@ static func reserve_start(id: StringName) -> int:
 	return int(gun(id).get("reserve", 0))
 
 
-## Этап 33: восемь стволов. id "rifle" остаётся штурмовой (см. slot()), чтобы старый сейв
+## Этап 33: восемь стволов. Ключ "rifle" остаётся штурмовой (см. slot()), чтобы старый сейв
 ## не терял основной слот. Снайперская игрока — "sniper_rifle"; "sniper" в сейве читается как она.
 const GUNS: Dictionary = {
+	## Пистолет-пулемёт: удержание огня, частые слабые пули, ранний спад урона.
 	&"smg": {
 		"name": "Пистолет-пулемёт",
 		"hold": true,
@@ -269,8 +303,8 @@ const GUNS: Dictionary = {
 		"ap_damage": 5,
 		"fire_damage": 5,
 		"pierce": 2,
-		"ap_box": 30,
-		"fire_box": 30,
+		"ap_box": 35,
+		"fire_box": 35,
 		"bullet_speed": 32.0,
 		"ap": false,
 		"color": Color(0.55, 0.95, 0.55),
@@ -279,6 +313,7 @@ const GUNS: Dictionary = {
 		"falloff_end": 20.0,
 		"falloff_min": 0.45,
 	},
+	## Револьвер: одиночный огонь, высокий урон за выстрел, малый барабан.
 	&"revolver": {
 		"name": "Револьвер",
 		"hold": false,
@@ -293,8 +328,8 @@ const GUNS: Dictionary = {
 		"ap_damage": 15,
 		"fire_damage": 14,
 		"pierce": 1,
-		"ap_box": 12,
-		"fire_box": 12,
+		"ap_box": 14,
+		"fire_box": 14,
 		"bullet_speed": 34.0,
 		"ap": false,
 		"color": Color(0.82, 0.84, 0.9),
@@ -303,6 +338,7 @@ const GUNS: Dictionary = {
 		"falloff_end": 22.0,
 		"falloff_min": 0.5,
 	},
+	## Полуавтоматическая снайперская винтовка: точный урон, слабее вблизи, есть голова.
 	&"dmr": {
 		"name": "Полуавтоматическая снайперская винтовка",
 		"hold": false,
@@ -318,8 +354,8 @@ const GUNS: Dictionary = {
 		"fire_damage": 28,
 		"pierce": 3,
 		"ricochet": 1,
-		"ap_box": 10,
-		"fire_box": 10,
+		"ap_box": 12,
+		"fire_box": 12,
 		"bullet_speed": 46.0,
 		"ap": false,
 		"head": true,
@@ -331,6 +367,7 @@ const GUNS: Dictionary = {
 		"falloff_end": 70.0,
 		"falloff_min": 0.8,
 	},
+	## Снайперская винтовка: самый тяжёлый выстрел, малая обойма, долгий цикл.
 	&"sniper_rifle": {
 		"name": "Снайперская винтовка",
 		"hold": false,
@@ -346,8 +383,8 @@ const GUNS: Dictionary = {
 		"fire_damage": 90,
 		"pierce": 4,
 		"ricochet": 1,
-		"ap_box": 5,
-		"fire_box": 5,
+		"ap_box": 6,
+		"fire_box": 6,
 		"bullet_speed": 70.0,
 		"ap": false,
 		"head": true,
@@ -357,6 +394,7 @@ const GUNS: Dictionary = {
 		"falloff_end": 80.0,
 		"falloff_min": 0.85,
 	},
+	## Пулемёт: разгон ствола, подавление, большая лента, долгая перезарядка.
 	&"machine_gun": {
 		"name": "Пулемёт",
 		"hold": true,
@@ -373,8 +411,8 @@ const GUNS: Dictionary = {
 		"ap_damage": 8,
 		"fire_damage": 7,
 		"pierce": 2,
-		"ap_box": 50,
-		"fire_box": 50,
+		"ap_box": 58,
+		"fire_box": 58,
 		"suppress": 0.2,
 		"suppress_time": 0.4,
 		"bullet_speed": 32.0,
@@ -385,6 +423,7 @@ const GUNS: Dictionary = {
 		"falloff_end": 35.0,
 		"falloff_min": 0.55,
 	},
+	## Гранатомёт: навесная граната, радиус взрыва, самоурон вблизи.
 	&"launcher": {
 		"name": "Гранатомёт",
 		"hold": false,
@@ -396,7 +435,7 @@ const GUNS: Dictionary = {
 		"long": 1.8,
 		"style": &"lob",
 		"damage": 90,
-		"fire_box": 4,
+		"fire_box": 5,
 		"bullet_speed": 18.0,
 		"ap": false,
 		"color": Color(0.95, 0.35, 0.15),
@@ -409,7 +448,7 @@ const GUNS: Dictionary = {
 }
 
 
-## Карточка реликвии.
+## Карточка каталога. В бою не применяется.
 static func item(id: StringName) -> Dictionary:
 	for row: Dictionary in ITEMS:
 		if StringName(row["id"]) == id:
@@ -417,7 +456,7 @@ static func item(id: StringName) -> Dictionary:
 	return { }
 
 
-## id ствола игрока. Старый сейв "sniper" — снайперская игрока, не враг.
+## Ключ ствола игрока. Старый сейв "sniper" — снайперская игрока, не враг.
 static func live_id(id: StringName) -> StringName:
 	if id == &"sniper":
 		return &"sniper_rifle"
@@ -437,9 +476,10 @@ static func gun(id: StringName) -> Dictionary:
 
 
 ## Профиль перезарядки слотового ствола. Тип патрона зашит в ствол
-## (поле "kind"), а не в способ перезарядки R. "fast"/"long" — только тайминги, не буквы.
+## (поле "kind"), а не в способ перезарядки R. "fast"/"long" — только длительности, не буквы.
 ## У дробовика своё старое правило (мешаный тип по способу перезарядки) остаётся без изменений.
 static func slot(id: StringName) -> Dictionary:
+	## Штурмовая винтовка: три режима огня, числа в config, карточки нет в GUNS.
 	if id == &"rifle":
 		return {
 			"feed": &"batch",
@@ -457,14 +497,15 @@ static func slot(id: StringName) -> Dictionary:
 			"fire_damage": 8,
 			"pierce": 2,
 			"ricochet": 1,
-			"ap_box": 30,
-			"fire_box": 30,
+			"ap_box": 35,
+			"fire_box": 35,
 			"bullet_speed": Config.BULLET_SPEED,
 			"shop_reload": true,
 			"falloff_start": 15.0,
 			"falloff_end": 40.0,
 			"falloff_min": 0.6,
 		}
+	## Дробовик: гильзы по одной, мешаный тип, дробь, карточки нет в GUNS.
 	if id == &"shotgun":
 		return {
 			"feed": &"shell",
@@ -477,8 +518,8 @@ static func slot(id: StringName) -> Dictionary:
 			"ap_damage": Config.SHOTGUN_AP_DAMAGE,
 			"fire_damage": Config.SHOTGUN_FIRE_DAMAGE,
 			"pierce": 1,
-			"ap_box": 8,
-			"fire_box": 8,
+			"ap_box": 9,
+			"fire_box": 9,
 			"bullet_speed": Config.BULLET_SPEED,
 			"shop_reload": false,
 			"falloff_start": 3.0,
@@ -498,7 +539,7 @@ static func slot(id: StringName) -> Dictionary:
 	return copy
 
 
-## Имя ствола на экране. id rifle — штурмовая.
+## Имя ствола на экране. Ключ rifle — штурмовая.
 static func gun_name(id: StringName) -> String:
 	return Text.gun_full(id)
 
@@ -510,6 +551,7 @@ static func feel(id: StringName) -> Dictionary:
 
 ## Этап 33: веса и разброс по карточкам. "на ходу ×N" — добавка к разбросу за секунду хода.
 const FEEL := {
+	## Отдача и разброс штурмовой винтовки.
 	&"rifle": {
 		"spread_step": 0.012,
 		"spread_move": 0.016,
@@ -526,6 +568,7 @@ const FEEL := {
 		"cam": 0.028,
 		"stop": 0.04,
 	},
+	## Отдача и разброс пистолета-пулемёта.
 	&"smg": {
 		"spread_step": 0.014,
 		"spread_move": 0.022,
@@ -542,6 +585,7 @@ const FEEL := {
 		"cam": 0.012,
 		"stop": 0.025,
 	},
+	## Отдача и разброс дробовика.
 	&"shotgun": {
 		"spread_step": 0.0,
 		"spread_move": 0.0,
@@ -558,6 +602,7 @@ const FEEL := {
 		"cam": 0.035,
 		"stop": 0.055,
 	},
+	## Отдача и разброс револьвера.
 	&"revolver": {
 		"spread_step": 0.01,
 		"spread_move": 0.016,
@@ -574,6 +619,7 @@ const FEEL := {
 		"cam": 0.035,
 		"stop": 0.045,
 	},
+	## Отдача и разброс полуавтоматической снайперской винтовки.
 	&"dmr": {
 		"spread_step": 0.005,
 		"spread_move": 0.022,
@@ -590,6 +636,7 @@ const FEEL := {
 		"cam": 0.045,
 		"stop": 0.05,
 	},
+	## Отдача и разброс снайперской винтовки.
 	&"sniper_rifle": {
 		"spread_step": 0.0,
 		"spread_move": 0.05,
@@ -606,6 +653,7 @@ const FEEL := {
 		"cam": 0.09,
 		"stop": 0.07,
 	},
+	## Отдача и разброс пулемёта.
 	&"machine_gun": {
 		"spread_step": 0.016,
 		"spread_move": 0.028,
@@ -622,6 +670,7 @@ const FEEL := {
 		"cam": 0.012,
 		"stop": 0.03,
 	},
+	## Отдача и разброс гранатомёта.
 	&"launcher": {
 		"spread_step": 0.0,
 		"spread_move": 0.0,

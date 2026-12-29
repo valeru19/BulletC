@@ -1,20 +1,28 @@
-## Игрок бежит по кругу 40 с: углы, хвост, наложения, урон.
-## Метрики (б) доля сзади и (в) ближний хвост проходили и до правок партии 1.
-## Приёмочные — (а) разброс углов, (г) наложения, (д) урон игроку.
-## Кадр живых — изолированный peak_check.gd (красный гейт), не эта проверка.
-## Проверка, в игру не входит. Док: docs/ENEMIES.md › Как они думают
+## Круг героя 40 с: разброс углов, доля сзади, ближний хвост, наложения, урон.
+## Проверка, в игру не входит. Собирает героя, тактику и пачку склада. Читает catalog.gd, steer.gd.
+## Док: docs/ENEMIES.md › Как они думают
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Служебное поле стенда проверки.
 const MIX: Array[StringName] = [
 	&"runner",
 	&"runner",
@@ -38,7 +46,7 @@ const MIX: Array[StringName] = [
 	&"grenadier",
 ]
 
-## Снято headless на коде до каркаса FA (слои без враг-враг, без слотов).
+## Снято без окна на коде до каркаса слоёв (слои без враг-враг, без слотов).
 const BEFORE: Dictionary = {
 	"angle_std": 48.87,
 	"rear_share": 0.238,
@@ -69,32 +77,57 @@ const AFTER_FB: Dictionary = {
 	"phys90": 14.57,
 }
 
+## Служебное поле стенда проверки.
 var _built := false
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Служебное поле стенда проверки.
 var _angle := 0.0
+## Герой стенда.
 var _player: CharacterBody3D
+## Тактика стенда.
 var _tactics: Node
+## Склад пуль стенда.
 var _pool: Node
+## Тела противника.
 var _bodies: Array[Node] = []
+## Здоровье.
 var _start_hp := 0
+## Служебное поле стенда проверки.
 var _samples := 0
+## Служебное поле стенда проверки.
 var _frames := 0
+## Сумма.
 var _angle_sum := 0.0
+## Служебное поле стенда проверки.
 var _angle_sq := 0.0
+## Попадания.
 var _rear_hits := 0
+## Сумма.
 var _rear_near_sum := 0.0
+## Служебное поле стенда проверки.
 var _overlap_last := 0
+## Подпись стенда.
 var _label := "after"
+## Провал.
 var _fail := 0
+## Служебное поле стенда проверки.
 var _rounds := 0
+## Сумма.
 var _sum_std := 0.0
+## Сумма.
 var _sum_rear := 0.0
+## Сумма.
 var _sum_near := 0.0
+## Сумма.
 var _sum_overlap := 0
+## Сумма.
 var _sum_dmg := 0
+## Служебное поле стенда проверки.
 var _homes: Array[Vector3] = []
 
 
+## Собирает мир, крутит три круга, печатает метрики и выходит.
 func _process(delta: float) -> bool:
 	if not _built:
 		_build()
@@ -114,6 +147,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Ставит героя, склад пуль, тактику и пачку склада.
 func _build() -> void:
 	if OS.get_environment("ANTI_CIRCLE_LABEL") == "before":
 		_label = "before"
@@ -173,6 +207,7 @@ func _build() -> void:
 	)
 
 
+## Ведёт героя по кругу заданного радиуса.
 func _drive_circle(delta: float) -> void:
 	var speed := Config.PLAYER_SPEED
 	var radius := Config.CIRCLE_RADIUS
@@ -185,6 +220,7 @@ func _drive_circle(delta: float) -> void:
 	_sample()
 
 
+## Копит углы, долю сзади и ближний хвост текущего кадра.
 func _sample() -> void:
 	var origin := _player.global_position
 	var face := Vector2(-sin(_angle), cos(_angle))
@@ -214,6 +250,7 @@ func _sample() -> void:
 		_overlap_last = _overlap_pairs()
 
 
+## Считает пары тел с пересечением кругов на полу.
 func _overlap_pairs() -> int:
 	var pairs := 0
 	var n := _bodies.size()
@@ -236,6 +273,7 @@ func _overlap_pairs() -> int:
 	return pairs
 
 
+## Радиус тела по форме столкновения.
 func _radius(body: Node) -> float:
 	for child: Node in body.get_children():
 		if child is CollisionShape3D:
@@ -247,6 +285,7 @@ func _radius(body: Node) -> float:
 	return Config.body_radius(StringName(str(body.get(&"kind"))))
 
 
+## Средний угол, разброс, доля сзади и хвост по накопленным кадрам.
 func _circle_now() -> Dictionary:
 	var mean := 0.0
 	var std_rad := 0.0
@@ -268,6 +307,7 @@ func _circle_now() -> Dictionary:
 	}
 
 
+## Печатает метрики круга и копит их для среднего.
 func _collect_circle() -> void:
 	var row := _circle_now()
 	print(
@@ -288,6 +328,7 @@ func _collect_circle() -> void:
 	_sum_dmg += int(row["dmg"])
 
 
+## Обнуляет счётчики перед следующим кругом.
 func _reset_circle() -> void:
 	_elapsed = 0.0
 	_samples = 0
@@ -319,6 +360,7 @@ func _reset_circle() -> void:
 			body.set("_grenade_wait", 0.0)
 
 
+## Печатает средние метрики трёх кругов и сверяет пороги.
 func _print_circle() -> void:
 	var n := float(maxi(1, _rounds))
 	var std_deg := _sum_std / n
@@ -431,6 +473,7 @@ func _print_circle() -> void:
 		_fail += 1
 
 
+## Сколько тел пачки ещё живы.
 func _alive_count() -> int:
 	var n := 0
 	for body: Node in _bodies:
@@ -439,6 +482,7 @@ func _alive_count() -> int:
 	return n
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> Node:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -469,6 +513,7 @@ func _spawn(kind: StringName, at: Vector3) -> Node:
 	return body
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -477,6 +522,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Печатает итог и проверяет наложения на формах L и кольцо.
 func _finish() -> void:
 	print("ANTI_CIRCLE кадр живых — peak_check.gd live=%d" % _alive_count())
 	_fail += _shape_overlap(&"L")
@@ -489,6 +535,7 @@ func _finish() -> void:
 	quit(0)
 
 
+## Собирает форму комнаты и сверяет число наложений пар тел.
 func _shape_overlap(kind: StringName) -> int:
 	var RoomShape := load("res://scripts/world/room/room_shape.gd")
 	var rng := RandomNumberGenerator.new()

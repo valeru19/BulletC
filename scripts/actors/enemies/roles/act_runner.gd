@@ -1,21 +1,30 @@
-## Бегун: chase, замах, удар, peel. Тело зовёт tick, своего _process нет.
-## Док: docs/ENEMIES.md › Состояния
+## Бегун: погоня, замах, удар и отход после удара. Своего _process нет.
+## enemy_runner.gd (тело бегуна) зовёт tick каждый кадр. Состояния ведёт fsm.gd (помощник явных состояний). extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает fsm.gd (состояния роли).
 const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
 
+## Разрешённые переходы состояний бегуна.
 const EDGES := {
 	&"chase": [&"wind", &"peel"],
 	&"wind": [&"peel", &"chase"],
 	&"peel": [&"chase", &"wind"],
 }
 
+## Помощник явных состояний этого бегуна.
 var fsm: RefCounted = Fsm.new()
 
 
+## Кадр бегуна: транзит, погоня, замах, удар или отход после удара.
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
 	var danger: float = body.reload_danger()
@@ -34,6 +43,8 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 		if chase.length() > Config.AIM_RAY_EPSILON:
 			var dir := chase / chase.length()
 			var rush_pace: float = body.speed + danger * (body.hunt_speed - body.speed)
+			if body.intercept and danger <= 0.0:
+				rush_pace = body.hunt_speed
 			body.velocity = Vector3(dir.x, 0.0, dir.z) * Steer.pace(
 				body.get_tree(),
 				rush_pace,
@@ -56,9 +67,12 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 		Steer.unstick(body)
 		Steer.keep_height(body, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
 		return
+	var want: float = body.speed + danger * (body.hunt_speed - body.speed)
+	if body.intercept and danger <= 0.0:
+		want = body.hunt_speed
 	var pace: float = Steer.pace(
 		body.get_tree(),
-		body.speed + danger * (body.hunt_speed - body.speed),
+		want,
 		body,
 	)
 	if body.peel > 0.0:
@@ -116,5 +130,6 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	body.paint(hunting or body.wind > 0.0, false)
 
 
+## Меняет явное состояние бегуна.
 func _go(body: CharacterBody3D, next: StringName) -> void:
 	fsm.change(body, next)

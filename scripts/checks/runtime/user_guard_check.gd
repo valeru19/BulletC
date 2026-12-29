@@ -1,14 +1,18 @@
-## Проверки не меняют результаты игрока. Пишут во временную папку.
-## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Проверки не меняют записи игрока. Пишут во временную папку.
+## Проверка, в игру не входит. Читает user_files.gd и flow_store.gd.
+## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+## Подключает flow_store.gd.
 const FlowStore := preload("res://scripts/runtime/flow_store.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Пишет во временную папку и сверяет, что файлы игрока не изменились.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true

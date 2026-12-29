@@ -1,17 +1,24 @@
-## Разброс, доставание ствола, потолок hit-stop, масштаб тряски.
-## Проверка, в игру не входит. Док: docs/IMPLEMENTED.md › Оружие
-## Док: docs/DESIGN_BIBLE.md › 5. Оружие. Проверка, в игру не входит
+## Разброс на ходу, доставание ствола, границы хода, хит-стоп, искры и тряска.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, relics.gd, player.gd, main.gd, scene_context.gd.
+## Док: docs/IMPLEMENTED.md › Оружие.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает main.gd.
 const MainScript := preload("res://scripts/main.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Огонь.
 var _fire_down := false
 
 
+## Собирает игрока и гоняет разброс, доставание, границы и камеру.
 func _process(_delta: float) -> bool:
 	for action: StringName in [&"fire", &"reload"]:
 		if not InputMap.has_action(action):
@@ -71,7 +78,7 @@ func _spread(weapon: Node, player: CharacterBody3D) -> int:
 	return 0
 
 
-## Этап 26: "sniper" слит в "rifle" (см. relics.gd), равно как и 1-арг. equip_slot(id) —
+## Этап 26: "sniper" слит в "rifle" (см. relics.gd), равно как и вызов equip_slot с одним ключом —
 ## слот теперь выбирается по классу ствола, не передаётся отдельным индексом.
 func _draw(weapon: Node, pool: Pool) -> int:
 	pool.shots.clear()
@@ -100,6 +107,7 @@ func _draw(weapon: Node, pool: Pool) -> int:
 	return 0
 
 
+## Ход и поворот штурмовой и ПП, доставание штурмовой, интервал и трубка дробовика.
 func _bounds(weapon: Node) -> int:
 	if float(weapon.call(&"walk_scale")) > 0.921:
 		return _bad("штурмовая идёт быстрее 0.92")
@@ -110,9 +118,15 @@ func _bounds(weapon: Node) -> int:
 		return _bad("ПП вышел из границ 22 рад/с и хода 1")
 	if float(Relics.feel(&"rifle").get("draw", 1.0)) > 0.25:
 		return _bad("доставание штурмовой длиннее 0.25")
+	var shotgun: Dictionary = Relics.slot(&"shotgun")
+	if not is_equal_approx(float(shotgun.get("interval", 0.0)), Config.SHOTGUN_FIRE_INTERVAL):
+		return _bad("интервал дробовика не тестовые 0,375")
+	if Config.SHOTGUN_TUBE != 10:
+		return _bad("трубка дробовика не 10")
 	return 0
 
 
+## Нулевая тряска, потолок HIT_STOP_CAP, пул искр по качеству и тряска от взрыва.
 func _camera_and_sparks() -> int:
 	var leftover := _old_rig_calls()
 	if leftover > 0:
@@ -158,6 +172,7 @@ func _camera_and_sparks() -> int:
 	return 0
 
 
+## Нажимает или отпускает действие fire (огонь), если состояние изменилось.
 func _press_fire(down: bool) -> void:
 	if down == _fire_down:
 		return
@@ -168,11 +183,13 @@ func _press_fire(down: bool) -> void:
 		Input.action_release(&"fire")
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1
 
 
+## В игровых скриптах нет старых has_method-адресов камеры.
 func _old_rig_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"add_shake\")",
@@ -193,6 +210,7 @@ func _old_rig_calls() -> int:
 	return 0
 
 
+## Считает вхождения needles в .gd вне папки проверок.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)
@@ -217,20 +235,24 @@ func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	return hits
 
 
+## Пул-заглушка: копит флаги бронебойности выстрелов.
 class Pool extends Node:
 	var shots: Array[bool] = []
 
 
+	## Отдаёт новую оболочку, привязанную к этому пулу.
 	func acquire() -> Node:
 		var shell := Shell.new()
 		shell.pool = self
 		return shell
 
 
+## Оболочка пули: записывает, был ли выстрел бронебойным.
 class Shell extends Node:
 	var pool: Pool
 
 
+	## Пишет armor_piercing в shots пула.
 	func launch(_forward, _origin, armor_piercing: bool, _damage, _alive, _speed) -> void:
 		if pool != null:
 			pool.shots.append(armor_piercing)

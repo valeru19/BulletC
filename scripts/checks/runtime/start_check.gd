@@ -1,17 +1,24 @@
-## Восемь стартов, четыре слота, множитель ×1,25, миграция трёх слотов.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Восемь стартов, четыре слота, множитель счёта, чтение старого сейва с тремя слотами.
+## Проверка, в игру не входит. Читает relics.gd, weapon.gd, flow_store.gd.
+## Док: docs/GLOSSARY.md; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
+## Подключает flow_store.gd.
 const FlowStore := preload("res://scripts/runtime/flow_store.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз сверяет старты, слоты и множитель счёта.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -52,6 +59,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## В каталоге восемь стартов, первый без второго ствола.
 func _table() -> int:
 	if Relics.KITS.size() != 8:
 		return _bad("стартов не 8")
@@ -66,6 +74,7 @@ func _table() -> int:
 	return 0
 
 
+## Каждый старт кладёт револьвер и второй ствол, полные обоймы, 2 гранаты, 0 средств.
 func _eight(weapon: Node, player: Node, board: Node) -> int:
 	var order: Array[StringName] = [
 		&"",
@@ -117,6 +126,7 @@ func _eight(weapon: Node, player: Node, board: Node) -> int:
 	return 0
 
 
+## Четвёртый слот принимает ствол.
 func _fourth(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	weapon.call(&"equip_slot", &"smg")
@@ -127,6 +137,7 @@ func _fourth(weapon: Node) -> int:
 	return 0
 
 
+## Повтор того же ствола отдаёт патроны и слот не занимает.
 func _dup(weapon: Node) -> int:
 	weapon.call(&"apply_start", &"smg")
 	var before := _stock(weapon, &"smg")
@@ -140,6 +151,7 @@ func _dup(weapon: Node) -> int:
 	return 0
 
 
+## Четыре занятых слота спрашивают замену; согласие ставит новый ствол во второй слот.
 func _swap(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	weapon.call(&"equip_slot", &"smg")
@@ -156,6 +168,7 @@ func _swap(weapon: Node) -> int:
 	return 0
 
 
+## Сейв с тремя слотами читается, четвёртый слот пустой.
 func _old(weapon: Node) -> int:
 	weapon.call(
 		&"apply_run",
@@ -175,6 +188,7 @@ func _old(weapon: Node) -> int:
 	return 0
 
 
+## Старт без второго ствола умножает итог на START_REVOLVER_SCORE_MULT.
 func _score() -> int:
 	var flow := Node.new()
 	flow.set_script(FlowStore)
@@ -197,6 +211,7 @@ func _score() -> int:
 	return 0
 
 
+## Строка обоймы ствола из записи слотов.
 func _mag(weapon: Node, id: StringName) -> String:
 	var blob := String(weapon.call(&"guns_blob"))
 	var keys: Array[String] = [String(id), String(Relics.save_id(id)), String(Relics.live_id(id))]
@@ -209,11 +224,13 @@ func _mag(weapon: Node, id: StringName) -> String:
 	return ""
 
 
+## Запас патронов ствола.
 func _stock(weapon: Node, id: StringName) -> int:
 	var pack: Vector2i = weapon.call(&"slot_rounds", _idx(weapon, id))
 	return pack.y
 
 
+## Номер слота этого ствола.
 func _idx(weapon: Node, id: StringName) -> int:
 	for index: int in 4:
 		if StringName(weapon.call(&"slot_gun", index)) == id:
@@ -221,6 +238,7 @@ func _idx(weapon: Node, id: StringName) -> int:
 	return 0
 
 
+## Ёмкость обоймы ствола.
 func _cap(id: StringName) -> int:
 	if id == &"rifle":
 		return Config.MAG_SIZE
@@ -229,6 +247,7 @@ func _cap(id: StringName) -> int:
 	return int(Relics.gun(id).get("mag", 0))
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

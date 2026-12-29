@@ -1,13 +1,18 @@
-## Ветеран: очереди 3×8, сдвиг 3–5 м, пауза 2,0 с, шанс приклада 0,25, разброс 0,028.
-## Вызывает владелец из своего тика. Ссылка на тело — body.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Ветеран: точные очереди с поста, сдвиг на перезарядке, иногда удар прикладом вблизи.
+## enemy_profile.gd (общий каркас ролей) зовёт run из своего кадра. Числа очереди, сдвига и приклада — config.gd. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 
 
+## Кадр ветерана: коридор, приклад или шаг, перезарядка со сдвигом, очередь, замах или пост.
 func run(
 	body: CharacterBody3D,
 	delta: float,
@@ -16,6 +21,11 @@ func run(
 	distance: float,
 ) -> void:
 	body.note_seen(player, direction)
+	if Steer.chase_hall(body, player):
+		body.telegraph = 0.0
+		body.gun_left = 0
+		return
+	# Вблизи без патронов и без замаха ветеран бьёт или отходит на пост.
 	if distance < Config.ELITE_CLOSE and body.gun_left <= 0 and body.telegraph <= 0.0:
 		if Squad.may_melee(body) and randf() < Config.ELITE_BASH_CHANCE:
 			body.act_melee(delta, player, direction, distance)

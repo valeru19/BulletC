@@ -1,22 +1,34 @@
-## Затемнение комнат: скрыто/видно, вход и взгляд, не темнеет обратно, враг, сейв, силуэт.
-## Headless не рисует силуэты и затемнение — визуально непроверено.
-## Док: docs/IMPLEMENTED.md. Проверка, в игру не входит.
+## Затемнение комнат: скрыто и видно, вход, повторно не темнеет, враг, сейв, материал силуэта.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/room/room_fog.gd, scripts/world/room/room_shape.gd, scripts/world/cover/cover.gd, scripts/actors/enemies/core/enemy_silhouette.gd, scripts/actors/enemies/roles/enemy_runner.gd, scripts/world/camera_rig.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_fog.gd.
 const RoomFog := preload("res://scripts/world/room/room_fog.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает enemy_silhouette.gd (силуэт тела).
 const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
+## Подключает enemy_runner.gd.
 const RunnerScript := preload("res://scripts/actors/enemies/roles/enemy_runner.gd")
+## Подключает camera_rig.gd.
 const CameraRig := preload("res://scripts/world/camera_rig.gd")
 
+## Собранный мир.
 var _world: Node3D
+## Затемнение стенда.
 var _fog: RefCounted
+## Герой стенда.
 var _player: CharacterBody3D
+## Число ошибок.
 var _bad := 0
 
 
+## Один раз собирает две комнаты и коридор, гоняет случаи тумана и выходит; силуэт и затемнение без окна не рисует.
 func _process(_delta: float) -> bool:
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -45,6 +57,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Маска двух комнат 2×3 и коридора между ними; fog_id 0, 1 и −1.
 func _layout() -> Dictionary:
 	var mask: Dictionary = { }
 	var fog: Dictionary = { }
@@ -63,6 +76,7 @@ func _layout() -> Dictionary:
 	return {"mask": mask, "fog_id": fog, "zone_of": fog, "corridors": [], "rooms": []}
 
 
+## Стартовая комната открыта, чужая комната со старта закрыта.
 func _enter() -> void:
 	if not bool(_fog.is_open_at(_player.global_position)):
 		_fail("стартовая комната закрыта")
@@ -70,6 +84,7 @@ func _enter() -> void:
 		_fail("чужая комната открыта со старта")
 
 
+## Укрытие в закрытой комнате после tick не видно.
 func _hide() -> void:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -91,6 +106,7 @@ func _hide() -> void:
 		pass
 
 
+## Вход в коридор открывает его; возврат в стартовую комнату коридор снова не закрывает.
 func _look() -> void:
 	_player.global_position = RoomShape.world_cell(Vector2i(1, 0), 0.8)
 	_fog.tick(_player)
@@ -104,6 +120,7 @@ func _look() -> void:
 		_fail("открытая комната снова тёмная")
 
 
+## Бегун в закрытой комнате получает fog_hide, в открытой метка снимается.
 func _enemy() -> void:
 	_fog.restore_ids([0])
 	var runner := CharacterBody3D.new()
@@ -122,6 +139,7 @@ func _enemy() -> void:
 	runner.queue_free()
 
 
+## export_ids и restore_ids сохраняют открытую комнату; open_all открывает всё как старый сейв без fog.
 func _save() -> void:
 	var ids: Array = _fog.export_ids()
 	if ids.is_empty():
@@ -138,6 +156,7 @@ func _save() -> void:
 		_fail("старый сейв без fog не открывает всё")
 
 
+## SILHOUETTE_ALPHA больше нуля, attach вешает next_pass, низкое укрытие имеет render_priority 2.
 func _sil() -> void:
 	if Config.SILHOUETTE_ALPHA <= 0.0:
 		_fail("нет приглушения силуэта")
@@ -163,6 +182,7 @@ func _sil() -> void:
 		_fail("низкое укрытие не поверх силуэта")
 
 
+## CAMERA_LEAD_SHARE равен 1/6, CAMERA_FOLLOW_SPEED равен 8; rig собирается без смены этих чисел.
 func _cam() -> void:
 	if absf(Config.CAMERA_LEAD_SHARE - 1.0 / 6.0) > 0.0001:
 		_fail("сдвиг камеры не 1/6")
@@ -176,6 +196,7 @@ func _cam() -> void:
 		_fail("скорость камеры сменили")
 
 
+## Пишет причину в журнал ошибок и увеличивает счётчик нарушений.
 func _fail(why: String) -> void:
 	push_error(why)
 	_bad += 1

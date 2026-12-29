@@ -1,13 +1,18 @@
-## Шаблоны укрытий по таблицам G2b (дерево/металл/бетон/бочки, лафет/стенка/крыша).
-## Вызывает штамп арены. План дверей — plan.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Шаблоны укрытий квадратной арены: дерево, металл, бетон, бочки.
+## Зовут arena_stamp.gd (оркестр штампа). extends RefCounted. План дверей передаётся аргументом.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает biomes.gd (карточки объектов).
 const Biomes := preload("res://scripts/data/biomes.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает stamp_validate.gd.
 const StampValidate := preload("res://scripts/world/room/stamp_validate.gd")
 
+## Готовые наборы клеток укрытий на квадрате арены.
 const TEMPLATES: Array = [
 	[[-6, 0], [-4, 0], [4, 0], [6, 0], [-6, 2], [6, 2]],
 	[[-5, -3], [-5, -1], [-5, 1], [-5, 3], [-3, 3], [-3, -3]],
@@ -23,9 +28,11 @@ const TEMPLATES: Array = [
 	[[-2, -4], [-2, -6], [2, -4], [2, -6], [-2, 4], [2, 4]],
 ]
 
+## Виды укрытий, которые чередуются при постановке шаблона.
 const KINDS: Array[StringName] = [&"column", &"box", &"wood"]
 
 
+## Если план укрытий уже готов — только приёмка. Иначе добавляет клетки архетипа и откатывает при провале.
 static func overlay(
 	built: Dictionary,
 	biome: int,
@@ -78,6 +85,7 @@ static func overlay(
 	built["ok"] = true
 
 
+## Номер шаблона: чаще из списка объекта, иначе любой из TEMPLATES.
 static func pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 	var prefer: Array = Biomes.templates(biome)
 	if not prefer.is_empty() and rng.randf() < 0.8:
@@ -85,6 +93,7 @@ static func pick_template(rng: RandomNumberGenerator, biome: int) -> int:
 	return rng.randi() % TEMPLATES.size()
 
 
+## Собирает укрытия квадрата: каркас, якорь, части, зеркало, бочка.
 static func compose(
 	rng: RandomNumberGenerator,
 	biome: int,
@@ -147,6 +156,7 @@ static func compose(
 	return pack(blocked, biome, radius, exits, names)
 
 
+## Запасной набор ящиков, если сборка не прошла приёмку.
 static func fallback(biome: int, radius: int, exits: int, plan: Dictionary) -> Dictionary:
 	var blocked: Dictionary = { }
 	for z: int in [-2, 0, 2]:
@@ -158,6 +168,7 @@ static func fallback(biome: int, radius: int, exits: int, plan: Dictionary) -> D
 	return pack(blocked, biome, radius, exits, PackedStringArray(["запасной"]))
 
 
+## Кладёт клетки шаблона со сдвигом, поворотом и зеркалом.
 static func stamp(
 	blocked: Dictionary,
 	cells: Array,
@@ -182,6 +193,7 @@ static func stamp(
 		)
 
 
+## Копирует укрытия на зеркальную клетку по оси X, если клетка свободна.
 static func mirror(blocked: Dictionary, radius: int, plan: Dictionary) -> void:
 	var copies: Array[Vector2i] = []
 	var kinds: Array[StringName] = []
@@ -199,6 +211,7 @@ static func mirror(blocked: Dictionary, radius: int, plan: Dictionary) -> void:
 		blocked[copies[index]] = kinds[index]
 
 
+## Кладёт одно укрытие, если клетка в радиусе и не занята дверью или появлениеом.
 static func put(
 	blocked: Dictionary,
 	x: int,
@@ -217,6 +230,7 @@ static func put(
 	blocked[cell] = kind
 
 
+## Клетка одной из трёх точек появления квадрата.
 static func spawn_cell(x: int, z: int, radius: int) -> bool:
 	return (
 		Vector2i(x, z) == Vector2i(-radius + 2, -radius + 2)
@@ -225,6 +239,7 @@ static func spawn_cell(x: int, z: int, radius: int) -> bool:
 	)
 
 
+## Набор укрытий проходит приёмку stamp_validate.gd (проверка квадрата).
 static func accepts(
 	blocked: Dictionary,
 	biome: int,
@@ -236,6 +251,7 @@ static func accepts(
 	return StampValidate.valid(pack(blocked, biome, radius, exits, names), radius)
 
 
+## Ставит одну бочку рядом с уже стоящим укрытием.
 static func barrel(
 	blocked: Dictionary,
 	radius: int,
@@ -264,6 +280,7 @@ static func barrel(
 	return false
 
 
+## Собирает словарь штампа квадрата: укрытия, двери, появление, награда.
 static func pack(
 	blocked: Dictionary,
 	biome: int,
@@ -301,6 +318,7 @@ static func pack(
 	}
 
 
+## Клетка занята игроком, дверью или проходом квадрата.
 static func reserved(x: int, z: int, radius: int, plan: Dictionary) -> bool:
 	if near_player(x, z, radius, plan):
 		return true
@@ -322,17 +340,20 @@ static func reserved(x: int, z: int, radius: int, plan: Dictionary) -> bool:
 	return false
 
 
+## Клетка рядом с точкой игрока на квадрате.
 static func near_player(x: int, z: int, radius: int, plan: Dictionary) -> bool:
 	var spawn: Dictionary = plan.get("player", { "x": 0, "z": radius - 1 })
 	return absi(x - int(spawn.get("x", 0))) <= 2 and absi(z - int(spawn.get("z", radius - 1))) <= 1
 
 
+## Клетка в соседстве порога двери, внутри радиуса.
 static func pad_cell(x: int, z: int, dx: int, dz: int, radius: int) -> bool:
 	if absi(x) > radius or absi(z) > radius:
 		return false
 	return absi(x - dx) <= 1 and absi(z - dz) <= 1
 
 
+## Поворот клетки шаблона на четверть оборота заданное число раз.
 static func rot(x: int, z: int, turns: int) -> Vector2i:
 	var rx: int = x
 	var rz: int = z
@@ -344,6 +365,7 @@ static func rot(x: int, z: int, turns: int) -> Vector2i:
 	return Vector2i(rx, rz)
 
 
+## Снимает укрытия с порогов дверей и рядом с игроком.
 static func strip_pads(built: Dictionary, radius: int, plan: Dictionary) -> void:
 	var blocked: Dictionary = built.get("blocked", { }).duplicate()
 	var kept: Array = []

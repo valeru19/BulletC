@@ -1,18 +1,30 @@
-## Прозрачность камеры: пороги 70%/85%, alpha 0,1, FADE_MAX, без влияния на урон.
-## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+## Прозрачность камеры: пороги укрытия и стены, прозрачность alpha равна FADE_ALPHA, потолок FADE_MAX, урон и ночь не меняются.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/cover/cover_fade.gd, scripts/fx/effects.gd, scripts/world/cover/cover_kit.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает cover_fade.gd.
 const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает cover_kit.gd.
 const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Служебное поле стенда проверки.
 var _fade: Node
+## Узел эффектов.
 var _fx: Node
+## Служебное поле стенда проверки.
 var _cam: Camera3D
+## Герой стенда.
 var _player: CharacterBody3D
+## Число ошибок.
 var _bad := 0
 
 
@@ -21,16 +33,19 @@ class Probe extends CharacterBody3D:
 	var hp: int = 100
 
 
+	## Копит урон в taken и снимает hp.
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
 
 
+	## Тот же учёт урона, что take_damage, для вызова hurt.
 	func hurt(amount: int, _kind: StringName, _dir: Vector3) -> void:
 		taken += amount
 		hp -= amount
 
 
+## Кадр 0 собирает мир, камеру и игрока; кадр 1 гоняет случаи прозрачности.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_world = Node3D.new()
@@ -77,15 +92,18 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Ставит камеру на смещение CAMERA_DISTANCE и направляет взгляд на игрока.
 func _aim_cam() -> void:
 	_cam.global_position = _player.global_position + Config.camera_offset_at(Config.CAMERA_DISTANCE)
 	_cam.look_at(_player.global_position, Vector3.UP)
 
 
+## Середина отрезка камера–игрок.
 func _mid() -> Vector3:
 	return (_cam.global_position + _player.global_position) * 0.5
 
 
+## Крупный ящик на линии камера–игрок включает fade_on и прозрачность alpha около FADE_ALPHA.
 func _blocked() -> int:
 	_aim_cam()
 	var cover := _box(_mid(), Vector3(6.0, 6.0, 2.4), Config.LAYER_COVER, &"covers")
@@ -101,6 +119,7 @@ func _blocked() -> int:
 	return 0
 
 
+## Ящик в стороне от линии взгляда прозрачность не включает.
 func _edge() -> int:
 	_aim_cam()
 	var side := _mid() + Vector3(8.0, 0.0, 0.0)
@@ -114,6 +133,7 @@ func _edge() -> int:
 	return 0
 
 
+## Крыша над игроком включает fade_on.
 func _roof() -> int:
 	CoverKit.place(_world, Vector3(0.0, 0.0, 0.0), { "material_id": &"wood" }, &"roof")
 	_player.position = Vector3(0.0, 0.8, 0.0)
@@ -132,6 +152,7 @@ func _roof() -> int:
 	return 0
 
 
+## Широкая стена на линии взгляда прозрачнеет; узкая стена в стороне — нет.
 func _wall() -> int:
 	_aim_cam()
 	var wall := _box(_mid(), Vector3(8.0, 8.0, 0.6), Config.LAYER_WORLD, &"arena_shell")
@@ -155,6 +176,7 @@ func _wall() -> int:
 	return 0
 
 
+## Капитальная перегородка с метой partition включает fade_on и прозрачность alpha около FADE_ALPHA.
 func _capital() -> int:
 	_aim_cam()
 	var wall := _box(
@@ -178,6 +200,7 @@ func _capital() -> int:
 	return 0
 
 
+## Десять ящиков на линии взгляда: в fading не больше FADE_MAX.
 func _cap() -> int:
 	var boxes: Array[Node] = []
 	_aim_cam()
@@ -200,6 +223,7 @@ func _cap() -> int:
 	return 0
 
 
+## После scan_now взрыв за ящиком всё ещё бьёт цель: прозрачность защиту не снимает.
 func _combat() -> int:
 	_player.position = Vector3(12.0, 0.8, 12.0)
 	var cover := _box(Vector3(0.0, 0.7, 2.0), Vector3(1.6, 1.4, 1.6), Config.LAYER_COVER, &"covers")
@@ -226,6 +250,7 @@ func _combat() -> int:
 	return 0
 
 
+## Тёмный материал ящика не мешает fade_on и не поднимает emission.
 func _night() -> int:
 	_aim_cam()
 	var cover := _box(_mid(), Vector3(6.0, 6.0, 2.4), Config.LAYER_COVER, &"covers")
@@ -245,6 +270,7 @@ func _night() -> int:
 	return 0
 
 
+## Ставит ящик с коллизией и мешем в заданную группу.
 func _box(at: Vector3, size: Vector3, layer: int, group: StringName) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = layer
@@ -268,12 +294,14 @@ func _box(at: Vector3, size: Vector3, layer: int, group: StringName) -> StaticBo
 	return body
 
 
+## Удаляет все узлы группы covers.
 func _clear_covers() -> void:
 	for node in get_nodes_in_group(&"covers"):
 		if is_instance_valid(node):
 			node.free()
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

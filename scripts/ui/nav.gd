@@ -1,15 +1,22 @@
-## Таблица: куда ведёт Esc и какая крошка над экраном. Без узлов. Рисует shell, бой не считает.
+## Таблица: куда ведёт пауза и какая крошка над экраном. Без узлов.
+## shell.gd (оболочка меню) читает таблицу. Бой не считает. Состояния совпадают с flow.State.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
-## Состояния flow.gd, чтобы маршрутизатор не тянул сам поток.
+## Состояния flow.gd (ход операции), чтобы маршрутизатор не тянул сам поток.
 const MENU := 0
+## Состояние: карта объекта.
 const MAP := 1
+## Состояние: бой в помещении.
 const ROOM := 2
+## Состояние: помещение зачищено.
 const CLEARED := 3
+## Состояние: пауза.
 const PAUSED := 4
+## Состояние: итог операции.
 const END := 5
 
+## Имена страниц оболочки.
 const PAGES: Array[StringName] = [
 	&"menu",
 	&"new_run",
@@ -24,7 +31,7 @@ const PAGES: Array[StringName] = [
 ]
 
 
-## Куда возвращает Esc с этой страницы.
+## Куда возвращает пауза с этой страницы.
 static func parent_of(page: StringName) -> StringName:
 	if page == &"new_run" or page == &"settings" or page == &"codex" or page == &"records":
 		return &"menu"
@@ -88,7 +95,7 @@ static func hints(page: StringName) -> String:
 	return "Esc — назад    Enter — кнопка в фокусе    Tab — следующий"
 
 
-## Та же развилка, что была у Esc в оболочке.
+## Куда ведёт действие pause (пауза) с этой страницы и состояния.
 static func esc_target(page: StringName, state: int) -> StringName:
 	if page == &"confirm":
 		return &"pause"

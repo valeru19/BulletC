@@ -1,15 +1,24 @@
-## Формы помещений: маска, контур, двери, укрытия, опасности.
-## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
+## Формы помещений: маска, контур, двери, укрытия, опасности, повтор кода, ход по формам L и ring.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/world/room/room_shape.gd, scripts/world/room/room_shell.gd, scripts/runtime/streams.gd, scripts/world/tactics/tactics.gd.
+## Док: docs/ARCHETYPES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_shell.gd.
 const RoomShell := preload("res://scripts/world/room/room_shell.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
+## Служебное поле стенда проверки.
 const WANT: Dictionary = {
 	&"wh_dock": {&"wood": 3, &"box": 1, &"column": 0, &"barrel": 2},
 	&"wh_maze": {&"wood": 8, &"box": 1, &"column": 0, &"barrel": 1},
@@ -25,18 +34,29 @@ const WANT: Dictionary = {
 	&"yd_ruin": {&"wood": 4, &"box": 2, &"column": 3, &"barrel": 1},
 }
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: Node3D
+## Тела противника.
 var _bodies: Array[Node] = []
+## Маска.
 var _mask: Dictionary = {}
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Кто дошёл число ошибок.
 var _reach_bad := 0
+## Вид.
 var _sim_kind := 0
+## Служебное поле стенда проверки.
 var _forms_seen: Dictionary = {}
 
 
+## Сначала данные форм, затем 8 с хода тел по форме L и 8 с по ring.
 func _process(delta: float) -> bool:
 	if _phase == 0:
 		var bad := _data()
@@ -75,6 +95,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## 1000 кодов: повтор формы, связность, двери и укрытия на полу, все формы архетипа, нет квадратных масок одного размера.
 func _data() -> int:
 	var bad := 0
 	bad += _old_clamp_calls()
@@ -123,6 +144,7 @@ func _data() -> int:
 	return bad
 
 
+## Три боевые арены потоков: архетип, вид формы, сборка и признак квадратной маски.
 func _build(streams: RefCounted) -> Dictionary:
 	var rows: Array = []
 	var sig := ""
@@ -144,6 +166,7 @@ func _build(streams: RefCounted) -> Dictionary:
 	return { "rows": rows, "sig": sig }
 
 
+## Маска связна, двери, укрытия и опасности на полу, путь дверь–дверь; для архетипов WANT — минимум укрытий и 1–2 опасности в зоне.
 func _row(row: Dictionary) -> int:
 	var built: Dictionary = row["built"]
 	var mask: Dictionary = built.get("mask", { })
@@ -203,11 +226,13 @@ func _row(row: Dictionary) -> int:
 	return 0
 
 
+## Сосед клетки вдоль стены вне маски: внутренний угол контура.
 func _inner_corner(mask: Dictionary, cell: Vector2i, wall: StringName) -> bool:
 	var along := Vector2i(1, 0) if wall == &"n" or wall == &"s" else Vector2i(0, 1)
 	return not mask.has(cell + along) or not mask.has(cell - along)
 
 
+## Маска формы kind, тактика, игрок на первой клетке, до 4 тел на серединах контура.
 func _setup_sim(kind: StringName) -> void:
 	_sim_kind += 1
 	var rng := RandomNumberGenerator.new()
@@ -239,6 +264,7 @@ func _setup_sim(kind: StringName) -> void:
 		_bodies.append(dummy)
 
 
+## Игрок стоит на первой клетке; каждое тело шагает на соседнюю клетку маски ближе к игроку.
 func _tick_sim() -> void:
 	if _player == null:
 		return
@@ -264,6 +290,7 @@ func _tick_sim() -> void:
 		(body as Node3D).global_position = RoomShape.world_cell(best, 0.9)
 
 
+## После хода тела на полу и не дальше 28 м от игрока.
 func _sim_stuck(label: String) -> int:
 	var bad := 0
 	var origin := _player.global_position
@@ -283,6 +310,7 @@ func _sim_stuck(label: String) -> int:
 	return 1 if bad > 0 else 0
 
 
+## Удаляет тела, игрока и тактику симуляции.
 func _clear_sim() -> void:
 	for body in _bodies:
 		if is_instance_valid(body):
@@ -294,11 +322,13 @@ func _clear_sim() -> void:
 		_tactics.queue_free()
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1
 
 
+## clamp_inside возвращает точку (80, 80) внутрь ARENA_HALF_EXTENT с запасом 8 м.
 func _clamp_outside() -> int:
 	var walls: RefCounted = RoomShell.new()
 	var far := Vector3(80.0, 0.8, 80.0)
@@ -309,6 +339,7 @@ func _clamp_outside() -> int:
 	return 0
 
 
+## Ищет в игровых скриптах старые has_method clamp_inside.
 func _old_clamp_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"clamp_inside\")",
@@ -321,6 +352,7 @@ func _old_clamp_calls() -> int:
 	return 0
 
 
+## Обходит .gd вне папки проверок и считает вхождения игл.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)

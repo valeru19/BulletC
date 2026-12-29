@@ -3,6 +3,7 @@
 ## Док: docs/IMPLEMENTED.md › Мир и состояния
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
@@ -38,6 +39,7 @@ func toggle_lamp(n: Node) -> void:
 	n.lamp_on = not n.lamp_on
 
 
+## Пока держат зарядку, копит батарею. После урона ждёт отпускания клавиши.
 func tick_charge(n: Node, delta: float) -> void:
 	var held: bool = charge_held(n)
 	if n.charge_need_release:
@@ -54,6 +56,7 @@ func tick_charge(n: Node, delta: float) -> void:
 	)
 
 
+## Держат ли клавишу зарядки. Стенд может подставить своё нажатие.
 func charge_held(n: Node) -> bool:
 	if n.test_input:
 		return n.test_charge_held
@@ -62,6 +65,7 @@ func charge_held(n: Node) -> bool:
 	)
 
 
+## В тёмном помещении с включённым лучом списывает батарею по времени.
 func tick_battery(n: Node, delta: float) -> void:
 	if n.room_lit or n.charging or not n.lamp_on:
 		return

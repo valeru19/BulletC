@@ -1,16 +1,26 @@
-## Аудит F: 14 рядовых, 60 с неподвижная цель и 60 с круг. time_scale 8.
-## В игру не входит.
+## Аудит видов: 14 рядовых, 60 с неподвижная цель и 60 с круг, ускорение времени 8.
+## Проверка, в игру не входит. Считает попадания по герою и простой тел.
+## Док: docs/AUDIT_F_G_H.md; docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает event_bus.gd.
 const BusScript := preload("res://scripts/runtime/event_bus.gd")
 
+## Служебное поле стенда проверки.
 const KINDS: Array[StringName] = [
 	&"runner",
 	&"shooter",
@@ -27,26 +37,44 @@ const KINDS: Array[StringName] = [
 	&"elite",
 	&"officer",
 ]
+## Постоянная проверки: секунды.
 const RUN_S := 60.0
+## Служебное поле стенда проверки.
 const SCALE := 8.0
 
+## Служебное поле стенда проверки.
 var _ki := 0
+## Текущий режим стенда.
 var _mode := 0
+## Служебное поле стенда проверки.
 var _built := false
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Служебное поле стенда проверки.
 var _angle := 0.0
+## Герой стенда.
 var _player: CharacterBody3D
+## Тело.
 var _body: Node
+## Собранный мир.
 var _world: Node3D
+## Склад пуль стенда.
 var _pool: Node
+## Попадания.
 var _hits := 0
+## Служебное поле стенда проверки.
 var _hit_dmg := 0
+## Доля хода.
 var _idle_move := 0
+## Служебное поле стенда проверки.
 var _idle_atk := 0
+## Служебное поле стенда проверки.
 var _ticks := 0
+## Здоровье.
 var _start_hp := 0
 
 
+## Гоняет каждый вид: сначала неподвижная цель, затем круг.
 func _process(delta: float) -> bool:
 	if not _built:
 		if _ki >= KINDS.size():
@@ -72,6 +100,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Ставит одно тело выбранного вида и обнуляет счётчики случая.
 func _start_case() -> void:
 	Engine.time_scale = SCALE
 	_hits = 0
@@ -124,6 +153,7 @@ func _start_case() -> void:
 	print("AUDIT_KINDS start kind=%s mode=%s" % [KINDS[_ki], "still" if _mode == 0 else "circle"])
 
 
+## Держит героя на месте или ведёт его по кругу.
 func _drive(delta: float) -> void:
 	if _mode == 0:
 		_player.global_position = Vector3(0.0, 0.9, 0.0)
@@ -136,6 +166,7 @@ func _drive(delta: float) -> void:
 	_player.global_position = Vector3(cos(_angle) * radius, 0.9, sin(_angle) * radius)
 
 
+## Копит кадры медленного хода и кадры без замаха, метки и линии.
 func _tick_idle() -> void:
 	if _body == null or not is_instance_valid(_body):
 		return
@@ -155,6 +186,7 @@ func _tick_idle() -> void:
 		_idle_atk += 1
 
 
+## Считает попадания и урон по герою.
 func _on_hit(victim: StringName, source: StringName, _place: Vector3, damage: int) -> void:
 	if victim != &"player":
 		return
@@ -163,6 +195,7 @@ func _on_hit(victim: StringName, source: StringName, _place: Vector3, damage: in
 	source = source
 
 
+## Печатает простой и попадания текущего вида.
 func _report() -> void:
 	var idle_m := 0.0
 	var idle_a := 0.0
@@ -188,12 +221,14 @@ func _report() -> void:
 	)
 
 
+## Снимает мир проверки и очищает списки тел.
 func _teardown() -> void:
 	if is_instance_valid(_world):
 		_world.queue_free()
 	_body = null
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> Node:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -224,6 +259,7 @@ func _spawn(kind: StringName, at: Vector3) -> Node:
 	return body
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)

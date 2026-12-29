@@ -1,15 +1,20 @@
-## Счёт B1: таблица вход → ожидание → факт. Не пишет user://.
+## Счёт: таблица вход, ожидание, факт. Файлы игрока не пишет.
+## Проверка, в игру не входит. Читает config.gd, flow_store.gd, streams.gd.
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Решения по верификации
-## Проверка, в игру не входит. Запуск: scripts/checks/README.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает flow_store.gd.
 const FlowStore := preload("res://scripts/runtime/flow_store.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз гоняет таблицу счёта и выходит.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -30,6 +35,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Сверяет константы убийств, помещений, волн, победы и бонуса времени.
 func _data() -> int:
 	print(
 		"TIME_BONUS max=%d full=%d span=%d"
@@ -49,6 +55,7 @@ func _data() -> int:
 	return 0
 
 
+## Бонус времени: полный до 20 мин, ноль к 60 мин.
 func _time() -> int:
 	if Config.time_bonus(0) != 500 or Config.time_bonus(1200) != 500:
 		return _bad("бонус до 20 мин")
@@ -59,7 +66,7 @@ func _time() -> int:
 	return 0
 
 
-## ×1,25 в конце: int(round(float)). 0.5 от нуля вверх для положительных.
+## ×1,25 в конце: округление int(round(float)). 0.5 от нуля вверх для положительных.
 func _round_rule() -> int:
 	var half := int(round(2.5))
 	print("ROUND rule=int(round) half_2.5=%d sample_3162.5=%d" % [half, int(round(3162.5))])
@@ -70,6 +77,7 @@ func _round_rule() -> int:
 	return 0
 
 
+## Гоняет строки таблицы вход → ожидание → факт.
 func _table() -> int:
 	var bad := 0
 	var rows: Array = [
@@ -246,6 +254,7 @@ func _table() -> int:
 	return bad
 
 
+## Собирает слагаемые счёта в строку.
 func _parts(flow: Node) -> String:
 	var kills := int(flow.get(&"kills")) * Config.SCORE_KILL
 	var rooms := int(flow.call(&"_rooms_cleared")) * Config.SCORE_ROOM
@@ -270,6 +279,7 @@ func _parts(flow: Node) -> String:
 	]
 
 
+## Кладёт строку таблицы в flow_store.gd.
 func _apply(row: Dictionary) -> Node:
 	var flow := _flow(StringName(row["mode"]))
 	flow.set(&"kills", int(row["kills"]))
@@ -284,6 +294,7 @@ func _apply(row: Dictionary) -> Node:
 	return flow
 
 
+## Считает засчитанные волны осады при гибели и победе.
 func _siege_waves() -> int:
 	if Config.siege_scored_waves(5, true, false, 12) != 4:
 		return _bad("гибель на текущей волне")
@@ -298,6 +309,7 @@ func _siege_waves() -> int:
 	return 0
 
 
+## Пустой код допустим, буквы и выход за предел — нет.
 func _seed() -> int:
 	if not Config.seed_text_ok(""):
 		return _bad("пустой код")
@@ -321,6 +333,7 @@ func _seed() -> int:
 	return 0
 
 
+## Создаёт flow_store.gd выбранного сценария.
 func _flow(mode: StringName) -> Node:
 	var flow := Node.new()
 	flow.set_script(FlowStore)
@@ -335,6 +348,7 @@ func _flow(mode: StringName) -> Node:
 	return flow
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

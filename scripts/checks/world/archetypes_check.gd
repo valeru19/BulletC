@@ -1,13 +1,19 @@
-## Архетипы помещений: поля, четыре на объект, проход шаблона, 1000 кодов, чужой элемент.
-## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+## Архетипы помещений: поля карточки, четыре на объект, шаблон, 1000 кодов, доля чужого элемента.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/runtime/streams.gd.
+## Док: docs/ARCHETYPES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
 
 
+## Гоняет поля, цвета, шаблоны и 1000 кодов, печатает ARCHETYPES bad.
 func _init() -> void:
 	var bad := 0
 	bad += _fields()
@@ -22,6 +28,7 @@ func _init() -> void:
 		quit(0)
 
 
+## Три объекта, по 4 архетипа, обязательные поля карточки, план укрытий, не меньше трёх сложных на объект.
 func _fields() -> int:
 	var bad := 0
 	if Archetypes.BY_BIOME.size() != 3:
@@ -64,6 +71,7 @@ func _fields() -> int:
 	return bad
 
 
+## У двух архетипов одного объекта не совпадают сразу цвет пола и цвет стен.
 func _visual() -> int:
 	var bad := 0
 	for biome: int in 3:
@@ -82,6 +90,7 @@ func _visual() -> int:
 	return bad
 
 
+## Шаблон архетипа не закрывает двери квадрата ARENA_SIZE_MEDIUM и оставляет связный проход.
 func _templates() -> int:
 	var bad := 0
 	var radius := Config.ARENA_SIZE_MEDIUM
@@ -96,6 +105,7 @@ func _templates() -> int:
 	return bad
 
 
+## 1000 кодов: арены валидны, код повторяется, доля foreign в 0,22–0,28.
 func _seeds() -> int:
 	# Было: одна маска формы. Стало: граф комнат, ok по новой маске. Причина: G1.
 	var total := 0
@@ -136,6 +146,7 @@ func _seeds() -> int:
 	return 0
 
 
+## Три боевые арены кода: ok, двери свободны, флаг foreign, отпечаток укрытий.
 func _build_code(code: int) -> Dictionary:
 	var streams: RefCounted = Streams.new()
 	streams.open(code)
@@ -170,6 +181,7 @@ func _build_code(code: int) -> Dictionary:
 	return { "rooms": rooms, "fail": fail, "foreign": foreign, "sig": sig, "first": first }
 
 
+## Клетки и виды укрытий через запятую.
 func _cover_sig(built: Dictionary) -> String:
 	var bits: PackedStringArray = PackedStringArray()
 	for cover: Dictionary in built.get("covers", []):
@@ -177,6 +189,7 @@ func _cover_sig(built: Dictionary) -> String:
 	return ",".join(bits)
 
 
+## Клетка двери игрока или противника в blocked.
 func _door_blocked(built: Dictionary) -> bool:
 	var blocked: Dictionary = built.get("blocked", { })
 	for door: Dictionary in built.get("player_doors", []) + built.get("enemy_doors", []):
@@ -185,6 +198,7 @@ func _door_blocked(built: Dictionary) -> bool:
 	return false
 
 
+## На краях квадрата ±radius в полосе шириной 5 клеток есть закрытые клетки blocked.
 func _blocks_door(blocked: Dictionary, radius: int) -> bool:
 	for z: int in [-radius, radius]:
 		for x: int in range(-2, 3):
@@ -197,6 +211,7 @@ func _blocks_door(blocked: Dictionary, radius: int) -> bool:
 	return false
 
 
+## Обход от клетки у южной двери достигает всех свободных клеток квадрата.
 func _reachable(blocked: Dictionary, radius: int) -> bool:
 	var start := Vector2i(0, radius - 1)
 	if blocked.has(start):
@@ -222,6 +237,7 @@ func _reachable(blocked: Dictionary, radius: int) -> bool:
 	return seen.size() == open
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

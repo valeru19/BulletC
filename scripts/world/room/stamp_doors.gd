@@ -1,9 +1,10 @@
-## Двери контура, entry_door, точки игрока и спавна.
-## Вызывает штамп арены. План дверей передаётся аргументом.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Двери контура квадратной арены: вход, выход игрока, точки появления противника.
+## Зовут arena_stamp.gd (оркестр штампа) на старом пути без графа комнат. extends RefCounted.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
 
+## Пишет двери и точки появления в штамп. Пустой план — собирает plan_doors.
 static func tag_doors(built: Dictionary, radius: int, exits: int, plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		plan = plan_doors(RandomNumberGenerator.new(), radius, exits)
@@ -27,6 +28,7 @@ static func tag_doors(built: Dictionary, radius: int, exits: int, plan: Dictiona
 	return plan
 
 
+## Ставит игрока внутрь от входной двери и награду на клетку пола.
 static func place_on_mask(built: Dictionary) -> void:
 	var mask: Dictionary = built.get("mask", { })
 	if mask.is_empty():
@@ -60,6 +62,7 @@ static func place_on_mask(built: Dictionary) -> void:
 		built["reward"] = { "x": key.x, "z": key.y }
 
 
+## Случайные двери на сторонах квадрата: выходы игрока и двери противника.
 static func plan_doors(rng: RandomNumberGenerator, radius: int, exits: int) -> Dictionary:
 	var player_walls: Array[StringName] = [&"n", &"e", &"s", &"w"]
 	for index: int in range(player_walls.size() - 1, 0, -1):
@@ -100,6 +103,7 @@ static func plan_doors(rng: RandomNumberGenerator, radius: int, exits: int) -> D
 	}
 
 
+## Допустимые сдвиги двери вдоль стороны квадрата.
 static func offsets(radius: int) -> Array[int]:
 	var out: Array[int] = []
 	var span: int = mini(2, maxi(0, radius - 2))
@@ -111,6 +115,7 @@ static func offsets(radius: int) -> Array[int]:
 	return out
 
 
+## Сдвиг двери, который не стоит рядом с уже занятым на этой стене.
 static func free_offset(
 	rng: RandomNumberGenerator,
 	wall: StringName,
@@ -139,6 +144,7 @@ static func free_offset(
 	return pick
 
 
+## Клетка двери на стороне квадрата по сдвигу вдоль стены.
 static func edge_cell(wall: StringName, offset: int, radius: int) -> Dictionary:
 	match wall:
 		&"s":
@@ -151,6 +157,7 @@ static func edge_cell(wall: StringName, offset: int, radius: int) -> Dictionary:
 			return { "x": offset, "z": -radius, "wall": wall }
 
 
+## Ближайшая клетка пола, которая не занята дверью.
 static func nearest_open(mask: Dictionary, blocked: Dictionary, start: Vector2i) -> Dictionary:
 	var seen: Dictionary = { start: true }
 	var q: Array = [start]
@@ -167,6 +174,7 @@ static func nearest_open(mask: Dictionary, blocked: Dictionary, start: Vector2i)
 	return { "x": start.x, "z": start.y }
 
 
+## Клетка сразу внутри от двери, в пределах радиуса.
 static func inward_cell(door: Dictionary, radius: int) -> Dictionary:
 	var x: int = int(door.get("x", 0))
 	var z: int = int(door.get("z", 0))
@@ -182,6 +190,7 @@ static func inward_cell(door: Dictionary, radius: int) -> Dictionary:
 	return { "x": x, "z": z }
 
 
+## Точка игрока на противоположной стороне от первой двери.
 static func spawn_across(door: Dictionary, radius: int) -> Dictionary:
 	match StringName(door.get("wall", &"n")):
 		&"s":

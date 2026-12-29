@@ -1,18 +1,26 @@
-## Шаги зума: пять значений, зажим, луч мыши, пауза игнорирует.
-## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Шаги приближения камеры: пять значений, зажим, луч мыши, пауза не меняет шаг.
+## Проверка, в игру не входит. Читает config.gd, binds.gd, scene_context.gd.
+## Док: docs/IMPLEMENTED.md › Навигация; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Собранная сцена.
 var _scene: Node
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Пауза.
 var _wait := 0
 
 
+## Ждёт сцену и гоняет шаги зума, луч мыши и паузу.
 func _process(_delta: float) -> bool:
 	_wait += 1
 	if _wait > 200:
@@ -52,6 +60,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## В таблице пять шагов, старт на шаг ближе дальнего, индекс зажат по краям.
 func _steps() -> int:
 	var bad := 0
 	var steps: Array = Config.CAMERA_ZOOM_STEPS
@@ -79,6 +88,7 @@ func _steps() -> int:
 	return bad
 
 
+## Приближение и отдаление на клавишах плюс и минус, колесо остаётся на патронах.
 func _binds() -> int:
 	var bad := 0
 	if not InputMap.has_action(&"zoom_in") or not InputMap.has_action(&"zoom_out"):
@@ -108,6 +118,7 @@ func _binds() -> int:
 	return bad
 
 
+## Луч из центра экрана на каждом шаге попадает в одну точку пола.
 func _rays() -> int:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1280, 720)
@@ -136,6 +147,7 @@ func _rays() -> int:
 	return bad
 
 
+## На паузе зум не меняется.
 func _pause_live() -> int:
 	var world := _scene
 	if world == null or SceneContext.current == null or SceneContext.current.host == null:
@@ -168,6 +180,7 @@ func _pause_live() -> int:
 	return 0
 
 
+## Шаги зума крутятся по кругу без выхода за таблицу.
 func _cycle() -> int:
 	var world := _scene
 	if world == null or SceneContext.current == null or SceneContext.current.host == null:
@@ -216,6 +229,7 @@ func _cycle() -> int:
 	return 0
 
 
+## Переход на зачистку зум не сбрасывает.
 func _hold_on_clear() -> int:
 	var world := _scene
 	if world == null or SceneContext.current == null or SceneContext.current.host == null:
@@ -247,6 +261,7 @@ func _hold_on_clear() -> int:
 	return 0
 
 
+## Точка пола под курсором при этой дистанции камеры.
 func _aim(camera: Camera3D, distance: float, mouse: Vector2) -> Vector3:
 	camera.global_position = Config.camera_offset_at(distance)
 	camera.look_at(Vector3.ZERO, Vector3.UP)
@@ -258,6 +273,7 @@ func _aim(camera: Camera3D, distance: float, mouse: Vector2) -> Vector3:
 	return origin + ray * flight
 
 
+## У действия есть клавиша с этим кодом.
 func _has_key(action: StringName, code: Key) -> bool:
 	for event: InputEvent in InputMap.action_get_events(action):
 		if event is InputEventKey and (event as InputEventKey).physical_keycode == code:

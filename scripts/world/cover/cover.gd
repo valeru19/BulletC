@@ -1,9 +1,9 @@
-## Ящик, колонна, бочка или крупный объект. Ломается от пуль героя и противника одинаково. Стены
-## помещения сюда не входят. Масштаб модели не зависит от HP.
-## Бронебойный проходит дерево и рикошетит от бетона/металла. Бочка в нуле HP взрывается.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/DESIGN_BIBLE.md › 4. Патроны
+## Одно укрытие помещения: ящик, колонна, бочка, плита сборки или крупный объект. Стены сюда не входят.
+## Узел StaticBody3D в группе covers. Сборку плит делает cover_kit.gd, прозрачность камеры — cover_fade.gd.
+## Док: docs/IMPLEMENTED.md
 extends StaticBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 ## Колонна, а не ящик.
@@ -25,9 +25,13 @@ var hp: int = 0
 ## Высота ящика, если не колонка и не плита. Ноль — COVER_BOX_SIZE.y.
 var box_height: float = 0.0
 
+## Максимум прочности этого укрытия.
 var _max_hp: int = 0
+## Материал сетки, цвет меняется от доли прочности.
 var _material: StandardMaterial3D
+## Сетка тела укрытия.
 var _mesh: MeshInstance3D
+## Укрытие уже укреплено в осаде.
 var _fort: bool = false
 
 
@@ -112,7 +116,9 @@ func take_damage(amount: int, source: String = "") -> void:
 	hp -= amount
 	var tone: StringName = &"barrel" if explosive else material_id
 	var sound := get_tree().get_first_node_in_group(&"sound")
-	if sound != null and sound.has_method(&"material"):
+	if sound != null and sound.has_method(&"material_at"):
+		sound.call(&"material_at", tone, global_position)
+	elif sound != null and sound.has_method(&"material"):
 		sound.call(&"material", tone)
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null and effects.has_method(&"impact"):
@@ -122,6 +128,7 @@ func take_damage(amount: int, source: String = "") -> void:
 		if explosive:
 			explosive = false
 			if effects != null:
+				set_meta(&"blast_kind", &"barrel")
 				effects.call("explode", place, self, 1.0, Config.BARREL_PLAYER_DAMAGE)
 			_emit(&"cover_destroyed", [place])
 			queue_free()
@@ -151,7 +158,7 @@ func _emit(signal_name: StringName, args: Array) -> void:
 			bus.emit_signal(signal_name, args[0])
 
 
-## Состояние по доле HP: целое / трещина / почти разрушено. Масштаб модели не меняет.
+## Состояние по доле здоровья: целое / трещина / почти разрушено. Масштаб модели не меняет.
 func damage_state() -> StringName:
 	if hp <= 0:
 		return &"gone"
@@ -165,7 +172,7 @@ func damage_state() -> StringName:
 	return &"wreck"
 
 
-## Цвет и накладки трещин. Масштаб сетки всегда 1: совпадает с коллизией.
+## Цвет и накладки трещин. Масштаб сетки не меняется: совпадает с коллизией.
 func _refresh() -> void:
 	if _material == null or _max_hp <= 0:
 		return
@@ -219,6 +226,7 @@ func _to_debris() -> void:
 		_material.albedo_color = Config.COVER_COLOR_BROKEN
 
 
+## Ставит накладки трещин и обломков по состоянию прочности.
 func _sync_overlays(state: StringName) -> void:
 	_clear_overlays()
 	if state == &"intact" or state == &"gone":
@@ -232,6 +240,7 @@ func _sync_overlays(state: StringName) -> void:
 	_add_overlay(&"Wreck", Vector3(0.22, cover_height() * 0.18, 0.28), Vector3(-0.4, cover_height() * 0.25, -0.32), Color(0.16, 0.1, 0.08), half)
 
 
+## Половина габарита тела, чтобы накладки не вылезали за край.
 func _overlay_half() -> Vector3:
 	if is_column:
 		var r := Config.COVER_COLUMN_RADIUS
@@ -242,6 +251,7 @@ func _overlay_half() -> Vector3:
 	return _box_size() * 0.5
 
 
+## Вешает одну накладку и её коллайдер, смещение зажимает в габарит.
 func _add_overlay(kind: StringName, size: Vector3, offset: Vector3, color: Color, half: Vector3 = Vector3.ZERO) -> void:
 	if half.length_squared() > 0.01:
 		offset.x = clampf(offset.x, -half.x + size.x * 0.5, half.x - size.x * 0.5)
@@ -266,6 +276,7 @@ func _add_overlay(kind: StringName, size: Vector3, offset: Vector3, color: Color
 	add_child(shape_node)
 
 
+## Снимает накладки трещин и обломков вместе с их коллайдерами.
 func _clear_overlays() -> void:
 	for child in get_children():
 		if child is MeshInstance3D and (child.name == "Crack" or child.name == "Wreck"):
@@ -304,7 +315,7 @@ func _build_plate() -> void:
 	_add_mesh(mesh)
 
 
-## Через это укрытие можно перепрыгнуть: дерево 0,9 м, лафет, низкая плита. Бочка и металл — нет.
+## Через это укрытие можно перепрыгнуть: лафет, низкое дерево, низкая плита. Бочка, колонна и металл — нет.
 func can_vault() -> bool:
 	if hp <= 0 or prop or explosive or is_column:
 		return false
@@ -344,12 +355,14 @@ func cover_height() -> float:
 	return _box_size().y
 
 
+## Высота колонны или бочки.
 func _column_height() -> float:
 	if explosive:
 		return Config.BARREL_HEIGHT
 	return Config.COVER_COLUMN_HEIGHT
 
 
+## Габарит ящика. Если box_height задан, подменяет высоту.
 func _box_size() -> Vector3:
 	var size := Config.COVER_BOX_SIZE
 	if box_height > 0.01:

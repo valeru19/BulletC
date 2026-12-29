@@ -1,41 +1,47 @@
-## Старт героя на эту операцию: второй ствол с экрана новой операции, расходник, броня.
-## Узел на главной сцене, не autoload. Каталог снаряжения в relics.gd; боевых эффектов предметов
-## сейчас нет.
+## Старт героя на эту операцию: второй ствол с экрана новой операции, запас аптечек, бронежилет, первитин.
+## Узел на главной сцене, не автозагрузка. Каталог карточек в relics.gd; боевых эффектов предметов нет.
 ## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки; docs/IMPLEMENTED.md › Прокачка
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config = preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics = preload("res://scripts/data/relics.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text = preload("res://scripts/data/text_ru.gd")
 
-## Снаряжение в этой операции. Каталог в данных, боевых эффектов нет.
+## Каталог карточек в этой операции. Боевых эффектов нет.
 var owned: Array[StringName] = []
-## Гаджет в единственном слоте.
+## Расходник в единственном слоте. Сейчас Q не лечит.
 var gadget: StringName = &""
+## Стартовый набор уже выбран.
 var kit_chosen: bool = false
-## Устарело: пластины сейва переезжают в пул брони героя.
-var plates: int = 0
-## Запас аптечек. Старт 0, потолок KIT_CAP.
+## Запас аптечек. Старт пустой, потолок KIT_CAP.
 var kits: int = 0
+## Секунды до следующего рывка.
 var dodge_left: float = 0.0
 ## Объект, на котором действует первитин. −1 — нет.
 var stim_floor: int = -1
 ## Секунды отхода после объекта с первитином.
 var stim_crash: float = 0.0
+## Метка реального времени для отхода.
+var _crash_stamp: int = 0
+## Восемь карточек стартового ствола.
 var choices: Array = []
 
 
-## Встаёт в группу loadout.
+## Встаёт в группу loadout. Пауза не останавливает таймер отхода.
 func _ready() -> void:
 	add_to_group(&"loadout")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_crash_stamp = Time.get_ticks_msec()
 
 
-## Доигрывает откат кувырка и отход первитина.
+## Доигрывает откат кувырка и отход первитина. Отход идёт по реальному времени, пауза его не держит.
 func _process(delta: float) -> void:
-	if dodge_left > 0.0:
+	if dodge_left > 0.0 and not get_tree().paused:
 		dodge_left = maxf(0.0, dodge_left - delta)
-	if stim_crash > 0.0:
-		stim_crash = maxf(0.0, stim_crash - delta)
+	_tick_crash()
 
 
 ## Пустой набор новой операции.
@@ -43,7 +49,6 @@ func reset_run() -> void:
 	owned.clear()
 	gadget = &""
 	kit_chosen = true
-	plates = 0
 	kits = 0
 	dodge_left = 0.0
 	stim_floor = -1
@@ -52,6 +57,7 @@ func reset_run() -> void:
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player != null:
 		player.set(&"armor", 0)
+		player.set(&"armor_heavy", false)
 		player.set(&"grenades", Config.START_GRENADES)
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null and weapon.has_method(&"apply_start"):
@@ -81,7 +87,7 @@ func apply_kit(index: int) -> void:
 	kit_chosen = true
 
 
-## Кладёт реликвию. Второй источник слабее, дальше ещё слабее, есть потолок.
+## Кладёт карточку в каталог операции. В бою эффекта нет.
 func add_relic(id: StringName) -> bool:
 	if id == &"" or owned.has(id) or Relics.item(id).is_empty():
 		return false
@@ -92,7 +98,7 @@ func add_relic(id: StringName) -> bool:
 	return true
 
 
-## Больше не кладёт лечение в Q. Старый вызов medkit кладёт аптечку в запас.
+## Больше не кладёт лечение в действие magnet. Старый вызов medkit кладёт аптечку в запас.
 func set_gadget(id: StringName) -> void:
 	if id != &"medkit":
 		return
@@ -112,7 +118,7 @@ func dodge_span() -> float:
 	return Config.DODGE_COOLDOWN / maxf(0.2, stim_speed())
 
 
-## Множитель хода, рывка и зарядки стамины: 1,2 на объекте, 0,8 на отходе.
+## Множитель хода, рывка и зарядки рывка: ускорение на объекте с первитином, замедление на отходе.
 func stim_speed() -> float:
 	if stim_crash > 0.0:
 		return 1.0 - Config.STIM_CRASH
@@ -130,8 +136,10 @@ func stim_reload() -> float:
 	return 1.0 / maxf(0.2, stim_speed())
 
 
-## Берёт первитин на текущий объект. Снимает отход.
+## Берёт первитин на текущий объект. Снимает отход. В «Осаде» не действует.
 func take_stim() -> bool:
+	if _in_siege():
+		return false
 	if stim_high():
 		return false
 	var rules := get_tree().get_first_node_in_group(&"flow")
@@ -149,16 +157,18 @@ func stim_high() -> bool:
 	return floor_n == stim_floor
 
 
-## Уход с объекта: если был первитин — две минуты отхода.
+## Уход с объекта: если был первитин — запускает отход на STIM_CRASH_TIME.
 func stim_leave_floor() -> void:
 	if stim_floor < 0:
 		return
 	stim_floor = -1
 	stim_crash = Config.STIM_CRASH_TIME
+	_crash_stamp = Time.get_ticks_msec()
 
 
-## Подпись для HUD.
+## Подпись первитина или отхода для панелей боя.
 func stim_label() -> String:
+	_tick_crash()
 	if stim_high():
 		return "Первитин"
 	if stim_crash > 0.0:
@@ -166,7 +176,21 @@ func stim_label() -> String:
 	return ""
 
 
-## Q больше не лечит: только магнит лута на коробках.
+## Списывает отход по реальному времени.
+func _tick_crash() -> void:
+	if stim_crash <= 0.0:
+		_crash_stamp = Time.get_ticks_msec()
+		return
+	var now := Time.get_ticks_msec()
+	if _crash_stamp <= 0:
+		_crash_stamp = now
+		return
+	var dt := float(now - _crash_stamp) / 1000.0
+	_crash_stamp = now
+	stim_crash = maxf(0.0, stim_crash - dt)
+
+
+## Действие magnet больше не лечит: только магнит добычи на коробках.
 func use_gadget(_from: Vector3, _aim: Vector3) -> bool:
 	gadget = &""
 	return false
@@ -196,11 +220,6 @@ func add_armor(amount: int, cap: int = -1) -> bool:
 	return int(hero.call(&"add_armor", amount, cap)) > 0
 
 
-## Старый вызов пластин: больше не глотает удар целиком.
-func absorb_plate() -> bool:
-	return false
-
-
 ## Строка набора для экрана.
 func preview(id: StringName) -> String:
 	var row := Relics.item(id)
@@ -213,7 +232,7 @@ func preview(id: StringName) -> String:
 	]
 
 
-## Снаряжение не выдаётся. Каталог ITEMS сохранён.
+## Снаряжение не выдаётся. Каталог ITEMS в relics.gd сохранён.
 func offer_relic(_rng: RandomNumberGenerator) -> Dictionary:
 	return { }
 
@@ -228,8 +247,8 @@ func export_state() -> Dictionary:
 		"relics": ",".join(ids),
 		"gadget": packed,
 		"kit": kit_chosen,
-		"plates": plates,
 		"armor": _live_armor(),
+		"armor_heavy": _live_heavy(),
 		"kits": kits,
 		"stim_floor": stim_floor,
 		"stim_crash": stim_crash,
@@ -244,22 +263,45 @@ func import_state(data: Dictionary) -> void:
 	var packed := StringName(String(data.get("gadget", "")))
 	gadget = &""
 	kit_chosen = data.get("kit", true) != false
-	plates = int(data.get("plates", 0))
 	kits = int(data.get("kits", 0))
 	stim_floor = int(data.get("stim_floor", -1))
 	stim_crash = float(data.get("stim_crash", 0.0))
-	var armor_n := int(data.get("armor", -1))
-	if armor_n < 0:
-		armor_n = plates * Config.ARMOR_FROM_PLATE
+	_crash_stamp = Time.get_ticks_msec()
+	var armor_n := 0
+	if data.has("armor"):
+		armor_n = maxi(0, int(data.get("armor", 0)))
+	var heavy: bool = data.get("armor_heavy", false) == true
 	var hero := get_tree().get_first_node_in_group(&"player")
 	if hero != null:
-		hero.set(&"armor", mini(Config.PLAYER_ARMOR_OVER, armor_n))
+		hero.set(&"armor_heavy", heavy)
+		var cap := Config.PLAYER_ARMOR_HEAVY if heavy else Config.PLAYER_ARMOR_MAX
+		hero.set(&"armor", mini(cap, armor_n))
 	if packed == &"medkit":
 		add_kit()
 
 
+## Текущая броня героя для сейва.
 func _live_armor() -> int:
 	var hero := get_tree().get_first_node_in_group(&"player")
 	if hero == null:
 		return 0
 	return int(hero.get(&"armor"))
+
+
+## На герое усиленный жилет.
+func _live_heavy() -> bool:
+	var hero := get_tree().get_first_node_in_group(&"player")
+	if hero == null:
+		return false
+	return bool(hero.get(&"armor_heavy"))
+
+
+## «Осада»: первитин не берётся.
+func _in_siege() -> bool:
+	if not is_inside_tree():
+		return false
+	var rules := get_tree().get_first_node_in_group(&"flow")
+	if rules != null and rules.get(&"mode") == &"siege":
+		return true
+	var siege := get_tree().get_first_node_in_group(&"siege")
+	return siege != null and bool(siege.call(&"active"))

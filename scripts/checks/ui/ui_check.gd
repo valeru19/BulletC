@@ -1,23 +1,36 @@
-## Инварианты меню: порядок, Esc, настройки, FPS. Не сравнивает пиксели.
-## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Меню, клавиша выхода, настройки, счётчик кадров, карточки старта, ящик, прерывание осады. Пиксели не сравнивает.
+## Проверка, в игру не входит. Зовётся без окна. Читает scenes/main.tscn, scripts/ui/nav.gd, scripts/ui/ui_theme.gd, scripts/data/text_ru.gd, scripts/ui/hud/hud_view.gd, scripts/ui/side_panel.gd, scripts/data/config.gd, scripts/data/relics.gd, scripts/runtime/user_files.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает nav.gd.
 const Nav := preload("res://scripts/ui/nav.gd")
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает hud_view.gd.
 const HudView := preload("res://scripts/ui/hud/hud_view.gd")
+## Подключает side_panel.gd.
 const Offers := preload("res://scripts/ui/side_panel.gd")
+## Подключает config.gd (числа игры).
 const Cfg := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
+## Собранная сцена.
 var _scene: Node
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Пауза.
 var _wait := 0
 
 
+## Грузит сцену, поднимает меню, на фазе 2 гоняет экраны, на фазе 3 проверяет карточки старта.
 func _process(_delta: float) -> bool:
 	_wait += 1
 	if _wait == 1:
@@ -61,6 +74,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Раскладка 1280×720 и вызовы случаев меню, паузы, настроек, счётчика кадров, ящика и широкого окна.
 func _run(shell: Node, flow: Node) -> void:
 	shell.call(&"layout_view", Vector2(1280, 720))
 	_menu(shell, flow)
@@ -79,6 +93,7 @@ func _run(shell: Node, flow: Node) -> void:
 	_wide(shell, flow)
 
 
+## Порядок кнопок меню: при сейве первым «Продолжить операцию», иначе «Новая операция».
 func _menu(shell: Node, flow: Node) -> void:
 	shell.call(&"open_page", &"menu")
 	var names := _button_texts(shell)
@@ -100,6 +115,7 @@ func _menu(shell: Node, flow: Node) -> void:
 			break
 
 
+## В меню фон не играет, цикл WAV выключен, флаг _bed_started снят.
 func _menu_audio() -> void:
 	var sound := get_first_node_in_group(&"sound")
 	if sound == null:
@@ -121,6 +137,7 @@ func _menu_audio() -> void:
 	print("MENU_AUDIO quiet")
 
 
+## Шаги новой операции хранят сценарий, код, сложность и ствол; клавиша выхода возвращает шаг и меню; буквы в коде гасят «В бой».
 func _new_run(shell: Node) -> void:
 	var flow := get_first_node_in_group(&"flow")
 	if flow != null:
@@ -167,6 +184,7 @@ func _new_run(shell: Node) -> void:
 	shell.set(&"seed_text", "42")
 
 
+## Открывает второй шаг новой операции с кодом 42 на окне 1280×720.
 func _open_kits(shell: Node) -> void:
 	shell.call(&"layout_view", Vector2(1280, 720))
 	shell.set(&"step", 1)
@@ -174,6 +192,7 @@ func _open_kits(shell: Node) -> void:
 	shell.call(&"open_page", &"new_run")
 
 
+## Восемь карточек в двух колонках, длинное имя без обрезки, кнопки и строка слотов внутри окна и рамки.
 func _kits_layout(shell: Node) -> void:
 	if Relics.KITS.size() != 8:
 		_fail("стартов не 8")
@@ -239,6 +258,7 @@ func _kits_layout(shell: Node) -> void:
 	print("KITS_OK cards=8 cols=2 frame=%.0fx%.0f" % [frame.size.x, frame.size.y])
 
 
+## Прямоугольник _stage, иначе ближайший PanelContainer сетки, иначе окно 1280×720.
 func _kit_frame(shell: Node, grid: GridContainer) -> Rect2:
 	var stage: Variant = shell.get(&"_stage")
 	if stage is Control and (stage as Control).visible:
@@ -251,6 +271,7 @@ func _kit_frame(shell: Node, grid: GridContainer) -> Rect2:
 	return Rect2(Vector2.ZERO, Vector2(1280, 720))
 
 
+## Видна ли подпись, начинающаяся с «Слот 1:».
 func _slot_visible(root: Node) -> bool:
 	for child in _all(root):
 		if child is Label and (child as Label).visible and (child as Label).text.begins_with(
@@ -260,6 +281,7 @@ func _slot_visible(root: Node) -> bool:
 	return false
 
 
+## Видимая кнопка с точным текстом или пусто.
 func _button_named(root: Node, text: String) -> Button:
 	for child in _all(root):
 		if child is Button and (child as Button).visible and (child as Button).text == text:
@@ -267,6 +289,7 @@ func _button_named(root: Node, text: String) -> Button:
 	return null
 
 
+## Видимая подпись, текст которой начинается с prefix, или пусто.
 func _label_named(root: Node, prefix: String) -> Label:
 	for child in _all(root):
 		var label := child as Label
@@ -275,6 +298,7 @@ func _label_named(root: Node, prefix: String) -> Label:
 	return null
 
 
+## Экран результатов открывается и показывает заголовок «Результаты».
 func _records(shell: Node) -> void:
 	shell.call(&"open_page", &"records")
 	if not _has_label(shell, "Результаты"):
@@ -283,6 +307,7 @@ func _records(shell: Node) -> void:
 		pass
 
 
+## Досье: три вкладки и одинаковый размер панели при смене вкладки.
 func _codex(shell: Node) -> void:
 	shell.call(&"open_page", &"codex")
 	var tabs := _tab_texts(shell)
@@ -302,6 +327,7 @@ func _codex(shell: Node) -> void:
 		_fail("досье меняет размер вкладки")
 
 
+## В осаде нет «Сохранить и выйти», в операции есть и код 42; клавиша выхода подтверждения и настроек возвращает паузу или меню.
 func _pause(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.PAUSED)
 	flow.set(&"mode", &"siege")
@@ -327,6 +353,7 @@ func _pause(shell: Node, flow: Node) -> void:
 		_fail("настройки меню не вернули меню")
 
 
+## _write_run создаёт run.cfg, после этого в меню есть «Продолжить операцию».
 func _save_leave(shell: Node, flow: Node) -> void:
 	flow.set(&"mode", &"operation")
 	flow.set(&"seed_value", 42)
@@ -343,6 +370,7 @@ func _save_leave(shell: Node, flow: Node) -> void:
 	print("SAVE_LEAVE run.cfg")
 
 
+## На победе нет «Причина:»; на провале есть причина и множитель старта; copy_seed кладёт код и не меняет размер панели.
 func _end(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.END)
 	flow.set(&"victory", true)
@@ -373,6 +401,7 @@ func _end(shell: Node, flow: Node) -> void:
 		_fail("подпись копирования меняет панель")
 
 
+## Подпись «Скопировано» видна на паузе и скрывается после _process 1,7 с.
 func _copy_pause(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.END)
 	flow.set(&"victory", true)
@@ -391,6 +420,7 @@ func _copy_pause(shell: Node, flow: Node) -> void:
 	paused = false
 
 
+## Шаблоны прерывания операции и осады; до первой волны нет «Волна 0»; старое слово прерывания на итоге нет.
 func _abort(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.END)
 	flow.set(&"victory", false)
@@ -437,6 +467,7 @@ func _abort(shell: Node, flow: Node) -> void:
 	dummy.free()
 
 
+## Четыре вкладки настроек одного размера и положения; есть «Сбросить раздел»; подписи в одну строку, масштаб с запятой, ползунки.
 func _settings(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.MENU)
 	shell.call(&"open_page", &"settings")
@@ -469,6 +500,7 @@ func _settings(shell: Node, flow: Node) -> void:
 	_sliders(shell)
 
 
+## Подписи «Звуковые эффекты», «Прозрачность панели» и «Масштаб интерфейса» в одну строку без обрезки.
 func _one_line_captions(shell: Node) -> void:
 	shell.set(&"settings_tab", 1)
 	shell.call(&"open_page", &"settings")
@@ -479,6 +511,7 @@ func _one_line_captions(shell: Node) -> void:
 	_assert_one_line(shell, "Масштаб интерфейса")
 
 
+## Подпись text без переноса и без обрезки по ширине.
 func _assert_one_line(root: Node, text: String) -> void:
 	for child in _all(root):
 		if child is Label and (child as Label).text == text:
@@ -491,6 +524,7 @@ func _assert_one_line(root: Node, text: String) -> void:
 	_fail("нет подписи %s" % text)
 
 
+## При ui_scale 0,9 на вкладке интерфейса видна строка «×0,9».
 func _scale_comma(shell: Node) -> void:
 	var data: Dictionary = shell.get(&"settings")
 	data["ui_scale"] = 0.9
@@ -501,6 +535,7 @@ func _scale_comma(shell: Node) -> void:
 	data["ui_scale"] = 1.0
 
 
+## Панель настроек целиком в окне 1920×1200, затем раскладка возвращается к 1280×720.
 func _wide(shell: Node, flow: Node) -> void:
 	flow.set(&"state", Nav.MENU)
 	shell.call(&"layout_view", Vector2(1920, 1200))
@@ -516,6 +551,7 @@ func _wide(shell: Node, flow: Node) -> void:
 	shell.call(&"layout_view", Vector2(1280, 720))
 
 
+## Кнопка вкладки «Интерфейс» без переноса, без обрезки и не выше 1,4 высоты кнопки темы.
 func _interface_tab(panel: Control) -> void:
 	for child in _all(panel):
 		if child is Button and (child as Button).text == "Интерфейс":
@@ -528,6 +564,7 @@ func _interface_tab(panel: Control) -> void:
 				_fail("интерфейс не в одну строку")
 
 
+## Ползунки звука одной ширины; пустые переключатели размера 48×26.
 func _sliders(shell: Node) -> void:
 	shell.set(&"settings_tab", 1)
 	shell.call(&"open_page", &"settings")
@@ -549,6 +586,7 @@ func _sliders(shell: Node) -> void:
 			break
 
 
+## Счётчик кадров: выключение снимает узел, включение показывает целое число счётчика кадров в одну строку.
 func _fps(shell: Node) -> void:
 	var data: Dictionary = shell.get(&"settings")
 	var menu := _first_panel(shell)
@@ -588,6 +626,7 @@ func _fps(shell: Node) -> void:
 	print("FPS_OFF detached")
 
 
+## Панель ящика на 1280×720 и 1920×1200 не пересекает панель боя и стоит над слотами или слева.
 func _crate() -> void:
 	for view: Vector2 in [Vector2(1280, 720), Vector2(1920, 1200)]:
 		var hud: Dictionary = HudView.measure(view, 1.0, 0)
@@ -617,6 +656,7 @@ func _crate() -> void:
 		)
 
 
+## Подпись счётчика кадров — целое число без дробной части.
 func _fps_int(box: Control) -> bool:
 	for child in _all(box):
 		if child is Label:
@@ -630,6 +670,7 @@ func _fps_int(box: Control) -> bool:
 	return false
 
 
+## В дереве есть видимая подпись, начинающаяся с «FPS:».
 func _has_fps_label(root: Node) -> bool:
 	for child in _all(root):
 		if child is Label and (child as Label).is_inside_tree() and (child as Label).visible:
@@ -638,6 +679,7 @@ func _has_fps_label(root: Node) -> bool:
 	return false
 
 
+## Узел счётчика кадров: поле _fps оболочки или родитель подписи счётчика кадров.
 func _fps_box(shell: Node) -> Control:
 	var fps: Variant = shell.get(&"_fps")
 	if fps is Control:
@@ -648,6 +690,7 @@ func _fps_box(shell: Node) -> Control:
 	return null
 
 
+## 1, если подписи счётчика кадров без переноса; иначе 99.
 func _line_count_fps(box: Control) -> int:
 	for child in _all(box):
 		if child is Label:
@@ -657,6 +700,7 @@ func _line_count_fps(box: Control) -> int:
 	return 1
 
 
+## Тексты вкладок досье: Противник, Оружие, Снаряжение.
 func _tab_texts(root: Node) -> PackedStringArray:
 	var out := PackedStringArray()
 	for child in _all(root):
@@ -667,6 +711,7 @@ func _tab_texts(root: Node) -> PackedStringArray:
 	return out
 
 
+## Тексты видимых кнопок в поддереве.
 func _button_texts(root: Node) -> PackedStringArray:
 	var out := PackedStringArray()
 	for child in _all(root):
@@ -675,6 +720,7 @@ func _button_texts(root: Node) -> PackedStringArray:
 	return out
 
 
+## Видимая кнопка с этим текстом выключена.
 func _button_off(root: Node, text: String) -> bool:
 	for child in _all(root):
 		if child is Button and (child as Button).visible and (child as Button).text == text:
@@ -682,6 +728,7 @@ func _button_off(root: Node, text: String) -> bool:
 	return false
 
 
+## Видимая подпись или кнопка с точным текстом.
 func _has_label(root: Node, text: String) -> bool:
 	for child in _all(root):
 		if child is Label and (child as Label).visible and (child as Label).text == text:
@@ -691,6 +738,7 @@ func _has_label(root: Node, text: String) -> bool:
 	return false
 
 
+## Сколько рядов HBoxContainer в поддереве.
 func _row_count(root: Node) -> int:
 	var n := 0
 	for child in _all(root):
@@ -699,6 +747,7 @@ func _row_count(root: Node) -> int:
 	return n
 
 
+## Первый узел поддерева с метой key.
 func _meta(root: Node, key: StringName) -> Node:
 	for child in _all(root):
 		if child.has_meta(key):
@@ -706,6 +755,7 @@ func _meta(root: Node, key: StringName) -> Node:
 	return null
 
 
+## Первый PanelContainer в поддереве.
 func _first_panel(root: Node) -> Control:
 	for child in _all(root):
 		if child is PanelContainer:
@@ -713,6 +763,7 @@ func _first_panel(root: Node) -> Control:
 	return null
 
 
+## Высота прокрутки панели, иначе высота самой панели.
 func _body_h(panel: Control) -> float:
 	for child in _all(panel):
 		if child is ScrollContainer:
@@ -720,18 +771,21 @@ func _body_h(panel: Control) -> float:
 	return panel.size.y
 
 
+## Все потомки узла без самого узла.
 func _all(node: Node) -> Array[Node]:
 	var out: Array[Node] = []
 	_walk(node, out)
 	return out
 
 
+## Обходит детей в глубину и складывает их в out.
 func _walk(node: Node, out: Array[Node]) -> void:
 	for child in node.get_children():
 		out.append(child)
 		_walk(child, out)
 
 
+## На экране есть запрещённое слово прерывания операции.
 func _has_forbidden_abort(root: Node) -> bool:
 	var needle := "Сда" + "ча"
 	for child in _all(root):
@@ -742,11 +796,13 @@ func _has_forbidden_abort(root: Node) -> bool:
 	return false
 
 
+## Пишет ошибку проверки и увеличивает счётчик bad.
 func _fail(text: String) -> void:
 	_bad += 1
 	push_error(text)
 
 
+## Ищет в scripts/ старые вызовы apply_offer вне папки проверок.
 func _old_offer_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"apply_offer\")",
@@ -758,6 +814,7 @@ func _old_offer_calls() -> int:
 	return 0
 
 
+## Считает вхождения строк needles в файлах .gd каталога, папку проверок пропускает.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)

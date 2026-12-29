@@ -5,36 +5,62 @@
 ## Док: docs/GLOSSARY.md; docs/IMPLEMENTED.md › Мир и состояния
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает director.gd (состав волн).
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает siege_door.gd (дверь между помещениями осады).
 const DoorScript := preload("res://scripts/world/siege/siege_door.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает siege_boxes.gd (ящики и добыча осады).
 const SiegeBoxes := preload("res://scripts/world/siege/siege_boxes.gd")
 
 ## Проверка без flow.
 var test_on: bool = false
+## Номер текущей волны осады.
 var wave: int = 0
+## Сколько волн в этой осаде.
 var wave_max: int = Config.SIEGE_WAVES
+## Секунды до выпуска следующей волны.
 var next_in: float = Config.SIEGE_FIRST_DELAY
+## Остаток задержки преследования после смены помещения.
 var follow_left: float = 0.0
+## Номер помещения, где сейчас игрок.
 var room: int = 0
+## Секунды до эвакуации. Отрицательное — таймер ещё не запущен.
 var final_left: float = -1.0
+## Объект осады: склад, цех или двор.
 var biome: int = 0
+## Сетка трёх помещений осады.
 var _layout: Dictionary = { }
+## Точки появления противника по помещениям.
 var _spawns: Array = []
+## Сколько тел волны ещё не вышло на поле.
 var _wave_left: Dictionary = { }
+## Очередь тел сверх потолка живых.
 var _wait: Array = []
+## Кто сейчас открывает ящик осады. Ноль — никто.
 var _looter: int = 0
+## Остаток времени открытия ящика.
 var _loot_left: float = 0.0
+## Поток случайных чисел событий осады.
 var _rng := RandomNumberGenerator.new()
+## Поток случайных чисел добычи осады.
 var _loot := RandomNumberGenerator.new()
+## Тела, которые ещё стоят после смены помещения игроком.
 var _hold: Dictionary = { }
+## Осада уже запущена.
 var _started: bool = false
+## Осада уже закрыта победой.
 var _done: bool = false
+## Промежуточный ящик уже поставлен.
 var _static_mid: bool = false
+## Последний ящик уже поставлен.
 var _static_last: bool = false
 ## Сдвиг прохода по Z, метры. Пишет make_layout из того же потока.
 var _pass_shift: float = 0.0
+## Помощник ящиков и добычи осады.
 var _boxes := SiegeBoxes.new()
 
 
@@ -46,32 +72,38 @@ var done: bool:
 		return _done
 	set(value):
 		_done = value
+## Поток добычи. Публичное имя для siege_boxes.gd.
 var loot:
 	get:
 		return _loot
 	set(value):
 		_loot = value
+## Остаток открытия ящика. Публичное имя для siege_boxes.gd.
 var loot_left: float:
 	get:
 		return _loot_left
 	set(value):
 		_loot_left = value
+## Кто открывает ящик. Публичное имя для siege_boxes.gd.
 var looter: int:
 	get:
 		return _looter
 	set(value):
 		_looter = value
+## Последний ящик поставлен. Публичное имя для siege_boxes.gd.
 var static_last: bool:
 	get:
 		return _static_last
 	set(value):
 		_static_last = value
+## Промежуточный ящик поставлен. Публичное имя для siege_boxes.gd.
 var static_mid: bool:
 	get:
 		return _static_mid
 	set(value):
 		_static_mid = value
 
+## Встаёт в группу siege и слушает убийства на шине.
 func _ready() -> void:
 	add_to_group(&"siege")
 	var bus := get_tree().get_first_node_in_group(&"bus")
@@ -112,7 +144,7 @@ static func third(wave: int, wave_max: int) -> int:
 	return 2
 
 
-## Сетка трёх помещений. Укрытия, проход и спавн 3/3/2 — из переданного потока.
+## Сетка трёх помещений. Укрытия, проход и появление 3/3/2 — из переданного потока.
 func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 	biome = biome_id
 	_rng = rng
@@ -141,7 +173,7 @@ func make_layout(biome_id: int, rng: RandomNumberGenerator) -> Dictionary:
 	return _layout
 
 
-## Двери спавна на внешних стенах: 3 / 3 / 2.
+## Двери появления на внешних стенах: 3 / 3 / 2.
 func _stamp_spawns(rng: RandomNumberGenerator, taken: Dictionary) -> Array:
 	var rows: Array = []
 	for z: int in _pick_ints([-3, -2, -1, 0, 1, 2, 3], 3, rng):
@@ -225,7 +257,7 @@ func _wall_boxes() -> Array:
 	]
 
 
-## Берёт count клеток из прямоугольника, без занятых.
+## Берёт count (сколько нужно) клеток из прямоугольника, без занятых.
 func _pick_cells(
 	x0: int,
 	x1: int,
@@ -301,7 +333,7 @@ func begin() -> void:
 		waves.call(&"fight_siege")
 
 
-## Точки спавна помещения, где сейчас игрок.
+## Точки появления помещения, где сейчас игрок.
 func spawn_points() -> Array:
 	var points: Array = []
 	for row: Dictionary in _spawns:
@@ -529,12 +561,16 @@ func _pay_scrap(body: Node) -> void:
 	weapon.call(&"add_scrap", _loot.randi_range(low, high))
 
 
-## Ящики
+## Ставит волновой ящик, если номер волны в списке crate_waves.
 func _maybe_crate(index: int) -> void: _boxes.maybe_crate(self, index)
+## Ставит промежуточный и последний ящики один раз.
 func _place_static_crates() -> void: _boxes.place_static_crates(self)
+## Создаёт ящик осады в точке place.
 func _spawn_crate(place: Vector3, kind: StringName, wave_n: int) -> void:
 	_boxes.spawn_crate(self, place, kind, wave_n)
+## Бросок 0…1 из потока добычи осады.
 func loot_roll() -> float: return _boxes.loot_roll(self)
+## Случайный индекс из потока добычи осады.
 func loot_index(count: int) -> int: return _boxes.loot_index(self, count)
 
 
@@ -548,7 +584,7 @@ func _group_gone(index: int) -> bool:
 	return true
 
 
-## Стены, проходы и маркеры дверей спавна. Сцену не перезагружает.
+## Стены, проходы и маркеры дверей появления. Сцену не перезагружает.
 func build_shell(host: Node) -> void:
 	if host == null:
 		return
@@ -600,10 +636,14 @@ func build_shell(host: Node) -> void:
 		)
 
 
+## Ход тела к ящику и обыск. Истина — этот кадр осада ведёт тело сама.
 func tick_actor(body: CharacterBody3D, _player: Node3D, pace: float) -> bool:
 	return _boxes.tick_actor(self, body, pace)
+## Ближайший ящик осады в радиусе 4 м.
 func _near_crate(body: Node3D) -> Node3D: return _boxes.near_crate(self, body)
+## Кладёт патроны на пол после обыска ящика.
 func drop_loot(place: Vector3) -> void: _boxes.drop_loot(place)
+## Победа осады: пишет итог и переводит flow в конец операции.
 func _evacuate() -> void: _boxes.evacuate(self)
 
 

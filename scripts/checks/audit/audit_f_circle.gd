@@ -1,42 +1,75 @@
-## Аудит F: круг 40 с на составе склада/цеха/двора из Director.plan.
-## В игру не входит. Временный профиль через user_files._is_check.
+## Аудит круга: 40 с на составе склада, цеха и двора из director.gd (состав пачек).
+## Проверка, в игру не входит. Собирает арену, гоняет круг игрока и печатает метрики.
+## Док: docs/AUDIT_F_G_H.md; docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает event_bus.gd.
 const BusScript := preload("res://scripts/runtime/event_bus.gd")
 
+## Служебное поле стенда проверки.
 const FLOORS: Array[int] = [0, 1, 2]
+## Служебное поле стенда проверки.
 const NAMES: Array[String] = ["склад", "цех", "двор"]
 
+## Номер шага.
 var _floor_i := 0
+## Служебное поле стенда проверки.
 var _built := false
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Служебное поле стенда проверки.
 var _angle := 0.0
+## Герой стенда.
 var _player: CharacterBody3D
+## Тактика стенда.
 var _tactics: Node
+## Склад пуль стенда.
 var _pool: Node
+## Собранный мир.
 var _world: Node3D
+## Тела противника.
 var _bodies: Array[Node] = []
+## Здоровье.
 var _start_hp := 0
+## Служебное поле стенда проверки.
 var _samples := 0
+## Служебное поле стенда проверки.
 var _frames := 0
+## Сумма.
 var _angle_sum := 0.0
+## Служебное поле стенда проверки.
 var _angle_sq := 0.0
+## Попадания.
 var _rear_hits := 0
+## Сумма.
 var _rear_near_sum := 0.0
+## Служебное поле стенда проверки.
 var _overlap_last := 0
+## Служебное поле стенда проверки.
 var _kinds: Array[StringName] = []
 
 
+## Крутит объекты по очереди: сборка, круг, отчёт, затем выход.
 func _process(delta: float) -> bool:
 	if not _built:
 		if _floor_i >= FLOORS.size():
@@ -57,6 +90,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Собирает мир объекта: герой, склад пуль, пачка из director.gd.
 func _build_floor(floor_index: int) -> void:
 	_world = Node3D.new()
 	_world.name = "AuditCircle"
@@ -124,6 +158,7 @@ func _build_floor(floor_index: int) -> void:
 	)
 
 
+## Набирает виды пачек director.gd до потолка живых этого объекта.
 func _mix(floor_index: int) -> Array[StringName]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42 + floor_index * 17
@@ -142,6 +177,7 @@ func _mix(floor_index: int) -> Array[StringName]:
 	return out
 
 
+## Считает, сколько тел каждого вида стоит в текущей пачке.
 func _kind_counts() -> PackedStringArray:
 	var bag: Dictionary = { }
 	for kind: StringName in _kinds:
@@ -152,6 +188,7 @@ func _kind_counts() -> PackedStringArray:
 	return lines
 
 
+## Ведёт героя по кругу заданного радиуса.
 func _drive(delta: float) -> void:
 	var speed := Config.PLAYER_SPEED
 	var radius := Config.CIRCLE_RADIUS
@@ -163,6 +200,7 @@ func _drive(delta: float) -> void:
 	_sample()
 
 
+## Копит углы тел вокруг героя, долю сзади и ближний хвост.
 func _sample() -> void:
 	var origin := _player.global_position
 	var face := Vector2(-sin(_angle), cos(_angle))
@@ -192,6 +230,7 @@ func _sample() -> void:
 		_overlap_last = _overlap_pairs()
 
 
+## Считает пары тел ближе 0,5 м на полу.
 func _overlap_pairs() -> int:
 	var pairs := 0
 	var n := _bodies.size()
@@ -211,6 +250,7 @@ func _overlap_pairs() -> int:
 	return pairs
 
 
+## Печатает разброс углов, долю сзади, хвост, наложения и урон.
 func _report() -> void:
 	var std_deg := 0.0
 	if _samples > 1:
@@ -241,6 +281,7 @@ func _report() -> void:
 	)
 
 
+## Сколько тел пачки ещё живы.
 func _alive() -> int:
 	var n := 0
 	for body: Node in _bodies:
@@ -249,12 +290,14 @@ func _alive() -> int:
 	return n
 
 
+## Снимает мир проверки и очищает списки тел.
 func _teardown() -> void:
 	if is_instance_valid(_world):
 		_world.queue_free()
 	_bodies.clear()
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> Node:
 	if not Catalog.enemies().has(kind):
 		return null
@@ -287,6 +330,7 @@ func _spawn(kind: StringName, at: Vector3) -> Node:
 	return body
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)

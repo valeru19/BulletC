@@ -1,13 +1,18 @@
-## Граф комнат и коридоров одного помещения. Не узел: штамп зовёт apply.
-## Внутренних перегородок нет. Схему и размеры берёт код операции.
+## Граф комнат и коридоров одного помещения: маска, двери, зоны.
+## Зовут arena_stamp.gd (оркестр штампа). extends Object. Внутренних перегородок нет.
 ## Док: docs/ARCHETYPES.md
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает cover_stamp.gd.
 const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
 
+## Типы помещений снабжения: одна комната без коридоров.
 const SERVICE: Dictionary = {
 	&"shop": true,
 	&"chest": true,
@@ -15,7 +20,7 @@ const SERVICE: Dictionary = {
 	&"rest": true,
 }
 
-## Узлы решётки и рёбра. Калибруется.
+## Схемы графа: узлы на решётке и рёбра между соседними комнатами.
 const GRAPHS: Dictionary = {
 	&"row": {
 		"nodes": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]],
@@ -64,7 +69,7 @@ const GRAPHS: Dictionary = {
 }
 
 
-## Собирает маску комнат, коридоры, зоны. Двери вешает отдельно.
+## Собирает маску, коридоры, зоны, двери, укрытия и стены коридоров.
 static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
 	built["layout_ver"] = Config.LAYOUT_VER
 	built["partitions"] = []
@@ -84,14 +89,17 @@ static func apply(built: Dictionary, rng: RandomNumberGenerator, room_type: Stri
 	built["corridor_walls"] = corridor_walls(built)
 
 
+## Переводит метры в клетки сетки, не меньше нижней границы.
 static func _m_to_cells(meters: float) -> int:
 	return maxi(5, int(round(meters / Config.GRID_STEP)))
 
 
+## Случайный размер из списка метров.
 static func _pick_m(pool: Array[float], rng: RandomNumberGenerator) -> float:
 	return pool[rng.randi() % pool.size()]
 
 
+## Одна комната снабжения, тайника, медпункта или ящика. Коридоров нет.
 static func _one_room(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var side := _m_to_cells(_pick_m(Config.ROOM_SERVICE_M, rng))
 	var other := _m_to_cells(_pick_m(Config.ROOM_SERVICE_M, rng))
@@ -104,7 +112,7 @@ static func _one_room(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["lane_cells"] = Config.CORRIDOR_WIDE_CELLS
 
 
-## Одна комната 28–34 м: командир объекта, командир группы, элита.
+## Одна крупная комната: командир объекта, командир группы, элита.
 static func _one_arena(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	var side := _m_to_cells(_pick_m(Config.ROOM_ARENA_M, rng))
 	var other := _m_to_cells(_pick_m(Config.ROOM_ARENA_M, rng))
@@ -118,6 +126,7 @@ static func _one_arena(built: Dictionary, rng: RandomNumberGenerator) -> void:
 	built["lane_cells"] = Config.CORRIDOR_WIDE_CELLS
 
 
+## Боевое помещение: несколько комнат по схеме архетипа и прямые коридоры.
 static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
 	var spec: Dictionary = Archetypes.room_spec(StringName(built.get("archetype", &"")))
 	var nmin := int(spec.get("rooms_min", 3))
@@ -244,6 +253,7 @@ static func _combat(built: Dictionary, rng: RandomNumberGenerator, room_type: St
 	_paint(built)
 
 
+## Ставит соседнюю комнату на той же оси сетки, коридор без поперечного сдвига.
 static func _offset(
 	from: Vector2i,
 	su: Vector2i,
@@ -253,10 +263,10 @@ static func _offset(
 	gap: int,
 	rng: RandomNumberGenerator,
 ) -> Vector2i:
-	var span := mini(su.y, sv.y) if absi(dx) > 0 else mini(su.x, sv.x)
-	var shift := rng.randi_range(1, maxi(1, span / 3))
-	if rng.randi() % 2 == 0:
-		shift = -shift
+	# Комнаты на одной оси сетки: коридор прямой, устья без поперечного сдвига.
+	var shift := 0
+	if rng == null:
+		shift = 0
 	if dx > 0:
 		return Vector2i(from.x + su.x + gap, from.y + (su.y - sv.y) / 2 + shift)
 	if dx < 0:
@@ -266,6 +276,7 @@ static func _offset(
 	return Vector2i(from.x + (su.x - sv.x) / 2 + shift, from.y - gap - sv.y)
 
 
+## Карточка комнаты: место, размер, крупная или малая, иногда срез угла или ниша.
 static func _make_room(
 	id: int,
 	x: int,
@@ -284,6 +295,7 @@ static func _make_room(
 	return { "id": id, "x": x, "z": z, "w": w, "h": h, "kind": kind, "shape": shape }
 
 
+## Среди коридоров есть длинный проход.
 static func _has_long(halls: Array, cw: int) -> bool:
 	for hall: Dictionary in halls:
 		var ncells: int = (hall.get("cells", { }) as Dictionary).size()
@@ -293,6 +305,7 @@ static func _has_long(halls: Array, cw: int) -> bool:
 	return false
 
 
+## Прямой коридор между двумя комнатами по оси сетки.
 static func _link(
 	a: Dictionary,
 	b: Dictionary,
@@ -360,6 +373,7 @@ static func _link(
 	}
 
 
+## Заливает клетки комнаты в маску. Срез угла снимает углы, ниша добавляет выступ.
 static func _fill_room(room: Dictionary, mask: Dictionary) -> void:
 	var x0 := int(room["x"])
 	var z0 := int(room["z"])
@@ -381,6 +395,7 @@ static func _fill_room(room: Dictionary, mask: Dictionary) -> void:
 				mask[Vector2i(x, z)] = true
 
 
+## Собирает маску из комнат и коридоров. Разрыв связности — комнаты снова прямоугольные.
 static func _paint(built: Dictionary) -> void:
 	var mask: Dictionary = { }
 	for room: Dictionary in built.get("rooms", []):
@@ -406,6 +421,7 @@ static func _paint(built: Dictionary) -> void:
 	built["radius"] = int(built["span"])
 
 
+## Сдвигает маску, комнаты и коридоры так, чтобы центр рамки был в нуле сетки.
 static func _center(built: Dictionary) -> void:
 	var mask: Dictionary = built.get("mask", { })
 	if mask.is_empty():
@@ -436,6 +452,7 @@ static func _center(built: Dictionary) -> void:
 	built["radius"] = int(built["span"])
 
 
+## Номер комнаты на клетках пола. Коридор в zone_of получает −1.
 static func _zones(built: Dictionary) -> void:
 	var rooms: Array = built.get("rooms", [])
 	var zone_of: Dictionary = { }
@@ -486,6 +503,7 @@ static func _fog_ids(built: Dictionary) -> void:
 	built["fog_id"] = fog
 
 
+## Клетка внутри прямоугольника комнаты.
 static func _cell_in_room(room: Dictionary, cell: Vector2i) -> bool:
 	return (
 		cell.x >= int(room["x"])
@@ -495,6 +513,7 @@ static func _cell_in_room(room: Dictionary, cell: Vector2i) -> bool:
 	)
 
 
+## Клетки комнаты на границе пола: кандидаты дверей с стороной стены.
 static func _outer(mask: Dictionary, room: Dictionary) -> Array:
 	var out: Array = []
 	for z: int in range(int(room["z"]), int(room["z"]) + int(room["h"])):
@@ -516,6 +535,7 @@ static func _outer(mask: Dictionary, room: Dictionary) -> Array:
 	return out
 
 
+## Вход в стартовой комнате, выход в дальней, двери противника без прямой линии до входа.
 static func _doors(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
 	var rooms: Array = built.get("rooms", [])
 	var mask: Dictionary = built.get("mask", { })
@@ -724,6 +744,7 @@ static func _kit_crate(built: Dictionary, room_type: StringName) -> void:
 	built["kit_crate"] = { "x": cell.x, "z": cell.y, "n": Config.BOSS_KIT_N }
 
 
+## Комната с наименьшим z — стартовая до нумерации.
 static func _start_index(built: Dictionary) -> int:
 	var rooms: Array = built.get("rooms", [])
 	var best := 0
@@ -736,6 +757,7 @@ static func _start_index(built: Dictionary) -> int:
 	return best
 
 
+## Нумерует комнаты по шагам коридоров от старта.
 static func _number_from(built: Dictionary, start_i: int) -> void:
 	var rooms: Array = built.get("rooms", [])
 	var dist: Dictionary = { start_i: 0 }
@@ -761,6 +783,7 @@ static func _number_from(built: Dictionary, start_i: int) -> void:
 		rooms[int(order[k])]["index"] = k + 1
 
 
+## Комната с наибольшим номером после нумерации от старта.
 static func _farthest(built: Dictionary, start_i: int) -> int:
 	var best := start_i
 	var best_i := 0
@@ -772,6 +795,7 @@ static func _farthest(built: Dictionary, start_i: int) -> int:
 	return best
 
 
+## Случайная внешняя клетка комнаты, лучше на заданной стене и не в углу.
 static func _pick_outer(
 	mask: Dictionary,
 	room: Dictionary,
@@ -799,14 +823,17 @@ static func _pick_outer(
 	return (pool[rng.randi() % pool.size()] as Dictionary).duplicate()
 
 
+## Клетка сразу внутри от двери.
 static func door_inward(door: Dictionary) -> Vector2i:
 	return _inward(door)
 
 
+## Между двумя клетками на одной оси все клетки — пол.
 static func straight_open(mask: Dictionary, a: Vector2i, b: Vector2i) -> bool:
 	return _line_open(mask, a, b)
 
 
+## Клетка на шаг внутрь от двери по стороне стены.
 static func _inward(door: Dictionary) -> Vector2i:
 	var cell := Vector2i(int(door.get("x", 0)), int(door.get("z", 0)))
 	match StringName(door.get("wall", &"n")):
@@ -820,6 +847,7 @@ static func _inward(door: Dictionary) -> Vector2i:
 			return cell + Vector2i(0, 1)
 
 
+## Прямая по оси сетки от одной клетки до другой целиком на полу.
 static func _line_open(mask: Dictionary, a: Vector2i, b: Vector2i) -> bool:
 	if a.x != b.x and a.y != b.y:
 		return false
@@ -837,6 +865,7 @@ static func _line_open(mask: Dictionary, a: Vector2i, b: Vector2i) -> bool:
 	return true
 
 
+## Клетка пола внутри комнаты со сдвигом от угла.
 static func _room_floor_spot(mask: Dictionary, room: Dictionary, inset: int) -> Vector2i:
 	var x := int(room["x"]) + clampi(inset, 1, int(room["w"]) / 2)
 	var z := int(room["z"]) + clampi(inset, 1, int(room["h"]) / 2)
@@ -846,10 +875,12 @@ static func _room_floor_spot(mask: Dictionary, room: Dictionary, inset: int) -> 
 	return Vector2i(int(room["x"]) + 1, int(room["z"]) + 1)
 
 
+## Ставит укрытия через cover_stamp.gd (расстановка укрытий).
 static func _covers(built: Dictionary, rng: RandomNumberGenerator, room_type: StringName) -> void:
 	CoverStamp.apply(built, rng, room_type)
 
 
+## Клетки коридоров и дверей.
 static func _mouths(built: Dictionary) -> Dictionary:
 	var out: Dictionary = { }
 	for hall: Dictionary in built.get("corridors", []):
@@ -864,6 +895,7 @@ static func _mouths(built: Dictionary) -> Dictionary:
 	return out
 
 
+## После добавления клетки все устья ещё связаны по полу.
 static func _aisle_ok(mask: Dictionary, blocked: Dictionary, add: Vector2i, mouths: Dictionary) -> bool:
 	var trial := blocked.duplicate()
 	trial[add] = true
@@ -887,6 +919,7 @@ static func _aisle_ok(mask: Dictionary, blocked: Dictionary, add: Vector2i, mout
 	return true
 
 
+## Подменяет вид укрытий по объекту: колонна, ящик, дерево.
 static func _biome_materials(covers: Array, biome: int, room_type: StringName) -> void:
 	var elite := room_type == &"elite" or room_type == &"boss" or room_type == &"miniboss"
 	var metal := 0
@@ -904,6 +937,7 @@ static func _biome_materials(covers: Array, biome: int, room_type: StringName) -
 				row["kind"] = &"wood"
 
 
+## На текущей версии штампа очищает опасности. Старый путь кладёт их в центр комнат.
 static func _hazards(built: Dictionary, _room_type: StringName) -> void:
 	if int(built.get("layout_ver", 0)) >= 2:
 		built["hazards"] = []

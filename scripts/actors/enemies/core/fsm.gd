@@ -1,13 +1,18 @@
-## Помощник явных состояний врага. Своего _process нет: тело зовёт change/tick.
-## enter и exit — по одному разу на смену. Имя в мете state_name для стенда.
-## Док: docs/ENEMIES.md › Состояния
+## Помощник явных состояний противника: смена имени состояния и запись в мету.
+## act_*.gd (поведение роли) подключает файл заранее и зовёт change и tick. Своего _process нет. enter и exit — по одному разу на смену. Имя в мете state_name для стенда. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Текущее имя состояния.
 var id: StringName = &""
+## Вызов при входе в состояние.
 var _on_enter: Callable = Callable()
+## Вызов при выходе из состояния.
 var _on_exit: Callable = Callable()
 
 
+## Запоминает вызовы входа и выхода. Роль может не задавать их.
 func bind(enter: Callable, exit: Callable) -> void:
 	_on_enter = enter
 	_on_exit = exit

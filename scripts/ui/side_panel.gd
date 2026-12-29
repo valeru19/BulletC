@@ -1,17 +1,24 @@
-## Список выбора справа у тумбы и снабженца. Не пауза и не экран меню.
-## Награда сгорает после выбора; снабженец остаётся, пока герой рядом. После клика кнопку не
-## удаляет сразу (сигнал Godot).
+## Список выбора у тумбы и снабженца. Не пауза и не экран меню.
+## Создаёт main.gd. Ряды даёт room_fill.gd. После клика кнопку не удаляет внутри сигнала.
 ## Док: docs/IMPLEMENTED.md › Прокачка
 extends CanvasLayer
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Узел тумбы или снабженца, чьи ряды сейчас показаны.
 var source: Node = null
+## Заголовок списка.
 var _title: Label
+## Столбец кнопок рядов.
 var _list: VBoxContainer
+## Текущие ряды выбора.
 var _rows: Array = []
+## Панель списка.
 var _panel: PanelContainer
+## Подключает hud_view.gd.
 const HudView := preload("res://scripts/ui/hud/hud_view.gd")
 
 
@@ -70,6 +77,14 @@ func show_rows(title: String, rows: Array, who: Node) -> void:
 		button.custom_minimum_size = Vector2(0, 72)
 		button.focus_mode = Control.FOCUS_NONE
 		button.set_meta(&"hud_press", true)
+		if (
+			SceneContext.current != null
+			and SceneContext.current.fill != null
+			and rows[index] is Dictionary
+		):
+			button.disabled = not bool(
+				SceneContext.current.fill.call(&"_can_give", rows[index])
+			)
 		button.pressed.connect(_pick.bind(index))
 		_list.add_child(button)
 	visible = true
@@ -90,11 +105,21 @@ func _pick(index: int) -> void:
 		return
 	if not bool(SceneContext.current.fill.apply_offer(_rows[index])):
 		return
-	call_deferred(&"_after_pick")
+	call_deferred(&"_after_pick", index)
 
 
-## После нажатия просит источник обновить ряды или закрывается.
-func _after_pick() -> void:
+## После нажатия снимает взятый ряд или закрывает одноразовую тумбу.
+func _after_pick(index: int = 0) -> void:
+	if source != null and is_instance_valid(source) and source.has_method(&"consume_offer"):
+		source.call(&"consume_offer", index)
+		if source != null and is_instance_valid(source):
+			var left: Array = source.get(&"rows")
+			if left is Array and not (left as Array).is_empty():
+				show_rows(String(source.get(&"offer_title")), left, source)
+				return
+		source = null
+		visible = false
+		return
 	if source != null and is_instance_valid(source) and source.has_method(&"refresh_rows"):
 		source.call(&"refresh_rows")
 		return
@@ -132,7 +157,7 @@ func layout_view(view: Vector2) -> void:
 	_panel.size = rect.size
 
 
-## Прямоугольник панели ящика без пересечения HUD.
+## Прямоугольник панели ящика без пересечения панелей боя.
 static func place_rect(view: Vector2, hud: Dictionary, size: Vector2) -> Rect2:
 	var pad := 16.0
 	var weapon: Rect2 = hud["weapon"]
@@ -158,7 +183,7 @@ static func place_rect(view: Vector2, hud: Dictionary, size: Vector2) -> Rect2:
 	return Rect2(pad, pad, size.x, size.y)
 
 
-## Счётчик FPS в правом верхнем углу.
+## Прямоугольник счётчика кадров в правом верхнем углу.
 static func fps_rect(view: Vector2) -> Rect2:
 	return Rect2(view.x - 112.0, 24.0, 88.0, 28.0)
 

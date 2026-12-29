@@ -1,11 +1,12 @@
-## Заряд диверсанта на полу: мигает запал, затем сносит укрытие целиком. Попадание гасит заряд;
-## смерть диверсанта — нет.
-## Ставит поведение диверсанта, не main.gd.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Заряд диверсанта на полу: мигает, затем сносит укрытия в радиусе. Попадание гасит заряд.
+## Узел в группе charges. Ставит поведение диверсанта. Раскладка комнаты заряд не ставит.
+## Док: docs/ENEMIES.md
 extends Node3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Остаток запала в секундах.
 var life: float = 0.0
 
 
@@ -51,6 +52,7 @@ func _physics_process(delta: float) -> void:
 			hit.append(cover)
 	var effects := get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
+		set_meta(&"blast_kind", &"grenade")
 		effects.call(&"explode", global_position, self, 0.55)
 	for cover: Node in hit:
 		if is_instance_valid(cover) and cover.has_method(&"take_damage"):

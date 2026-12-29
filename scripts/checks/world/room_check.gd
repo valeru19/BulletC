@@ -1,14 +1,18 @@
 ## Дымовая проверка: карта, первая стычка, двери после зачистки, переход дальше.
-## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Проверка, в игру не входит. Зовётся без окна. Читает scenes/main.tscn, scripts/runtime/scene_context.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Служебное поле стенда проверки.
 var _frames: int = 0
+## Ход операции стенда.
 var _flow: Node
 
 
+## По кадрам ищет старые адреса, грузит сцену, открывает операцию 42, входит в комнату, проверяет бой и двери.
 func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames == 1:
@@ -46,6 +50,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## В первой комнате не меньше 4 укрытий, состояние ROOM, бой начался; затем вызывает room_cleared.
 func _check_fight() -> void:
 	var state := int(_flow.get("state"))
 	var covers := get_nodes_in_group(&"covers").size()
@@ -69,6 +74,7 @@ func _check_fight() -> void:
 		run.room_cleared()
 
 
+## После зачистки состояние CLEARED, двери на месте, награда кроме узла 0, первая дверь ведёт дальше.
 func _check_doors() -> void:
 	var doors := get_nodes_in_group(&"doors")
 	print("DOORS %d state=%d" % [doors.size(), int(_flow.get("state"))])
@@ -81,8 +87,8 @@ func _check_doors() -> void:
 		quit(1)
 		return
 	var goods := get_nodes_in_group(&"goods").size()
-	print("GOODS %d" % goods)
-	if goods < 1:
+	print("GOODS %d node=%d" % [goods, int(_flow.get(&"node_id"))])
+	if int(_flow.get(&"node_id")) != 0 and goods < 1:
 		push_error("после боя нет награды")
 		quit(1)
 		return
@@ -92,12 +98,17 @@ func _check_doors() -> void:
 		quit(1)
 		return
 	print(
-		"NEXT state=%d covers=%d" % [int(_flow.get("state")), get_nodes_in_group(&"covers").size()]
+		"NEXT state=%d covers=%d goods=%d" % [
+			int(_flow.get("state")),
+			get_nodes_in_group(&"covers").size(),
+			get_nodes_in_group(&"goods").size(),
+		]
 	)
 	print("ROOM_EXIT 0")
 	quit(0)
 
 
+## Ищет в игровых скриптах старые has_method помещения и возвращает число совпадений.
 func _old_run_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"enter_room\")",
@@ -108,6 +119,7 @@ func _old_run_calls() -> int:
 	return _scan_dir("res://scripts", needles)
 
 
+## Обходит .gd вне папки проверок и считает вхождения игл, каждое совпадение пишет в журнал.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)

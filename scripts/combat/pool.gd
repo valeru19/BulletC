@@ -1,24 +1,26 @@
-## Сущность: склад пуль (узел BulletPool). И герой, и стрелок берут снаряд отсюда.
-## Сначала отдаёт свободное тело, иначе создаёт новое до предела, иначе переиспользует самое старое
-## в полёте.
-## Пулю, у которой ещё считается попадание, не трогает: acquire() (взять снаряд) тогда может
-## вернуть пусто.
-## Не считает урон — это bullet.gd (пуля в полёте) и harm.gd (формула удара).
+## Склад пуль: выдаёт свободное тело на выстрел и принимает его обратно после полёта.
+## extends Node. Создаёт main.gd; тела собирает фабрика пули; урон считают bullet.gd и harm.gd.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Потолок числа тел на складе.
 var _limit: int = 0
+## Фабрика тела пули. Её задаёт setup (настройка склада).
 var _factory: Callable = Callable()
+## Пули, которые сейчас в полёте.
 var _live: Array[Node] = []
+## Пули, которые лежат на стоянке и ждут выдачи.
 var _idle: Array[Node] = []
+## Пуля, у которой сейчас считается попадание. Её нельзя выдать снова.
 var _resolving: Node = null
+## Сколько раз чужой выстрел не получил пулю из‑за потолка чужих пуль.
 var enemy_skips: int = 0
 
 
-## Задаёт потолок склада и фабрику тела пули (main._make_bullet). Сами тела создаёт acquire /
-## prewarm.
+## Задаёт потолок склада и фабрику тела пули. Сами тела создаёт acquire (взять пулю) или prewarm (прогрев).
 func setup(limit: int, factory: Callable) -> void:
 	_limit = limit
 	_factory = factory
@@ -35,7 +37,7 @@ func clear_resolving(body: Node) -> void:
 		_resolving = null
 
 
-## Берёт свободную пулю или создаёт новую, пока склад не полон.
+## Берёт свободную пулю, создаёт новую до потолка или переиспользует самую старую в полёте.
 func acquire() -> Node:
 	var body: Node = null
 	if not _idle.is_empty():
@@ -63,7 +65,7 @@ func enemy_live() -> int:
 	return count
 
 
-## Есть ли место под чужую пулю. Нет — счётчик пропуска, выстрел не молчит.
+## Есть ли место под чужую пулю. Нет — счётчик пропуска растёт, выстрел не получает тело.
 func try_enemy_slot() -> bool:
 	if enemy_live() >= Config.ENEMY_BULLET_CAP:
 		enemy_skips += 1
@@ -78,7 +80,7 @@ func disarm() -> void:
 		release(body)
 
 
-## Стенд fsm_trace: сразу на стоянку, без call_deferred. Игра зовёт disarm.
+## Стенд fsm_trace: сразу на стоянку, без отложенного вызова. Игра зовёт disarm (гашение пуль).
 func drain() -> void:
 	_resolving = null
 	enemy_skips = 0
@@ -92,7 +94,7 @@ func drain() -> void:
 		_park_now(body)
 
 
-## Возвращает пулю на стоянку склада.
+## Возвращает пулю на стоянку склада. Пулю в разборе попадания не трогает.
 func release(body: Node) -> void:
 	if body == null or body == _resolving:
 		return
@@ -116,12 +118,12 @@ func prewarm(count: int) -> void:
 		_park_now(body)
 
 
-## Прячет пулю далеко под ареной.
+## Прячет пулю на стоянке. Сейчас сразу зовёт _park_now (прятать сразу).
 func _park(body: Node) -> void:
 	_park_now(body)
 
 
-## Прячет сразу, не дожидаясь конца кадра.
+## Прячет пулю сразу: выключает шаг, сетку и столкновение, уносит под арену.
 func _park_now(body: Node) -> void:
 	if body == null or _live.has(body):
 		return

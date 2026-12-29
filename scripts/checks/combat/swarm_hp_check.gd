@@ -1,14 +1,21 @@
-## Собаки: HP 10 без множителей объекта и сложности; урон ПП на 1 / 5 / 10 м.
-## Док: docs/ENEMIES.md. Проверка, в игру не входит.
+## Собаки: SWARM_HP без множителей объекта и сложности; два попадания ПП на 1 / 5 / 10 м.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, relics.gd, harm.gd, flow.gd, catalog.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает flow.gd.
 const Flow := preload("res://scripts/runtime/flow.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
 
 
+## Сверяет здоровье собак, множитель hp_mult_for и урон ПП на трёх дистанциях.
 func _init() -> void:
 	var bad := 0
 	if Config.SWARM_HP != 10:
@@ -46,6 +53,7 @@ func _init() -> void:
 	quit(0)
 
 
+## Урон одного попадания ПП на distance с падением Harm.falloff.
 func _smg(distance: float) -> int:
 	var prof: Dictionary = Relics.slot(&"smg")
 	var amount := int(prof.get("damage", 6))

@@ -1,15 +1,21 @@
-## Медик не лечит огонь, радист не стоит, заряд сбивается, марксман замахивается.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Медик не лечит горящего, радист не стоит, заряд сбивается, снайпер замахивается, жетоны третьего объекта.
+## Проверка, в игру не входит. Читает enemy_special.gd, charge.gd, tactics.gd.
+## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает enemy_special.gd.
 const Special := preload("res://scripts/actors/enemies/roles/enemy_special.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает charge.gd (заряд опасности).
 const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
 
+## Гоняет медика, радиста, заряд, снайпера и жетоны.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _medic()
@@ -27,6 +33,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Медик лечит раненого и не лечит горящего.
 func _medic() -> int:
 	var player := _player(Vector3(0, 0, 6))
 	var medic := _special(&"medic", Vector3.ZERO)
@@ -51,6 +58,7 @@ func _medic() -> int:
 	return 0
 
 
+## Замах портала 1,5 с. Радист не стоит дольше 1,2 с без каста.
 func _radio() -> int:
 	if not is_equal_approx(Config.attack_warn(&"summon_portal"), 1.5):
 		return _bad("маркер радиста не 1.5 с")
@@ -71,6 +79,7 @@ func _radio() -> int:
 	return 0
 
 
+## Фитиль 3 с. Попадание сбивает заряд.
 func _charge() -> int:
 	var charge := Node3D.new()
 	charge.set_script(ChargeScript)
@@ -83,6 +92,7 @@ func _charge() -> int:
 	return 0
 
 
+## Снайпер начинает лазер и не стоит дольше 1,2 с без замаха.
 func _marksman() -> int:
 	var player := _player(Vector3(0, 0, 8))
 	var body := _special(&"sniper", Vector3.ZERO)
@@ -106,6 +116,7 @@ func _marksman() -> int:
 	return 0
 
 
+## На третьем объекте жетонов ближнего боя 8.
 func _tokens() -> int:
 	var flow := Node.new()
 	flow.add_to_group(&"flow")
@@ -136,6 +147,7 @@ func _tokens() -> int:
 	return 0
 
 
+## Ставит героя в точку стенда.
 func _player(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -146,6 +158,7 @@ func _player(at: Vector3) -> CharacterBody3D:
 	return player
 
 
+## Ставит особое тело выбранного поведения.
 func _special(behavior: StringName, at: Vector3) -> CharacterBody3D:
 	var body := CharacterBody3D.new()
 	body.set_script(Special)
@@ -158,11 +171,13 @@ func _special(behavior: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Удаляет узлы, созданные этой проверкой.
 func _free_all() -> void:
 	for child in root.get_children():
 		child.free()
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

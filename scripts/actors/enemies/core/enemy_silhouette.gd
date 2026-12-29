@@ -1,10 +1,13 @@
-## Силуэт врага за стеной и высоким укрытием: второй проход материала, без луча на тело.
-## Низкое укрытие рисуется поверх (приоритет материала). Неоткрытая комната и осада — выкл.
-## Док: docs/IMPLEMENTED.md › Арены
+## Силуэт противника за стеной и высоким укрытием: второй проход материала, без луча на тело.
+## Тело зовёт attach при сборке сетки. paint включает или гасит показ. Низкое укрытие рисуется поверх. Неоткрытая комната и осада силуэт выключают. extends RefCounted.
+## Док: docs/IMPLEMENTED.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Исходник шейдера силуэта: рисует цвет только там, где тело закрыто стеной или укрытием.
 const SRC := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, shadows_disabled, cull_back;
@@ -27,6 +30,7 @@ void fragment() {
 """
 
 
+## Вешает второй проход силуэта на сетку тела. Показ сначала выключен.
 static func attach(mesh: MeshInstance3D, color: Color) -> void:
 	if mesh == null:
 		return
@@ -45,6 +49,7 @@ static func attach(mesh: MeshInstance3D, color: Color) -> void:
 	mesh.set_meta(&"silhouette", sil)
 
 
+## Включает или гасит силуэт на сетках тела. Сетки тумана и ночи не трогает.
 static func paint(body: Node3D, show: bool) -> void:
 	if body == null:
 		return
@@ -69,6 +74,7 @@ static func paint(body: Node3D, show: bool) -> void:
 		sil.set_shader_parameter(&"albedo", _tint(color))
 
 
+## Приглушает цвет тела для силуэта и задаёт прозрачность из config.gd.
 static func _tint(color: Color) -> Color:
 	var muted := color.darkened(0.35)
 	muted.a = Config.SILHOUETTE_ALPHA

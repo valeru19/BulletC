@@ -1,12 +1,16 @@
-## Экран результатов (атрибут shell): лучший счёт на связку сценарий × сложность. Журнала всех
-## забегов нет.
+## Экран результатов: лучший счёт на связку сценарий и сложность. Журнала всех операций нет.
+## Атрибут shell.gd (оболочка меню). Таблицу читает у flow.gd через records.cfg.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
 
+## Оболочка меню, которая открыла этот экран.
 var _host: Node
 
 

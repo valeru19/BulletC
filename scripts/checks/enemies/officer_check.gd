@@ -1,13 +1,19 @@
-## Офицер: аура 7 м, таблицы, телеграф не сжимается, max 1.
-## Проверка, в игру не входит.
+## Офицер: угроза, потолок вида, роль support, аура хода и паузы, телеграф не сжимается.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, steer.gd, player.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
 
+## Сверяет таблицы офицера, ауру на боевике и снятие ауры после смерти.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	if int(Config.ENEMY_THREAT.get(&"officer", 0)) != 4:
@@ -57,6 +63,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Создаёт тело kind из каталога в at.
 func _kind(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -73,6 +80,7 @@ func _kind(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Создаёт игрока в at в группе player.
 func _player(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)

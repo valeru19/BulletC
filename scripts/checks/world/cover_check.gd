@@ -1,18 +1,26 @@
-## Данные деградации укрытия: цвет и масштаб от hp, смерть без полоски HUD.
-## Док: docs/IMPLEMENTED.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Укрытие: трещины без смены масштаба, обломки без коллизии, удары 90/180/360/600, огонь, бочка, заряд.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/catalog.gd, scripts/world/cover/cover.gd, scripts/combat/harm.gd, scripts/fx/effects.gd, scripts/world/hazards/charge.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает charge.gd (заряд опасности).
 const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз гоняет случаи прочности укрытия и выходит.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -37,6 +45,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## При 50 прочности масштаб модели тот же, состояние cracked, на меше есть накладка Crack.
 func _degrade() -> int:
 	var cover := _make()
 	cover.call(&"restore", 100)
@@ -72,6 +81,7 @@ func _degrade() -> int:
 	return 0
 
 
+## Ноль прочности ломает обычное укрытие без queue_free и снимает collision_layer.
 func _break() -> int:
 	var cover := _make()
 	cover.call(&"restore", 10)
@@ -94,6 +104,7 @@ func _break() -> int:
 	return 0
 
 
+## У узла укрытия нет ProgressBar.
 func _no_bar() -> int:
 	var cover := _make()
 	var bars := _bars(cover)
@@ -104,6 +115,7 @@ func _no_bar() -> int:
 	return 0
 
 
+## Считает ProgressBar у узла и потомков.
 func _bars(node: Node) -> int:
 	var n := 0
 	if node is ProgressBar:
@@ -113,6 +125,7 @@ func _bars(node: Node) -> int:
 	return n
 
 
+## Каталог даёт 90/180/360; таблицы ударов ломают укрытие ровно на нужном числе попаданий.
 func _scale() -> int:
 	if (
 		Catalog.cover_hp(&"wood") != 90 or Catalog.cover_hp(&"metal") != 180
@@ -131,6 +144,7 @@ func _scale() -> int:
 	return _hits(360, [[90, 4], [120, 3], [11, 33], [120, 3], [60, 6]])
 
 
+## Для каждой пары урон/число ударов укрытие живо после need−1 и сломано на need.
 func _hits(hp: int, rows: Array) -> int:
 	for row: Array in rows:
 		var cover := _make()
@@ -151,6 +165,7 @@ func _hits(hp: int, rows: Array) -> int:
 	return 0
 
 
+## Один залп обычной дроби не ломает деревянное укрытие WOOD_HP.
 func _pellets() -> int:
 	var cover := _make()
 	cover.call(&"restore", Config.WOOD_HP)
@@ -162,6 +177,7 @@ func _pellets() -> int:
 	return 0
 
 
+## Поджиг и тик горения прочность укрытия не снимают.
 func _burn() -> int:
 	var cover := _make()
 	cover.call(&"restore", 90)
@@ -174,6 +190,7 @@ func _burn() -> int:
 	return 0
 
 
+## Бочка взрывается с первого удара, флаг explosive снимается, соседняя бочка тоже уходит в очередь удаления.
 func _once() -> int:
 	var fx := Node.new()
 	fx.set_script(EffectsScript)
@@ -202,6 +219,7 @@ func _once() -> int:
 	return 0
 
 
+## COVER_SMASH 180 ломает 90 и 180, на бетоне оставляет 180; BLAST_COVER_DAMAGE снимает 90 с металла и бетона; SIEGE_COVER_MID в config нет.
 func _smash() -> int:
 	if Config.COVER_SMASH != 180:
 		return _bad("COVER_SMASH не 180")
@@ -241,6 +259,7 @@ func _smash() -> int:
 	return 0
 
 
+## Заряд диверсанта с life 0 сносит бетон 360 и сам уходит в очередь удаления.
 func _charge() -> int:
 	var fx := Node.new()
 	fx.set_script(EffectsScript)
@@ -267,6 +286,7 @@ func _charge() -> int:
 	return 0
 
 
+## Крупный объект 600: smash снимает COVER_SMASH, ноль даёт обломки без коллизии, AP его не проходит.
 func _prop() -> int:
 	if Catalog.cover_hp(&"rack") != Config.COVER_PROP_HP:
 		return _bad("стеллаж не 600")
@@ -289,6 +309,7 @@ func _prop() -> int:
 	return 0
 
 
+## Создаёт бетонное укрытие и кладёт его в дерево сцены.
 func _make() -> Node:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -297,6 +318,7 @@ func _make() -> Node:
 	return cover
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

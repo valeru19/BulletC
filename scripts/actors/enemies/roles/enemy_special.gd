@@ -1,16 +1,23 @@
-## Шесть поздних врагов. Форма и цвет задаёт поведение, опасный удар сначала показывает цель.
-## Таран, снайпер и рой — act_charger / act_sniper / act_swarm (явные состояния).
-## Медик, призыватель, диверсант ещё на этом теле. Наследует enemy_body.gd.
-## Связан с: catalog.gd (карточка), telegraph_check.gd (замах).
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Особые противники: снайпер, таран, рой, медик, призыватель, диверсант. Опасный удар сначала показывает цель.
+## extends enemy_body.gd (общее тело). Таран, снайпер и рой — act_charger.gd, act_sniper.gd, act_swarm.gd. Медик, призыватель и диверсант крутятся в этом файле. catalog.gd ставит карточку.
+## Док: docs/ENEMIES.md
+
 extends "res://scripts/actors/enemies/core/enemy_body.gd"
 
+## Подключает act_charger.gd.
 const ActCharger := preload("res://scripts/actors/enemies/roles/act_charger.gd")
+## Подключает act_sniper.gd.
 const ActSniper := preload("res://scripts/actors/enemies/roles/act_sniper.gd")
+## Подключает act_swarm.gd.
 const ActSwarm := preload("res://scripts/actors/enemies/roles/act_swarm.gd")
+## Подключает tension.gd (напряжение помещения).
+const Tension := preload("res://scripts/world/tension.gd")
 
+## Поведение тарана.
 var _charger_act := ActCharger.new()
+## Поведение снайпера.
 var _sniper_act := ActSniper.new()
+## Поведение роя.
 var _swarm_act := ActSwarm.new()
 
 
@@ -39,6 +46,8 @@ func _ready() -> void:
 ## Отдаёт кадр роли: снайпер, таран, рой, медик, призыватель или диверсант.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not RunState.is_running(get_tree()) or SpawnEntry.locked(self):
+		return
+	if Tension.hold(self):
 		return
 	Affix.tick(self, delta)
 	if Affix.holds(self, delta):
@@ -69,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var far := Steer.is_far(self, player)
 	var urgent := _wind > 0.0 or _wait < 0.05
-	if far:
+	if far and not Steer.is_ranged(self):
 		Steer.rush_chase(self, player)
 		Steer.finish_move(self, true, true, global_position.distance_to(player.global_position), false)
 		_lock_y()
@@ -108,10 +117,12 @@ func _physics_process(delta: float) -> void:
 	_lock_y()
 
 
+## Укус роя: обёртка над try_bite модуля роя.
 func _try_bite(player: Node3D, offset: Vector3) -> void:
 	_swarm_act.try_bite(self, player, offset)
 
 
+## Дуга роя к цели: обёртка над walk_arc модуля роя.
 func _walk_arc(dest: Vector3) -> void:
 	_swarm_act.walk_arc(self, dest)
 
@@ -161,6 +172,9 @@ func _medic(delta: float, player: Node3D) -> void:
 			_wind -= delta
 			if _wind <= 0.0:
 				player.call(&"take_damage", Config.MEDIC_PISTOL, "медик")
+				var speaker := get_tree().get_first_node_in_group(&"sound")
+				if speaker != null and speaker.has_method(&"enemy_shot"):
+					speaker.call(&"enemy_shot", &"medic", global_position)
 				_wait = Config.MEDIC_INTERVAL
 		velocity = Vector3.ZERO
 		return

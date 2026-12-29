@@ -1,35 +1,69 @@
-## Камера сцены: слежение за героем, зум −/+, тряска отдачи, хит-стоп. Не узел дерева — поле
-## ctx.rig.
-## Тик зовёт main.gd, своего _process нет. Меню крутит облёт, бой — камеру за героем.
-## Док: docs/IMPLEMENTED.md › Арены
+## Камера сцены: сборка Camera3D, слежение за героем, сдвиг к прицелу, зум, тряска и хит-стоп.
+## Не узел дерева: поле SceneContext.rig. Тик зовёт main.gd, своего _process нет.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Главная сцена, на неё кладётся Camera3D.
 var host: Node3D
+## Текущая камера боя или меню.
 var camera: Camera3D
+## Тело героя, за которым камера следует в бою.
 var player: Node3D
+## Смещение камеры относительно точки взгляда, зависит от зума.
 var offset: Vector3 = Vector3.ZERO
+## Ступень зума в таблице Config.
 var zoom_index: int = Config.CAMERA_ZOOM_START
+## Множитель тряски из настроек. Ноль глушит тряску и толчок.
 var shake_scale: float = 1.0
+## Текущая амплитуда случайной тряски в плоскости пола.
 var shake: float = 0.0
+## Направленный толчок камеры, гаснет быстрее тряски.
 var push: Vector3 = Vector3.ZERO
+## Метка времени, до которой действует хит-стоп.
 var hit_stop_until: int = 0
+## Метка времени, до которой действует замедление после хит-стопа.
 var slow_until: int = 0
+## Длительность последнего хит-стопа в секундах.
 var stop_left: float = 0.0
+## Метка времени, до которой держится усиленное свечение.
 var glow_until: int = 0
 ## Сдвиг к прицелу в XZ. В паузе и окнах не меняется.
 var lead: Vector3 = Vector3.ZERO
 
 
+## Запоминает главную сцену, на которую потом вешается камера.
 func setup(p_host: Node3D) -> void:
 	host = p_host
 
 
+## Привязывает уже созданные камеру и тело героя.
 func bind(p_camera: Camera3D, p_player: Node3D) -> void:
 	camera = p_camera
 	player = p_player
+
+
+## Камера сверху под углом. Узел кладётся на сцену, ссылка — в ctx.camera (камера сцены).
+func build_camera() -> Camera3D:
+	var camera_node := Camera3D.new()
+	camera_node.current = true
+	zoom_index = Config.CAMERA_ZOOM_START
+	offset = Config.camera_offset_at(Config.zoom_distance(zoom_index))
+	camera_node.position = Config.PLAYER_SPAWN + offset
+	host.add_child(camera_node)
+	camera_node.add_to_group(&"camera")
+	camera_node.look_at(Config.PLAYER_SPAWN, Vector3.UP)
+	camera = camera_node
+	var bag := SceneContext.current
+	if bag != null:
+		bag.camera = camera_node
+	return camera_node
 
 
 ## Камера за игроком в бою, облёт меню. Тряска и хит-стоп.
@@ -57,8 +91,12 @@ func tick(delta: float, running: bool) -> void:
 			Engine.time_scale = Config.BOSS_SLOW_SCALE
 		else:
 			Engine.time_scale = 1.0
-	var environment: Environment = host.get(&"_environment") as Environment
-	var glow_base := float(host.get(&"_glow_base"))
+	var environment: Environment = null
+	var glow_base := 0.0
+	var glow_bag := SceneContext.current
+	if glow_bag != null:
+		environment = glow_bag.world_environment as Environment
+		glow_base = glow_bag.glow_base
 	if environment != null and glow_until > 0 and Time.get_ticks_msec() >= glow_until:
 		environment.glow_enabled = true
 		environment.fog_enabled = false
@@ -76,10 +114,12 @@ func tick(delta: float, running: bool) -> void:
 	_keep_player_in_frame(look)
 
 
+## Поднимает амплитуду тряски, если новое значение больше текущего.
 func add_shake(amount: float) -> void:
 	shake = maxf(shake, amount * shake_scale)
 
 
+## Толчок камеры в плоскости пола по направлению выстрела или удара.
 func add_kick(direction: Vector3, amount: float) -> void:
 	if shake_scale <= 0.0 or amount <= 0.0:
 		return
@@ -90,17 +130,24 @@ func add_kick(direction: Vector3, amount: float) -> void:
 	push = flat.normalized() * amount * shake_scale
 
 
+## Длина текущего направленного толчка камеры.
 func kick_length() -> float:
 	return push.length()
 
 
+## Длительность последнего хит-стопа.
 func stop_seconds() -> float:
 	return stop_left
 
 
+## Кратко усиливает свечение окружения, туман на это время выключает.
 func bump_glow() -> void:
-	var environment: Environment = host.get(&"_environment") as Environment
-	var glow_base := float(host.get(&"_glow_base"))
+	var environment: Environment = null
+	var glow_base := 0.0
+	var glow_bag := SceneContext.current
+	if glow_bag != null:
+		environment = glow_bag.world_environment as Environment
+		glow_base = glow_bag.glow_base
 	if environment == null or glow_base <= 0.0:
 		return
 	environment.fog_enabled = false
@@ -108,6 +155,7 @@ func bump_glow() -> void:
 	glow_until = Time.get_ticks_msec() + 180
 
 
+## Останавливает время на короткий срок, если хит-стоп ещё не идёт.
 func hit_stop(seconds: float = Config.HIT_STOP_TIME) -> void:
 	if Time.get_ticks_msec() < hit_stop_until:
 		return
@@ -117,6 +165,7 @@ func hit_stop(seconds: float = Config.HIT_STOP_TIME) -> void:
 	hit_stop_until = Time.get_ticks_msec() + int(seconds * 1000.0)
 
 
+## Замедляет время после хит-стопа. Если хит-стоп ещё идёт, масштаб не трогает.
 func micro_slow() -> void:
 	var now := Time.get_ticks_msec()
 	var start := maxi(now, hit_stop_until)
@@ -126,6 +175,7 @@ func micro_slow() -> void:
 	Engine.time_scale = Config.BOSS_SLOW_SCALE
 
 
+## Зум разрешён только в бою помещения, без паузы и без видимой сцены оболочки.
 func zoom_allowed(running: bool) -> bool:
 	if not running:
 		return false
@@ -145,6 +195,7 @@ func zoom_allowed(running: bool) -> bool:
 	return true
 
 
+## Сдвигает ступень зума и сразу ставит камеру на новое смещение.
 func nudge_zoom(delta: int, running: bool) -> void:
 	if not zoom_allowed(running):
 		return
@@ -155,6 +206,7 @@ func nudge_zoom(delta: int, running: bool) -> void:
 	apply_zoom(true)
 
 
+## Пересчитывает смещение камеры по текущей ступени зума. snap ставит камеру сразу.
 func apply_zoom(snap: bool) -> void:
 	offset = Config.camera_offset_at(Config.zoom_distance(zoom_index))
 	if not snap or camera == null:
@@ -168,8 +220,12 @@ func apply_zoom(snap: bool) -> void:
 		camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
 
 
+## Держит камеру в прямоугольнике маски пола с запасом по краям. Без маски не трогает.
 func clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
-	var layout: Dictionary = host.get(&"_layout") as Dictionary
+	var layout: Dictionary = { }
+	var bag := SceneContext.current
+	if bag != null:
+		layout = bag.layout
 	if layout.is_empty():
 		return cam
 	var mask: Dictionary = layout.get("mask", { })
@@ -183,6 +239,7 @@ func clamp_camera(cam: Vector3, look: Vector3) -> Vector3:
 	return cam
 
 
+## Сдвиг к прицелу заморожен в паузе, осаде, вне боя помещения и при видимой оболочке.
 func _lead_frozen() -> bool:
 	if host == null:
 		return true
@@ -205,6 +262,7 @@ func _lead_frozen() -> bool:
 	return false
 
 
+## Плавно сдвигает точку взгляда к прицелу мыши на полу.
 func _update_lead(delta: float) -> void:
 	if camera == null or player == null:
 		return
@@ -228,6 +286,7 @@ func _update_lead(delta: float) -> void:
 	lead = lead.lerp(want, blend)
 
 
+## Точка пересечения луча камеры с плоскостью прицела. Если луч не пересекает — позиция героя.
 func _ground_at(screen: Vector2) -> Vector3:
 	var origin := camera.project_ray_origin(screen)
 	var ray := camera.project_ray_normal(screen)
@@ -240,6 +299,7 @@ func _ground_at(screen: Vector2) -> Vector3:
 	return Vector3(hit.x, 0.0, hit.z)
 
 
+## Если герой у края кадра или за камерой, уменьшает сдвиг к прицелу и возвращает героя в кадр.
 func _keep_player_in_frame(look: Vector3) -> void:
 	if camera == null or player == null:
 		return

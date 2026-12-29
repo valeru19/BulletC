@@ -1,10 +1,13 @@
-## Здоровье, броня, рывок, гранаты, батарея — через ui/widgets, без дублей.
-## Вызывает владелец. Ссылка на HUD — аргумент v.
+## Собирает панель жизни: здоровье, броня, рывок, гранаты, батарея, удар.
+## Вызывает hud_view.gd. Ссылка на панели боя — аргумент v. Виджеты — ui/widgets/.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает hp_bar.gd.
 const HpBar := preload("res://scripts/ui/widgets/hp_bar.gd")
+## Подключает plate_bar.gd.
 const PlateBar := preload("res://scripts/ui/widgets/plate_bar.gd")
 
 
@@ -15,6 +18,9 @@ func build(v: Node, panel: Panel) -> void:
 	v.hp_label = v.make_label(Config.UI_TEXT_PX)
 	v.hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(v.hp_label)
+	v.armor_label = v.make_label(Config.UI_TEXT_PX)
+	v.armor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(v.armor_label)
 	v.kit_label = v.make_label(Config.UI_TEXT_PX)
 	v.kit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(v.kit_label)

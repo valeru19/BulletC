@@ -1,20 +1,32 @@
-## Что лежит на тумбе и у снабженца, и что происходит, когда герой тратит Средства. Поле ctx.fill.
-## Сцену не собирает. Покупка идёт через группы weapon / player / loadout / flow.
-## Док: docs/IMPLEMENTED.md › Прокачка; docs/BALANCE.md › Деньги
+## Ряды тумбы и снабженца: что лежит и что происходит при трате Средств.
+## Поле ctx.fill. Ставит pedestal.gd и merchant.gd. extends RefCounted. Сцену не собирает.
+## Док: docs/BALANCE.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает attachments.gd (каталог обвесов).
+const AttachCatalog := preload("res://scripts/data/attachments.gd")
+## Подключает weapon_attachments.gd.
+const Attach := preload("res://scripts/combat/weapons/weapon_attachments.gd")
+## Подключает pedestal.gd.
 const PedestalScript := preload("res://scripts/world/room/pedestal.gd")
+## Подключает merchant.gd.
 const MerchantScript := preload("res://scripts/world/room/merchant.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Узел сцены. Через него группы и постановка тумбы.
 var host: Node
 
 
+## Запоминает узел сцены для групп и постановки тумбы.
 func setup(p_host: Node) -> void:
 	host = p_host
 
@@ -35,7 +47,7 @@ func apply_offer(offer: Dictionary) -> bool:
 	if price > 0 and (weapon == null or not bool(weapon.call(&"spend_reserve", price))):
 		return false
 	var given := _give_offer(offer)
-	if given:
+	if given and offer_id == &"cache":
 		var rules := host.get_tree().get_first_node_in_group(&"flow")
 		if rules != null:
 			rules.call(&"mark_reward")
@@ -65,9 +77,6 @@ func _buy_gun(offer: Dictionary) -> bool:
 	)
 	if answer != "taken":
 		return false
-	var rules := host.get_tree().get_first_node_in_group(&"flow")
-	if rules != null:
-		rules.call(&"mark_reward")
 	return true
 
 
@@ -79,8 +88,18 @@ func _can_give(offer: Dictionary) -> bool:
 	if offer_id == &"noop":
 		return false
 	if offer_id == &"ammo" or offer_id == &"shell":
-		return weapon != null
+		if weapon == null:
+			return false
+		var pool := StringName(offer.get("pool", &"fmj"))
+		var gun := StringName(weapon.call(&"active_gun"))
+		if pool == &"ap" and gun == &"launcher":
+			return false
+		if pool == &"shrap" and gun != &"launcher":
+			return false
+		return true
 	if offer_id == &"stim":
+		if _in_siege():
+			return false
 		var board_s := host.get_tree().get_first_node_in_group(&"loadout")
 		return board_s != null and not bool(board_s.call(&"stim_high"))
 	if offer_id == &"heal":
@@ -89,7 +108,15 @@ func _can_give(offer: Dictionary) -> bool:
 		if player == null:
 			return false
 		var cap := int(offer.get("cap", Config.PLAYER_ARMOR_MAX))
+		if player.has_method(&"max_armor"):
+			cap = maxi(cap, int(player.call(&"max_armor")))
 		return int(player.get(&"armor")) < cap
+	if offer_id == &"armor_heavy":
+		if player == null:
+			return false
+		if player.has_method(&"has_heavy_armor") and bool(player.call(&"has_heavy_armor")):
+			return false
+		return true
 	if offer_id == &"kit":
 		var board := host.get_tree().get_first_node_in_group(&"loadout")
 		return board != null and int(board.get(&"kits")) < Config.KIT_CAP
@@ -104,10 +131,14 @@ func _can_give(offer: Dictionary) -> bool:
 		return weapon != null or player != null
 	if offer_id == &"gun":
 		return weapon != null
+	if offer_id == &"attachment":
+		if weapon == null:
+			return false
+		return bool(weapon.call(&"can_install_attachment", StringName(offer.get("att", &""))))
 	return false
 
 
-## Кладёт патроны, лечение, реликвию или гаджет.
+## Кладёт патроны, лечение, бронежилет, аптечку, ствол или первитин.
 func _give_offer(offer: Dictionary) -> bool:
 	var offer_id := StringName(offer.get("id", &""))
 	var amount := int(offer.get("amount", 0))
@@ -120,10 +151,11 @@ func _give_offer(offer: Dictionary) -> bool:
 		var gun := StringName(offer.get("gun", &""))
 		if gun == &"":
 			gun = StringName(weapon.call(&"active_gun"))
+		var uncapped := bool(offer.get("uncapped", false))
 		if pool == &"ap" or pool == &"fire" or pool == &"shrap":
-			weapon.call(&"add_special", gun, pool, amount)
+			weapon.call(&"add_special", gun, pool, amount, uncapped)
 			return true
-		weapon.call(&"add_reserve", amount)
+		weapon.call(&"add_gun_ammo", gun, amount, uncapped)
 		return true
 	if offer_id == &"shell":
 		if weapon == null:
@@ -137,7 +169,13 @@ func _give_offer(offer: Dictionary) -> bool:
 		return true
 	if offer_id == &"armor":
 		var cap := int(offer.get("cap", Config.PLAYER_ARMOR_MAX))
+		if player != null and player.has_method(&"max_armor"):
+			cap = int(player.call(&"max_armor"))
 		return player != null and int(player.call(&"add_armor", amount, cap)) > 0
+	if offer_id == &"armor_heavy":
+		return player != null and player.has_method(&"wear_heavy_armor") and bool(
+			player.call(&"wear_heavy_armor")
+		)
 	if offer_id == &"kit":
 		var board_kit := host.get_tree().get_first_node_in_group(&"loadout")
 		return board_kit != null and bool(board_kit.call(&"add_kit"))
@@ -163,6 +201,10 @@ func _give_offer(offer: Dictionary) -> bool:
 		return true
 	if offer_id == &"stim":
 		return board != null and bool(board.call(&"take_stim"))
+	if offer_id == &"attachment":
+		if weapon == null:
+			return false
+		return bool(weapon.call(&"install_attachment", StringName(offer.get("att", &""))))
 	return false
 
 
@@ -172,16 +214,12 @@ func furnish(flow: Node, node: Dictionary) -> void:
 	var room_type := StringName(node.get("type", &""))
 	var spot := _reward_spot()
 	var loot: RandomNumberGenerator = flow.get("streams").get("loot")
-	var rich := (
-		room_type == Layout.ROOM_ELITE or room_type == Layout.ROOM_MINIBOSS
-		or room_type == Layout.ROOM_BOSS
-	)
 	if room_type == Layout.ROOM_SHOP:
 		_place_merchant(flow, spot, loot)
 		return
 	if room_type == Layout.ROOM_REST:
 		if not bool(flow.call(&"reward_taken")):
-			_place_pedestal("Медпункт", _rest_rows(loot), spot)
+			_place_pedestal("Медпункт", _rest_rows(loot), spot, &"rest")
 		return
 	if room_type == Layout.ROOM_CACHE:
 		if bool(flow.call(&"reward_taken")):
@@ -200,23 +238,34 @@ func furnish(flow: Node, node: Dictionary) -> void:
 				}
 			],
 			spot,
+			&"cache",
 		)
+		return
+	if _in_siege(flow):
 		return
 	if bool(flow.call(&"reward_taken")):
 		return
-	if Layout.fights(room_type) or room_type == Layout.ROOM_CHEST:
-		var item_choice := room_type == Layout.ROOM_BOSS or room_type == Layout.ROOM_MINIBOSS
-		_place_pedestal("Награда", _reward_rows(loot, rich, item_choice), spot)
+	if Layout.fights(room_type) and int(flow.get(&"node_id")) != 0:
+		var left: Array = []
+		if flow.has_method(&"crate_rows"):
+			left = flow.call(&"crate_rows")
+		if left.is_empty():
+			left = _reward_rows(loot, false, false)
+			if flow.has_method(&"set_crate_rows"):
+				flow.call(&"set_crate_rows", left)
+		_place_pedestal("Ящик зачистки", left, spot, &"clearance")
 
 
 ## Ставит тумбу с этими рядами.
-func _place_pedestal(title: String, rows: Array, spot: Vector3) -> void:
+func _place_pedestal(title: String, rows: Array, spot: Vector3, kind: StringName = &"") -> void:
 	if rows.is_empty():
 		return
 	var pedestal := Node3D.new()
 	pedestal.set_script(PedestalScript)
 	pedestal.set(&"offer_title", title)
 	pedestal.set(&"rows", rows)
+	pedestal.set(&"kind", kind)
+	pedestal.set(&"once", kind != &"clearance")
 	pedestal.position = spot
 	host.add_child(pedestal)
 
@@ -245,39 +294,32 @@ func _reward_spot() -> Vector3:
 	)
 
 
-## Ряды после боя: бронебойные, зажигательные, полный жилет, аптечка, ствол или первитин.
-func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = false) -> Array:
-	var scale := Config.ELITE_REWARD_MULT if rich else 1
+## Ряды после боя: бронебойные, зажигательные, полный жилет, аптечка, обвес или патроны, ствол если его ещё нет.
+func _reward_rows(_loot: RandomNumberGenerator, _rich: bool = false, _item_choice: bool = false) -> Array:
 	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
 	var gun := &"rifle"
 	if weapon != null:
 		gun = StringName(weapon.call(&"active_gun"))
-	var ap_n := Config.REWARD_AP * scale
-	var fire_n := Config.REWARD_FIRE * scale
+	var ap_n := Config.REWARD_AP
+	var fire_n := Config.REWARD_FIRE
 	var ap_pool: StringName = &"fire" if gun == &"launcher" else &"ap"
-	if gun == &"launcher":
-		ap_n = fire_n
 	var player := host.get_tree().get_first_node_in_group(&"player")
-	var armor_now := 0 if player == null else int(player.get(&"armor"))
+	var armor_cap := Config.PLAYER_ARMOR_MAX
+	if player != null and player.has_method(&"max_armor"):
+		armor_cap = int(player.call(&"max_armor"))
 	var armor_row: Dictionary = {
 		"id": &"armor",
-		"amount": Config.PLAYER_ARMOR_OVER,
-		"cap": Config.PLAYER_ARMOR_OVER,
+		"amount": armor_cap,
+		"cap": armor_cap,
 		"price": 0,
 		"text": "Бронежилет: полный",
 	}
-	if armor_now >= Config.PLAYER_ARMOR_OVER:
-		armor_row = {
-			"id": &"heal",
-			"amount": Config.REWARD_HEAL * scale,
-			"price": 0,
-			"text": "Здоровье: +%d" % (Config.REWARD_HEAL * scale),
-		}
 	var rows: Array = [
 		{
 			"id": &"ammo",
 			"amount": ap_n,
 			"price": 0,
+			"uncapped": true,
 			"text": "Бронебойные: +%d" % ap_n if ap_pool == &"ap" else "Зажигательные: +%d" % ap_n,
 			"gun": gun,
 			"pool": ap_pool,
@@ -286,48 +328,67 @@ func _reward_rows(loot: RandomNumberGenerator, rich: bool, item_choice: bool = f
 			"id": &"ammo",
 			"amount": fire_n,
 			"price": 0,
+			"uncapped": true,
 			"text": "Зажигательные: +%d" % fire_n,
 			"gun": gun,
 			"pool": &"fire",
 		},
 		armor_row,
-		_gadget_row(loot),
+		_kit_or_ammo_row(),
+		_crate_attach_row(_loot),
 	]
-	var gun_row := _gun_row(loot)
+	var gun_row := _gun_row(_loot)
 	if not gun_row.is_empty():
 		rows.append(gun_row)
-	elif item_choice or loot.randf() < 0.7:
-		rows.append(_stim_row())
-	else:
-		rows.append(_special_row(weapon, scale))
 	return rows
 
 
-## Ещё спецпатроны, если ствола в ящике уже нет.
-func _special_row(weapon: Node, scale: int) -> Dictionary:
-	if weapon == null:
-		return _stim_row()
-	var gun := StringName(weapon.call(&"active_gun"))
-	var pool: StringName = &"fire" if gun == &"launcher" else &"ap"
-	var n := (Config.REWARD_FIRE if pool == &"fire" else Config.REWARD_AP) * scale
+## Ящик: случайный обвес, которого нет на стволе в руках. Иначе патроны.
+func _crate_attach_row(loot: RandomNumberGenerator) -> Dictionary:
+	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
+	var gun := &"rifle"
+	var marks := "Обвесов нет"
+	if weapon != null:
+		gun = StringName(weapon.call(&"active_gun"))
+		if weapon.has_method(&"gun_attachments"):
+			marks = AttachCatalog.list_text(weapon.call(&"gun_attachments", gun))
+		var missing: Array[StringName] = Attach.missing_on_active(weapon)
+		if not missing.is_empty():
+			var pick: StringName = missing[loot.randi_range(0, missing.size() - 1)]
+			return {
+				"id": &"attachment",
+				"att": pick,
+				"amount": 1,
+				"price": 0,
+				"text": "%s. %s" % [AttachCatalog.title(pick), marks],
+			}
 	return {
 		"id": &"ammo",
-		"amount": n,
+		"amount": Config.REWARD_KIT_AMMO,
 		"price": 0,
-		"text": "Патроны: +%d" % n,
+		"text": "Патроны: +%d. %s" % [Config.REWARD_KIT_AMMO, marks],
 		"gun": gun,
-		"pool": pool,
+		"pool": &"fmj",
 	}
 
 
-## Первитин на текущий объект.
-func _stim_row() -> Dictionary:
-	return {
-		"id": &"stim",
-		"amount": 1,
-		"price": 0,
-		"text": "Первитин: +20% хода на объект",
-	}
+## Аптечка, либо патроны если запас аптечек уже полный.
+func _kit_or_ammo_row() -> Dictionary:
+	var board := host.get_tree().get_first_node_in_group(&"loadout")
+	if board != null and int(board.get(&"kits")) >= Config.KIT_CAP:
+		var weapon := host.get_tree().get_first_node_in_group(&"weapon")
+		var gun := &"rifle"
+		if weapon != null:
+			gun = StringName(weapon.call(&"active_gun"))
+		return {
+			"id": &"ammo",
+			"amount": Config.REWARD_KIT_AMMO,
+			"price": 0,
+			"text": "Патроны: +%d" % Config.REWARD_KIT_AMMO,
+			"gun": gun,
+			"pool": &"fmj",
+		}
+	return _gadget_row(RandomNumberGenerator.new())
 
 
 ## Ряд со стволом, которого ещё нет на поясе. Обойма и запас полные.
@@ -366,48 +427,112 @@ func _rest_rows(_loot: RandomNumberGenerator) -> Array:
 ## Ряды снабженца за Средства.
 func _merchant_rows(_loot: RandomNumberGenerator) -> Array:
 	var ammo_cost := _priced(Config.MERCHANT_AMMO_COST)
-	var heal_cost := _priced(Config.MERCHANT_HEAL_COST)
-	var shell_cost := _priced(Config.MERCHANT_SHELL_COST)
+	var spec_cost := _priced(Config.MERCHANT_SPECIAL_COST)
+	var kit_cost := _priced(Config.MERCHANT_HEAL_COST)
 	var armor_cost := _priced(Config.MERCHANT_ARMOR_COST)
+	var heavy_cost := _priced(Config.MERCHANT_ARMOR_HEAVY_COST)
+	var stim_cost := _priced(Config.MERCHANT_STIM_COST)
+	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
+	var gun := &"rifle"
+	if weapon != null:
+		gun = StringName(weapon.call(&"active_gun"))
+	var fmj_id: StringName = &"shell" if gun == &"shotgun" else &"ammo"
 	var rows: Array = [
 		{
-			"id": &"ammo",
+			"id": fmj_id,
 			"amount": Config.MERCHANT_PACK_AMMO,
 			"price": ammo_cost,
-			"text": "Патроны +%d — %d" % [Config.MERCHANT_PACK_AMMO, ammo_cost],
+			"pool": &"fmj",
+			"text": "Патроны обычные +%d — %d" % [Config.MERCHANT_PACK_AMMO, ammo_cost],
 		},
+	]
+	if gun != &"launcher":
+		rows.append(
+			{
+				"id": &"ammo",
+				"amount": Config.MERCHANT_PACK_SPECIAL,
+				"price": spec_cost,
+				"pool": &"ap",
+				"gun": gun,
+				"text": "Бронебойные +%d — %d" % [Config.MERCHANT_PACK_SPECIAL, spec_cost],
+			}
+		)
+	rows.append(
+		{
+			"id": &"ammo",
+			"amount": Config.MERCHANT_PACK_SPECIAL,
+			"price": spec_cost,
+			"pool": &"fire",
+			"gun": gun,
+			"text": "Зажигательные +%d — %d" % [Config.MERCHANT_PACK_SPECIAL, spec_cost],
+		}
+	)
+	if gun == &"launcher":
+		rows.append(
+			{
+				"id": &"ammo",
+				"amount": Config.MERCHANT_PACK_SPECIAL,
+				"price": spec_cost,
+				"pool": &"shrap",
+				"gun": &"launcher",
+				"text": "Осколочные +%d — %d" % [Config.MERCHANT_PACK_SPECIAL, spec_cost],
+			}
+		)
+	rows.append(
 		{
 			"id": &"kit",
 			"amount": 1,
-			"price": heal_cost,
-			"text": "Аптечка — %d" % heal_cost,
-		},
-		{
-			"id": &"shell",
-			"amount": Config.MERCHANT_PACK_SHELLS,
-			"price": shell_cost,
-			"text": "Патроны дробовика +%d — %d" % [Config.MERCHANT_PACK_SHELLS, shell_cost],
-		},
+			"price": kit_cost,
+			"text": "Аптечка — %d" % kit_cost,
+		}
+	)
+	rows.append(
 		{
 			"id": &"armor",
-			"amount": Config.PLAYER_ARMOR_OVER,
-			"cap": Config.PLAYER_ARMOR_OVER,
+			"amount": Config.PLAYER_ARMOR_MAX,
+			"cap": Config.PLAYER_ARMOR_MAX,
 			"price": armor_cost,
 			"text": "Бронежилет полный — %d" % armor_cost,
-		},
+		}
+	)
+	rows.append(
+		{
+			"id": &"armor_heavy",
+			"amount": Config.PLAYER_ARMOR_HEAVY,
+			"price": heavy_cost,
+			"text": "Усиленный бронежилет — %d" % heavy_cost,
+		}
+	)
+	rows.append(
 		{
 			"id": &"stim",
 			"amount": 1,
-			"price": _priced(Config.MERCHANT_HEAL_COST),
-			"text": "Первитин — %d" % _priced(Config.MERCHANT_HEAL_COST),
-		},
-	]
-	var weapon := host.get_tree().get_first_node_in_group(&"weapon")
-	if weapon != null and not bool(weapon.get("has_shotgun")):
-		var gun_cost := _priced(Config.MERCHANT_SHOTGUN_COST)
+			"price": stim_cost,
+			"text": "Первитин — %d" % stim_cost,
+		}
+	)
+	var marks := "Обвесов нет"
+	if weapon != null and weapon.has_method(&"gun_attachments"):
+		marks = AttachCatalog.list_text(weapon.call(&"gun_attachments", gun))
+	for att: StringName in AttachCatalog.IDS:
+		if weapon != null and not bool(weapon.call(&"can_install_attachment", att)):
+			continue
+		var cost := _priced(AttachCatalog.price(att))
 		rows.append(
-			{ "id": &"shotgun", "amount": 0, "price": gun_cost, "text": "Дробовик — %d" % gun_cost }
+			{
+				"id": &"attachment",
+				"att": att,
+				"amount": 1,
+				"price": cost,
+				"text": "%s — %d. %s" % [AttachCatalog.title(att), cost, marks],
+			}
 		)
+	if _in_siege():
+		var filtered: Array = []
+		for row: Dictionary in rows:
+			if StringName(row.get("id", &"")) != &"stim":
+				filtered.append(row)
+		return filtered
 	return rows
 
 
@@ -439,7 +564,11 @@ func _open_cache() -> bool:
 		if bool(board.call(&"add_kit")):
 			return true
 	var player := host.get_tree().get_first_node_in_group(&"player")
-	if player != null and int(player.call(&"add_armor", Config.ARMOR_VEST)) > 0:
+	if (
+		player != null
+		and player.has_method(&"add_armor")
+		and int(player.call(&"add_armor", Config.ARMOR_VEST)) > 0
+	):
 		return true
 	if player != null:
 		player.call(&"heal", Config.MERCHANT_PACK_HEAL)
@@ -453,3 +582,16 @@ func _priced(base: int) -> int:
 	if flow == null:
 		return base
 	return int(flow.call(&"priced", base))
+
+
+## «Осада»: ящик зачистки и первитин не используются.
+func _in_siege(flow: Node = null) -> bool:
+	var rules: Node = flow
+	if rules == null and host != null and host.is_inside_tree():
+		rules = host.get_tree().get_first_node_in_group(&"flow")
+	if rules != null and rules.get(&"mode") == &"siege":
+		return true
+	if host == null or not host.is_inside_tree():
+		return false
+	var siege := host.get_tree().get_first_node_in_group(&"siege")
+	return siege != null and bool(siege.call(&"active"))

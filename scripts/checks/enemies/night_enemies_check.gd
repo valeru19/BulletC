@@ -1,26 +1,42 @@
-## Три живых сценария ночи: темнота, луч патруля, выстрел. В игру не входит.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Три ночных случая: темнота, луч патруля, выстрел.
+## Проверка, в игру не входит. Читает night.gd, catalog.gd.
+## Док: docs/GLOSSARY.md; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
 
+## Собранный мир.
 var _world: Node3D
+## Ночной режим стенда.
 var _night: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Служебное поле стенда проверки.
 var _shooter: CharacterBody3D
+## Служебное поле стенда проверки.
 var _runner: CharacterBody3D
+## Служебное поле стенда проверки.
 var _sniper: CharacterBody3D
+## Шаг прогона.
 var _phase := 0
+## Накопленное время.
 var _acc := 0.0
+## Журнал.
 var _log: PackedStringArray = PackedStringArray()
+## Служебное поле стенда проверки.
 var _seen: Dictionary = { }
+## Число ошибок.
 var _bad := 0
+## Выстрел стенда.
 var _shot := false
 
 
+## Крутит три ночных случая и печатает итог.
 func _process(delta: float) -> bool:
 	if _phase == 0:
 		_build()
@@ -74,6 +90,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Ставит мир, ночь, героя и три тела.
 func _build() -> void:
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -97,6 +114,7 @@ func _build() -> void:
 	_sniper = _spawn(&"sniper")
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -110,6 +128,7 @@ func _spawn(kind: StringName) -> CharacterBody3D:
 	return body
 
 
+## Темнота, луч выключен, тела далеко.
 func _setup_a() -> void:
 	_night.set(&"lamp_on", false)
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
@@ -127,6 +146,7 @@ func _setup_a() -> void:
 	)
 
 
+## Луч включён, стрелок смотрит на героя.
 func _setup_b() -> void:
 	_night.set(&"lamp_on", true)
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
@@ -141,6 +161,7 @@ func _setup_b() -> void:
 	_shooter.set(&"patrol_points", [Vector3(0.0, 0.9, -8.0), Vector3(0.2, 0.9, -8.2)])
 
 
+## Темнота, тела ближе, затем выстрел.
 func _setup_c() -> void:
 	_night.set(&"lamp_on", false)
 	_player.global_position = Vector3(0.0, 0.9, 0.0)
@@ -155,12 +176,14 @@ func _setup_c() -> void:
 	_shooter.set(&"patrol_points", _shooter.get_meta(&"patrol_points"))
 
 
+## Ставит тело в точку и разворачивает к точке взгляда.
 func _place(body: CharacterBody3D, at: Vector3, look: Vector3) -> void:
 	body.global_position = at
 	if at.distance_squared_to(look) > 0.01:
 		body.look_at(look, Vector3.UP)
 
 
+## Пишет, кто из тел обнаружил героя.
 func _sample(tag: String) -> void:
 	_night.set(&"_player", _player)
 	for pack: Array in [[_shooter, "shooter"], [_runner, "runner"], [_sniper, "sniper"]]:
@@ -184,6 +207,7 @@ func _sample(tag: String) -> void:
 	_night.call(&"_paint_enemies")
 
 
+## В темноте стрелок и боевик не замечают; снайпер замечает; конус патруля включён.
 func _judge_a() -> void:
 	if bool(_seen.get("a:shooter", false)) or bool(_seen.get("a:runner", false)):
 		_fail("в темноте без ПНВ обнаружили")
@@ -196,6 +220,7 @@ func _judge_a() -> void:
 		_fail("конус патруля выключен в патруле")
 
 
+## Патруль замечает героя по лучу, конус гаснет.
 func _judge_b() -> void:
 	if not bool(_seen.get("b:shooter", false)):
 		_fail("патруль не заметил по лучу")
@@ -213,6 +238,7 @@ func _judge_b() -> void:
 		_fail("свет патруля после обнаружения")
 
 
+## Выстрел даёт слух.
 func _judge_c() -> void:
 	var noise := false
 	for line: String in _log:
@@ -222,6 +248,7 @@ func _judge_c() -> void:
 		_fail("выстрел не дал слух")
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _fail(why: String) -> void:
 	push_error(why)
 	_bad += 1

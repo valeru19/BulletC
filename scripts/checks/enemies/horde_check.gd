@@ -1,14 +1,19 @@
-## Комната третьего этажа — 90 тел пачками, не одной толпой. Жетоны этажа — 8 и 7.
-## Потолок живых двора, все 90 всё равно выходят. Док: docs/DESIGN_BIBLE.md › 7. Масштаб.
-## Проверка, в игру не входит. Путеводитель: docs/CODE_GUIDE.md.
+## Третий объект: 90 тел пачками, не одной толпой. Жетоны — 8 ближних и 7 дальних.
+## Проверка, в игру не входит. Читает director.gd, wave_manager.gd, layout.gd.
+## Док: docs/DESIGN_BIBLE.md › 7. Масштаб; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает wave_manager.gd.
 const WavesScript := preload("res://scripts/world/wave_manager.gd")
 
 
+## Сверяет план третьего объекта: 90 тел пачками, жетоны, старые отладочные вызовы.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _old_debug_calls()
@@ -152,6 +157,7 @@ func _sim_yard(plan: Array, difficulty: StringName) -> int:
 	return 0
 
 
+## Ищет в scripts/ старые отладочные вызовы вне папки проверок.
 func _old_debug_calls() -> int:
 	var needles := PackedStringArray([
 		"has_method(&\"_start_stress\")",
@@ -166,6 +172,7 @@ func _old_debug_calls() -> int:
 	return 0
 
 
+## Считает вхождения строк в файлах .gd каталога.
 func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	var hits := 0
 	var dir := DirAccess.open(path)
@@ -190,6 +197,7 @@ func _scan_dir(path: String, needles: PackedStringArray) -> int:
 	return hits
 
 
+## Снимает тела, волны и поток после прогона.
 func _free_sim(waves: Node, flow: Node) -> void:
 	for node in get_nodes_in_group(&"enemies"):
 		node.free()
@@ -204,9 +212,11 @@ class FlowStub extends Node:
 	var difficulty: StringName = &"normal"
 
 
+	## Кладёт заглушку потока в группу flow.
 	func _init() -> void:
 		add_to_group(&"flow")
 
 
+	## Множитель здоровья заглушки всегда 1.
 	func hp_mult_for(_kind: String) -> float:
 		return 1.0

@@ -1,116 +1,73 @@
 ## Собирает окружение и ведёт игровой контекст.
 ## Пол, стены, проёмы, зажим камеры — модули в scripts/world/.
-## Связан с: flow.gd (состояния), shell.gd (меню), night.gd, siege.gd.
+## Связан с: flow.gd (состояния), shell.gd (меню), night.gd (ночь), siege.gd (осада).
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; README.md › Запуск; docs/CODE_GUIDE.md
 extends Node3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает wave_manager.gd.
 const WaveScript := preload("res://scripts/world/wave_manager.gd")
+## Подключает hud.gd.
 const HudScript := preload("res://scripts/ui/hud/hud.gd")
+## Подключает event_bus.gd.
 const BusScript := preload("res://scripts/runtime/event_bus.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает sound.gd.
 const SoundScript := preload("res://scripts/fx/sound.gd")
-const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает flow.gd.
 const FlowScript := preload("res://scripts/runtime/flow.gd")
+## Подключает shell.gd.
 const ShellScript := preload("res://scripts/ui/shell.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_fill.gd.
 const RoomFillScript := preload("res://scripts/world/room/room_fill.gd")
+## Подключает side_panel.gd.
 const SideScript := preload("res://scripts/ui/side_panel.gd")
+## Подключает loadout.gd.
 const LoadoutScript := preload("res://scripts/runtime/loadout.gd")
+## Подключает biomes.gd (карточки объектов).
 const Biomes := preload("res://scripts/data/biomes.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
+## Подключает siege.gd.
 const SiegeScript := preload("res://scripts/world/siege/siege.gd")
+## Подключает cover_fade.gd.
 const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
+## Подключает room_shell.gd.
 const RoomShell := preload("res://scripts/world/room/room_shell.gd")
+## Подключает room_portals.gd.
 const RoomPortals := preload("res://scripts/world/room/room_portals.gd")
+## Подключает camera_rig.gd.
 const CameraRig := preload("res://scripts/world/camera_rig.gd")
+## Подключает room_loot.gd.
 const RoomLoot := preload("res://scripts/world/room/room_loot.gd")
+## Подключает room_run.gd.
 const RoomRun := preload("res://scripts/world/room/room_run.gd")
+## Подключает debug_f7.gd.
 const DebugF7 := preload("res://scripts/world/debug_f7.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Сумка ссылок сцены: герой, волны, камера, склад пуль, ход операции.
 var ctx: RefCounted
-var _camera: Camera3D
-var _player: Node3D
+## Бой в помещении или на зачистке: камера следует за героем.
 var _running: bool = false
-var _pool: Node = null
-var _environment: Environment
-var _light: DirectionalLight3D
-var _glow_base: float = 0.0
-var _floor_material: StandardMaterial3D
-var _wall_materials: Array[StandardMaterial3D] = []
-var _lights_on: bool = false
-var _layout: Dictionary = { }
-var _arena_seed: int = 0
-var _preview_salt: int = 0
-## Тот же словарь, что `_layout`. Для модулей сцены, без копии.
-var layout: Dictionary:
-	get:
-		return _layout
-	set(value):
-		_layout = value
-var arena_seed: int:
-	get:
-		return _arena_seed
-	set(value):
-		_arena_seed = value
-var preview_salt: int:
-	get:
-		return _preview_salt
-	set(value):
-		_preview_salt = value
-var pool: Node:
-	get:
-		return _pool
-	set(value):
-		_pool = value
-var player_body: Node3D:
-	get:
-		return _player
-	set(value):
-		_player = value
-var lights_on: bool:
-	get:
-		return _lights_on
-	set(value):
-		_lights_on = value
-var floor_material: StandardMaterial3D:
-	get:
-		return _floor_material
-	set(value):
-		_floor_material = value
-var wall_materials: Array[StandardMaterial3D]:
-	get:
-		return _wall_materials
-	set(value):
-		_wall_materials = value
-var world_environment: Environment:
-	get:
-		return _environment
-	set(value):
-		_environment = value
-var world_light: DirectionalLight3D:
-	get:
-		return _light
-	set(value):
-		_light = value
-var glow_base: float:
-	get:
-		return _glow_base
-	set(value):
-		_glow_base = value
 
 
-func get_layout() -> Dictionary:
-	return _layout
-
-
-## Собирает сцену: шина, тактика, арена, игрок, волны, интерфейс, операция, меню.
+## Собирает сцену: контекст, шина, тактика, арена, герой, волны, панели боя, операция, меню.
 func _ready() -> void:
 	ctx = SceneContext.new()
 	ctx.host = self
@@ -159,7 +116,9 @@ func _ready() -> void:
 	_build_effects()
 	_build_arena()
 	_build_player()
-	ctx.rig.bind(_camera, _player)
+	var camera: Camera3D = ctx.camera
+	var hero: Node3D = ctx.player
+	ctx.rig.bind(camera, hero)
 	_build_waves()
 	_build_pool()
 	_build_hud()
@@ -180,7 +139,7 @@ func _ready() -> void:
 		present_map()
 
 
-## Глушит звук и выходит.
+## Глушит звук через shutdown и закрывает окно.
 func _on_close() -> void:
 	var sound := get_node_or_null("Sound")
 	if sound != null and sound.has_method(&"shutdown"):
@@ -188,18 +147,19 @@ func _on_close() -> void:
 	get_tree().quit()
 
 
+## Сбрасывает SceneContext.current (текущий контекст сцены), если хозяин — этот узел.
 func _exit_tree() -> void:
 	if SceneContext.current != null and SceneContext.current.host == self:
 		SceneContext.current = null
 
 
-## Забег в помещении или на зачистке, камера следует за игроком.
+## Операция в помещении или на зачистке: камера следует за героем.
 func is_running() -> bool:
 	return _running
 
 
-## Включает или выключает бой по команде flow.
-## Зум не сбрасывается: ROOM→CLEARED снова зовёт set_playing(true).
+## Включает или выключает бой по команде flow.gd (ход операции).
+## Зум не сбрасывается: переход из помещения на зачистку снова зовёт set_playing(true).
 func set_playing(playing: bool) -> void:
 	var was_running := _running
 	_running = playing
@@ -212,7 +172,7 @@ func set_playing(playing: bool) -> void:
 		sound.call(&"hush_game")
 
 
-## Конец операции: победа или смерть. Состояние пишет flow.
+## Конец операции: победа или смерть. Состояние пишет flow.gd (ход операции).
 func end_game(victory: bool, why: String = "") -> void:
 	if not _running:
 		return
@@ -229,7 +189,7 @@ func end_game(victory: bool, why: String = "") -> void:
 	flow.call("change", flow.State.RUN_END)
 
 
-## Камера за игроком в бою, облёт меню. Тряска и хит-стоп живут в rig.
+## Камера за героем в бою, облёт меню. Тряска и остановка кадра живут в rig (камера).
 func _process(delta: float) -> void:
 	if ctx != null and ctx.debug != null:
 		ctx.debug.tick(delta)
@@ -237,7 +197,7 @@ func _process(delta: float) -> void:
 		ctx.rig.tick(delta, _running)
 
 
-## H прячет подсказки, M открывает карту после зачистки. F3/F4/F6 — отладка.
+## Зум камеры, действие hints (подсказки), действие map (карта после зачистки). F3/F4/F6/F7 — отладка.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"zoom_in"):
 		ctx.rig.nudge_zoom(-1, _running)
@@ -289,34 +249,35 @@ func apply_video(data: Dictionary) -> void:
 		vsync_mode = DisplayServer.VSYNC_ENABLED
 	DisplayServer.window_set_vsync_mode(vsync_mode)
 	var quality := int(data.get("fx", Config.FX_QUALITY_DEFAULT))
-	if _environment != null:
-		_environment.glow_enabled = quality > 0
-		_environment.fog_enabled = false
+	if ctx != null and ctx.world_environment != null:
+		ctx.world_environment.glow_enabled = quality > 0
+		ctx.world_environment.fog_enabled = false
 		var glow := Config.GLOW_INTENSITY
 		if quality > 1:
 			glow *= 1.35
-		_environment.glow_intensity = glow
-		_glow_base = glow
-	if _light != null:
-		_light.shadow_enabled = quality > 0
+		ctx.world_environment.glow_intensity = glow
+		ctx.glow_base = glow
+	if ctx != null and ctx.world_light != null:
+		ctx.world_light.shadow_enabled = quality > 0
 
 
-## Показывает карту объекта, помещения ещё нет.
+## Показывает карту объекта: помещения боя ещё нет, ставит превью раскладки.
 func present_map() -> void:
 	if not get_tree().get_nodes_in_group(&"covers").is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	_arena_seed = 11
-	_layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
-	ctx.room_run.apply_layout(_layout)
+	ctx.arena_seed = 11
+	ctx.layout = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
+	ctx.room_run.apply_layout(ctx.layout)
 
 
-## Подсказка после зачистки. На последней пункте снабжения пишет, что снабженец последний.
+## Подсказка после зачистки. На последнем объекте в пункте снабжения пишет, что снабженец последний.
 func cleared_hint() -> String:
 	return _cleared_hint()
 
 
+## Собирает строку подсказки зачистки: магнит, уклонение, взаимодействие; на последнем объекте — снабженец.
 func _cleared_hint() -> String:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	var Text := preload("res://scripts/data/text_ru.gd")
@@ -332,13 +293,13 @@ func _cleared_hint() -> String:
 	return text
 
 
-## Удаляет все узлы группы.
+## Удаляет все узлы группы через queue_free.
 func free_group(group_name: StringName) -> void:
 	for node in get_tree().get_nodes_in_group(group_name):
 		node.queue_free()
 
 
-## Шина убийств и попаданий.
+## Создаёт event_bus.gd (шина убийств, попаданий и выстрелов) и кладёт ссылку в ctx.
 func _build_bus() -> void:
 	var bus := Node.new()
 	bus.name = "EventBus"
@@ -347,7 +308,7 @@ func _build_bus() -> void:
 	ctx.bus = bus
 
 
-## Узлы вспышек и звука.
+## Создаёт effects.gd (вспышки, кровь, обломки) и sound.gd (процедурный звук).
 func _build_effects() -> void:
 	var effects := Node.new()
 	effects.name = "Effects"
@@ -360,84 +321,29 @@ func _build_effects() -> void:
 	add_child(sound)
 
 
-## Собирает свет, камеру, пол и стены.
+## Собирает свет, камеру, пол и стены через walls, rig и room_run.
 func _build_arena() -> void:
-	_build_environment()
-	_build_light()
-	_build_camera()
-	ctx.room_run.build_floor()
-	ctx.room_run.build_walls()
+	var walls: RefCounted = ctx.walls
+	var rig: RefCounted = ctx.rig
+	var room_run: RefCounted = ctx.room_run
+	walls.build_environment()
+	walls.build_light()
+	rig.build_camera()
+	room_run.build_floor()
+	room_run.build_walls()
 
 
-## Небо, туман и свечение.
-func _build_environment() -> void:
-	var world := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Config.BACKGROUND_COLOR
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Config.AMBIENT_COLOR
-	environment.ambient_light_energy = Config.AMBIENT_ENERGY
-	environment.glow_enabled = true
-	environment.glow_intensity = Config.GLOW_INTENSITY
-	environment.fog_enabled = false
-	_glow_base = Config.GLOW_INTENSITY
-	world.environment = environment
-	_environment = environment
-	add_child(world)
-
-
-## Направленный свет объекта.
-func _build_light() -> void:
-	var light := DirectionalLight3D.new()
-	_light = light
-	light.light_energy = Config.LIGHT_ENERGY
-	light.shadow_enabled = true
-	light.directional_shadow_max_distance = 36.0
-	light.shadow_bias = 0.05
-	var yaw: float = deg_to_rad(Config.LIGHT_YAW_DEGREES)
-	var elevation: float = deg_to_rad(Config.LIGHT_ELEVATION_DEGREES)
-	var offset := Vector3(sin(yaw) * cos(elevation), sin(elevation), cos(yaw) * cos(elevation))
-	light.position = Config.PLAYER_SPAWN + offset
-	add_child(light)
-	light.look_at(Config.PLAYER_SPAWN, Vector3.UP)
-
-
-## Камера сверху под углом.
-func _build_camera() -> void:
-	var camera := Camera3D.new()
-	camera.current = true
-	ctx.rig.zoom_index = Config.CAMERA_ZOOM_START
-	ctx.rig.offset = Config.camera_offset_at(Config.zoom_distance(ctx.rig.zoom_index))
-	camera.position = Config.PLAYER_SPAWN + ctx.rig.offset
-	add_child(camera)
-	camera.add_to_group(&"camera")
-	camera.look_at(Config.PLAYER_SPAWN, Vector3.UP)
-	_camera = camera
-	ctx.camera = camera
-
-
-## Герой и ствол в руках.
+## Создаёт героя (player.gd) и кладёт ссылку в ctx. Ствол вешает сам герой.
 func _build_player() -> void:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
 	player.position = Config.PLAYER_SPAWN + Vector3(0.0, lift, 0.0)
 	add_child(player)
-	_player = player
 	ctx.player = player
 
 
-## Укрытия с карты помещения.
-func _build_covers() -> void:
-	for kind: String in ["column", "box", "wood", "barrel"]:
-		var row: Dictionary = Catalog.covers()[StringName(kind)]
-		var spots: Array = row["positions"]
-		for spot: Vector3 in spots:
-			ctx.room_run.add_cover(spot, row)
-
-
-## Менеджер пачек.
+## Создаёт wave_manager.gd (узел, который по таймеру выпускает группы противника в помещение).
 func _build_waves() -> void:
 	var waves := Node.new()
 	waves.set_script(WaveScript)
@@ -445,7 +351,7 @@ func _build_waves() -> void:
 	ctx.waves = waves
 
 
-## Интерфейс боя.
+## Создаёт hud.gd (панели боя: ствол, жизнь, подсказки) и кладёт ссылку в ctx.
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(HudScript)
@@ -453,6 +359,7 @@ func _build_hud() -> void:
 	ctx.hud = hud
 
 
+## Создаёт side_panel.gd (список рядов тумбы и снабженца) как слой Offers.
 func _build_side() -> void:
 	var panel := CanvasLayer.new()
 	panel.name = "Offers"
@@ -460,16 +367,17 @@ func _build_side() -> void:
 	add_child(panel)
 
 
-## Склад пуль. Создаётся после волн.
+## Создаёт pool.gd (склад повторно используемых снарядов) после волн и отдаёт склад герою и волнам.
 func _build_pool() -> void:
 	var pool := Node.new()
 	pool.name = "BulletPool"
 	pool.set_script(PoolScript)
 	add_child(pool)
-	_pool = pool
+	ctx.pool = pool
 	pool.call("setup", Config.BULLET_POOL_LIMIT, _make_bullet)
 	pool.call("prewarm", 8)
-	var weapon := _player.get_node_or_null("Weapon")
+	var hero: Node3D = ctx.player
+	var weapon: Node = hero.get_node_or_null("Weapon")
 	if weapon != null:
 		weapon.call("set_pool", pool)
 	var waves := get_tree().get_first_node_in_group(&"waves")
@@ -477,10 +385,10 @@ func _build_pool() -> void:
 		waves.call("set_pool", pool)
 
 
-## Одна пуля для склада.
+## Фабрика тела пули для pool (склад повторно используемых снарядов, чтобы каждый выстрел не создавал новый узел).
 func _make_bullet() -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
-	bullet.set("pool", _pool)
-	_pool.add_child(bullet)
+	bullet.set("pool", ctx.pool)
+	ctx.pool.add_child(bullet)
 	return bullet

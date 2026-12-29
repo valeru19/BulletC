@@ -1,18 +1,21 @@
 ## Запись на диск: сейв операции, настройки, таблица результатов. Не меняет, в каком экране игрок.
-## flow.gd (ход операции) наследует этот файл — один узел Flow. Проверки не трогают профиль игрока.
-## Файлы: run.cfg, settings.cfg, records.cfg через user_files.gd. Счёт B1 — compute_score.
+## flow.gd (ход операции) наследует этот файл — один узел Flow. Файлы run.cfg, settings.cfg, records.cfg через user_files.gd.
 ## Док: docs/IMPLEMENTED.md › Мир и состояния; docs/CODE_GUIDE.md
 extends Node
 
-## Единственная запись состояния операции. В помещение пускает только карта.
-## Сид переживает одну перезагрузку сцены статическим пакетом, это не автозагрузка.
-
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает modes.gd (сценарии и сложность).
 const Modes := preload("res://scripts/data/modes.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Состояния операции.
@@ -30,12 +33,19 @@ enum State {
 var state: int = State.MAIN_MENU
 ## Код операции.
 var seed_value: int = 0
+## Шесть генераторов от кода операции (streams.gd).
 var streams: RefCounted
+## Текст причины конца операции.
 var reason: String = ""
+## Операция завершилась победой.
 var victory: bool = false
+## Метка старта боя в миллисекундах. 0 — ещё не входили в помещение.
 var started_msec: int = 0
+## Счётчик убийств этой операции.
 var kills: int = 0
+## Счётчик выстрелов этой операции.
 var shots: int = 0
+## Счётчик попаданий пули героя.
 var hits: int = 0
 ## Карта объектов.
 var run_map: Dictionary = { }
@@ -43,20 +53,32 @@ var run_map: Dictionary = { }
 var floor_index: int = 0
 ## Номер помещения на объекте.
 var node_id: int = -1
+## Сценарий: операция, ночь или осада.
 var mode: StringName = &"operation"
+## Второй ствол со старта. Пусто — только револьвер.
 var start_gun: StringName = &""
+## Старт без второго ствола: множитель счёта.
 var start_solo: bool = false
+## Последний посчитанный счёт операции.
 var last_score: int = 0
+## Сложность операции.
 var difficulty: StringName = &"normal"
 ## Для проверки счёта: число волн осады, −1 значит взять узел siege.
 var score_waves: int = -1
 ## Для проверки счёта: секунды операции, −1 значит время с старта.
 var score_elapsed: int = -1
 
+## Таблица разрешённых переходов state.
 var _edges: Dictionary = { }
+## Посещённые помещения по объекту.
 var _visited: Dictionary = { }
+## Зачищенные помещения по объекту.
 var _done: Dictionary = { }
+## Помещения, где награду уже взяли.
 var _rewarded: Dictionary = { }
+## Остаток рядов ящика зачистки по «объект:помещение».
+var _crate_left: Dictionary = { }
+## Состояние, в которое возвращает resume после паузы.
 var _resume_state: int = State.ROOM
 
 
@@ -73,6 +95,38 @@ func _mark_set(book: Dictionary) -> void:
 ## Помещение есть в этой книге.
 func _has_set(book: Dictionary) -> bool:
 	return book.get(floor_index, { }).has(node_id)
+
+
+## Ключ ящика зачистки: объект и номер помещения.
+func _crate_key() -> String:
+	return "%d:%d" % [floor_index, node_id]
+
+
+## Оставшиеся ряды ящика зачистки этого помещения.
+func crate_rows() -> Array:
+	var packed: Variant = _crate_left.get(_crate_key(), [])
+	if packed is Array:
+		return (packed as Array).duplicate(true)
+	return []
+
+
+## Пишет остаток ящика. Пустой список — ящик забран.
+func set_crate_rows(rows: Array) -> void:
+	var key := _crate_key()
+	if rows.is_empty():
+		_crate_left.erase(key)
+		return
+	_crate_left[key] = rows.duplicate(true)
+
+
+## Стирает остаток ящика во всех помещениях (новая операция).
+func _reset_crate() -> void:
+	_crate_left.clear()
+
+
+## Читает остаток ящика из снимка сейва.
+func _load_crate(text: String) -> void:
+	_crate_left = _read_crate(text)
 
 
 ## Пишет объект и номер помещения в книгу.
@@ -94,6 +148,16 @@ func _blob(book: Dictionary) -> String:
 	return ",".join(parts)
 
 
+## Остаток ящика зачистки из сейва.
+func _read_crate(text: String) -> Dictionary:
+	if text == "":
+		return { }
+	var parsed: Variant = JSON.parse_string(text)
+	if parsed is Dictionary:
+		return (parsed as Dictionary).duplicate(true)
+	return { }
+
+
 ## Строка сейва в книгу.
 func _read_blob(text: String) -> Dictionary:
 	var book: Dictionary = { }
@@ -112,7 +176,7 @@ func has_run_file() -> bool:
 	return FileAccess.file_exists(UserFiles.file("run.cfg"))
 
 
-## Читает видео и звук из settings.cfg. Клавиши читает binds.gd из [input].
+## Читает видео и звук из settings.cfg. Клавиши читает binds.gd из [input] (секция клавиш).
 func load_settings() -> Dictionary:
 	var data := {
 		"fullscreen": true,
@@ -141,7 +205,7 @@ func load_settings() -> Dictionary:
 	return data
 
 
-## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом. [input] не затирает.
+## Пишет видео и звук. Масштаб интерфейса пишет оболочка рядом. [input] (секция клавиш) не затирает.
 func store_settings(data: Dictionary) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(UserFiles.file("settings.cfg"))
@@ -326,6 +390,7 @@ func _write_run() -> void:
 	if player != null:
 		cfg.set_value("run", "grenades", int(player.get("grenades")))
 		cfg.set_value("run", "armor", int(player.get("armor")))
+		cfg.set_value("run", "armor_heavy", player.get("armor_heavy") == true)
 	var weapon := get_tree().get_first_node_in_group(&"weapon")
 	if weapon != null:
 		cfg.set_value("run", "mag", int(weapon.get("mag")))
@@ -370,8 +435,8 @@ func _write_run() -> void:
 		if gadget != "medkit":
 			gadget = ""
 		cfg.set_value("run", "gadget", gadget)
-		cfg.set_value("run", "plates", int(pack.get("plates", 0)))
 		cfg.set_value("run", "armor", int(pack.get("armor", 0)))
+		cfg.set_value("run", "armor_heavy", pack.get("armor_heavy", false) == true)
 		cfg.set_value("run", "kits", int(pack.get("kits", 0)))
 		cfg.set_value("run", "stim_floor", int(pack.get("stim_floor", -1)))
 		cfg.set_value("run", "stim_crash", float(pack.get("stim_crash", 0.0)))
@@ -393,6 +458,7 @@ func _write_run() -> void:
 	cfg.set_value("run", "visited", _blob(_visited))
 	cfg.set_value("run", "done", _blob(_done))
 	cfg.set_value("run", "rewarded", _blob(_rewarded))
+	cfg.set_value("run", "crate_left", JSON.stringify(_crate_left))
 	cfg.set_value("run", "mode", String(Modes.migrate(mode)))
 	cfg.set_value("run", "difficulty", String(difficulty))
 	var waves := get_tree().get_first_node_in_group(&"waves")
@@ -401,7 +467,7 @@ func _write_run() -> void:
 	cfg.save(UserFiles.file("run.cfg"))
 
 
-## Счёт операции по B1. Сложность не влияет. Множитель старта — в конце.
+## Счёт операции по правилам B1. Сложность не влияет. Множитель старта применяется в конце.
 func compute_score() -> int:
 	var score := kills * Config.SCORE_KILL
 	if mode == &"siege":

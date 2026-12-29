@@ -1,10 +1,13 @@
-## Шкала HP рядовых: ×1,0 / ×1,1 / ×1,25 и повышенная ×1,2.
-## Док: docs/ENEMIES.md. Проверка, в игру не входит.
+## Шкала здоровья рядовых: FLOOR_HP по объектам и HARD_HP на повышенной; попадания штурмовой.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
+## Сверяет FLOOR_HP, HARD_HP, SWARM_HP и число попаданий штурмовой по складу и двору.
 func _init() -> void:
 	var bad := 0
 	if (
@@ -55,6 +58,7 @@ func _init() -> void:
 	quit(0)
 
 
+## Здоровье боевика после FLOOR_HP объекта и HARD_HP при повышенной сложности.
 func _hp(floor_index: int, hard: bool) -> int:
 	var m := float(Config.FLOOR_HP[floor_index])
 	if hard:
@@ -62,5 +66,6 @@ func _hp(floor_index: int, hard: bool) -> int:
 	return maxi(1, int(round(float(Config.RUNNER_HP) * m)))
 
 
+## Сколько попаданий урона dmg нужно, чтобы снять hp.
 func _hits(hp: int, dmg: int) -> int:
 	return int(ceili(float(hp) / float(dmg)))

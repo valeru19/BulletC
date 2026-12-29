@@ -1,13 +1,13 @@
-## Формула удара: броня, пластины, щит, падение на дистанции, потолки снаряжения.
-## Числа — config.gd. Связан с: weapon_fire.gd, enemy_body.gd, player.gd.
-## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь
-## Док: docs/DESIGN_BIBLE.md › 3. Потолки прокачки
+## Формула удара: броня, пластины, щит, падение урона по дистанции, потолок удара по боссу, горение.
+## extends Object. Не узел сцены. Зовут bullet.gd (пуля), тела врагов, герой и effects.gd (взрывы).
+## Док: docs/DESIGN_BIBLE.md › 2. Броня, пластины, щит, падение, огонь; docs/WEAPONS.md › Расчёт Harm.strike
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
-## Урон падает с дистанцией.
+## Множитель урона по дистанции: до start полный, после end_at минимум, между ними линейно.
 static func falloff(distance: float, start: float, end_at: float, min_mult: float) -> float:
 	if distance <= start:
 		return 1.0
@@ -19,7 +19,7 @@ static func falloff(distance: float, start: float, end_at: float, min_mult: floa
 	return lerpf(1.0, min_mult, span)
 
 
-## Доля урона, которую съедает броня цели.
+## Доля урона, которая доходит до тела после брони. Вид удара задаёт, сколько брони игнорируется.
 static func resist(armor: float, kind: StringName) -> float:
 	var plate := clampf(armor, 0.0, Config.ARMOR_CAP)
 	if kind == &"ap":
@@ -31,7 +31,7 @@ static func resist(armor: float, kind: StringName) -> float:
 	return 1.0 - plate
 
 
-## Множитель, пока у цели жива пластина.
+## Множитель удара, пока у цели жива пластина. Числа в config.gd.
 static func plate_factor(kind: StringName) -> float:
 	if kind == &"ap":
 		return Config.PLATE_AP
@@ -42,7 +42,7 @@ static func plate_factor(kind: StringName) -> float:
 	return Config.PLATE_FMJ
 
 
-## Множитель урона от реликвий, не выше потолка.
+## Сумма бонусов карточек с убывающим весом, не выше потолка. В бою сейчас не вызывается.
 static func relic_multiplier(parts: Array[float]) -> float:
 	if parts.is_empty():
 		return 1.0
@@ -59,14 +59,14 @@ static func relic_multiplier(parts: Array[float]) -> float:
 	return minf(Config.DAMAGE_MULT_CAP, 1.0 + bonus)
 
 
-## Потолок одного удара по боссу. Ослабленный босс получает потолок выше.
+## Потолок одного удара по боссу. Без живых пластин потолок выше. Доли в config.gd.
 static func boss_cap(amount: int, max_hp: int, weak: bool) -> int:
 	var frac := Config.BOSS_HIT_CAP_WEAK if weak else Config.BOSS_HIT_CAP
 	var limit := maxi(1, int(floor(float(max_hp) * frac)))
 	return mini(amount, limit)
 
 
-## Считает итог удара: щит, броня, верхняя зона, пластина, потолки.
+## Считает итог удара: щит, броня, голова, пластина, открытая зона, потолки. Списывает здоровье.
 static func strike(
 	body: Node,
 	amount: int,
@@ -95,6 +95,7 @@ static func strike(
 		var weak := _int(body, &"plate_front") <= 0 and _int(body, &"plate_side") <= 0
 		dealt = boss_cap(dealt, maxi(1, _int(body, &"_max_hp")), weak)
 	var cap := _int(body, &"_max_hp")
+	# Первое попадание по целому охраняемому телу не убивает сразу: остаётся 1 здоровья.
 	if _guarded(body) and cap > 0 and hp == cap and dealt >= hp:
 		dealt = hp - 1
 	body.set(&"hp", hp - dealt)
@@ -103,7 +104,7 @@ static func strike(
 	return dealt
 
 
-## Урон горения за этот кадр. Броню обходит наполовину.
+## Урон горения за этот кадр. Раз в секунду снимает здоровье. Броню режет по resist (доля после брони).
 static func burn_tick(body: Node, delta: float) -> void:
 	if body.is_in_group(&"covers"):
 		return
@@ -133,13 +134,13 @@ static func burn_tick(body: Node, delta: float) -> void:
 		body.set_meta(&"burn_bucket", bucket)
 
 
-## Вешает горение на цель.
+## Вешает горение и запрет лечения на цель. Длительности в config.gd.
 static func ignite(body: Node) -> void:
 	body.set_meta(&"burn", Config.BURN_TIME)
 	body.set_meta(&"heal_lock", Config.BURN_HEAL_LOCK)
 
 
-## Сколько удара съедает щит до тела. Опущенный щит не держит.
+## Сколько удара съедает щит спереди. Опущенный щит и удар не спереди щит не держат.
 static func _shield(body: Node, amount: int, zone: StringName, _kind: StringName) -> int:
 	if zone != &"front" or _int(body, &"shield_hp") <= 0:
 		return amount
@@ -151,7 +152,7 @@ static func _shield(body: Node, amount: int, zone: StringName, _kind: StringName
 	return amount - soak
 
 
-## Живая пластина забирает удар целиком.
+## Живая пластина груди или бока забирает удар целиком. Остаток в здоровье не идёт.
 static func _plate(body: Node, amount: int, zone: StringName, kind: StringName) -> int:
 	var field := &""
 	if zone == &"front":
@@ -173,7 +174,7 @@ static func _plate(body: Node, amount: int, zone: StringName, kind: StringName) 
 	return 0
 
 
-## Попадание в верх, середину или низ капсулы.
+## Зона попадания относительно морды цели: грудь, бок или спина.
 static func _zone(body: Node, travel: Vector3) -> StringName:
 	var spatial := body as Node3D
 	if spatial == null:
@@ -191,7 +192,7 @@ static func _zone(body: Node, travel: Vector3) -> StringName:
 	return &"side"
 
 
-## У цели нет брони, обычный и зажигательный идут как есть.
+## Пластина этой зоны уже сломана: удар по телу идёт с множителем открытой зоны.
 static func _open(body: Node, zone: StringName) -> bool:
 	if zone == &"front":
 		return bool(body.get(&"front_open"))
@@ -200,7 +201,7 @@ static func _open(body: Node, zone: StringName) -> bool:
 	return false
 
 
-## Оставшийся урон после доли брони.
+## Броня цели. Нет поля — брони нет.
 static func _armor(body: Node) -> float:
 	var raw: Variant = body.get(&"armor")
 	if raw == null:
@@ -208,7 +209,7 @@ static func _armor(body: Node) -> float:
 	return float(raw)
 
 
-## Округляет урон в целое здоровье и не оставляет отрицательным.
+## Целое поле тела. Нет поля — ноль.
 static func _int(body: Node, field: StringName) -> int:
 	var raw: Variant = body.get(field)
 	if raw == null:
@@ -216,13 +217,13 @@ static func _int(body: Node, field: StringName) -> int:
 	return int(raw)
 
 
-## Цель — босс или мини-босс, для неё есть потолок удара.
+## Цель — босс или мини-босс: для неё есть потолок одного удара.
 static func _bossy(body: Node) -> bool:
 	var kind := String(body.get(&"kind"))
 	return kind.begins_with("boss") or kind.begins_with("mini")
 
 
-## У цели ещё есть щит или пластина.
+## С полного здоровья одним ударом не убиваются босс, мини-босс и названные поведения.
 static func _guarded(body: Node) -> bool:
 	if _bossy(body):
 		return true

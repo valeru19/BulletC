@@ -1,14 +1,20 @@
-## Интерфейс, который считается даже на паузе. Показывает ствол в руках, его патроны и второй ствол.
-## Esc ставит дерево на паузу. Этот слой остаётся живым, чтобы поймать повторный Esc.
+## Цифры панелей боя каждый кадр, даже на паузе: ствол, патроны, жизнь, подсказки.
+## Наследует hud_view.gd (сборка панелей). Паузу ловит shell.gd, этот слой ввод паузы не берёт.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends "res://scripts/ui/hud/hud_view.gd"
 
+## Подключает hud_banners.gd.
 const HudBanners := preload("res://scripts/ui/hud/hud_banners.gd")
+## Подключает hud_ammo.gd.
 const HudAmmo := preload("res://scripts/ui/hud/hud_ammo.gd")
+## Подключает hud_status.gd.
 const HudStatus := preload("res://scripts/ui/hud/hud_status.gd")
 
+## Верхние баннеры событий помещения.
 var _banner_mod := HudBanners.new()
+## Панель ствола, клетки обоймы, выбор патрона.
 var _ammo_mod := HudAmmo.new()
+## Батарея фонаря и полоса командира.
 var _status_mod := HudStatus.new()
 
 
@@ -34,7 +40,7 @@ func show_end(_victory: bool) -> void:
 
 ## Клики по панели ствола не должны стрелять.
 func _unhandled_input(_event: InputEvent) -> void:
-	# Паузу ловит оболочка меню, иначе Esc открывает два слоя.
+	# Паузу ловит оболочка меню, иначе действие pause (пауза) открывает два слоя.
 	return
 
 
@@ -107,7 +113,7 @@ func show_event(text: String) -> void:
 	_banner_mod.show_event(self, text)
 
 
-## Клавиша H прячет или показывает подсказки и помнит это.
+## Действие hints прячет или показывает подсказки и помнит это.
 func toggle_hints() -> void:
 	_hint_mode = "off" if _hint_mode == "on" else "on"
 	_persist_hints()
@@ -272,7 +278,11 @@ func _tick_vitals() -> void:
 		var armor := 0
 		if _player != null:
 			armor = int(_player.get(&"armor"))
-		_armor_bar.ratio = clampf(float(armor) / float(Config.PLAYER_ARMOR_OVER), 0.0, 1.0)
+		var armor_cap := Config.PLAYER_ARMOR_MAX
+		if _player != null and _player.has_method(&"max_armor"):
+			armor_cap = maxi(1, int(_player.call(&"max_armor")))
+		_armor_bar.ratio = clampf(float(armor) / float(armor_cap), 0.0, 1.0)
+		_armor_bar.modulate = Color(1.0, 1.0, 1.0, 0.35) if armor <= 0 else Color.WHITE
 		_armor_bar.queue_redraw()
 	if _kit_label != null:
 		if _loadout == null or not is_instance_valid(_loadout):
@@ -460,15 +470,16 @@ func _paint_status(
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board != null and board.has_method(&"stim_label"):
 		stim = String(board.call(&"stim_label"))
+	var armor_cap := Config.PLAYER_ARMOR_MAX
+	if _player != null and _player.has_method(&"max_armor"):
+		armor_cap = int(_player.call(&"max_armor"))
 	if stim != "":
-		_hp_label.text = "Здоровье: %d\nБроня: %d/%d\n%s" % [
-			hp,
-			armor,
-			Config.PLAYER_ARMOR_OVER,
-			stim,
-		]
+		_hp_label.text = "Здоровье: %d\n%s" % [hp, stim]
 	else:
-		_hp_label.text = "Здоровье: %d\nБроня: %d/%d" % [hp, armor, Config.PLAYER_ARMOR_OVER]
+		_hp_label.text = "Здоровье: %d" % hp
+	if _armor_label != null:
+		_armor_label.text = "Броня: %d/%d" % [armor, armor_cap]
+		_armor_label.modulate = Color(1.0, 1.0, 1.0, 0.35) if armor <= 0 else Color.WHITE
 	var low := hp <= int(float(Config.PLAYER_MAX_HP) * 0.3)
 	_hp_label.add_theme_color_override(
 		&"font_color",
@@ -476,7 +487,7 @@ func _paint_status(
 	)
 
 
-## Подпись первитина, чтобы HUD перерисовывал отход каждую секунду.
+## Подпись первитина, чтобы панели боя перерисовывали отход каждую секунду.
 func _stim_sign() -> String:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board == null or not board.has_method(&"stim_label"):

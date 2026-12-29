@@ -1,13 +1,18 @@
-## Пулемётчик: очередь 12×4, пост 10–16 м, отход <3 м, поворот 1,15 рад/с, разброс 0,14.
-## Вызывает владелец из своего тика. Ссылка на тело — body.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Тяжёлый: очередь с поста, отход если игрок близко, медленный поворот ствола.
+## enemy_profile.gd (общий каркас ролей) зовёт run из своего кадра. Числа очереди и поста — config.gd. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
 
 
+## Кадр тяжёлого: отход вблизи, перезарядка, очередь, замах или шаг к посту.
 func run(
 	body: CharacterBody3D,
 	delta: float,
@@ -54,12 +59,14 @@ func run(
 	gun_wait_ready(body, delta, &"heavy_burst")
 
 
+## Начинает замах очереди и звук предупреждения.
 func gun_wait_ready(body: CharacterBody3D, _delta: float, attack: StringName) -> void:
 	body.aim_dir = body.aim_dir if body.aim_dir.length_squared() > 0.01 else Vector3.FORWARD
 	body.telegraph = Config.attack_warn(attack)
 	body.cue(float(Config.TELEGRAPHS[attack]["hz"]))
 
 
+## Запоминает, видит ли тело игрока, и последнюю увиденную точку.
 func note_seen(body: CharacterBody3D, player: Node3D, direction: Vector3) -> void:
 	body.saw = Steer.sees(body, player.global_position)
 	if body.saw:
@@ -69,6 +76,7 @@ func note_seen(body: CharacterBody3D, player: Node3D, direction: Vector3) -> voi
 		body.last_seen = player.global_position
 
 
+## Поворачивает ствол к цели с ограничением скорости поворота из config.gd.
 func turn_slow(body: CharacterBody3D, delta: float) -> void:
 	var want: Vector3 = body.aim_dir
 	if not body.saw:
@@ -88,6 +96,7 @@ func turn_slow(body: CharacterBody3D, delta: float) -> void:
 	body.face(body.aim_dir)
 
 
+## Идёт к посту, который выдала тактика.
 func walk_post(body: CharacterBody3D, player: Node3D) -> void:
 	var dest: Vector3 = Squad.goal(body, player.global_position)
 	var goal: Vector3 = Steer.move_target(body, dest)
@@ -101,6 +110,7 @@ func walk_post(body: CharacterBody3D, player: Node3D) -> void:
 		body.velocity = Vector3.ZERO
 
 
+## Сдвигается в сторону от поста на время перезарядки ветерана.
 func sidestep_post(body: CharacterBody3D, player: Node3D) -> void:
 	var dest: Vector3 = Squad.goal(body, player.global_position)
 	var span: float = randf_range(Config.ELITE_REPOST_MIN, Config.ELITE_REPOST_MAX)
@@ -118,6 +128,7 @@ func sidestep_post(body: CharacterBody3D, player: Node3D) -> void:
 		body.velocity = body.pace() * 1.35 * step.normalized()
 
 
+## Тело на посту тактики или достаточно далеко от игрока, если тактики нет.
 func at_post(body: CharacterBody3D, player: Node3D, slack: float) -> bool:
 	if not Squad.bound(body):
 		var dist: float = body.global_position.distance_to(player.global_position)
@@ -130,6 +141,7 @@ func at_post(body: CharacterBody3D, player: Node3D, slack: float) -> bool:
 	return body.global_position.distance_to(Squad.goal(body, player.global_position)) <= slack
 
 
+## Один выстрел очереди с разбросом. Без видимости целится в последнюю точку игрока.
 func gun_shot(body: CharacterBody3D, harm: int, spread: float) -> void:
 	var forward: Vector3 = body.aim_dir
 	if not body.saw:
@@ -150,6 +162,12 @@ func gun_shot(body: CharacterBody3D, harm: int, spread: float) -> void:
 	var origin: Vector3 = body.global_position + forward * Config.MUZZLE_DISTANCE
 	origin.y = Config.BULLET_HEIGHT
 	bullet.call(&"launch", forward, origin, false, harm, false, Config.ENEMY_BULLET_SPEED)
+	var speaker: Node = body.get_tree().get_first_node_in_group(&"sound")
+	if speaker != null and speaker.has_method(&"enemy_shot"):
+		var role := StringName(str(body.get("behavior")))
+		if role != &"heavy" and role != &"elite" and role != &"officer":
+			role = &"shooter"
+		speaker.call(&"enemy_shot", role, origin)
 	var night: Node = body.get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"mark_flash", body)

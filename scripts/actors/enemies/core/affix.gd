@@ -1,12 +1,17 @@
-## Метки на рядовом (например raw: обычная пуля почти не бьёт). Не отдельное тело.
-## Ореол виден до первого удара. У командира меток нет — у него фазы. Числа — config.gd.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Метки на рядовом противнике: скорость, взрыв при смерти, лечение, пластина, сырой удар, скачок.
+## Тело зовёт dress, filter, tick, holds и on_death. У командира меток нет. Числа — config.gd. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Порядок меток в мешке выбора.
 const ORDER: Array[StringName] = [&"fast", &"blast", &"regen", &"plate", &"raw", &"blink"]
 
 
@@ -110,6 +115,7 @@ static func tick(body: Node3D, delta: float) -> void:
 			state["regen"] = 0.0
 			var hp := int(body.get("hp"))
 			var cap := int(state.get("max_hp", hp))
+			# Реген не поднимает мёртвое тело и не спорит с замком лечения.
 			if hp > 0 and hp < cap and float(body.get_meta(&"heal_lock", 0.0)) <= 0.0:
 				body.set("hp", hp + 1)
 	if list.has(&"blink"):
@@ -117,7 +123,7 @@ static func tick(body: Node3D, delta: float) -> void:
 	body.set_meta(&"affix", state)
 
 
-## Есть ли у тела эта метка.
+## Пока метка скачка ведёт рывок в сторону, двигает тело. да — обычный ход в этот кадр не нужен.
 static func holds(body: CharacterBody3D, delta: float) -> bool:
 	if not body.has_meta(&"affix"):
 		return false
@@ -148,10 +154,11 @@ static func on_death(body: Node3D) -> void:
 	body.set("affixes", list)
 	var effects := body.get_tree().get_first_node_in_group(&"effects")
 	if effects != null:
+		body.set_meta(&"blast_kind", &"grenade")
 		effects.call(&"explode", body.global_position, body, 0.7)
 
 
-## Короткая вспышка цвета метки.
+## Метка скачка: замах, затем рывок в сторону, когда игрок близко.
 static func _blink(body: Node3D, state: Dictionary, delta: float) -> void:
 	var player := body.get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:

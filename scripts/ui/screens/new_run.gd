@@ -1,17 +1,26 @@
-## Экран новой операции (атрибут shell): сценарий, код операции, сложность, восемь карточек
-## стартового ствола.
+## Экран новой операции: сценарий, код, сложность, карточки стартового ствола.
+## Атрибут shell.gd (оболочка меню). Два шага в одной рамке. Бой не считает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает modes.gd (сценарии и сложность).
 const Modes := preload("res://scripts/data/modes.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает streams.gd.
 const Streams := preload("res://scripts/runtime/streams.gd")
 
+## Оболочка меню, которая открыла этот экран.
 var _host: Node
+## Красная подпись неверного кода операции.
 var _seed_error: Label
+## Кнопка «Далее» или «В бой».
 var _go: Button
 
 
@@ -97,7 +106,7 @@ func _step_scenario(body: VBoxContainer, body_px: int, cap_px: int, height: floa
 	pane.add_child(desc)
 
 
-## Код операции, сложность и стартовое оружие из C.
+## Код операции, сложность и стартовое оружие.
 func _step_code(body: VBoxContainer, body_px: int, cap_px: int, height: float) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override(&"separation", 8)

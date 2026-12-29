@@ -1,15 +1,23 @@
-## Командиры: рывок в предсказание, очередь, свита без усиления, дверь вместо портала.
-## Док: docs/ENEMIES.md › Командиры. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Командиры: таран в предсказанную точку, очередь, свита без усиления, дверь вместо портала.
+## Проверка, в игру не входит. Читает boss.gd, predict.gd, text_ru.gd.
+## Док: docs/ENEMIES.md › Командиры; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает boss.gd.
 const BossScript := preload("res://scripts/actors/boss.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает enemy_runner.gd.
 const RunnerScript := preload("res://scripts/actors/enemies/roles/enemy_runner.gd")
+## Подключает enemy_special.gd.
 const SpecialScript := preload("res://scripts/actors/enemies/roles/enemy_special.gd")
+## Подключает enemy_shooter.gd.
 const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
 
 
@@ -26,6 +34,7 @@ class WavesStub:
 	var spawned: Array[Node] = []
 
 
+	## Заглушка волн: считает вызов свиты и ставит пустое тело.
 	func spawn_extra(kind: String, _at: Vector3) -> Node:
 		calls += 1
 		kinds.append(kind)
@@ -43,6 +52,7 @@ class BulletStub:
 	var harm: int = 0
 
 
+	## Заглушка пули: запоминает урон выстрела.
 	func launch(
 		_aim: Vector3,
 		_origin: Vector3,
@@ -59,16 +69,19 @@ class PoolStub:
 	var shots: Array[Node] = []
 
 
+	## Заглушка склада: слот всегда свободен.
 	func try_enemy_slot() -> bool:
 		return true
 
 
+	## Заглушка склада: выдаёт пустую пулю.
 	func acquire() -> Node:
 		var bullet := BulletStub.new()
 		shots.append(bullet)
 		return bullet
 
 
+## Гоняет случаи командира и печатает BOSS bad.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	bad += _orbit()
@@ -92,6 +105,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Громила не стоит дольше 1 с без атаки.
 func _orbit() -> int:
 	var _player := _player_at(Vector3(0.0, 0.0, 7.0))
 	var boss := _boss(&"stock", Vector3.ZERO)
@@ -112,6 +126,7 @@ func _orbit() -> int:
 	return 0
 
 
+## Вторая фаза громилы зовёт свиту смешанного состава, не больше 8.
 func _phase() -> int:
 	var stub := WavesStub.new()
 	stub.add_to_group(&"waves")
@@ -131,6 +146,7 @@ func _phase() -> int:
 	return 0
 
 
+## Сварщик начинает шквал и на замахе не стоит.
 func _weld() -> int:
 	var player := _player_at(Vector3(0.0, 0.0, 8.0))
 	var boss := _boss(&"weld", Vector3.ZERO)
@@ -144,6 +160,7 @@ func _weld() -> int:
 	return 0
 
 
+## Громила бросает обломок, если укрытие стоит у героя.
 func _rubble() -> int:
 	var player := _player_at(Vector3(0.0, 0.0, 8.0))
 	var cover := StaticBody3D.new()
@@ -158,6 +175,7 @@ func _rubble() -> int:
 	return 0
 
 
+## Удар в упор и шквал без склада пуль снимают здоровье после замаха.
 func _hit() -> int:
 	var player := _player_at(Vector3(0.0, 0.0, 2.0))
 	var boss := _boss(&"stock", Vector3.ZERO)
@@ -179,6 +197,7 @@ func _hit() -> int:
 	return 0
 
 
+## Таран идёт в предсказанную точку, линия на полу видна, стена оглушает.
 func _charge() -> int:
 	Predict.clear()
 	var player := _player_at(Vector3(0.0, 0.0, 8.0))
@@ -238,6 +257,7 @@ func _charge() -> int:
 	return 0
 
 
+## Очередь: 5 пуль по 6 урона, пауза, вторая очередь не раньше срока.
 func _burst() -> int:
 	var pool := PoolStub.new()
 	root.add_child(pool)
@@ -278,6 +298,7 @@ func _burst() -> int:
 	return 0
 
 
+## Свита без усиления, замена убитого, потолок вида, у командира группы свиты нет.
 func _escort() -> int:
 	var runner := CharacterBody3D.new()
 	runner.set_script(RunnerScript)
@@ -394,6 +415,7 @@ func _escort() -> int:
 	return 0
 
 
+## Третья фаза сварщика ставит метку у двери; смерть в подготовке отменяет собаку.
 func _door() -> int:
 	var stub := WavesStub.new()
 	stub.add_to_group(&"waves")
@@ -446,6 +468,7 @@ func _door() -> int:
 	return 0
 
 
+## Имена командиров группы на экране совпадают с таблицей.
 func _names() -> int:
 	if Text.enemy_name(&"mini_1") != "Инженер наёмников":
 		return _bad("mini_1 не Инженер наёмников")
@@ -459,6 +482,7 @@ func _names() -> int:
 	return 0
 
 
+## Сверяет, что ломающий удар командира равен 180.
 func _smash() -> int:
 	if Config.COVER_SMASH != 180:
 		return _bad("COVER_SMASH командиров не 180")
@@ -466,6 +490,7 @@ func _smash() -> int:
 	return 0
 
 
+## Ставит героя в точку стенда.
 func _player_at(at: Vector3) -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -476,6 +501,7 @@ func _player_at(at: Vector3) -> CharacterBody3D:
 	return player
 
 
+## Ставит командира выбранного набора ударов.
 func _boss(behavior: StringName, at: Vector3) -> CharacterBody3D:
 	var boss := CharacterBody3D.new()
 	boss.set_script(BossScript)
@@ -489,12 +515,14 @@ func _boss(behavior: StringName, at: Vector3) -> CharacterBody3D:
 	return boss
 
 
+## Удаляет узлы, созданные этой проверкой.
 func _clear() -> void:
 	Predict.clear()
 	for child in root.get_children():
 		child.free()
 
 
+## Пишет ошибку проверки и увеличивает счётчик сбоев.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

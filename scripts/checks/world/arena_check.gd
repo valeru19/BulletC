@@ -1,12 +1,15 @@
-## Тысяча сидов на биом и размер: после пересборок нарушений ноль,
-## доля пересборок ниже 15 процентов. Карта доходит до босса.
-## Док: docs/IMPLEMENTED.md › Мир и состояния. Проверка, в игру не входит
+## Тысяча кодов на биом и размер: арена собирается, доля пересборок ниже 15%, карта доходит до командира.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/world/room/layout.gd, scripts/data/config.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 
+## Собирает 1000 арен на биом и размер, считает пересборки и нарушения, затем проверяет карты до командира.
 func _init() -> void:
 	var regen := 0
 	var total := 0

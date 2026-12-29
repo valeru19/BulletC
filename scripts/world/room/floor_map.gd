@@ -1,27 +1,37 @@
-## Карта одного объекта: слои помещений слева направо, путь до командира объекта. Не сетка комнаты
-## (arena_stamp).
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Карта одного объекта: слои помещений слева направо и путь до командира объекта.
+## Зовут layout.gd (вход для кода). extends RefCounted. Сетку комнаты не строит — это arena_stamp.gd.
+## Док: docs/IMPLEMENTED.md
 
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Тип узла карты: обычная зачистка. Ниже — элита, снабжение, ящик, тайник, медпункт, командиры.
 const ROOM_COMBAT := &"combat"
 
+## Тип узла карты: усиленная зачистка.
 const ROOM_ELITE := &"elite"
 
+## Тип узла карты: пункт снабжения.
 const ROOM_SHOP := &"shop"
 
+## Тип узла карты: ящик снабжения.
 const ROOM_CHEST := &"chest"
 
+## Тип узла карты: тайник.
 const ROOM_CACHE := &"cache"
 
+## Тип узла карты: медпункт.
 const ROOM_REST := &"rest"
 
+## Тип узла карты: командир группы.
 const ROOM_MINIBOSS := &"miniboss"
 
+## Тип узла карты: командир объекта.
 const ROOM_BOSS := &"boss"
 
+## Сколько помещений в каждом слое объекта. Один из шаблонов выбирается случайно.
 const _PATTERNS: Array = [
 	[1, 2, 2, 1, 1, 1],
 	[1, 2, 1, 2, 1, 1, 1],
@@ -140,6 +150,7 @@ static func _floor(rng: RandomNumberGenerator, biome: int) -> Dictionary:
 		nodes[index]["type"] = _roll_type(rng, layer)
 		nodes[index]["hidden"] = false
 	_mark_hazard_rooms(rng, nodes)
+	_ensure_shop(nodes)
 	return { "biome": biome, "name": Config.BIOME_NAMES[biome], "nodes": nodes }
 
 
@@ -148,7 +159,7 @@ static func ordinary_fight(room_type: StringName) -> bool:
 	return room_type == ROOM_COMBAT or room_type == ROOM_ELITE
 
 
-## ~50% обычных боёв с «Опасной зоной» и хотя бы одно на любом пути до командира.
+## Часть обычных боёв получает флаг опасной зоны, и хотя бы одно на любом пути до командира.
 static func _mark_hazard_rooms(rng: RandomNumberGenerator, nodes: Array) -> void:
 	var ordinary: Array[int] = []
 	for i: int in nodes.size():
@@ -214,6 +225,16 @@ static func _floor_paths(nodes: Array) -> Array:
 			copy.append(i)
 			stack.append(copy)
 	return out
+
+
+## На объекте должен быть пункт снабжения. Нет — ставится перед командиром объекта.
+static func _ensure_shop(nodes: Array) -> void:
+	for node: Dictionary in nodes:
+		if StringName(node.get("type", &"")) == ROOM_SHOP:
+			return
+	if nodes.size() < 2:
+		return
+	nodes[nodes.size() - 2]["type"] = ROOM_SHOP
 
 
 ## Случайный тип помещения. Ближние слои проще, дальние чаще с элитой и тайником.

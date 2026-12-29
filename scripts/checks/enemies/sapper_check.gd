@@ -1,12 +1,17 @@
-## Подрывник предупреждает 0,45 с; смерть до конца отменяет взрыв.
-## Проверка, в игру не входит.
+## Подрывник: замах sapper_blast, смерть в замахе отменяет взрыв, иначе взрыв после замаха.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, player.gd.
+## Док: docs/ENEMIES.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
 
 
+## Сверяет длительность замаха, отмену смертью и взрыв после замаха.
 func _process(_delta: float) -> bool:
 	var bad := 0
 	if not is_equal_approx(Config.attack_warn(&"sapper_blast"), 0.45):
@@ -23,6 +28,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Смерть во время телеграфа не ставит _exploded.
 func _cancel() -> int:
 	var player := _player()
 	var body := _sapper()
@@ -37,6 +43,7 @@ func _cancel() -> int:
 	return 0
 
 
+## После полного замаха подрывник взрывается.
 func _boom() -> int:
 	var player := _player()
 	var body := _sapper()
@@ -50,6 +57,7 @@ func _boom() -> int:
 	return 0
 
 
+## Создаёт подрывника в начале координат.
 func _sapper() -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[&"sapper"]
 	var body := CharacterBody3D.new()
@@ -65,6 +73,7 @@ func _sapper() -> CharacterBody3D:
 	return body
 
 
+## Создаёт игрока рядом с подрывником.
 func _player() -> CharacterBody3D:
 	var player := CharacterBody3D.new()
 	player.set_script(PlayerScript)
@@ -75,6 +84,7 @@ func _player() -> CharacterBody3D:
 	return player
 
 
+## Печатает ошибку и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

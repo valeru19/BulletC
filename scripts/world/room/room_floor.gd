@@ -1,9 +1,11 @@
 ## Пол помещения по маске клеток. Пустая маска — квадрат арены.
-## Полоса маршрута — отдельный меш в группе floor_lane.
-## Док: docs/IMPLEMENTED.md › Арены
+## Зовут room_run.gd (вход в помещение). extends Object. Полоса маршрута — отдельный меш.
+## Док: docs/IMPLEMENTED.md
 extends Object
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_shell.gd.
 const RoomShell := preload("res://scripts/world/room/room_shell.gd")
 
 
@@ -76,6 +78,7 @@ static func paint_lanes(host: Node3D, layout: Dictionary, floor_color: Color) ->
 	host.add_child(stripe)
 
 
+## Одна полоса пола от клетки x0 до x1 в ряду z.
 static func _strip(
 	host: Node3D,
 	x0: int,
@@ -95,6 +98,7 @@ static func _strip(
 	return _remember(body, material)
 
 
+## Запоминает материал первой полосы, чтобы потом красить весь пол одним цветом.
 static func _remember(body: Node, material: StandardMaterial3D) -> StandardMaterial3D:
 	if material != null:
 		return material
@@ -104,5 +108,6 @@ static func _remember(body: Node, material: StandardMaterial3D) -> StandardMater
 	return material
 
 
+## Коробка пола через room_shell.gd (стены помещения).
 static func _box(_host: Node, size: Vector3, color: Color) -> StaticBody3D:
 	return RoomShell.make_static_box(size, color)

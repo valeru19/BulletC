@@ -1,10 +1,13 @@
-## Панель стволов и патронов: имя, клетки обоймы, виды, слоты.
-## Вызывает владелец. Ссылка на HUD — аргумент v.
+## Собирает панель ствола: имя, клетки обоймы, виды патрона, слоты.
+## Вызывает hud_view.gd. Ссылка на панели боя — аргумент v.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает gun_mark.gd.
 const GunMark := preload("res://scripts/ui/widgets/gun_mark.gd")
 
 

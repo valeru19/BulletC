@@ -1,9 +1,11 @@
 ## Подсказки: окно, капсулы клавиш, кнопка «Скрыть».
-## Вызывает владелец. Ссылка на HUD — аргумент v.
+## Вызывает hud_view.gd. Ссылка на панели боя — аргумент v.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
 

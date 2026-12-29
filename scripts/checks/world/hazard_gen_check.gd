@@ -1,13 +1,19 @@
-## Генерация особых опасностей: зона, таблица архетипа, путь до командира, повтор кода.
-## Док: docs/ARCHETYPES.md. Проверка, в игру не входит
+## Генерация особых опасностей: зона, пул архетипа, путь карты до командира, повтор кода.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/world/room/layout.gd, scripts/data/archetypes.gd, scripts/data/config.gd, scripts/world/cover/cover_stamp.gd.
+## Док: docs/ARCHETYPES.md
 extends SceneTree
 
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает cover_stamp.gd.
 const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
 
 
+## 1000 кодов × 3 объекта: повтор раскладки, зона опасностей, затем пути карты; каждый вид опасности должен встретиться.
 func _init() -> void:
 	var bad := 0
 	var names := ["Склад", "Цех", "Двор"]
@@ -54,6 +60,7 @@ func _init() -> void:
 	quit(0)
 
 
+## Если want_hazard — роль зоны, 1–2 единицы из пула на полу зоны, турель с рубильником, проход и двери свободны; иначе опасностей нет.
 func _arena(built: Dictionary, biome: int, code: int, counts: Dictionary, samples: Dictionary) -> int:
 	var want := bool(built.get("want_hazard", false))
 	var rid := _hazard_room(built)
@@ -115,6 +122,7 @@ func _arena(built: Dictionary, biome: int, code: int, counts: Dictionary, sample
 	return 0
 
 
+## На каждом пути карты от старта до последнего узла есть помещение с want_hazard.
 func _map_paths(map: Dictionary, code: int) -> int:
 	for floor_row: Dictionary in map.get("floors", []):
 		var nodes: Array = floor_row.get("nodes", [])
@@ -132,6 +140,7 @@ func _map_paths(map: Dictionary, code: int) -> int:
 	return 0
 
 
+## Все пути без циклов от узла 0 до последнего узла объекта.
 func _paths(nodes: Array) -> Array:
 	var last := nodes.size() - 1
 	var out: Array = []
@@ -152,6 +161,7 @@ func _paths(nodes: Array) -> Array:
 	return out
 
 
+## Id комнаты с ролью hazard или −1.
 func _hazard_room(built: Dictionary) -> int:
 	var roles: Dictionary = built.get("room_roles", { })
 	for rid: Variant in roles.keys():
@@ -160,6 +170,7 @@ func _hazard_room(built: Dictionary) -> int:
 	return -1
 
 
+## Число единиц опасности: каждая не-debris, группа debris как одна, турель как одна.
 func _units(built: Dictionary) -> int:
 	var n := 0
 	var debris := 0
@@ -175,6 +186,7 @@ func _units(built: Dictionary) -> int:
 	return n
 
 
+## Увеличивает счётчик вида на объекте и запоминает первый пример кода.
 func _note(
 	kind: StringName,
 	biome: int,
@@ -197,6 +209,7 @@ func _note(
 		samples[kind] = "код %d объект %d комната %d" % [code, biome, rid]
 
 
+## Клетки коридоров и дверей, которые проход не должен закрывать.
 func _mouths(built: Dictionary) -> Dictionary:
 	var out: Dictionary = { }
 	for hall: Dictionary in built.get("corridors", []):
@@ -211,6 +224,7 @@ func _mouths(built: Dictionary) -> Dictionary:
 	return out
 
 
+## Отпечаток want_hazard, списка опасностей, турели и рубильника.
 func _sig(built: Dictionary) -> String:
 	return "%s|%s|%s|%s" % [
 		str(built.get("want_hazard", false)),
@@ -220,6 +234,7 @@ func _sig(built: Dictionary) -> String:
 	]
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

@@ -1,40 +1,72 @@
-## Перехватчик раньше прямого, собаки по слотам, укус, таран по курсу и с поворотом.
-## Проверка, в игру не входит. Док: docs/ENEMIES.md
+## Ближний бой: перехват раньше прямого хода, слоты собак, укус, таран по курсу и с поворотом.
+## Проверка, в игру не входит. Читает catalog.gd, steer.gd, predict.gd.
+## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
 
+## Число ошибок.
 var _bad := 0
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Шаг прогона.
 var _phase := 0
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Служебное поле стенда проверки.
 var _drive := Vector3(2.8, 0.0, 0.0)
+## Текущий режим стенда.
 var _mode := &"idle"
+## Служебное поле стенда проверки.
 var _runner: CharacterBody3D
+## Служебное поле стенда проверки.
 var _touch_a := -1.0
+## Служебное поле стенда проверки.
 var _touch_b := -1.0
+## Служебное поле стенда проверки.
 var _dogs: Array[Node] = []
+## Служебное поле стенда проверки.
 var _hist: Array[int] = []
+## Сумма.
 var _hist_sum: Array[int] = []
+## Служебное поле стенда проверки.
 var _dog_rounds := 0
+## Служебное поле стенда проверки.
 var _bite_dog: CharacterBody3D
+## Служебное поле стенда проверки.
 var _bites := 0
+## Служебное поле стенда проверки.
 var _lands := 0
+## Служебное поле стенда проверки.
 var _first_land := false
+## Служебное поле стенда проверки.
 var _charger: CharacterBody3D
+## Служебное поле стенда проверки.
 var _charge_hit := false
+## Служебное поле стенда проверки.
 var _saw_wind := false
+## Поворот.
 var _turn_hit := false
+## Поворот.
 var _turn_setup := false
+## Служебное поле стенда проверки.
 var _last_bite := -1.0
 
 
+## Ведёт фазы: перехват, прямой ход, слоты собак, укус, таран по курсу и с поворотом.
 func _process(delta: float) -> bool:
 	if _phase == 0:
 		_boot()
@@ -143,6 +175,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Собирает мир, героя, склад пуль и тактику.
 func _boot() -> void:
 	_world = Node3D.new()
 	_world.name = "Close"
@@ -180,12 +213,14 @@ func _boot() -> void:
 		_hist_sum[i] = 0
 
 
+## Двигает героя заданной скоростью по полу.
 func _drive_player(delta: float) -> void:
 	_player.velocity = _drive
 	_player.global_position += Vector3(_drive.x, 0.0, _drive.z) * delta
 	_player.global_position.y = 0.9
 
 
+## Ставит боевика. Флаг cut включает перехват.
 func _spawn_runner(cut: bool) -> void:
 	var row: Dictionary = Catalog.enemies()[&"runner"]
 	var body := CharacterBody3D.new()
@@ -207,6 +242,7 @@ func _spawn_runner(cut: bool) -> void:
 	_tactics.call(&"step")
 
 
+## Тело подошло к герою ближе порога касания.
 func _touched(body: Node) -> bool:
 	if body == null or not is_instance_valid(body):
 		return false
@@ -214,6 +250,7 @@ func _touched(body: Node) -> bool:
 	return here.distance_to(_player.global_position) <= Config.RUNNER_MELEE_RANGE
 
 
+## Сверяет, что перехватчик коснулся героя раньше прямого хода хотя бы на 0,5 с, и ставит кольцо собак.
 func _begin_dogs() -> void:
 	if _touch_a >= 0.0 and _touch_b >= 0.0:
 		var gap := _touch_b - _touch_a
@@ -228,6 +265,7 @@ func _begin_dogs() -> void:
 	_spawn_dog_ring()
 
 
+## Ставит шесть собак кольцом вокруг героя.
 func _spawn_dog_ring() -> void:
 	_elapsed = 0.0
 	for i: int in 6:
@@ -239,6 +277,7 @@ func _spawn_dog_ring() -> void:
 	_tactics.call(&"step")
 
 
+## Копит, в каком секторе стоит каждая собака.
 func _sample_dogs() -> void:
 	if _elapsed < 2.0:
 		return
@@ -255,12 +294,14 @@ func _sample_dogs() -> void:
 		_hist[bin] += 1
 
 
+## Печатает гистограмму секторов круга собак.
 func _collect_dogs() -> void:
 	print("CLOSE dog_hist round=%d bins=%s" % [_dog_rounds + 1, str(_hist)])
 	for i: int in 6:
 		_hist_sum[i] += _hist[i]
 
 
+## Сверяет, что пик сектора не больше двух средних.
 func _score_dogs() -> void:
 	var rounds := maxi(1, _dog_rounds)
 	var avg: Array[float] = []
@@ -281,12 +322,14 @@ func _score_dogs() -> void:
 		_bad += 1
 
 
+## Удаляет собак текущего круга.
 func _clear_dogs() -> void:
 	for dog: Node in _dogs:
 		_drop(dog)
 	_dogs.clear()
 
 
+## Ставит одну собаку для серии укусов.
 func _begin_bites() -> void:
 	_mode = &"bites"
 	_elapsed = 0.0
@@ -298,6 +341,7 @@ func _begin_bites() -> void:
 	_tactics.call(&"step")
 
 
+## Копит первый укус и долю следующих.
 func _tick_bites() -> void:
 	if _bite_dog == null or not is_instance_valid(_bite_dog):
 		return
@@ -317,6 +361,7 @@ func _tick_bites() -> void:
 			_first_land = true
 
 
+## Сверяет, что первый укус прошёл и доля следующих не ниже 0,7.
 func _score_bites() -> void:
 	print(
 		"CLOSE bites first=%s lands=%d of extra=%d"
@@ -334,6 +379,7 @@ func _score_bites() -> void:
 			_bad += 1
 
 
+## Ставит таран. Флаг turn включает поворот героя.
 func _begin_charger(turn: bool) -> void:
 	_elapsed = 0.0
 	_saw_wind = false
@@ -347,6 +393,7 @@ func _begin_charger(turn: bool) -> void:
 	_mode = &"charge_warm"
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn_kind(kind: StringName, at: Vector3) -> CharacterBody3D:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -366,12 +413,14 @@ func _spawn_kind(kind: StringName, at: Vector3) -> CharacterBody3D:
 	return body
 
 
+## Удаляет тело проверки, если оно ещё живо.
 func _drop(body: Node) -> void:
 	if body == null or not is_instance_valid(body):
 		return
 	body.queue_free()
 
 
+## Печатает CLOSE bad и код выхода.
 func _finish() -> void:
 	print("CLOSE bad=%d" % _bad)
 	if _bad > 0:

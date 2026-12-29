@@ -1,14 +1,22 @@
-## Потолок чужих пуль 40: пик живых, пропуски, кадр.
-## Проверка, в игру не входит.
+## Потолок чужих пуль ENEMY_BULLET_CAP: пик живых, пропуски, время кадра.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, pool.gd, bullet.gd, player.gd, tactics.gd.
+## Док: docs/BALANCE.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
+## Состав стреляющих ролей вокруг игрока.
 const MIX: Array[StringName] = [
 	&"heavy",
 	&"heavy",
@@ -26,15 +34,23 @@ const MIX: Array[StringName] = [
 	&"grenadier",
 ]
 
+## Служебное поле стенда проверки.
 var _built := false
+## Прошедшее время стенда.
 var _elapsed := 0.0
+## Пик.
 var _peak := 0
+## Склад пуль стенда.
 var _pool: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Тела противника.
 var _bodies: Array[Node] = []
+## Служебное поле стенда проверки.
 var _phys: Array[float] = []
 
 
+## Собирает сцену, 3 с гоняет выстрелы, сверяет потолок и нулевые пропуски.
 func _process(delta: float) -> bool:
 	if not _built:
 		_boot()
@@ -71,6 +87,7 @@ func _process(delta: float) -> bool:
 	return true
 
 
+## Ставит пул, тактику, игрока и тела MIX по кругу.
 func _boot() -> void:
 	var world := Node3D.new()
 	world.name = "BulletCap"
@@ -103,6 +120,7 @@ func _boot() -> void:
 	tactics.call(&"step")
 
 
+## Каждый кадр заставляет живые тела стрелять в сторону игрока.
 func _drive() -> void:
 	for body: Node in _bodies:
 		if body == null or not is_instance_valid(body):
@@ -121,6 +139,7 @@ func _drive() -> void:
 			body.call(&"_fire", dir)
 
 
+## Создаёт тело kind из каталога в точке at и отдаёт ему пул пуль.
 func _spawn(kind: StringName, at: Vector3) -> Node:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -147,6 +166,7 @@ func _spawn(kind: StringName, at: Vector3) -> Node:
 	return body
 
 
+## Фабрика тела пули для пула.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)

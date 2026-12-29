@@ -1,24 +1,40 @@
-## Двери в стенах, спавн через дверь и верёвку, экранирование.
-## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+## Двери на контуре пола, появление через дверь и верёвку, выбор двери группы, лампа предупреждения.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/data/config.gd, scripts/world/spawn_entry.gd, scripts/world/wave_manager.gd, scripts/world/room/door.gd, scripts/world/spawn_doors.gd, scripts/world/cover/cover.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает spawn_entry.gd (вход тела через дверь).
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+## Подключает wave_manager.gd.
 const WaveScript := preload("res://scripts/world/wave_manager.gd")
+## Подключает door.gd.
 const DoorScript := preload("res://scripts/world/room/door.gd")
+## Подключает spawn_doors.gd.
 const SpawnDoors := preload("res://scripts/world/spawn_doors.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Волны стенда.
 var _waves: Node
+## Число ошибок.
 var _bad := 0
+## Счётчик.
 var _rope_n := 0
+## Дверь стенда счётчик.
 var _door_n := 0
 
 
+## Кадр 0 собирает мир и wave_manager; кадр 1 проверяет раскладку, живой появление и выбор двери.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_world = Node3D.new()
@@ -42,6 +58,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Двери игрока, противника и вход на контуре маски; появление близко ко входу; на десяти кодах склада двери меняют место.
 func _data() -> int:
 	var bad := 0
 	var marks: Dictionary = { }
@@ -51,7 +68,7 @@ func _data() -> int:
 		var built: Dictionary = Layout.make_arena(rng, biome, Config.ARENA_SIZE_SMALL, 2)
 		var radius := int(built.get("radius", 6))
 		var mask: Dictionary = built.get("mask", { })
-		# Было: край квадрата radius. Стало: контур пола комнаты. Причина: G1.
+		# Было: край квадрата radius (радиус). Стало: контур пола комнаты. Причина: G1.
 		for door: Dictionary in built.get("player_doors", []):
 			if not _on_edge(door, radius, mask):
 				bad += _fail("дверь игрока не в стене")
@@ -101,6 +118,7 @@ func _data() -> int:
 	return bad
 
 
+## Клетка двери на маске и сосед по стороне wall вне пола; без маски — край квадрата radius (радиус).
 func _on_edge(door: Dictionary, radius: int, mask: Dictionary = { }) -> bool:
 	var x := int(door.get("x", 0))
 	var z := int(door.get("z", 0))
@@ -120,6 +138,7 @@ func _on_edge(door: Dictionary, radius: int, mask: Dictionary = { }) -> bool:
 	return absi(x) >= radius or absi(z) >= radius
 
 
+## Выход игрока зажигается, вход нет; появление боевика, доля верёвки около 25%, тяжёлый и щит без верёвки.
 func _live() -> int:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -179,6 +198,7 @@ func _live() -> int:
 	return 0
 
 
+## paper_pick берёт две комнаты, не ближе 8 м, лампу сзади, свободный проём, ждёт 5 с, затем дальнюю; лампа видна без затенения.
 func _pick() -> int:
 	var a := { "id": 1, "pos": Vector3(0, 0, 20), "zone": 1, "occupied": false }
 	var b := { "id": 2, "pos": Vector3(16, 0, 20), "zone": 2, "occupied": false }
@@ -235,6 +255,7 @@ func _pick() -> int:
 	return 0
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

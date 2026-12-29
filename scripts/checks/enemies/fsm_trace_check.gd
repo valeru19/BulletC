@@ -1,27 +1,44 @@
-## Запись поведения шести классов: события, позиции, счётчики генераторов.
-## Сид, шаг 1/60 и траектория игрока фиксированы. Столкновения эталон не проверяет.
-## Проверка, в игру не входит.
+## Запись поведения шести видов: события, позиции, счётчики генераторов.
+## Проверка, в игру не входит. Зерно, шаг 1/60 и путь героя фиксированы. Читает enemy_factory.gd, fsm_trace_player.gd.
 ## Док: docs/ENEMIES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает fsm_trace_player.gd.
 const PlayerScript := preload("res://scripts/checks/enemies/fsm_trace_player.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает enemy_factory.gd.
 const Factory := preload("res://scripts/actors/enemies/core/enemy_factory.gd")
+## Подключает night.gd.
 const NightScript := preload("res://scripts/world/night/night.gd")
+## Подключает ctx_stub.gd.
 const CtxStub := preload("res://scripts/checks/runtime/ctx_stub.gd")
+## Подключает rng_tap.gd (поток случайных чисел).
 const RngTap := preload("res://scripts/runtime/rng_tap.gd")
 
+## Служебное поле стенда проверки.
 const GOLDEN_DIR := "res://scripts/checks/golden"
+## Служебное поле стенда проверки.
 const JOB_FRAMES := 1200
+## Служебное поле стенда проверки.
 const SNAP_EVERY := 60
+## Постоянная проверки: код операции.
 const SEED := 42
+## Служебное поле стенда проверки.
 const POS_EPS := 0.001
+## Служебное поле стенда проверки.
 const KINDS: Array[StringName] = [
 	&"charger",
 	&"sniper",
@@ -30,6 +47,7 @@ const KINDS: Array[StringName] = [
 	&"runner",
 	&"swarm",
 ]
+## Служебное поле стенда проверки.
 const SCENES: Array[StringName] = [
 	&"open",
 	&"cover",
@@ -40,39 +58,71 @@ const SCENES: Array[StringName] = [
 	&"mag",
 ]
 
+## Собранный мир.
 var _world: Node3D
+## Тактика стенда.
 var _tactics: Node
+## Герой стенда.
 var _player: CharacterBody3D
+## Склад пуль стенда.
 var _pool: Node
+## Ствол стенда.
 var _weapon: Node
+## Тело.
 var _body: CharacterBody3D
+## Укрытие стенда.
 var _cover: Node3D
+## Служебное поле стенда проверки.
 var _wall: StaticBody3D
+## Ночной режим стенда.
 var _night: Node
+## Задания эталона.
 var _jobs: Array = []
+## Текущее задание эталона.
 var _job: Dictionary = { }
+## Текущее задание эталона номер шага.
 var _job_i := -1
+## Номер кадра.
 var _frame := 0
+## События.
 var _events: Array = []
+## Снимки.
 var _snaps: Array = []
+## Служебное поле стенда проверки.
 var _runs: Array = []
+## Прошлый.
 var _prev: Dictionary = { }
+## Прогон закончен.
 var _hit_done := false
+## Стенд готов.
 var _ready_go := false
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Служебное поле стенда проверки.
 var _write := false
+## Служебное поле стенда проверки.
 var _self := false
+## Служебное поле стенда проверки.
 var _pass := 0
+## Эталон.
 var _gold_runs: Array = []
+## Путь стенда.
 var _dump_path := ""
+## Путь стенда.
 var _compare_path := ""
+## Вид.
 var _filter_kind := ""
+## Собранная сцена.
 var _filter_scene := ""
+## Ночной режим стенда.
 var _filter_night := -1
+## Служебное поле стенда проверки.
 var _first_diff := ""
 
 
+## Собирает стенд, крутит задания, сверяет эталон и выходит.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_boot()
@@ -88,6 +138,7 @@ func _process(_delta: float) -> bool:
 	return _finish()
 
 
+## Читает ключи запуска, ставит зерно и список заданий.
 func _boot() -> void:
 	_parse_args(OS.get_cmdline_user_args())
 	Engine.time_scale = 1.0
@@ -151,6 +202,7 @@ func _boot() -> void:
 				_jobs.append({ "kind": kind, "scene": scene, "night": bool(night) })
 
 
+## Ключи --write и --self: запись эталона или сверка с собой.
 func _parse_args(args: PackedStringArray) -> void:
 	_write = args.has("--write")
 	_self = args.has("--self") or not _gold_exists()
@@ -169,6 +221,7 @@ func _parse_args(args: PackedStringArray) -> void:
 			_filter_night = 0
 
 
+## На диске есть файлы эталона всех шести видов.
 func _gold_exists() -> bool:
 	for kind: StringName in KINDS:
 		if not FileAccess.file_exists(
@@ -178,6 +231,7 @@ func _gold_exists() -> bool:
 	return true
 
 
+## Один кадр текущего задания: ход героя, тело, выборка.
 func _sim_frame() -> void:
 	if not _ready_go:
 		return
@@ -203,6 +257,7 @@ func _sim_frame() -> void:
 		_end_job()
 
 
+## Закрывает задание и открывает следующее.
 func _next_job() -> void:
 	_job_i += 1
 	if _job_i >= _jobs.size():
@@ -251,6 +306,7 @@ func _next_job() -> void:
 	)
 
 
+## Складывает запись задания в список прогона.
 func _end_job() -> void:
 	_ready_go = false
 	_runs.append(
@@ -276,6 +332,7 @@ func _end_job() -> void:
 	_next_job()
 
 
+## Двигает гранаты мира стенда.
 func _tick_grenades(dt: float) -> void:
 	for node in _world.get_children():
 		if not node.is_in_group(&"grenades"):
@@ -285,6 +342,7 @@ func _tick_grenades(dt: float) -> void:
 			node.call(&"_physics_process", dt)
 
 
+## Снимает тело, укрытие и ночь прошлого задания.
 func _clear_extras() -> void:
 	if _body != null and is_instance_valid(_body):
 		_body.free()
@@ -303,6 +361,7 @@ func _clear_extras() -> void:
 			node.free()
 
 
+## Ставит ящик, если сцена задания — укрытие.
 func _spawn_cover() -> void:
 	if _job["scene"] != &"cover":
 		return
@@ -357,6 +416,7 @@ func _pulse_los() -> void:
 	_wall.position = Vector3(at.x, 0.0, at.z)
 
 
+## Включает ночь, если задание ночное.
 func _spawn_night() -> void:
 	if not bool(_job["night"]):
 		return
@@ -370,6 +430,7 @@ func _spawn_night() -> void:
 	_night.set(&"_player", _player)
 
 
+## Создаёт тело вида через enemy_factory.gd.
 func _spawn_body() -> void:
 	var kind: StringName = _job["kind"]
 	var body: CharacterBody3D = Factory.create_body(kind)
@@ -407,6 +468,7 @@ func _spawn_body() -> void:
 		_night.call(&"arm_patrol", body, rng)
 
 
+## Точка появления тела этого вида.
 func _spawn_at(kind: StringName) -> Vector3:
 	match kind:
 		&"charger":
@@ -423,14 +485,17 @@ func _spawn_at(kind: StringName) -> Vector3:
 			return Vector3(1.8, 0.7, 1.6)
 
 
+## Точка героя на заданной секунде траектории.
 func _path(t: float) -> Vector3:
 	return Vector3(sin(t * 0.55) * 4.5, 0.9, t * 0.55)
 
 
+## Скорость героя на заданной секунде траектории.
 func _path_vel(t: float) -> Vector3:
 	return Vector3(cos(t * 0.55) * 4.5 * 0.55, 0.0, 0.55)
 
 
+## Меняет условия сцены: укрытие, потеря взгляда, удар.
 func _pulse_job(_delta: float) -> void:
 	if _body == null or not is_instance_valid(_body):
 		return
@@ -448,6 +513,7 @@ func _pulse_job(_delta: float) -> void:
 		_event("hit_wind")
 
 
+## Тело сейчас в замахе.
 func _in_wind() -> bool:
 	if _body == null or not is_instance_valid(_body):
 		return false
@@ -466,6 +532,7 @@ func _in_wind() -> bool:
 	return false
 
 
+## Пишет снимок и события смены замаха, рывка, выстрела.
 func _sample() -> void:
 	var now := _pack()
 	_emit_edge("wind", now)
@@ -496,6 +563,7 @@ func _sample() -> void:
 	_prev = now
 
 
+## Снимок позы, скорости и флагов тела.
 func _pack() -> Dictionary:
 	var p: Vector3 = _body.global_position
 	var v: Vector3 = _body.velocity
@@ -518,6 +586,7 @@ func _pack() -> Dictionary:
 	}
 
 
+## Остаток магазина тела, если поле есть.
 func _mag() -> int:
 	if "_sniper_mag" in _body:
 		return int(_body.get("_sniper_mag"))
@@ -534,12 +603,14 @@ func _laser_on() -> bool:
 	return bool((laser as Node).get("visible"))
 
 
+## Числовое поле тела больше нуля.
 func _flag(name: String) -> bool:
 	if not name in _body:
 		return false
 	return float(_body.get(name)) > 0.0
 
 
+## Пишет событие, когда флаг включился или выключился.
 func _emit_edge(name: String, now: Dictionary) -> void:
 	var on := bool(now[name])
 	var was := bool(_prev.get(name, false))
@@ -549,6 +620,7 @@ func _emit_edge(name: String, now: Dictionary) -> void:
 		_event("%s_off" % name)
 
 
+## Кладёт событие с кадром и точкой тела.
 func _event(name: String) -> void:
 	var p := [0.0, 0.0, 0.0]
 	if _body != null and is_instance_valid(_body):
@@ -557,10 +629,12 @@ func _event(name: String) -> void:
 	_events.append({ "f": _frame, "e": name, "p": p, "rng": RngTap.global_n })
 
 
+## Округляет число для эталона.
 func _r(v: float) -> float:
 	return snapped(v, 0.000001)
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -569,6 +643,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Пишет или сверяет эталон и выходит.
 func _finish() -> bool:
 	Engine.time_scale = 1.0
 	if _self:
@@ -592,6 +667,7 @@ func _finish() -> bool:
 	return true
 
 
+## Читает эталон шести видов с диска.
 func _load_gold() -> Dictionary:
 	var jobs: Array = []
 	for kind: StringName in KINDS:
@@ -602,6 +678,7 @@ func _load_gold() -> Dictionary:
 	return { "jobs": jobs }
 
 
+## Пишет эталон шести видов на диск.
 func _write_gold(runs: Array) -> void:
 	var dir := ProjectSettings.globalize_path(GOLDEN_DIR)
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -617,6 +694,7 @@ func _write_gold(runs: Array) -> void:
 		print("FSM_TRACE wrote=%s jobs=%d" % [path, slice.size()])
 
 
+## Пишет словарь в файл записи.
 func _write_json(path: String, pack: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -629,6 +707,7 @@ func _write_json(path: String, pack: Dictionary) -> void:
 	print("FSM_TRACE dump=%s jobs=%d" % [path, (pack.get("jobs", []) as Array).size()])
 
 
+## Читает словарь из файла записи.
 func _read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		push_error("нет файла %s" % path)
@@ -648,6 +727,7 @@ func _read_json(path: String) -> Dictionary:
 	return parsed
 
 
+## Сверяет список заданий эталона и прогона.
 func _compare(gold: Dictionary, got: Dictionary) -> void:
 	var a: Array = gold.get("jobs", [])
 	var b: Array = got.get("jobs", [])
@@ -674,6 +754,7 @@ func _compare(gold: Dictionary, got: Dictionary) -> void:
 			_bad += 1
 
 
+## Сверяет списки событий задания.
 func _same_events(a: Variant, b: Variant, tag: String) -> bool:
 	if typeof(a) != TYPE_ARRAY or typeof(b) != TYPE_ARRAY:
 		_note("%s события тип" % tag)
@@ -733,6 +814,7 @@ func _same_events(a: Variant, b: Variant, tag: String) -> bool:
 	return true
 
 
+## Сверяет счётчики генератора случайных чисел.
 func _same_rng(a: Variant, b: Variant, tag: String) -> bool:
 	if typeof(a) != TYPE_DICTIONARY or typeof(b) != TYPE_DICTIONARY:
 		_note("%s rng тип" % tag)
@@ -746,6 +828,7 @@ func _same_rng(a: Variant, b: Variant, tag: String) -> bool:
 	return true
 
 
+## Сверяет снимки позиций.
 func _same_snaps(a: Variant, b: Variant, tag: String) -> bool:
 	if typeof(a) != TYPE_ARRAY or typeof(b) != TYPE_ARRAY:
 		_note("%s позиции тип" % tag)
@@ -777,6 +860,7 @@ func _same_snaps(a: Variant, b: Variant, tag: String) -> bool:
 	return true
 
 
+## Две точки совпадают в пределах допуска.
 func _vec_ok(a: Variant, b: Variant, eps: float) -> bool:
 	if typeof(a) != TYPE_ARRAY or typeof(b) != TYPE_ARRAY:
 		return false
@@ -790,6 +874,7 @@ func _vec_ok(a: Variant, b: Variant, eps: float) -> bool:
 	return true
 
 
+## Запоминает первое расхождение и пишет ошибку.
 func _note(text: String) -> void:
 	if _first_diff == "":
 		_first_diff = text

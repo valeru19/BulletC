@@ -1,38 +1,84 @@
-## Вход в помещение, раскладка, зачистка, рубильник. Поле main.room_run.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Вход в помещение: сетка, расстановка, зачистка и рубильник.
+## Поле ctx.room_run. Зовут main и flow. extends RefCounted. Сетку читает из SceneContext.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает biomes.gd (карточки объектов).
 const Biomes := preload("res://scripts/data/biomes.gd")
+## Подключает fixture.gd.
 const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
+## Подключает cover_kit.gd.
 const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+## Подключает kit_crate.gd.
 const KitCrate := preload("res://scripts/world/room/kit_crate.gd")
+## Подключает room_floor.gd.
 const RoomFloor := preload("res://scripts/world/room/room_floor.gd")
+## Подключает room_shell.gd.
 const RoomShell := preload("res://scripts/world/room/room_shell.gd")
+## Подключает room_portals.gd.
 const RoomPortals := preload("res://scripts/world/room/room_portals.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает room_fog.gd.
 const RoomFog := preload("res://scripts/world/room/room_fog.gd")
 
+## Узел главной сцены, куда собирается помещение.
 var host: Node3D
+## Затемнение неоткрытых комнат. Создаётся вместе с этим модулем.
 var fog := RoomFog.new()
 
 
+## Запоминает узел сцены для сборки помещения.
 func setup(p_host: Node3D) -> void:
 	host = p_host
 
 
+## Сетка текущего помещения. Без контекста — пустой словарь, как в изолированной проверке.
 func room_layout() -> Dictionary:
-	return host.layout
+	var ctx := SceneContext.current
+	if ctx == null:
+		return { }
+	return ctx.layout
+
+
+## Пишет сетку в контекст. Главная сцена больше не держит свою копию для модулей.
+func _store_layout(value: Dictionary) -> void:
+	var ctx := SceneContext.current
+	if ctx != null:
+		ctx.layout = value
+
+
+## Герой из контекста. Без сцены — пусто, вход в комнату не падает.
+func _player() -> Node3D:
+	var ctx := SceneContext.current
+	if ctx == null:
+		return null
+	return ctx.player as Node3D
+
+
+## Склад пуль из контекста.
+func _pool() -> Node:
+	var ctx := SceneContext.current
+	if ctx == null:
+		return null
+	return ctx.pool
 
 
 ## Собирает помещение по узлу карты: сетка, враги, награды.
 func enter_room() -> void:
-	if host.player_body != null and host.player_body.has_method(&"reset_vault"):
-		host.player_body.call(&"reset_vault")
+	var hero := _player()
+	if hero != null and hero.has_method(&"reset_vault"):
+		hero.call(&"reset_vault")
 	fog.clear()
 	host.free_group(&"doors")
 	host.free_group(&"goods")
@@ -61,24 +107,27 @@ func enter_room() -> void:
 	var waves := host.get_tree().get_first_node_in_group(&"waves")
 	if waves != null:
 		waves.call(&"stop_fight")
-	if host.pool != null:
-		host.pool.call(&"disarm")
+	var pool := _pool()
+	if pool != null:
+		pool.call(&"disarm")
 	var nxt: Array = node["next"]
 	var radius := Config.ARENA_SIZE_SMALL
 	if int(node["layer"]) >= 3 or StringName(node["type"]) == Layout.ROOM_BOSS:
 		radius = Config.ARENA_SIZE_MEDIUM
 	var arena_rng: RandomNumberGenerator = flow.get("streams").get("arena")
-	host.arena_seed = int(arena_rng.seed)
-	host.preview_salt = 0
+	var bag := SceneContext.current
+	if bag != null:
+		bag.arena_seed = int(arena_rng.seed)
+		bag.preview_salt = 0
 	var siege := host.get_tree().get_first_node_in_group(&"siege")
 	if siege != null and bool(siege.call(&"active")):
 		var biome := posmod(int(flow.get(&"seed_value")), 3)
 		flow.set(&"floor_index", biome)
-		host.layout = siege.call(&"make_layout", biome, arena_rng)
+		_store_layout(siege.call(&"make_layout", biome, arena_rng))
 		var night := host.get_tree().get_first_node_in_group(&"night")
 		if night != null:
 			night.call(&"enter_room")
-		apply_layout(host.layout)
+		apply_layout(room_layout())
 		if siege.has_method(&"build_shell"):
 			siege.call(&"build_shell", host)
 		set_arena_shell(false)
@@ -90,7 +139,7 @@ func enter_room() -> void:
 	var hz := 0
 	if room_type == Layout.ROOM_COMBAT or room_type == Layout.ROOM_ELITE:
 		hz = 1 if bool(node.get("want_hazard", false)) else 0
-	host.layout = Layout.make_arena(
+	_store_layout(Layout.make_arena(
 		arena_rng,
 		int(flow.call(&"current_biome")),
 		radius,
@@ -98,13 +147,13 @@ func enter_room() -> void:
 		room_type,
 		map_rng,
 		hz,
-	)
+	))
 	var night := host.get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"enter_room")
-	apply_layout(host.layout)
+	apply_layout(room_layout())
 	move_player()
-	fog.bind(host, host.layout)
+	fog.bind(host, room_layout())
 	var fight: Dictionary = { }
 	if flow.has_method(&"take_fight"):
 		fight = flow.call(&"take_fight")
@@ -120,7 +169,7 @@ func enter_room() -> void:
 				room_type,
 				int(flow.get("floor_index")),
 				enemy_rng,
-				Archetypes.body_k(host.layout),
+				Archetypes.body_k(room_layout()),
 			)
 			if SceneContext.current != null and SceneContext.current.loot != null:
 				SceneContext.current.loot.box_count = 0
@@ -135,10 +184,11 @@ func enter_room() -> void:
 		dbg.refresh_if_visible()
 
 
+## Продолжает сохранённый бой: герой, укрытия, волны, затемнение, ящик аптечек.
 func resume_fight(fight: Dictionary, waves: Node) -> void:
 	if SceneContext.current != null and SceneContext.current.loot != null:
 		SceneContext.current.loot.box_count = 0
-	var player: Node3D = host.player_body
+	var player: Node3D = _player()
 	if player != null and fight.has("px"):
 		player.global_position = Vector3(
 			float(fight.get("px", 0.0)),
@@ -165,9 +215,10 @@ func resume_fight(fight: Dictionary, waves: Node) -> void:
 	else:
 		fog.open_all()
 	if fight.has("bk"):
-		_kit_crate(host.layout, int(fight.get("bk", 0)))
+		_kit_crate(room_layout(), int(fight.get("bk", 0)))
 
 
+## Добавляет герою гранаты перед боем с командиром объекта.
 func _grant_boss_grenades() -> void:
 	var player := host.get_tree().get_first_node_in_group(&"player")
 	if player == null:
@@ -175,6 +226,7 @@ func _grant_boss_grenades() -> void:
 	player.set(&"grenades", int(player.get(&"grenades")) + Config.BOSS_GRENADES)
 
 
+## Если выход игрока ещё закрыт, открывает двери после зачистки.
 func ensure_player_doors() -> void:
 	for item in host.get_tree().get_nodes_in_group(&"doors"):
 		if StringName(item.get(&"role")) != &"player":
@@ -185,6 +237,7 @@ func ensure_player_doors() -> void:
 		SceneContext.current.portals.open_doors()
 
 
+## Сообщает flow о зачистке и показывает подсказку на панель боя.
 func room_cleared() -> void:
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
@@ -194,6 +247,7 @@ func room_cleared() -> void:
 		hud.call(&"show_event", host.cleared_hint())
 
 
+## Рубильник: перехватывает турель, может включить свет, кладёт патроны рядом.
 func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 	var flow := host.get_tree().get_first_node_in_group(&"flow")
 	var biome := 0 if flow == null else int(flow.call(&"current_biome"))
@@ -204,8 +258,10 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		lit = bool(night.call(&"try_switch_lights"))
 	elif night != null:
 		night.set(&"room_lit", true)
-	host.lights_on = lit
-	apply_look(biome, host.layout)
+	var bag := SceneContext.current
+	if bag != null:
+		bag.lights_on = lit
+	apply_look(biome, room_layout())
 	host.free_group(&"gates")
 	for node in host.get_tree().get_nodes_in_group(&"fixtures"):
 		if is_instance_valid(node) and node.has_method(&"capture"):
@@ -228,12 +284,14 @@ func pull_switch(at: Vector3 = Vector3.ZERO) -> void:
 		hud.call(&"show_event", note)
 
 
+## После зачистки гасит турели охраны.
 func calm_turrets() -> void:
 	for node in host.get_tree().get_nodes_in_group(&"fixtures"):
 		if is_instance_valid(node) and node.has_method(&"calm"):
 			node.call(&"calm")
 
 
+## Ставит укрытия, добычу тупика, опасности, пол, стены и двери по сетке.
 func apply_layout(layout: Dictionary) -> void:
 	host.free_group(&"covers")
 	host.free_group(&"hazards")
@@ -243,7 +301,9 @@ func apply_layout(layout: Dictionary) -> void:
 	if tactics != null:
 		tactics.call(&"bind", layout)
 	var biome := int(layout.get("biome", 0))
-	host.lights_on = false
+	var look_bag := SceneContext.current
+	if look_bag != null:
+		look_bag.lights_on = false
 	apply_look(biome, layout)
 	for cover: Dictionary in layout.get("covers", []):
 		var kind := StringName(cover["kind"])
@@ -280,6 +340,7 @@ func apply_layout(layout: Dictionary) -> void:
 		waves.call(&"reinforce")
 
 
+## Красит пол, стены, небо и свет по объекту. Ночью без света гасит зал.
 func apply_look(biome: int, layout: Dictionary = { }) -> void:
 	var data := Biomes.row(biome)
 	var floor_color := Config.FLOOR_COLOR
@@ -295,50 +356,58 @@ func apply_look(biome: int, layout: Dictionary = { }) -> void:
 			):
 				var mesh := child as MeshInstance3D
 				(mesh.material_override as StandardMaterial3D).albedo_color = floor_color
-	if host.floor_material != null:
-		host.floor_material.albedo_color = floor_color
+	var bag := SceneContext.current
+	if bag == null:
+		RoomFloor.paint_lanes(host, layout, floor_color)
+		return
+	if bag.floor_material != null:
+		bag.floor_material.albedo_color = floor_color
 	RoomFloor.paint_lanes(host, layout, floor_color)
 	var wall: Color = data["wall"]
 	if layout.has("wall_color"):
 		wall = layout["wall_color"]
-	for material: StandardMaterial3D in host.wall_materials:
+	for material: StandardMaterial3D in bag.wall_materials:
 		material.albedo_color = wall
-	if host.world_environment != null:
-		host.world_environment.ambient_light_color = data["ambient"]
-		host.world_environment.background_color = data["sky"]
-		host.world_environment.fog_enabled = false
-	if host.world_light != null:
-		host.world_light.light_color = data["light"]
+	if bag.world_environment != null:
+		bag.world_environment.ambient_light_color = data["ambient"]
+		bag.world_environment.background_color = data["sky"]
+		bag.world_environment.fog_enabled = false
+	if bag.world_light != null:
+		bag.world_light.light_color = data["light"]
 		var energy := float(data["energy"])
 		var night := host.get_tree().get_first_node_in_group(&"night")
 		var night_on := night != null and bool(night.call(&"active"))
 		var room_lit := true if night == null else bool(night.get(&"room_lit"))
-		if night_on and not room_lit and not host.lights_on:
+		if night_on and not room_lit and not bag.lights_on:
 			energy = Config.NIGHT_DARK_ENERGY
-		elif biome == 2 and not host.lights_on:
+		elif biome == 2 and not bag.lights_on:
 			energy *= Config.NIGHT_LIGHT_DIM
-		elif host.lights_on:
+		elif bag.lights_on:
 			energy *= 1.2
-		host.world_light.light_energy = energy
-		if host.world_environment != null and night_on and not room_lit and not host.lights_on:
-			host.world_environment.ambient_light_energy = Config.NIGHT_DARK_ENERGY
-			host.world_environment.ambient_light_color = Color.BLACK
-			host.world_environment.background_color = Color.BLACK
-			host.world_environment.glow_enabled = false
-		elif host.world_environment != null:
-			host.world_environment.ambient_light_energy = 1.0
-			host.world_environment.glow_enabled = host.glow_base > 0.0
-		host.world_light.shadow_enabled = not (night_on and not room_lit and not host.lights_on)
+		bag.world_light.light_energy = energy
+		if bag.world_environment != null and night_on and not room_lit and not bag.lights_on:
+			bag.world_environment.ambient_light_energy = Config.NIGHT_DARK_ENERGY
+			bag.world_environment.ambient_light_color = Color.BLACK
+			bag.world_environment.background_color = Color.BLACK
+			bag.world_environment.glow_enabled = false
+		elif bag.world_environment != null:
+			bag.world_environment.ambient_light_energy = 1.0
+			bag.world_environment.glow_enabled = bag.glow_base > 0.0
+		bag.world_light.shadow_enabled = not (night_on and not room_lit and not bag.lights_on)
 
 
+## Клетка сетки в мировые координаты.
 func grid_at(cell: Dictionary, y: float = 0.0) -> Vector3:
 	return Vector3(float(cell["x"]) * Config.GRID_STEP, y, float(cell["z"]) * Config.GRID_STEP)
 
 
+## Ставит героя внутрь от входной двери и обнуляет скорость.
 func move_player() -> void:
 	var lift := Config.PLAYER_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE
-	var player: Node3D = host.player_body
-	var entry: Dictionary = host.layout.get("entry_door", { })
+	var player: Node3D = _player()
+	if player == null:
+		return
+	var entry: Dictionary = room_layout().get("entry_door", { })
 	if not entry.is_empty():
 		var at := RoomPortals.inside(entry)
 		var wall := StringName(entry.get("wall", &"n"))
@@ -358,22 +427,24 @@ func move_player() -> void:
 		at.y = lift
 		player.position = at
 	else:
-		var cell: Dictionary = host.layout.get("player", { "x": 0, "z": 0 })
+		var cell: Dictionary = room_layout().get("player", { "x": 0, "z": 0 })
 		player.position = grid_at(cell, lift)
 	if player is CharacterBody3D:
 		(player as CharacterBody3D).velocity = Vector3.ZERO
 
 
+## Точки выхода противника: внутрь от дверей, иначе клетки появления штампа.
 func spawn_points() -> Array:
 	var points: Array = []
-	for door: Dictionary in host.layout.get("enemy_doors", []):
+	for door: Dictionary in room_layout().get("enemy_doors", []):
 		points.append(RoomPortals.inside(door))
 	if points.is_empty():
-		for spawn: Dictionary in host.layout.get("spawns", []):
+		for spawn: Dictionary in room_layout().get("spawns", []):
 			points.append(grid_at(spawn, 0.9))
 	return points
 
 
+## Ставит одно укрытие по карточке каталога. Чужой элемент красится отдельно.
 func add_cover(spot: Vector3, row: Dictionary) -> void:
 	var cover := StaticBody3D.new()
 	cover.set_script(row["script"])
@@ -406,6 +477,8 @@ func _stub_loot(layout: Dictionary) -> void:
 		return
 	var step := Config.GRID_STEP
 	var board := host.get_tree().get_first_node_in_group(&"loadout")
+	var flow := host.get_tree().get_first_node_in_group(&"flow")
+	var floor_n := 0 if flow == null else int(flow.get(&"floor_index"))
 	for row: Dictionary in layout.get("stub_loot", []):
 		var kind := StringName(row.get("kind", &"ammo"))
 		if kind == &"gun" or kind == &"shotgun" or kind == &"heal":
@@ -413,13 +486,13 @@ func _stub_loot(layout: Dictionary) -> void:
 		var spot := Vector3(float(row.get("x", 0)) * step, 0.4, float(row.get("z", 0)) * step)
 		if kind == &"kit":
 			if board != null and int(board.get(&"kits")) >= Config.KIT_CAP:
-				ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner"), 0.0)
+				ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner", floor_n), 0.0)
 			else:
 				ctx.loot.call(&"spawn_pickup", &"kit", spot, 1, 0.0)
 		elif kind == &"box":
 			ctx.loot.call(&"spawn_pickup", &"box", spot, Config.REWARD_SPECIAL, 0.0)
 		else:
-			ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner"), 0.0)
+			ctx.loot.call(&"spawn_pickup", &"ammo", spot, Config.roll_ammo(&"runner", floor_n), 0.0)
 
 
 ## Ящик аптечек у входа командира объекта. n — сколько ещё лежит.
@@ -435,21 +508,35 @@ func _kit_crate(layout: Dictionary, n: int) -> void:
 	host.add_child(crate)
 
 
+## Пересобирает пол и запоминает материал в контексте.
 func rebuild_floor(layout: Dictionary) -> void:
-	host.floor_material = RoomFloor.rebuild(host, layout)
+	var mat: StandardMaterial3D = RoomFloor.rebuild(host, layout)
+	var bag := SceneContext.current
+	if bag != null:
+		bag.floor_material = mat
 
 
+## Пересобирает стены по маске и запоминает материалы в контексте.
 func rebuild_shell(layout: Dictionary) -> void:
-	host.wall_materials = RoomShell.rebuild(host, layout)
+	var mats: Array[StandardMaterial3D] = RoomShell.rebuild(host, layout)
+	var bag := SceneContext.current
+	if bag != null:
+		bag.wall_materials = mats
 
 
+## Квадратный пол арены без маски помещения.
 func build_floor() -> void:
 	rebuild_floor({ })
 
 
+## Четыре стены квадрата арены.
 func build_walls() -> void:
-	host.wall_materials = RoomShell.build(host)
+	var mats: Array[StandardMaterial3D] = RoomShell.build(host)
+	var bag := SceneContext.current
+	if bag != null:
+		bag.wall_materials = mats
 
 
+## Включает или гасит квадрат арены. В осаде квадрат выключается.
 func set_arena_shell(on: bool) -> void:
 	RoomShell.set_enabled(host, on)

@@ -1,17 +1,26 @@
-## Меню в четырёх окнах: безопасная зона, фокус, обрезка, пустые панели, Esc из nav.gd.
-## Док: docs/IMPLEMENTED.md › Навигация. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Меню в четырёх окнах: безопасная зона, фокус, обрезка, пустые панели, клавиша выхода из nav.gd.
+## Проверка, в игру не входит. Читает nav.gd и config.gd.
+## Док: docs/IMPLEMENTED.md › Навигация; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает nav.gd.
 const Nav := preload("res://scripts/ui/nav.gd")
 
+## Собранная сцена.
 var _scene: Node
+## Шаг прогона.
 var _phase := 0
+## Номер шага.
 var _size_i := 0
+## Номер шага.
 var _page_i := 0
+## Число ошибок.
 var _bad := 0
+## Пауза.
 var _wait := 0
+## Служебное поле стенда проверки.
 var _sizes: Array[Vector2] = [
 	Vector2(1024, 600),
 	Vector2(1280, 720),
@@ -21,6 +30,7 @@ var _sizes: Array[Vector2] = [
 ]
 
 
+## Открывает страницы меню в тестовых окнах и жмёт клавиша выхода.
 func _process(_delta: float) -> bool:
 	_wait += 1
 	if _wait > 500:
@@ -64,6 +74,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Ставит следующее окно и страницу.
 func _open(shell: Node) -> bool:
 	if _size_i >= _sizes.size():
 		_phase = 4
@@ -78,6 +89,7 @@ func _open(shell: Node) -> bool:
 	return false
 
 
+## Сверяет безопасную рамку и пустые панели страницы.
 func _measure(shell: Node, view: Vector2, page: String) -> void:
 	var pad := maxf(Config.UI_SAFE_MIN, view.y * Config.UI_SAFE_MARGIN)
 	var safe := Rect2(pad, pad, view.x - pad * 2.0, view.y - pad * 2.0)
@@ -89,6 +101,7 @@ func _measure(shell: Node, view: Vector2, page: String) -> void:
 	_walk(shell, origin, safe, view, page)
 
 
+## Обходит видимые элементы: обрезка, фокус, выход за рамку.
 func _walk(node: Node, origin: Vector2, safe: Rect2, view: Vector2, page: String) -> void:
 	for child in node.get_children():
 		if child is Control and (child as Control).visible:
@@ -119,6 +132,7 @@ func _walk(node: Node, origin: Vector2, safe: Rect2, view: Vector2, page: String
 			_walk(control, origin, safe, view, page)
 
 
+## клавиша выхода с досье возвращает меню через nav.gd.
 func _esc(shell: Node, flow: Node) -> bool:
 	flow.set(&"state", Nav.MENU)
 	shell.set(&"page", &"codex")
@@ -153,6 +167,7 @@ func _esc(shell: Node, flow: Node) -> bool:
 	return false
 
 
+## Узел лежит внутри прокрутки nav_scroll.
 func _under_scroll(node: Node) -> bool:
 	var parent := node.get_parent()
 	while parent != null:
@@ -162,6 +177,7 @@ func _under_scroll(node: Node) -> bool:
 	return false
 
 
+## Корневой Control оболочки.
 func _root_of(shell: Node) -> Control:
 	for child in shell.get_children():
 		if child is Control:
@@ -169,6 +185,7 @@ func _root_of(shell: Node) -> Control:
 	return shell as Control
 
 
+## Короткий текст подписи или кнопки.
 func _name_of(control: Control) -> String:
 	if control is Label:
 		return (control as Label).text.substr(0, 24)
@@ -177,5 +194,6 @@ func _name_of(control: Control) -> String:
 	return control.name
 
 
+## Строка ширины и высоты окна.
 func _size_text(view: Vector2) -> String:
 	return "%dx%d" % [int(view.x), int(view.y)]

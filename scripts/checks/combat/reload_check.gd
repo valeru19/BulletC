@@ -1,17 +1,24 @@
-## Короткая и долгая перезарядка, порядок букв обоймы, сейв, дробовик, гранатомёт.
-## Проверка, в игру не входит. Док: docs/DESIGN_BIBLE.md › 4. Патроны
-## Док: docs/DESIGN_BIBLE.md › 4. Патроны. Проверка, в игру не входит
+## Короткая и долгая перезарядка, отказ, сейв, дробовик, очередь, гранатомёт, рывок.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, player.gd, enemy_runner.gd, enemy_shooter.gd.
+## Док: docs/WEAPONS.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает enemy_runner.gd.
 const RunnerScript := preload("res://scripts/actors/enemies/roles/enemy_runner.gd")
+## Подключает enemy_shooter.gd.
 const ShooterScript := preload("res://scripts/actors/enemies/roles/enemy_shooter.gd")
 
+## Перезарядка.
 var _reload_down := false
+## Огонь.
 var _fire_down := false
 
 
+## Собирает игрока и гоняет все случаи перезарядки, очереди и рывка.
 func _process(_delta: float) -> bool:
 	_bind(&"reload")
 	_bind(&"fire")
@@ -55,6 +62,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## До порога удержания перезарядка не идёт; отпускание в паузе выстрела начинает короткую.
 func _tap(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "aa", 12)
@@ -85,6 +93,7 @@ func _tap(weapon: Node) -> int:
 	return 0
 
 
+## Удержание до порога начинает долгую перезарядку с полной опасностью.
 func _hold(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 12)
@@ -160,6 +169,7 @@ func _order(weapon: Node, pool: Pool) -> int:
 	return 0
 
 
+## reload_danger разгоняет бегуна и сжимает интервал стрелка.
 func _danger(weapon: Node, player: Node3D) -> int:
 	var runner := CharacterBody3D.new()
 	runner.set_script(RunnerScript)
@@ -203,6 +213,7 @@ func _danger(weapon: Node, player: Node3D) -> int:
 	return 0
 
 
+## Клик спуска во время перезарядки не обрывает её и не стреляет.
 func _no_click(weapon: Node, pool: Pool) -> int:
 	if weapon.has_method(&"_interrupt_with_raw") or weapon.has_method(&"can_interrupt"):
 		return _bad("обрыв кликом ещё существует")
@@ -234,6 +245,7 @@ func _no_click(weapon: Node, pool: Pool) -> int:
 	return 0
 
 
+## Полный магазин и пустой запас дают отказ без списания патронов.
 func _reject(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "a".repeat(Config.MAG_SIZE), 4)
@@ -252,6 +264,7 @@ func _reject(weapon: Node) -> int:
 	return 0
 
 
+## R во время короткой не меняет план; R в паузе выстрела не поднимает кольцо.
 func _ignore(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "", 12)
@@ -283,6 +296,7 @@ func _ignore(weapon: Node) -> int:
 	return 0
 
 
+## Смерть во время удержания не списывает патроны и не доводит до долгой.
 func _death(weapon: Node, player: Node3D) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "aaa", 9)
@@ -301,7 +315,7 @@ func _death(weapon: Node, player: Node3D) -> int:
 
 
 ## Этап 26: ствол + дробовик теперь в одном классе (main), не могут держаться вместе — второй
-## ствол для этого теста берём из другого класса (smg/revolver, light), а слоты задаём явно
+## ствол для этого теста берём из другого класса (smg/revolver, лёгкий класс light), а слоты задаём явно
 ## новым (slot_c) форматом, чтобы не зависеть от миграции.
 func _switch(weapon: Node) -> int:
 	_idle(weapon)
@@ -347,6 +361,7 @@ func _switch(weapon: Node) -> int:
 	return 0
 
 
+## Сейв удержания не меняет запас; сейв посреди перезарядки возвращает несписанные в файл.
 func _save(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "aaa", 9)
@@ -374,6 +389,7 @@ func _save(weapon: Node) -> int:
 	return 0
 
 
+## Короткая трубка кладёт одну гильзу; смена ствола возвращает остаток в запас.
 func _shotgun(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"shotgun", "aaa", 6)
@@ -401,6 +417,7 @@ func _shotgun(weapon: Node) -> int:
 	return 0
 
 
+## Ёмкость трубки, порция короткой, время гильзы долгой и короткой.
 func _shotgun_times(weapon: Node) -> int:
 	if Config.SHOTGUN_TUBE != 10:
 		return _bad("ёмкость дробовика не 10")
@@ -435,6 +452,7 @@ func _shotgun_times(weapon: Node) -> int:
 	return 0
 
 
+## Очередь штурмовой доигрывается после отпускания; смена ствола и пауза её обрывают.
 func _burst(weapon: Node, pool: Pool) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "r".repeat(12), 20)
@@ -539,6 +557,7 @@ func _launcher(weapon: Node, pool: Pool) -> int:
 	return 0
 
 
+## Старый сейв ПП читает магазин; новая зарядка дописывает обычные патроны.
 func _old_save(weapon: Node, pool: Pool) -> int:
 	_idle(weapon)
 	weapon.call(
@@ -577,6 +596,7 @@ func _old_save(weapon: Node, pool: Pool) -> int:
 	return 0
 
 
+## Полный набор снаряжения не меняет порцию и время короткой зарядки.
 func _relics(weapon: Node) -> int:
 	var LoadoutScript := load("res://scripts/runtime/loadout.gd")
 	var Relics := load("res://scripts/data/relics.gd")
@@ -607,6 +627,7 @@ func _relics(weapon: Node) -> int:
 	return 0
 
 
+## Время короткой и долгой зарядки ПП и револьвера совпадает с карточками.
 func _profiles(weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"smg", "", 40)
@@ -641,6 +662,7 @@ func _profiles(weapon: Node) -> int:
 	return 0
 
 
+## Короткое нажатие R должно начать короткую перезарядку.
 func _run_fast(weapon: Node) -> int:
 	_press_reload(true)
 	_step(weapon, 0.05)
@@ -651,6 +673,7 @@ func _run_fast(weapon: Node) -> int:
 	return 0
 
 
+## Заряжает ствол id неполным магазином для проверки обрыва кликом.
 func _arm_gun(weapon: Node, id: StringName) -> void:
 	if id == &"shotgun":
 		_load(weapon, id, "a", 6)
@@ -660,6 +683,7 @@ func _arm_gun(weapon: Node, id: StringName) -> void:
 		_load(weapon, id, "", 30)
 
 
+## Кладёт ствол id в слот a; при other ещё второй ствол в слот b.
 func _load(
 	weapon: Node,
 	id: StringName,
@@ -684,10 +708,12 @@ func _load(
 	)
 
 
+## Ствол id есть в одном из слотов.
 func _has_slot(weapon: Node, id: StringName) -> bool:
 	return _slot_of(weapon, id) >= 0
 
 
+## Индекс слота ствола id или −1.
 func _slot_of(weapon: Node, id: StringName) -> int:
 	for index: int in 4:
 		if StringName(weapon.call(&"slot_gun", index)) == id:
@@ -695,16 +721,19 @@ func _slot_of(weapon: Node, id: StringName) -> int:
 	return -1
 
 
+## Отпускает R и спуск, сбрасывает удержание.
 func _idle(weapon: Node) -> void:
 	_press_reload(false)
 	_press_fire(false)
 	weapon.call(&"abort_arm")
 
 
+## Один шаг физики ствола на delta секунд.
 func _step(weapon: Node, delta: float) -> void:
 	weapon.call(&"_physics_process", delta)
 
 
+## Нажимает или отпускает действие reload (перезарядка).
 func _press_reload(down: bool) -> void:
 	if down == _reload_down:
 		return
@@ -715,6 +744,7 @@ func _press_reload(down: bool) -> void:
 		Input.action_release(&"reload")
 
 
+## Нажимает или отпускает действие fire (огонь).
 func _press_fire(down: bool) -> void:
 	if down == _fire_down:
 		return
@@ -725,23 +755,28 @@ func _press_fire(down: bool) -> void:
 		Input.action_release(&"fire")
 
 
+## Нажимает действие action.
 func _press_key(action: StringName) -> void:
 	Input.action_press(action)
 
 
+## Отпускает действие action.
 func _release_key(action: StringName) -> void:
 	Input.action_release(action)
 
 
+## Добавляет действие в InputMap, если его ещё нет.
 func _bind(action: StringName) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
 
 
+## left и right отличаются не больше чем на tol.
 func _near(left: float, right: float, tol: float) -> bool:
 	return absf(left - right) <= tol
 
 
+## Рывок вне перезарядки полный; на перезарядке скорость и длина умножаются на DODGE_RELOAD_SCALE.
 func _dash_reload(player: Node, weapon: Node) -> int:
 	_idle(weapon)
 	_load(weapon, &"rifle", "rrrr", 12)
@@ -767,25 +802,30 @@ func _dash_reload(player: Node, weapon: Node) -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1
 
 
+## Пул-заглушка: копит флаги бронебойности выстрелов.
 class Pool extends Node:
 	var shots: Array[bool] = []
 
 
+	## Отдаёт новую оболочку, привязанную к этому пулу.
 	func acquire() -> Node:
 		var shell := Shell.new()
 		shell.pool = self
 		return shell
 
 
+## Оболочка пули: записывает, был ли выстрел бронебойным.
 class Shell extends Node:
 	var pool: Pool
 
 
+	## Пишет armor_piercing в shots пула.
 	func launch(
 		_forward,
 		_origin,
@@ -799,27 +839,34 @@ class Shell extends Node:
 			pool.shots.append(armor_piercing)
 
 
+## Заглушка снаряжения: множители перезарядки без эффекта.
 class Board extends Node:
 	var mult := 1.0
 	var bonus := 0
 
 
+	## Кладёт узел в группу loadout.
 	func _ready() -> void:
 		add_to_group(&"loadout")
 
 
+	## Множитель времени перезарядки.
 	func reload_mult() -> float:
 		return mult
 
 
+	## Прибавка к магазину.
 	func mag_bonus() -> int:
 		return bonus
 
 
+	## Множитель хода на перезарядке.
 	func reload_move_mult() -> float:
 		return 1.0
 
 
+## Заглушка сцены на паузе: is_running ложь.
 class HoldRun extends Node:
+	## Сцена не идёт.
 	func is_running() -> bool:
 		return false

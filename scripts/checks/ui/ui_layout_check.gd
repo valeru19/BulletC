@@ -1,20 +1,30 @@
 ## Раскладка боя в тестовых окнах: безопасная зона, без пересечений, без обрезки.
-## Док: docs/IMPLEMENTED.md › Оружие. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Проверка, в игру не входит. Читает hud.gd и config.gd.
+## Док: docs/IMPLEMENTED.md › Оружие; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает hud.gd.
 const HudScript := preload("res://scripts/ui/hud/hud.gd")
 
+## Панель боя стенда.
 var _hud: CanvasLayer
+## Служебное поле стенда проверки.
 var _case := 0
+## Шаг прогона.
 var _phase := 0
+## Число ошибок.
 var _bad := 0
+## Служебное поле стенда проверки.
 var _scales: Array[float] = [0.8, 1.0, 1.5]
+## Служебное поле стенда проверки.
 var _modes: Array[String] = ["on", "off"]
+## Служебное поле стенда проверки.
 var _frames := 0
 
 
+## Ждёт сцену и сверяет раскладку боя в тестовых окнах.
 func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames > 400:
@@ -50,6 +60,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Зоны панель боя внутри безопасной рамки и без пересечений.
 func _check(size: Vector2i, scale: float, mode: String) -> int:
 	var view := Vector2(size)
 	var state := 0 if mode == "off" else 2
@@ -72,6 +83,7 @@ func _check(size: Vector2i, scale: float, mode: String) -> int:
 	return bad
 
 
+## Зазор между боковыми зонами не меньше порога.
 func _side_gap(zones: Array[Rect2], names: PackedStringArray) -> int:
 	var hints := Rect2()
 	var vitals := Rect2()
@@ -98,10 +110,12 @@ func _side_gap(zones: Array[Rect2], names: PackedStringArray) -> int:
 	return 0
 
 
+## Подпись окна, масштаба и режима для печати.
 func _tag(size: Vector2i, scale: float, mode: String) -> String:
 	return "%dx%d x%.1f %s" % [size.x, size.y, scale, mode]
 
 
+## Обходит элементы управления и ловит выход за рамку.
 func _walk(
 	node: Node,
 	safe: Rect2,

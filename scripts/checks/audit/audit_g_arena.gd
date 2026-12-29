@@ -1,12 +1,17 @@
-## Аудит G: 5 арен символами + сверка шаблонов.
-## В игру не входит.
+## Аудит арен: пять кодов, печать клеток символами и сверка шаблонов.
+## Проверка, в игру не входит. Читает layout.gd (сборка помещения).
+## Док: docs/AUDIT_F_G_H.md; docs/ARCHETYPES.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает arena_stamp.gd.
 const Stamp := preload("res://scripts/world/room/arena_stamp.gd")
+## Подключает siege.gd.
 const Siege := preload("res://scripts/world/siege/siege.gd")
 
 
+## Строит арены пяти кодов на трёх объектах, печатает сетку и две осады.
 func _process(_delta: float) -> bool:
 	var seeds: Array[int] = [42, 7, 999999, 1, 12345]
 	for seed: int in seeds:
@@ -38,6 +43,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Печатает клетки арены символами: ящик, дерево, колонна, бочка, опасность.
 func _dump(built: Dictionary, seed: int, biome: int) -> void:
 	var covers: Array = built.get("covers", [])
 	var hazards: Array = built.get("hazards", [])

@@ -1,22 +1,38 @@
-## Профиль CPU: 20/30/40/50 живых реальных врагов, 6 с после прогрева.
-## В игру не входит. Док: docs/AUDIT_F_G_H.md › P1
+## Профиль кадра: 20, 30, 40 и 50 живых тел, 6 с после прогрева.
+## Проверка, в игру не входит. Читает tactics.gd, catalog.gd, sound.gd.
+## Док: docs/AUDIT_F_G_H.md › P1
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает sound.gd.
 const SoundScript := preload("res://scripts/fx/sound.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает player.gd.
 const PlayerScript := preload("res://scripts/actors/player.gd")
+## Подключает door.gd.
 const DoorScript := preload("res://scripts/world/room/door.gd")
+## Подключает room_bench.gd.
 const PeakRoom := preload("res://scripts/world/room/room_bench.gd")
+## Подключает cover_fade.gd.
 const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
 
+## Служебное поле стенда проверки.
 const MIX: Array[StringName] = [
 	&"runner",
 	&"runner",
@@ -36,31 +52,54 @@ const MIX: Array[StringName] = [
 	&"swarm",
 ]
 
+## Служебное поле стенда проверки.
 const SIZES: Array[int] = [20, 30, 40, 50]
+## Служебное поле стенда проверки.
 const FORMS: Array[StringName] = [&"ring", &"maze", &"cross"]
+## Постоянная проверки: миллисекунды.
 const RUN_MS: int = 6000
+## Постоянная проверки: миллисекунды.
 const WARM_MS: int = 800
 
+## Служебное поле стенда проверки.
 var _si := 0
+## Служебное поле стенда проверки.
 var _cases: Array = []
+## Служебное поле стенда проверки.
 var _built := false
+## Прогон начат.
 var _started := 0
+## Служебное поле стенда проверки.
 var _angle := 0.0
+## Герой стенда.
 var _player: CharacterBody3D
+## Тактика стенда.
 var _tactics: Node
+## Собранный мир.
 var _world: Node3D
+## Склад пуль стенда.
 var _pool: Node
+## Служебное поле стенда проверки.
 var _sound: Node
+## Тела противника.
 var _bodies: Array[Node] = []
+## Служебное поле стенда проверки.
 var _physics: Array[float] = []
+## Служебное поле стенда проверки.
 var _cpu: Array[float] = []
+## Миллисекунды.
 var _proc_ms: Array[float] = []
+## Служебное поле стенда проверки.
 var _tick: Array[float] = []
+## Накопленное время.
 var _parts_acc: Dictionary = { }
+## Счётчик.
 var _parts_n := 0
+## Служебное поле стенда проверки.
 var _gap := false
 
 
+## Крутит случаи 20/30/40/50 тел, печатает профиль, выходит.
 func _process(delta: float) -> bool:
 	if _gap:
 		_gap = false
@@ -100,6 +139,7 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## Ставит героя и n тел выбранной формы.
 func _build(case: Dictionary) -> void:
 	var goal := int(case.get("n", 20))
 	var form := StringName(case.get("form", &"ring"))
@@ -167,6 +207,7 @@ func _build(case: Dictionary) -> void:
 	)
 
 
+## Ведёт героя по кругу.
 func _drive(delta: float) -> void:
 	_angle += delta * 0.9
 	var speed := 4.2
@@ -176,6 +217,7 @@ func _drive(delta: float) -> void:
 		_player.hp = 4000
 
 
+## Копит доли времени кадра по частям.
 func _add_parts(raw: Variant) -> void:
 	if not (raw is Dictionary):
 		return
@@ -185,6 +227,7 @@ func _add_parts(raw: Variant) -> void:
 		_parts_acc[key] = float(_parts_acc.get(key, 0.0)) + float(row[key])
 
 
+## Печатает среднее и хвост процессора и физики.
 func _report(case: Dictionary) -> void:
 	var n := int(case.get("n", 0))
 	var form := String(case.get("form", &""))
@@ -261,6 +304,7 @@ func _report(case: Dictionary) -> void:
 	)
 
 
+## Глушит звук и снимает тела случая.
 func _teardown() -> void:
 	if _sound != null and is_instance_valid(_sound) and _sound.has_method(&"shutdown"):
 		_sound.call(&"shutdown")
@@ -278,6 +322,7 @@ func _teardown() -> void:
 	_gap = true
 
 
+## Создаёт тело вида по карточке catalog.gd и ставит его в мир проверки.
 func _spawn(kind: StringName, at: Vector3) -> void:
 	var row: Dictionary = Catalog.enemies()[kind]
 	var body := CharacterBody3D.new()
@@ -308,6 +353,7 @@ func _spawn(kind: StringName, at: Vector3) -> void:
 	_bodies.append(body)
 
 
+## Фабрика тела пули для склада проверки.
 func _make_bullet(pool: Node) -> Node:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -316,6 +362,7 @@ func _make_bullet(pool: Node) -> Node:
 	return bullet
 
 
+## Среднее по списку замеров.
 func _avg(rows: Array[float]) -> float:
 	if rows.is_empty():
 		return 0.0
@@ -325,6 +372,7 @@ func _avg(rows: Array[float]) -> float:
 	return s / float(rows.size())
 
 
+## Наибольшее значение списка.
 func _maxv(rows: Array[float]) -> float:
 	var m := 0.0
 	for v: float in rows:
@@ -332,6 +380,7 @@ func _maxv(rows: Array[float]) -> float:
 	return m
 
 
+## Значение на заданной доле отсортированного списка.
 func _pct(rows: Array[float], p: float) -> float:
 	if rows.is_empty():
 		return 0.0

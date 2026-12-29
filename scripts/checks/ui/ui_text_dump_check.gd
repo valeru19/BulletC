@@ -1,19 +1,28 @@
-## Все видимые строки меню, паузы, итога и HUD. Запрещённые термины и длина.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Все видимые строки меню, паузы, итога и панелей боя. Запрещённые слова и длина.
+## Проверка, в игру не входит. Читает text_ru.gd, catalog.gd, binds.gd.
+## Док: docs/GLOSSARY.md; docs/CODE_GUIDE.md
 extends SceneTree
 
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
 
+## Собранная сцена.
 var _scene: Node
+## Шаг прогона.
 var _phase := 0
+## Пауза.
 var _wait := 0
+## Число ошибок.
 var _bad := 0
+## Попадания.
 var _hits: PackedStringArray = PackedStringArray()
 
 
+## Ждёт оболочку и один раз снимает видимые строки.
 func _process(_delta: float) -> bool:
 	_wait += 1
 	if _wait > 200:
@@ -51,6 +60,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Обходит меню, паузу, итог, панель боя и имена каталога.
 func _dump(shell: Node, flow: Node) -> void:
 	for kind: StringName in Catalog.enemies().keys():
 		_scan_text("name", Text.enemy_name(kind))
@@ -93,6 +103,7 @@ func _dump(shell: Node, flow: Node) -> void:
 		_walk(node, "world")
 
 
+## Снимает текст подписей и кнопок.
 func _walk(node: Node, tag: String) -> void:
 	if node is Label:
 		_scan_text(tag, (node as Label).text)
@@ -110,6 +121,7 @@ func _walk(node: Node, tag: String) -> void:
 		_walk(child, tag)
 
 
+## Ищет запрещённые слова и слишком длинные строки.
 func _scan_text(tag: String, raw: String) -> void:
 	var text := raw.strip_edges()
 	if text == "":
@@ -134,11 +146,13 @@ func _scan_text(tag: String, raw: String) -> void:
 			_hit(tag, sent, "len %d" % words.size())
 
 
+## Слово стоит отдельно, не внутри другого.
 func _has_word(low: String, word: String) -> bool:
 	var padded := " %s " % low.replace(",", " ").replace(".", " ").replace(":", " ")
 	return padded.contains(" %s " % word)
 
 
+## Пишет найденную плохую строку.
 func _hit(tag: String, text: String, why: String) -> void:
 	_bad += 1
 	_hits.append("%s [%s] %s" % [tag, why, text])

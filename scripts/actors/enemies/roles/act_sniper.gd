@@ -1,13 +1,21 @@
-## Снайпер: пост, лазер, фиксация, выстрел, перезарядка. Тело зовёт tick, своего _process нет.
-## Порядок ветвей как у прежнего _sniper. Док: docs/ENEMIES.md › Состояния
+## Снайпер: пост, лазер, фиксация точки, выстрел, перезарядка. Своего _process нет.
+## enemy_special.gd (особые роли) зовёт tick. Состояния ведёт fsm.gd (помощник явных состояний). extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает predict.gd (упреждение хода игрока).
 const Predict := preload("res://scripts/actors/enemies/core/predict.gd")
+## Подключает fsm.gd (состояния роли).
 const Fsm := preload("res://scripts/actors/enemies/core/fsm.gd")
 
+## Разрешённые переходы состояний снайпера.
 const EDGES := {
 	&"post": [&"hunt", &"wait", &"laser"],
 	&"hunt": [&"wait", &"laser", &"post"],
@@ -17,11 +25,15 @@ const EDGES := {
 	&"lock": [&"wait"],
 }
 
+## Помощник явных состояний этого снайпера.
 var fsm: RefCounted = Fsm.new()
 
 
+## Кадр снайпера: коридор, пост, лазер, охота, перезарядка или начало замаха.
 func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	fsm.tick(body, delta)
+	if Steer.chase_hall(body, player):
+		return
 	if Squad.bound(body) and body.wind <= 0.0:
 		_go(body, &"post")
 		if _walk_post(body, player):
@@ -64,16 +76,22 @@ func tick(body: CharacterBody3D, delta: float, player: Node3D) -> void:
 	body.velocity = Vector3.ZERO
 
 
+## Меняет явное состояние снайпера. Пока горит замах, уходит только в лазер или фиксацию.
 func _go(body: CharacterBody3D, next: StringName) -> void:
+	if next == fsm.id:
+		return
+	if body.wind > 0.0 and next != &"laser" and next != &"lock":
+		return
 	fsm.change(body, next)
 
 
+## Шаг к посту, пока нет взгляда, нет жетона или тело ещё не на точке. да — кадр закрыт.
 func _walk_post(body: CharacterBody3D, player: Node3D) -> bool:
 	var dest: Vector3 = Squad.goal(body, player.global_position)
 	var to_post: Vector3 = dest - body.global_position
 	to_post.y = 0.0
 	if not Steer.sees(body, player.global_position):
-		var open: Vector3 = Steer.move_target(body, player.global_position) - body.global_position
+		var open: Vector3 = Steer.move_target(body, dest) - body.global_position
 		open.y = 0.0
 		if open.length_squared() > 0.01:
 			body.velocity = Steer.pace(body.get_tree(), body.speed, body) * open.normalized()
@@ -96,6 +114,7 @@ func _walk_post(body: CharacterBody3D, player: Node3D) -> bool:
 	return false
 
 
+## Лазер следит за игроком, затем фиксирует предсказанную точку и стреляет.
 func _aim(body: CharacterBody3D, delta: float, player: Node3D, offset: Vector3) -> void:
 	body.wind -= delta
 	if body.wind > Config.SNIPER_LOCK:
@@ -128,6 +147,7 @@ func _aim(body: CharacterBody3D, delta: float, player: Node3D, offset: Vector3) 
 	body.velocity = Vector3.ZERO
 
 
+## Идёт к посту, если игрок далеко или взгляда нет.
 func _hunt(body: CharacterBody3D, player: Node3D) -> void:
 	var post: Vector3 = Squad.goal(body, player.global_position)
 	var step: Vector3 = Steer.move_target(body, post) - body.global_position

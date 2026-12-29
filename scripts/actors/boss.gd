@@ -1,7 +1,11 @@
-## Командир объекта и командир группы. Две или три фазы, крупный удар только после замаха.
-## Док: docs/DESIGN_BIBLE.md › 8. Боссы; docs/BALANCE.md › Чем какая цель берётся
-## Связан с: catalog.gd и wave_manager.gd.
+## Командир объекта и командир группы: фазы, замах, удар и вызов свиты.
+## extends boss_attacks.gd (набор приёмов). catalog.gd ставит карточку, wave_manager.gd (выпуск групп противника по таймеру) создаёт тело. Крупный удар только после замаха.
+## Док: docs/ENEMIES.md
+
 extends "res://scripts/actors/boss_attacks.gd"
+
+## Подключает tension.gd (напряжение помещения).
+const Tension := preload("res://scripts/world/tension.gd")
 
 
 ## Ставит босса в группы, собирает тело и привязывает его к тактике.
@@ -18,12 +22,19 @@ func _ready() -> void:
 	_cue(float(Config.SPAWN_HZ.get(behavior, 85.0)))
 
 
+## Броня командира: Harm.strike (расчёт удара) читает её до здоровья.
 var armor: float = 0.0
+## Пул щита, если карточка его задала.
 var shield_hp: int = 0
+## Пластина спереди: сколько ударов ещё держит.
 var plate_front: int = 0
+## Пластина сбоку: сколько ударов ещё держит.
 var plate_side: int = 0
+## Передняя пластина уже пробита.
 var front_open: bool = false
+## Боковая пластина уже пробита.
 var side_open: bool = false
+## Тип последнего удара по командиру.
 var last_hit_kind: StringName = &""
 
 
@@ -52,6 +63,8 @@ func hurt(amount: int, kind: StringName, travel: Vector3, head: bool = false) ->
 ## Держит фазу: замах, удар, шаг в сторону и вызов свиты.
 func _physics_process(delta: float) -> void:
 	if hp <= 0 or not RunState.is_running(get_tree()) or SpawnEntry.locked(self):
+		return
+	if Tension.hold(self):
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player == null:
@@ -89,6 +102,7 @@ func _physics_process(delta: float) -> void:
 			step.y = 0.0
 			if step.length_squared() > 0.04:
 				velocity = Steer.pace(get_tree(), speed) * step.normalized()
+		# На замахе дальних ударов командир шагает вбок, чтобы не стоять на месте.
 		elif _attack == &"shot" or _attack == &"laser" or _attack == &"lob" or _attack == &"blink":
 			_sidestep()
 		if _wind <= 0.0:
@@ -128,6 +142,9 @@ func _physics_process(delta: float) -> void:
 			if _volley_tick <= 0.0:
 				_volley_tick = 0.1
 				_volley -= 1
+				var speaker := get_tree().get_first_node_in_group(&"sound")
+				if speaker != null and speaker.has_method(&"beam_at"):
+					speaker.call(&"beam_at", global_position)
 				if _on_beam(player):
 					_strike(player, Config.BOSS_SHOT)
 		else:
@@ -153,6 +170,7 @@ func _physics_process(delta: float) -> void:
 	var dist := offset.length()
 	if dist > 0.01:
 		_face(offset.normalized())
+		# На третьей фазе командир склада ходит быстрее на четверть.
 		var pace := speed * (1.25 if phase >= 3 and behavior == &"stock" else 1.0)
 		var heading := offset.normalized()
 		if behavior == &"stock" and dist >= 5.0 and dist <= 9.0:
@@ -269,6 +287,7 @@ func _resolve(player: Node3D) -> void:
 			_burst_gap = 0.0
 			_burst_fired = 0
 			_burst_cool = Config.BOSS_BURST_WAIT
+			# Занятость очереди: паузы между выстрелами плюс короткий хвост.
 			_busy = float(Config.BOSS_BURST_COUNT - 1) * Config.BOSS_BURST_GAP + 0.2
 		&"slam":
 			_slam(player)
@@ -301,6 +320,9 @@ func _resolve(player: Node3D) -> void:
 			_volley = 3
 			_volley_tick = 0.0
 			_busy = 0.45
+			var beam_sound := get_tree().get_first_node_in_group(&"sound")
+			if beam_sound != null and beam_sound.has_method(&"beam_at"):
+				beam_sound.call(&"beam_at", global_position)
 			if _on_beam(player):
 				_strike(player, Config.BOSS_SHOT)
 		&"break":

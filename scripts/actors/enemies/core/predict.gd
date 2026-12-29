@@ -1,11 +1,17 @@
-## Предсказанная точка игрока по сглаженной скорости и луч до препятствия.
-## Док: docs/ENEMIES.md › Как они думают
+## Предсказанная точка игрока: сглаженная скорость, ошибка прицела и луч до препятствия.
+## Таран, стрелок, снайпер, гранатомётчик и командир зовут point или intercept. note пишет положение игрока. extends RefCounted.
+## Док: docs/ENEMIES.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
 
+## Окно положений игрока: время и точка.
 static var _stamp: Array = []
+## Последнее направление хода игрока.
 static var _head: Vector3 = Vector3.FORWARD
 ## ≥ 0: часы проверки, чтобы пакет 500 прогонов не жил в одном кадре.
 static var _now_msec: int = -1
@@ -75,7 +81,7 @@ static func point(_space: Node, player: Node3D, t: float, seed_id: int = 0) -> V
 
 
 ## Перехват снаряда: t, где путь пули равен пути цели, не больше max_t.
-## delay — сколько ещё ждать до выстрела (замах линии), цель сдвигается на vel*delay.
+## Задержка delay — сколько ещё ждать до выстрела (замах линии), цель сдвигается на vel*delay.
 static func intercept(
 	_space: Node,
 	muzzle: Vector3,
@@ -97,11 +103,13 @@ static func intercept(
 	origin.y = muzzle.y
 	var w := origin - muzzle
 	w.y = 0.0
+	# Квадратное уравнение: путь пули равен пути цели за время t.
 	var a := vel.dot(vel) - speed * speed
 	var b := 2.0 * w.dot(vel)
 	var c := w.dot(w)
 	var t := cap
 	if absf(a) < 0.0001:
+		# Скорости почти равны: линейный случай, один корень.
 		if absf(b) > 0.0001:
 			t = clampf(-c / b, 0.0, cap)
 	else:
@@ -111,6 +119,7 @@ static func intercept(
 			var t1 := (-b - root) / (2.0 * a)
 			var t2 := (-b + root) / (2.0 * a)
 			t = cap
+			# Берём ближайшее положительное время не дальше потолка.
 			if t1 > 0.02 and t1 < t:
 				t = t1
 			if t2 > 0.02 and t2 < t:
@@ -150,6 +159,7 @@ static func clamp_ray(space: Node3D, from: Vector3, to: Vector3) -> Vector3:
 
 ## Небольшая ошибка, чтобы враг не целился идеально.
 static func _error(seed_id: int) -> Vector3:
+	# Псевдослучай из кода тела: угол полный круг, длина ошибки от трети до полной LEAD_ERROR.
 	var n := (seed_id * 1103515245 + 12345) & 0x7fffffff
 	var h := float(n) / 2147483647.0
 	var ang := h * TAU

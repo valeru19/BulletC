@@ -1,16 +1,26 @@
-## Экран настроек (атрибут shell). Вкладка «Игра» — тряска и переназначение клавиш (binds.gd).
+## Экран настроек: видео, звук, интерфейс, игра. Вкладка «Игра» — тряска и клавиши binds.gd.
+## Атрибут shell.gd (оболочка меню). Пишет настройки через оболочку. Бой не считает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
 
+## Оболочка меню, которая открыла этот экран.
 var _host: Node
+## Действие, для которого ждут новую клавишу.
 var _wait: StringName = &""
+## Захват уже слушает нажатие: клик по кнопке не считается клавишей.
 var _listen := false
+## Действие, которому хотят отдать занятую клавишу.
 var _steal_action: StringName = &""
+## Событие конфликта клавиш.
 var _steal_event: InputEvent = null
+## Окно вопроса «заменить клавишу».
 var _overlay: Control = null
 
 
@@ -91,7 +101,7 @@ func open(host: Node) -> void:
 	actions.add_child(back)
 
 
-## Экран, vsync, эффекты, жестокость.
+## Полный экран, vsync, счётчик кадров, эффекты, жестокость.
 func _video(grid: GridContainer, body_px: int) -> void:
 	var data: Dictionary = _host.get(&"settings")
 	_switch(grid, "Полный экран", bool(data.get("fullscreen", true)), "fullscreen", body_px)
@@ -343,7 +353,7 @@ func _reset() -> void:
 	_host.call(&"reset_settings_tab")
 
 
-## Захват клавиши. Esc отменяет. Колесо не назначается.
+## Захват клавиши. Пауза отменяет. Колесо не назначается.
 func _input(event: InputEvent) -> void:
 	if _overlay != null:
 		if _is_esc(event):
@@ -424,24 +434,28 @@ func confirm_steal() -> void:
 	_host.call(&"refresh")
 
 
-## «Нет» или Esc в окне конфликта.
+## «Нет» или пауза в окне конфликта.
 func deny_steal() -> void:
 	_clear_steal()
 	_host.call(&"refresh")
 
 
+## Начинает захват клавиши с кнопки строки.
 func _begin_bind(action: StringName) -> void:
 	begin_bind(action)
 
 
+## Фиксированную клавишу не переназначают.
 func _ignore_fixed(_action: StringName) -> void:
 	pass
 
 
+## Включает слух захвата на следующем кадре, чтобы клик не записался как клавиша.
 func _arm_listen() -> void:
 	_listen = true
 
 
+## Событие — клавиша паузы.
 func _is_esc(event: InputEvent) -> bool:
 	if not event.is_pressed() or event.is_echo():
 		return false
@@ -453,6 +467,7 @@ func _is_esc(event: InputEvent) -> bool:
 	return false
 
 
+## Окно: клавиша уже занята другим действием.
 func _conflict(owner: StringName) -> void:
 	if _overlay != null:
 		_overlay.queue_free()
@@ -496,6 +511,7 @@ func _conflict(owner: StringName) -> void:
 	row.add_child(no)
 
 
+## Красит кнопку, которая ждёт клавишу.
 func _paint_wait() -> void:
 	for node: Node in _walk(self):
 		if not node.has_meta(&"bind_id"):
@@ -512,6 +528,7 @@ func _paint_wait() -> void:
 			UiTheme.paint_button(button, "normal", false)
 
 
+## Все узлы дерева экрана.
 func _walk(node: Node) -> Array[Node]:
 	var out: Array[Node] = [node]
 	for child in node.get_children():
@@ -519,6 +536,7 @@ func _walk(node: Node) -> Array[Node]:
 	return out
 
 
+## Снимает окно конфликта и забывает занятую клавишу.
 func _clear_steal() -> void:
 	_steal_action = &""
 	_steal_event = null

@@ -1,32 +1,44 @@
-## Защита от взрыва укрытиями: слои ×0,5, стена 0, сломанный ящик всё равно режет.
-## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+## Защита от взрыва: слой укрытия режет урон, стена гасит, сломанный ящик всё равно режет.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, cover.gd, effects.gd.
+## Док: docs/IMPLEMENTED.md › Арены.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Узел эффектов.
 var _fx: Node
+## Собранный мир.
 var _world: Node3D
+## Число ошибок.
 var _bad := 0
 
 
+## Мишень взрыва: копит taken и снимает hp.
 class Probe extends CharacterBody3D:
 	var taken: int = 0
 	var hp: int = 100
 
 
+	## Урон игроку через take_damage.
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
 
 
+	## Урон врагу через hurt.
 	func hurt(amount: int, _kind: StringName, _dir: Vector3) -> void:
 		taken += amount
 		hp -= amount
 
 
+## Кадр 0 собирает мир и эффекты; кадр 1 гоняет все случаи взрыва и выходит.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_world = Node3D.new()
@@ -55,6 +67,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Один ящик на линии даёт половину открытого урона.
 func _open_vs_one() -> int:
 	var open_hit := _blast_at([], Vector3(0.0, 0.7, 4.0), false)
 	var one_hit := _blast_at([Vector3(0.0, 0.7, 2.0)], Vector3(0.0, 0.7, 4.0), false)
@@ -66,6 +79,7 @@ func _open_vs_one() -> int:
 	return 0
 
 
+## Два ящика на линии дают четверть открытого урона.
 func _two_layers() -> int:
 	var open_hit := _blast_at([], Vector3(0.0, 0.7, 5.0), false)
 	var two_hit := _blast_at(
@@ -79,6 +93,7 @@ func _two_layers() -> int:
 	return 0
 
 
+## Стена помещения на линии даёт урон 0.
 func _wall_zero() -> int:
 	var wall := StaticBody3D.new()
 	wall.collision_layer = Config.LAYER_WORLD
@@ -97,6 +112,7 @@ func _wall_zero() -> int:
 	return 0
 
 
+## Ящик, сломанный этим взрывом, всё равно режет урон цели.
 func _broken_still_shields() -> int:
 	var cover := _cover_at(Vector3(0.0, 0.7, 2.0), Config.WOOD_HP, &"wood")
 	var probe := _probe_at(Vector3(0.0, 0.7, 4.0), false)
@@ -123,6 +139,7 @@ func _broken_still_shields() -> int:
 	return 0
 
 
+## Металлическое укрытие теряет PLAYER_GRENADE_COVER прочности.
 func _cover_takes_90() -> int:
 	var cover := _cover_at(Vector3(0.0, 0.7, 2.0), Config.METAL_HP, &"metal")
 	_fx.call(
@@ -144,6 +161,7 @@ func _cover_takes_90() -> int:
 	return 0
 
 
+## Множитель защиты за ящиком одинаков для игрока и врага.
 func _player_matches_enemy() -> int:
 	var target := Vector3(0.0, 0.7, 4.0)
 	var covers: Array[Vector3] = [Vector3(0.0, 0.7, 2.0)]
@@ -165,6 +183,7 @@ func _player_matches_enemy() -> int:
 	return 0
 
 
+## Самоурон игрока за ящиком равен половине открытого самоурона.
 func _self_half() -> int:
 	_cover_at(Vector3(0.0, 0.7, 2.0), Config.METAL_HP, &"metal")
 	var probe := _probe_at(Vector3(0.0, 0.7, 4.0), true)
@@ -185,6 +204,7 @@ func _self_half() -> int:
 	return 0
 
 
+## Ставит укрытия в spots, взрывает в начале координат, возвращает урон мишени.
 func _blast_at(spots: Array, target: Vector3, as_player: bool) -> int:
 	var covers: Array[Node] = []
 	for spot: Vector3 in spots:
@@ -206,6 +226,7 @@ func _blast_at(spots: Array, target: Vector3, as_player: bool) -> int:
 	return hit
 
 
+## Ставит мишень в place в группе player или enemies.
 func _probe_at(place: Vector3, as_player: bool) -> Probe:
 	var probe := Probe.new()
 	probe.collision_layer = Config.LAYER_PLAYER if as_player else Config.LAYER_ENEMY
@@ -224,6 +245,7 @@ func _probe_at(place: Vector3, as_player: bool) -> Probe:
 	return probe
 
 
+## Ставит укрытие cover.gd в place с заданными hp и материалом.
 func _cover_at(place: Vector3, hp: int, material: StringName) -> Node:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -236,12 +258,14 @@ func _cover_at(place: Vector3, hp: int, material: StringName) -> Node:
 	return cover
 
 
+## Удаляет все узлы группы covers.
 func _clear_covers() -> void:
 	for node in get_nodes_in_group(&"covers"):
 		if is_instance_valid(node):
 			node.free()
 
 
+## Печатает ошибку и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

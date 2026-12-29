@@ -1,13 +1,16 @@
-## Обход укрытия. Прямой шаг, если до цели пусто. Иначе шаг в сторону,
-## где луч дальше проходит, и ближе к цели.
-## Стенд fsm_trace задаёт часы, nid и кинематический шаг меткой trace_id.
-## Без метки путь игры тот же: instance_id, кадры движка, move_and_slide.
-## Док: docs/DESIGN_BIBLE.md › Как системы встречаются в одной помещении
+## Шаг противника по полу: обход укрытия, расталкивание, высота и удержание внутри арены.
+## Тела зовут move_target, finish_move и keep_height. Стенд fsm_trace задаёт часы и метку trace_id. Без метки путь игры тот же. extends RefCounted.
+## Док: docs/DESIGN_BIBLE.md
+
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает spawn_entry.gd (вход тела через дверь).
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 
@@ -21,10 +24,12 @@ static var now_msec: int:
 		_now_msec = value
 
 
+## Задаёт часы стенда. Отрицательное значение возвращает часы движка.
 static func set_now(msec: int) -> void:
 	_now_msec = msec
 
 
+## Сбрасывает часы, кэш взгляда, сетку расталкивания и кэш тактики. Стенд зовёт между прогонами.
 static func reset_stand() -> void:
 	_now_msec = 0
 	_see_until.clear()
@@ -33,17 +38,19 @@ static func reset_stand() -> void:
 	Squad.reset_cache()
 
 
+## Текущие миллисекунды: часы стенда или Time.get_ticks_msec.
 static func _now() -> int:
 	return _now_msec if _now_msec >= 0 else Time.get_ticks_msec()
 
 
 ## Идентификатор для шага ИИ и фланга. Стенд может задать trace_id.
-static func nid(body: Object) -> int:
-	if body != null and body.has_meta(&"trace_id"):
-		return int(body.get_meta(&"trace_id"))
-	if body == null:
+static func nid(body: Variant) -> int:
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body):
 		return 0
-	return body.get_instance_id()
+	var obj := body as Object
+	if obj.has_meta(&"trace_id"):
+		return int(obj.get_meta(&"trace_id"))
+	return obj.get_instance_id()
 
 
 ## Кадр физики. Стенд задаёт trace_frame, иначе Engine.
@@ -53,20 +60,21 @@ static func phys_frame(body: Object) -> int:
 	return Engine.get_physics_frames()
 
 
-## Скорость шага. Аура офицера +20% бега у рядовых в 7 м с прямой видимостью.
+## Скорость шага. Аура офицера ускоряет рядовых в радиусе с прямой видимостью. Числа — config.gd.
 static func pace(_tree: SceneTree, base: float, body: Node = null) -> float:
 	if body != null and _officer_aura(body):
 		return base * (1.0 + Config.OFFICER_SPEED_BONUS)
 	return base
 
 
-## Пауза атаки короче на 15%, телеграф не сжимается.
+## Шаг паузы атаки. Аура офицера сокращает паузу. Замах не сжимается. Числа — config.gd.
 static func cool_delta(body: Node, delta: float) -> float:
 	if _officer_aura(body):
 		return delta / (1.0 - Config.OFFICER_WAIT_CUT)
 	return delta
 
 
+## Рядом живой офицер и взгляд до него доходит.
 static func _officer_aura(body: Node) -> bool:
 	var off := Squad.nearest_officer(body)
 	if off == null:
@@ -87,10 +95,22 @@ static func wake(body: CharacterBody3D) -> void:
 		body.remove_meta(&"post_rest")
 
 
-## Стенд без Jolt: сдвиг на velocity/60. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
+## Тело стоит в коридоре по данным тактики.
+static func in_corridor(body: Variant) -> bool:
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is Node3D):
+		return false
+	var spatial := body as Node3D
+	var tactics := _tactics_of(spatial)
+	if tactics == null or not tactics.has_method(&"in_corridor"):
+		return false
+	return bool(tactics.call(&"in_corridor", spatial.global_position))
+
+
+## Стенд без физического движка Jolt: сдвиг по скорости. Игра — move_and_slide. В стену скорость не гасится, скользит вдоль.
 static func _slide(body: CharacterBody3D) -> void:
-	_nav_rules(body)
-	_slide_along_wall(body)
+	if not in_corridor(body):
+		_nav_rules(body)
+		_slide_along_wall(body)
 	if body.has_meta(&"trace_id"):
 		var v: Vector3 = body.velocity
 		v.y = 0.0
@@ -100,10 +120,10 @@ static func _slide(body: CharacterBody3D) -> void:
 	body.move_and_slide()
 	if before.length_squared() < 0.04:
 		return
-	var after := Vector3(body.velocity.x, 0.0, body.velocity.z)
-	if after.length() >= before.length() * 0.35:
+	if body.get_slide_collision_count() <= 0:
 		return
 	var keep := before
+	var first_n := Vector3.ZERO
 	for i: int in body.get_slide_collision_count():
 		var hit := body.get_slide_collision(i)
 		var n: Vector3 = hit.get_normal()
@@ -111,16 +131,23 @@ static func _slide(body: CharacterBody3D) -> void:
 		if n.length_squared() < 0.01:
 			continue
 		n = n.normalized()
+		if first_n.length_squared() < 0.01:
+			first_n = n
 		if keep.dot(n) < 0.0:
 			keep -= n * keep.dot(n)
 	keep.y = 0.0
+	if keep.length_squared() < 0.01 and first_n.length_squared() > 0.01:
+		var tang := Vector3(-first_n.z, 0.0, first_n.x)
+		if before.dot(tang) < 0.0:
+			tang = -tang
+		keep = tang * before.length()
 	if keep.length_squared() < 0.01:
 		return
 	body.velocity.x = keep.x
 	body.velocity.z = keep.z
 
 
-## Если слева или справа стена ближе 0,45 м — убирает шаг в неё.
+## Если слева или справа стена близко, убирает шаг в неё.
 static func _slide_along_wall(body: CharacterBody3D) -> void:
 	var v := Vector3(body.velocity.x, 0.0, body.velocity.z)
 	if v.length_squared() < 0.04:
@@ -138,74 +165,114 @@ static func _slide_along_wall(body: CharacterBody3D) -> void:
 
 
 ## move_and_slide, либо покой если тело стоит на посту и не сдвигается.
-static func slide(body: CharacterBody3D, moving: bool) -> void:
-	if body == null or not is_instance_valid(body):
+static func slide(body: Variant, moving: bool) -> void:
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is CharacterBody3D):
 		return
+	var spatial := body as CharacterBody3D
 	var stagger := 0.0
-	if "_stagger" in body:
-		stagger = float(body.get(&"_stagger"))
+	if "_stagger" in spatial:
+		stagger = float(spatial.get(&"_stagger"))
 	if moving or stagger > 0.0:
-		wake(body)
-		_slide(body)
+		wake(spatial)
+		_slide(spatial)
 		return
-	if bool(body.get_meta(&"post_rest", false)):
-		body.velocity = Vector3.ZERO
+	if bool(spatial.get_meta(&"post_rest", false)):
+		spatial.velocity = Vector3.ZERO
 		return
-	_slide(body)
+	_slide(spatial)
 	var real: Vector3
-	if body.has_meta(&"trace_id"):
-		real = body.velocity
+	if spatial.has_meta(&"trace_id"):
+		real = spatial.velocity
 	else:
-		real = body.get_real_velocity()
+		real = spatial.get_real_velocity()
 	real.y = 0.0
 	if real.length() < 0.12:
-		body.set_meta(&"post_rest", true)
+		spatial.set_meta(&"post_rest", true)
 
 
 ## Слабое расталкивание по соседям в ячейке, не по всей комнате.
-static func apart(body: CharacterBody3D) -> void:
-	if body == null or not is_instance_valid(body):
+static func apart(body: Variant) -> void:
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is CharacterBody3D):
 		return
+	var spatial: CharacterBody3D = body as CharacterBody3D
 	var weight := Config.SEPARATION_WEIGHT
 	if weight <= 0.0:
 		return
 	var stride := maxi(1, Config.APART_STRIDE)
-	if (phys_frame(body) + nid(body)) % stride != 0:
+	if (phys_frame(spatial) + nid(spatial)) % stride != 0:
 		return
-	var kind := StringName(str(body.get(&"kind")))
+	var kind := StringName(str(spatial.get(&"kind")))
 	if kind == &"medic" or kind == &"summoner":
 		return
-	_fill_apart(body)
+	_fill_apart(spatial)
 	var self_r := Config.body_radius(kind)
-	var cell := _apart_cell(body.global_position)
+	var cell := _apart_cell(spatial.global_position)
 	var push := Vector3.ZERO
+	var hall := in_corridor(spatial)
+	var axis := _hall_axis(spatial) if hall else Vector3.ZERO
+	var ahead := false
 	for dx: int in [-1, 0, 1]:
 		for dz: int in [-1, 0, 1]:
 			var bucket: Variant = _apart_grid.get(Vector2i(cell.x + dx, cell.y + dz), [])
 			for other: Variant in bucket:
-				if other == body or other == null or not is_instance_valid(other):
+				if other == spatial or other == null or not is_instance_valid(other):
 					continue
 				if not (other is Node3D):
 					continue
 				var mate := other as Node3D
-				var gap: Vector3 = body.global_position - mate.global_position
+				var gap: Vector3 = spatial.global_position - mate.global_position
 				gap.y = 0.0
 				var his := Config.body_radius(StringName(str(mate.get(&"kind"))))
 				var need := self_r + his + 0.08
+				if hall and axis.length_squared() > 0.01:
+					var along_m: float = (mate.global_position - spatial.global_position).dot(axis)
+					if along_m > 0.05 and along_m < Config.CORRIDOR_AHEAD_M:
+						ahead = true
 				var dist := gap.length()
 				if dist >= need or dist < 0.0001:
 					continue
-				if _yield_narrow(body, mate):
+				if not hall and _yield_narrow(spatial, mate):
 					return
 				push += gap.normalized() * (need - dist) / need
+	if hall:
+		if axis.length_squared() < 0.01:
+			return
+		if ahead:
+			var fwd := Vector3(spatial.velocity.x, 0.0, spatial.velocity.z).dot(axis)
+			if fwd > 0.0:
+				spatial.velocity -= axis * fwd
+		if push.length_squared() < 0.0001:
+			return
+		var along := Vector3(spatial.velocity.x, 0.0, spatial.velocity.z).dot(axis)
+		push = axis * push.dot(axis)
+		spatial.velocity += push * weight
+		var now := Vector3(spatial.velocity.x, 0.0, spatial.velocity.z).dot(axis)
+		if absf(now) < absf(along):
+			spatial.velocity += axis * (along - now)
+		return
 	if push.length_squared() < 0.0001:
 		return
-	if not is_instance_valid(body):
+	if not is_instance_valid(spatial):
 		return
-	push = _apart_along(body, push)
+	push = _apart_along(spatial, push)
+	push = _apart_from_wall(spatial, push)
 	if push.length_squared() < 0.0001:
 		return
-	body.velocity += push * weight
+	spatial.velocity += push * weight
+
+
+## Поперечную составляющую в стену обнуляет, вдоль стены оставляет.
+static func _apart_from_wall(body: CharacterBody3D, push: Vector3) -> Vector3:
+	if in_corridor(body):
+		return push
+	var pos := body.global_position
+	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var hit := _cast(body, pos, pos + d * 0.55)
+		if hit >= 0.0 and hit < 0.45:
+			var into := push.dot(d)
+			if into > 0.0:
+				push -= d * into
+	return push
 
 
 ## В узком проходе толкает только вдоль хода, не в стену слева/справа.
@@ -235,6 +302,7 @@ static func _apart_along(body: CharacterBody3D, push: Vector3) -> Vector3:
 	return along * push.dot(along)
 
 
+## Собирает живые тела кадра в ячейки сетки расталкивания.
 static func _fill_apart(body: CharacterBody3D) -> void:
 	var frame := phys_frame(body)
 	if frame == _apart_frame:
@@ -251,6 +319,7 @@ static func _fill_apart(body: CharacterBody3D) -> void:
 		(_apart_grid[key] as Array).append(mate)
 
 
+## Ячейка сетки расталкивания по точке на полу.
 static func _apart_cell(at: Vector3) -> Vector2i:
 	var size := Config.APART_CELL
 	return Vector2i(int(floor(at.x / size)), int(floor(at.z / size)))
@@ -261,12 +330,17 @@ static func sees(body: Node3D, target: Vector3) -> bool:
 	return sees_from(body, body.global_position, target)
 
 
-## Тот же взгляд, но из заданной точки, не из глаз тела.
+## Кэш закрытого взгляда: ключ тела и квантованные точки.
 static var _see_until: Dictionary = { }
 
 
+## Тот же взгляд, но из заданной точки, не из глаз тела.
+
+
+## Взгляд из точки from (откуда смотрим) до цели. Один ящик пропускает, второй и стена закрывают.
 static func sees_from(body: Node3D, from: Vector3, target: Vector3) -> bool:
 	var id := nid(body)
+	# Квант 0,5 м и упаковка четырёх байт в один ключ кэша взгляда.
 	var qx := int(floor(target.x * 2.0)) + 128
 	var qz := int(floor(target.z * 2.0)) + 128
 	var fx := int(floor(from.x * 2.0)) + 128
@@ -343,7 +417,31 @@ static func is_far(body: Node3D, player: Node3D) -> bool:
 	return body.global_position.distance_squared_to(player.global_position) > far_sq
 
 
-## Одна комната и прямой взгляд: можно слоты. Коридор и чужая комната — нет.
+## Вид тела: свойство kind, иначе мета.
+static func kind_of(body: Object) -> StringName:
+	if body == null:
+		return &""
+	var value: Variant = body.get(&"kind")
+	if value != null:
+		return StringName(value)
+	if body.has_meta(&"kind"):
+		return StringName(body.get_meta(&"kind"))
+	return &""
+
+
+## Стрелок, снайпер, гранатомётчик, ветеран, пулемёт: к посту, не к 6 м.
+static func is_ranged(body: Object) -> bool:
+	var kind := kind_of(body)
+	return (
+		kind == &"shooter"
+		or kind == &"sniper"
+		or kind == &"grenadier"
+		or kind == &"heavy"
+		or kind == &"elite"
+	)
+
+
+## Одна комната и прямой взгляд. Коридор и чужая комната — нет.
 static func fight_space(body: Node3D, player: Node3D) -> bool:
 	if body != null and body.has_meta(&"rush"):
 		return not bool(body.get_meta(&"rush"))
@@ -356,32 +454,29 @@ static func fight_space(body: Node3D, player: Node3D) -> bool:
 	return same and sees(body, player.global_position)
 
 
-## Слоты: в открытой арене всегда при взгляде; на карте комнат — только ближе TRANSIT_DIST.
+## Слоты только у контактных в бою (та же комната, взгляд, ≤ TRANSIT). Дальние — посты, не слоты.
 static func slot_ok(body: Node3D, player: Node3D) -> bool:
+	if is_ranged(body):
+		return false
 	if not fight_space(body, player):
 		return false
-	var tactics := _tactics_of(body)
-	if tactics != null and tactics.has_method(&"has_zones") and bool(tactics.call(&"has_zones")):
-		return body.global_position.distance_to(player.global_position) <= Config.TRANSIT_DIST
-	return true
+	return body.global_position.distance_to(player.global_position) <= Config.TRANSIT_DIST
 
 
-## Транзит: чужая комната/коридор, нет взгляда или дальше TRANSIT_DIST.
-## Бой (дуги, ланж, пост) — та же комната, взгляд и не дальше ENGAGE_DIST.
-## Слоты в fight_space даже на беге: иначе в открытой комнате все схлопываются в одну точку.
+## Контактные: транзит — чужая комната или нет взгляда. Бой — та же комната и взгляд.
+## Дальние: транзит, пока нет взгляда в той же комнате.
 static func rush_mode(body: Node3D, player: Node3D) -> bool:
 	if body != null and body.has_meta(&"rush"):
 		return bool(body.get_meta(&"rush"))
 	if body == null or player == null:
 		return false
-	var dist := body.global_position.distance_to(player.global_position)
 	var space := fight_space(body, player)
-	var prev := bool(body.get_meta(&"rush_on", true))
-	var rush := prev
-	if dist > Config.TRANSIT_DIST or not space:
-		rush = true
-	elif dist <= Config.ENGAGE_DIST and space:
-		rush = false
+	if is_ranged(body):
+		body.set_meta(&"rush_on", not space)
+		return not space
+	## До TRANSIT ещё транзит: иначе в большой комнате бой включается в 13 м и transit_rush падает.
+	var dist := body.global_position.distance_to(player.global_position)
+	var rush := (not space) or dist > Config.TRANSIT_DIST - 0.65
 	body.set_meta(&"rush_on", rush)
 	return rush
 
@@ -457,8 +552,73 @@ static func _ray(
 	return world.direct_space_state.intersect_ray(params)
 
 
+## Ось коридора в этой точке. Нет тактики — нулевой вектор.
+static func _hall_axis(body: Node3D) -> Vector3:
+	var tactics := _tactics_of(body)
+	if tactics == null or not tactics.has_method(&"corridor_axis"):
+		return Vector3.ZERO
+	var axis: Vector3 = tactics.call(&"corridor_axis", body.global_position)
+	axis.y = 0.0
+	if axis.length_squared() < 0.01:
+		return Vector3.ZERO
+	return axis.normalized()
+
+
+## В коридоре или в очереди у входа: только ось, без поста и слотов.
+static func hall_duty(body: Variant, player: Variant) -> bool:
+	if typeof(body) != TYPE_OBJECT or not is_instance_valid(body) or not (body is Node3D):
+		return false
+	if typeof(player) != TYPE_OBJECT or not is_instance_valid(player) or not (player is Node3D):
+		return false
+	var spatial := body as Node3D
+	var hunter := player as Node3D
+	var tactics := _tactics_of(spatial)
+	if tactics != null and tactics.has_method(&"_on_hall_duty"):
+		return bool(tactics.call(&"_on_hall_duty", spatial, hunter.global_position))
+	return in_corridor(spatial)
+
+
+## Шаг по оси коридора. да — этот кадр уже закрыт, стрелять нельзя.
+static func chase_hall(body: Variant, player: Variant) -> bool:
+	if not hall_duty(body, player):
+		return false
+	if not (body is CharacterBody3D) or not (player is Node3D):
+		return false
+	var spatial: CharacterBody3D = body as CharacterBody3D
+	var hunter: Node3D = player as Node3D
+	wake(spatial)
+	## dest уже hall_goal из tactics.goal. Второй hall_goal в move_target сажает у рта AABB.
+	var dest := Squad.goal(spatial, hunter.global_position)
+	var pull: Vector3 = dest - spatial.global_position
+	pull.y = 0.0
+	if pull.length() > Config.AIM_RAY_EPSILON:
+		spatial.velocity = pull.normalized() * pace(
+			spatial.get_tree(), float(spatial.get(&"speed")), spatial
+		)
+		if spatial.has_method(&"face"):
+			spatial.call(&"face", pull.normalized())
+	else:
+		spatial.velocity = Vector3.ZERO
+	finish_move(
+		spatial,
+		pull.length() > 0.05,
+		false,
+		spatial.global_position.distance_to(hunter.global_position),
+		false,
+	)
+	keep_height(spatial, Config.ENEMY_HEIGHT * 0.5 + Config.PLAYER_FLOOR_CLEARANCE)
+	return true
+
+
 ## Куда шагнуть в этот кадр: к цели или вдоль стены, не в неё.
+## Ось коридора — только hall_duty (очередь / чужая комната), не голый AABB:
+## AABB часто заходит в комнату игрока и тогда удар не начинается.
 static func move_target(body: Node3D, goal: Vector3) -> Vector3:
+	if hall_duty(body, _player_of()):
+		var tactics := _tactics_of(body)
+		if tactics != null and tactics.has_method(&"hall_goal"):
+			return tactics.call(&"hall_goal", body, goal)
+		return goal
 	if body.has_meta(&"nav_detour"):
 		var detour: Vector3 = body.get_meta(&"nav_detour")
 		if body.global_position.distance_to(detour) < 0.55:
@@ -562,6 +722,10 @@ static func inside(at: Vector3, pad: float) -> Vector3:
 		var walls = null if SceneContext.current == null else SceneContext.current.walls
 		if walls != null:
 			return walls.clamp_inside(at, pad) as Vector3
+		var tactics := tree.get_first_node_in_group(&"tactics")
+		if tactics != null and tactics.has_method(&"clamp_world"):
+			return tactics.call(&"clamp_world", at, pad) as Vector3
+	## Нет маски и тактики: осада, меню или стенд без layout — квадрат арены из config.gd.
 	var h := Config.ARENA_HALF_EXTENT - pad
 	return Vector3(clampf(at.x, -h, h), at.y, clampf(at.z, -h, h))
 
@@ -608,12 +772,15 @@ static func _stay_inside(body: CharacterBody3D) -> void:
 
 ## Выталкивает тело, которое застряло в ящике.
 static func unstick(body: CharacterBody3D) -> void:
+	if in_corridor(body):
+		return
 	if body != null and body.has_meta(&"trace_id"):
 		return
 	var stride := maxi(1, Config.APART_STRIDE)
 	if (phys_frame(body) + nid(body)) % stride != 0:
 		return
 	_release(body)
+	_leave_corner(body)
 	if float(body.get_meta(&"buried", 0.0)) > 0.0:
 		return
 	var wanted := body.velocity
@@ -639,6 +806,27 @@ static func unstick(body: CharacterBody3D) -> void:
 	if best_clear < 0.45:
 		return
 	body.velocity = best * wanted.length()
+
+
+## Угол двух стен: скорость к свободной клетке, координату не пишем.
+static func _leave_corner(body: CharacterBody3D) -> void:
+	if in_corridor(body):
+		return
+	var tactics := _tactics_of(body)
+	if tactics == null or not tactics.has_method(&"nav_field"):
+		return
+	var nav: Variant = tactics.call(&"nav_field")
+	if nav == null or not nav.has_method(&"is_corner"):
+		return
+	if not bool(nav.is_corner(body.global_position)):
+		return
+	var pad := Config.ENEMY_RADIUS + Config.POST_WALL_PAD
+	var nxt: Vector3 = nav.uncorner(body.global_position, pad)
+	var pull := Vector3(nxt.x - body.global_position.x, 0.0, nxt.z - body.global_position.z)
+	if pull.length_squared() < 0.04:
+		return
+	var cap := maxf(_pace_cap(body), 1.2)
+	body.velocity = pull.normalized() * cap
 
 
 ## Отпускает тело после выталкивания.
@@ -735,20 +923,23 @@ static func _cast(body: Node3D, from: Vector3, to: Vector3) -> float:
 	return motion.length() * hit[0]
 
 
-## Узкий проход: протискивание ×0,6. Нет продвижения 1 с — соседняя клетка карты.
+## Узкий проход: скорость режется. Нет продвижения дольше порога — соседняя клетка карты. Числа — config.gd.
 static func _nav_rules(body: CharacterBody3D) -> void:
 	if body.has_meta(&"trace_id"):
+		return
+	if in_corridor(body):
 		return
 	var tactics := _tactics_of(body)
 	var kind := StringName(str(body.get(&"kind")))
 	var passage := 8.0
 	if tactics != null and tactics.has_method(&"passage_at"):
 		passage = float(tactics.call(&"passage_at", body.global_position))
+	# Не каждый кадр: таран и командир в узком проходе всё равно режут скорость.
 	if (phys_frame(body) + nid(body)) % Config.AI_STRIDE != 0:
 		if not (Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M):
 			return
 	if Config.nav_squeeze(kind) and passage + 0.001 < Config.NAV_NARROW_M:
-		var cap := float(body.get(&"speed")) * Config.NAV_WIDE_SQUEEZE
+		var cap := _pace_cap(body) * Config.NAV_WIDE_SQUEEZE
 		if cap < 0.05:
 			cap = 1.2 * Config.NAV_WIDE_SQUEEZE
 		var xz := Vector3(body.velocity.x, 0.0, body.velocity.z)
@@ -759,6 +950,7 @@ static func _nav_rules(body: CharacterBody3D) -> void:
 	_note_progress(body, tactics)
 
 
+## Если тело долго не сдвигается, ставит скорость к соседней клетке с большим просветом.
 static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 	var last: Vector3 = body.get_meta(&"nav_at", body.global_position)
 	var moved := body.global_position.distance_to(last)
@@ -771,18 +963,26 @@ static func _note_progress(body: CharacterBody3D, tactics: Node) -> void:
 	body.set_meta(&"nav_still", still)
 	if still < Config.NAV_NO_PROGRESS or tactics == null:
 		return
-	body.set_meta(&"nav_still", 0.0)
-	var nav: Variant = tactics.call(&"nav_field") if tactics.has_method(&"nav_field") else null
-	if nav == null:
+	if bool(body.get_meta(&"post_rest", false)):
 		return
-	var nxt: Vector3 = nav.step_toward(body.global_position, false, false)
-	var side := Vector3(-(nxt.z - body.global_position.z), 0.0, nxt.x - body.global_position.x)
-	if side.length_squared() < 0.01:
-		side = Vector3.RIGHT
-	body.set_meta(&"nav_detour", body.global_position + side.normalized() * Config.GRID_STEP)
+	body.set_meta(&"nav_still", 0.0)
+	if body.has_meta(&"nav_detour"):
+		body.remove_meta(&"nav_detour")
+	var nav: Variant = tactics.call(&"nav_field") if tactics.has_method(&"nav_field") else null
+	if nav == null or not nav.has_method(&"wider_step"):
+		return
+	var nxt: Vector3 = nav.wider_step(body.global_position)
+	var pull := Vector3(nxt.x - body.global_position.x, 0.0, nxt.z - body.global_position.z)
+	if pull.length_squared() < 0.04:
+		return
+	var cap := _pace_cap(body)
+	body.velocity = pull.normalized() * cap
 
 
+## В узком проходе тело без жетона или дальше от игрока останавливается и уступает соседу.
 static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
+	if in_corridor(body):
+		return false
 	if not Config.NAV_YIELD_ENABLE:
 		return false
 	var tactics := _tactics_of(body)
@@ -815,15 +1015,31 @@ static func _yield_narrow(body: CharacterBody3D, mate: Node3D) -> bool:
 	return true
 
 
-static func _tactics_of(body: Node) -> Node:
+## Скорость с тела. Нет поля или слишком мало — запасное значение в коде.
+static func _pace_cap(body: Object) -> float:
+	var raw: Variant = body.get(&"speed")
+	if raw is float or raw is int:
+		var cap := float(raw)
+		if cap >= 0.05:
+			return cap
+	return 2.4
+
+
+## Узел тактики из SceneContext или группы tactics.
+static func _tactics_of(_body: Variant) -> Node:
 	if SceneContext.current != null and SceneContext.current.tactics != null:
 		return SceneContext.current.tactics
-	if body.has_meta(&"tactics"):
-		return body.get_meta(&"tactics") as Node
-	return null
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group(&"tactics")
 
 
+## Игрок из сцены или группы. Стенды без SceneContext тоже видят тело.
 static func _player_of() -> Node3D:
-	if SceneContext.current != null:
-		return SceneContext.current.player
-	return null
+	if SceneContext.current != null and SceneContext.current.player != null:
+		return SceneContext.current.player as Node3D
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group(&"player") as Node3D

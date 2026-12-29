@@ -1,9 +1,11 @@
-## Магазин, клик по типу патрона, клетки обоймы.
-## Вызывает владелец. Ссылка на HUD — аргумент v.
+## Панель ствола: обойма, клик по типу патрона, клетки обоймы.
+## Вызывает hud.gd. Ссылка на панели боя — аргумент v.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
 

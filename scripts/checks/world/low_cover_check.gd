@@ -1,19 +1,32 @@
-## Низкие укрытия: пуля поверх, защита ≤1,5 м, fade, кэш постов.
-## Док: этап G2e-2. Проверка, в игру не входит.
+## Низкие укрытия: пуля поверх своего ящика, защита вблизи, высокое и бочка, fade, кэш постов.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/cover/cover.gd, scripts/combat/bullet.gd, scripts/world/cover/cover_fade.gd, scripts/world/cover/cover_kit.gd, scripts/world/tactics/tactics.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
+## Подключает cover_fade.gd.
 const FadeScript := preload("res://scripts/world/cover/cover_fade.gd")
+## Подключает cover_kit.gd.
 const CoverKit := preload("res://scripts/world/cover/cover_kit.gd")
+## Подключает tactics.gd.
 const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Служебное поле стенда проверки.
 var _fade: Node
+## Служебное поле стенда проверки.
 var _cam: Camera3D
+## Тактика стенда.
 var _tactics: Node
+## Число ошибок.
 var _bad := 0
 
 
@@ -21,18 +34,22 @@ class Probe extends CharacterBody3D:
 	var taken: int = 0
 	var hp: int = 100
 
+	## Копит урон в taken и снимает hp.
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
 
+	## Тот же учёт урона, что take_damage, для вызова hurt.
 	func hurt(amount: int, _kind: StringName, _dir: Vector3, _head: bool = false) -> void:
 		taken += amount
 		hp -= amount
 
+	## Пустой обработчик тряски прицела: пуля может его вызвать.
 	func add_aim_shake(_amount: float = 0.0) -> void:
 		pass
 
 
+## Кадр 0 собирает мир, тактику, fade и камеру; кадр 1 гоняет случаи низкого укрытия.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_world = Node3D.new()
@@ -70,6 +87,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Пуля игрока с ближней стороны низкого ящика прочность ящика не снимает.
 func _player_over_own() -> int:
 	var cover := _wood(Vector3(0.0, 0.0, 0.0))
 	var hp0 := int(cover.get(&"hp"))
@@ -82,6 +100,7 @@ func _player_over_own() -> int:
 	return 0
 
 
+## Игрок в 1 м за низким ящиком урона не получает, ящик прочность теряет.
 func _protect_player() -> int:
 	var cover := _wood(Vector3(0.0, 0.0, 0.0))
 	var hp0 := int(cover.get(&"hp"))
@@ -98,6 +117,7 @@ func _protect_player() -> int:
 	return 0
 
 
+## Игрок в 2 м за низким ящиком урон получает: защита дальше LOW_COVER_REACH не держит.
 func _player_far() -> int:
 	var cover := _wood(Vector3(0.0, 0.0, 0.0))
 	var player := _probe(Vector3(0.0, 0.8, -2.0), true)
@@ -110,6 +130,7 @@ func _player_far() -> int:
 	return 0
 
 
+## Пуля врага с ближней стороны низкого ящика прочность ящика не снимает.
 func _enemy_over_own() -> int:
 	var cover := _wood(Vector3(0.0, 0.0, 0.0))
 	var hp0 := int(cover.get(&"hp"))
@@ -122,6 +143,7 @@ func _enemy_over_own() -> int:
 	return 0
 
 
+## Враг в 1 м за низким ящиком урона не получает, ящик прочность теряет.
 func _protect_enemy() -> int:
 	var cover := _wood(Vector3(0.0, 0.0, 0.0))
 	var hp0 := int(cover.get(&"hp"))
@@ -138,6 +160,7 @@ func _protect_enemy() -> int:
 	return 0
 
 
+## Высокое металлическое укрытие останавливает пулю даже если игрок в 2,5 м.
 func _high_always() -> int:
 	var cover := _metal(Vector3(0.0, 0.0, 0.0))
 	var hp0 := int(cover.get(&"hp"))
@@ -154,6 +177,7 @@ func _high_always() -> int:
 	return 0
 
 
+## Бочка от попадания пули уходит из сцены.
 func _barrel_always() -> int:
 	var cover := _barrel(Vector3(0.0, 0.0, 0.0))
 	_shoot(Vector3(0.0, Config.BULLET_HEIGHT, -1.0), Vector3(0.0, 0.0, 1.0), true, 20)
@@ -165,6 +189,7 @@ func _barrel_always() -> int:
 	return 0
 
 
+## Пуля игрока в пустое низкое укрытие с 8 м прочность снимает.
 func _empty_plate() -> int:
 	var cover := _wood(Vector3(0.0, 0.0, 0.0))
 	var hp0 := int(cover.get(&"hp"))
@@ -177,6 +202,7 @@ func _empty_plate() -> int:
 	return 0
 
 
+## Низкий ящик и лафет fade не включают; высокое укрытие и стена включают.
 func _fade_low() -> int:
 	var player := _probe(Vector3(0.0, 0.8, 0.0), true)
 	_cam.global_position = player.global_position + Config.camera_offset_at(Config.CAMERA_DISTANCE)
@@ -220,6 +246,7 @@ func _fade_low() -> int:
 	return 0
 
 
+## После rebuild_low_posts есть пост не дальше LOW_COVER_REACH от низкого ящика.
 func _posts_cache() -> int:
 	_wipe()
 	var cover := _wood(Vector3(0.0, 0.0, 10.0))
@@ -239,6 +266,7 @@ func _posts_cache() -> int:
 	return 0
 
 
+## Запускает пулю и крутит _fly до 80 шагов или пока пуля не потрачена.
 func _shoot(origin: Vector3, dir: Vector3, from_player: bool, dmg: int) -> void:
 	var bullet := CharacterBody3D.new()
 	bullet.set_script(BulletScript)
@@ -252,6 +280,7 @@ func _shoot(origin: Vector3, dir: Vector3, from_player: bool, dmg: int) -> void:
 		bullet.free()
 
 
+## Низкое деревянное укрытие высотой LOW_COVER_HEIGHT.
 func _wood(place: Vector3) -> Node:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -265,6 +294,7 @@ func _wood(place: Vector3) -> Node:
 	return cover
 
 
+## Высокое металлическое укрытие обычного размера ящика.
 func _metal(place: Vector3) -> Node:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -277,6 +307,7 @@ func _metal(place: Vector3) -> Node:
 	return cover
 
 
+## Взрывная бочка.
 func _barrel(place: Vector3) -> Node:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -290,6 +321,7 @@ func _barrel(place: Vector3) -> Node:
 	return cover
 
 
+## Зонд-сфера игрока или врага в точке.
 func _probe(place: Vector3, as_player: bool) -> Probe:
 	var probe := Probe.new()
 	probe.collision_layer = Config.LAYER_PLAYER if as_player else Config.LAYER_ENEMY
@@ -308,6 +340,7 @@ func _probe(place: Vector3, as_player: bool) -> Probe:
 	return probe
 
 
+## Ящик коллизии заданного размера, слоя и группы.
 func _box(place: Vector3, size: Vector3, layer: int, group: StringName) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = layer
@@ -323,12 +356,14 @@ func _box(place: Vector3, size: Vector3, layer: int, group: StringName) -> Stati
 	return body
 
 
+## Удаляет узлы группы covers.
 func _clear_covers() -> void:
 	for node in get_nodes_in_group(&"covers"):
 		if is_instance_valid(node):
 			node.free()
 
 
+## Удаляет укрытия, игрока кроме камеры и врагов.
 func _wipe() -> void:
 	for node in get_nodes_in_group(&"covers"):
 		if is_instance_valid(node):
@@ -341,6 +376,7 @@ func _wipe() -> void:
 			node.free()
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1

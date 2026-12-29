@@ -1,16 +1,26 @@
-## Общее тело особого врага: урон, выстрел, смерть, сетка.
-## Роли поверх этого файла — enemy_special.gd. Рядовые бегун и стрелок — свои скрипты.
-## Док: docs/DESIGN_BIBLE.md › 6. Враги
+## Общее тело особого врага: урон, выстрел, лазер, портал, смерть и сетка.
+## enemy_special.gd (особые роли) наследует этот файл. Бегун и стрелок — свои скрипты. extends CharacterBody3D.
+## Док: docs/ENEMIES.md
+
 extends CharacterBody3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает affix.gd (усиление тела).
 const Affix := preload("res://scripts/actors/enemies/core/affix.gd")
+## Подключает squad.gd (слоты окружения).
 const Squad := preload("res://scripts/actors/enemies/core/squad.gd")
+## Подключает charge.gd (заряд опасности).
 const ChargeScript := preload("res://scripts/world/hazards/charge.gd")
+## Подключает spawn_entry.gd (вход тела через дверь).
 const SpawnEntry := preload("res://scripts/world/spawn_entry.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает enemy_silhouette.gd (силуэт тела).
 const EnemySilhouette := preload("res://scripts/actors/enemies/core/enemy_silhouette.gd")
 
 ## Вид особого врага.
@@ -19,41 +29,74 @@ var kind: StringName = &"swarm"
 var behavior: StringName = &"swarm"
 ## Текущее здоровье.
 var hp: int = 1
+## Шаг по полу.
 var speed: float = 3.0
+## Цвет тела вне замаха.
 var color: Color = Color.WHITE
+## Урон удара в упор.
 var melee_damage: int = 8
+## Дистанция удара в упор.
 var melee_range: float = 1.1
+## Пауза между ударами в упор.
 var melee_cooldown: float = 0.8
+## Склад пуль противника.
 var bullet_pool: Node = null
+## Убит бронебойным патроном.
 var killed_by_ap: bool = false
 ## Метки на этом теле.
 var affixes: Array = []
 
+## Здоровье на старте.
 var _max_hp: int = 1
+## Пауза до следующего действия роли.
 var _wait: float = 0.0
+## Остаток замаха.
 var _wind: float = 0.0
+## Остаток рывка тарана.
 var _dash: float = 0.0
+## Направление удара.
 var _aim: Vector3 = Vector3.FORWARD
+## Луч замаха снайпера или особой роли.
 var _laser: MeshInstance3D
+## Метка точки призыва радиста.
 var _portal: MeshInstance3D
+## Остаток показа метки призыва.
 var _portal_left: float = 0.0
+## Таран уже ударил игрока в этом рывке.
 var _hurt_player: bool = false
+## Материал тела особой роли.
 var _material: StandardMaterial3D
+## Остаток оглушения после обычного удара.
 var _stagger: float = 0.0
+## Остаток отбрасывания.
 var _knock: Vector3 = Vector3.ZERO
+## Остаток поиска у роя.
 var _search_left: float = 0.0
+## Угол поиска у роя.
 var _search_yaw: float = 0.0
+## Патроны в обойме снайпера.
 var _sniper_mag: int = 0
+## Остаток перезарядки снайпера.
 var _sniper_reload: float = 0.0
+## Остаток канала лечения медика.
 var _channel: float = 0.0
+## Пауза между тиками лечения.
 var _channel_tick: float = 0.0
+## Кого медик сейчас лечит.
 var _patient: Node3D
+## Остаток отдыха тарана после рывка.
 var _rest: float = 0.0
+## Остаток отскока роя после укуса.
 var _bounce: float = 0.0
+## Направление отскока роя.
 var _bounce_dir: Vector3 = Vector3.BACK
+## Рой уже кусал хотя бы раз.
 var _bit_once: bool = false
+## Линия рывка тарана на полу.
 var _dash_line: MeshInstance3D
+## Снайпер уже зафиксировал точку выстрела.
 var _lock_hold: bool = false
+## Зафиксированная точка выстрела снайпера.
 var _lock_at: Vector3 = Vector3.ZERO
 
 
@@ -64,71 +107,85 @@ var wait: float:
 		return _wait
 	set(value):
 		_wait = value
+## Остаток замаха. Публичное имя для ролей.
 var wind: float:
 	get:
 		return _wind
 	set(value):
 		_wind = value
+## Остаток рывка тарана. Публичное имя для ролей.
 var dash: float:
 	get:
 		return _dash
 	set(value):
 		_dash = value
+## Направление удара. Публичное имя для ролей.
 var aim: Vector3:
 	get:
 		return _aim
 	set(value):
 		_aim = value
+## Таран уже ударил игрока в этом рывке.
 var hurt_player: bool:
 	get:
 		return _hurt_player
 	set(value):
 		_hurt_player = value
+## Остаток отдыха тарана после рывка.
 var rest: float:
 	get:
 		return _rest
 	set(value):
 		_rest = value
+## Остаток отскока роя после укуса.
 var bounce: float:
 	get:
 		return _bounce
 	set(value):
 		_bounce = value
+## Направление отскока роя.
 var bounce_dir: Vector3:
 	get:
 		return _bounce_dir
 	set(value):
 		_bounce_dir = value
+## Рой уже кусал хотя бы раз.
 var bit_once: bool:
 	get:
 		return _bit_once
 	set(value):
 		_bit_once = value
+## Остаток поиска у роя.
 var search_left: float:
 	get:
 		return _search_left
 	set(value):
 		_search_left = value
+## Угол поиска у роя.
 var search_yaw: float:
 	get:
 		return _search_yaw
 	set(value):
 		_search_yaw = value
+## Патроны в обойме снайпера.
 var sniper_mag: int:
 	get:
 		return _sniper_mag
 	set(value):
 		_sniper_mag = value
+## Остаток перезарядки снайпера.
 var sniper_reload: float:
 	get:
 		return _sniper_reload
 	set(value):
 		_sniper_reload = value
+## Снайпер уже зафиксировал точку выстрела.
 var lock_hold: bool:
 	get:
 		return _lock_hold
 	set(value):
 		_lock_hold = value
+## Зафиксированная точка выстрела снайпера.
 var lock_at: Vector3:
 	get:
 		return _lock_at
@@ -137,56 +194,69 @@ var lock_at: Vector3:
 
 ## Публичные имена для модулей (линтер считает `_` приватным).
 ## Хранение остаётся в `_поле`.
+## Смерть тела: обёртка над _die для act_*.gd (поведение роли).
 func die() -> void:
 	_die()
+## Держит тело на высоте пола: обёртка над _lock_y.
 func lock_y() -> void:
 	_lock_y()
+## Материал тела. Публичное имя для ролей.
 var material: StandardMaterial3D:
 	get:
 		return _material
 	set(value):
 		_material = value
 
+## Шаг к точке: обёртка над _walk для act_*.gd (поведение роли).
 func walk(dest: Vector3) -> void:
 	_walk(dest)
 
 
+## Один выстрел: обёртка над _fire.
 func fire(direction: Vector3) -> void:
 	_fire(direction)
 
 
+## Лазер замаха: обёртка над _show_laser.
 func show_laser(target: Vector3, show: bool, locked: bool = false) -> void:
 	_show_laser(target, show, locked)
 
 
+## Линия рывка: обёртка над _show_dash_line.
 func show_dash_line(target: Vector3, show: bool) -> void:
 	_show_dash_line(target, show)
 
 
+## Короткий звук: обёртка над _cue.
 func cue(hz: float) -> void:
 	_cue(hz)
 
 
+## Красит тело: обёртка над _paint.
 func paint(wind_up: bool) -> void:
 	_paint(wind_up)
 
 
+## Вектор к игроку по полу: обёртка над _flat.
 func flat(player: Node3D) -> Vector3:
 	return _flat(player)
 
 
+## Нормализованный горизонтальный вектор: обёртка над _dir.
 func dir(offset: Vector3) -> Vector3:
 	return _dir(offset)
 
 
+## Поворот корпуса: обёртка над _face.
 func face(direction: Vector3) -> void:
 	_face(direction)
 
 
+## Шаг вбок: обёртка над _sidestep.
 func sidestep(player: Node3D) -> void:
 	_sidestep(player)
 
-## Снимает здоровье особого врага. Пластина и броня решаются до тела.
+## Снимает здоровье особого врага после меток. Если здоровье кончилось — смерть.
 func take_damage(amount: int) -> void:
 	if hp <= 0 or SpawnEntry.locked(self):
 		return
@@ -280,6 +350,9 @@ func _fire(direction: Vector3) -> void:
 		Config.SNIPER_BULLET_SPEED,
 	)
 	Squad.told_shot(self)
+	var speaker := get_tree().get_first_node_in_group(&"sound")
+	if speaker != null and speaker.has_method(&"enemy_shot"):
+		speaker.call(&"enemy_shot", &"sniper", origin)
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null:
 		night.call(&"mark_flash", self)
@@ -355,7 +428,7 @@ func _show_dash_line(target: Vector3, show: bool) -> void:
 	_dash_line.scale = Vector3(1.0, 1.0, length)
 
 
-## Метка на полу у двери (или запасной точки спавна).
+## Метка на полу у двери (или запасной точки появления).
 func _open_portal(at: Vector3) -> void:
 	if _portal != null:
 		_portal.queue_free()
@@ -514,7 +587,7 @@ func _build_body() -> void:
 	var radius := Config.body_radius(kind)
 	var height := Config.ENEMY_HEIGHT
 	if behavior == &"swarm":
-		# Пуля летит на высоте 0,8. Низкий шар до неё не достаёт, поэтому стойка выше видимого тела.
+		# Пуля летит на высоте из config.gd. Низкий шар до неё не достаёт, поэтому стойка выше видимого тела.
 		height = 1.2
 	elif behavior == &"sniper":
 		height = 1.8
@@ -590,6 +663,7 @@ func _paint(wind: bool) -> void:
 		return
 	var tint := Color(1.0, 0.85, 0.4) if wind else color
 	if behavior == &"summoner" and not wind:
+		# Радист пульсирует цветом, чтобы его было видно среди своих.
 		var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
 		tint = color.lerp(Color(0.85, 0.7, 1.0), pulse)
 	_material.albedo_color = tint
@@ -638,6 +712,6 @@ func _lock_y() -> void:
 	if behavior == &"swarm":
 		height = Config.SWARM_STAND
 	elif behavior == &"sniper":
-		# Capsule is 1.8 tall. The shared 0.7 stand put the feet through the floor.
+		# Капсула снайпера выше рядового. Общая стойка рядового утапливала ноги в пол.
 		height = 0.9
 	Steer.keep_height(self, height)

@@ -1,19 +1,38 @@
-## Комнаты G-fix2: схемы, размеры, коридоры, просвет, двери, арена, ящик аптечек. 1000×3.
-## Было → стало → причина: 3–6 комнат → 3–4, чтобы комнаты были просторнее.
-## Большая 16–22 → 22–28, малая 10–14 → 14–18: место для зазора 2,6 м.
-## Коридор 3,2/2,4 × 6–30 → 4 м × 4–10, стены по сетке: нет прострела и бортиков.
-## Укрытий 8–10/4–5/0–1 → 5–7/2–4/0, арена 28–34 со свободным кругом 16 м.
-## Проверка, в игру не входит. Док: docs/ARCHETYPES.md
+## Комнаты: схемы, размеры, коридоры, просвет, двери, арена командира, ящик аптечек. 1000 кодов × 3 объекта.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/archetypes.gd, scripts/world/room/layout.gd, scripts/world/room/room_shape.gd, scripts/world/room/room_graph.gd, scripts/world/cover/cover_stamp.gd, scripts/data/catalog.gd, scripts/world/tactics/tactics.gd, scripts/actors/enemies/core/steer.gd.
+## Док: docs/ARCHETYPES.md
+## Было: 3–6 комнат. Стало: 3–4. Причина: комнаты просторнее.
+## Было: большая 16–22, малая 10–14. Стало: большая 22–28, малая 14–18. Причина: зазор 2,6 м.
+## Было: коридор 3,2/2,4 × 6–30. Стало: 4 м × 4–10, стены по сетке. Причина: нет прострела и бортиков.
+## Было: укрытий 8–10/4–5/0–1. Стало: 5–7/2–4/0, арена 28–34 со свободным кругом 16 м.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает archetypes.gd (планы помещений).
 const Archetypes := preload("res://scripts/data/archetypes.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает room_graph.gd.
 const RoomGraph := preload("res://scripts/world/room/room_graph.gd")
+## Подключает cover_stamp.gd.
 const CoverStamp := preload("res://scripts/world/cover/cover_stamp.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
+const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает tactics.gd.
+const TacticsScript := preload("res://scripts/world/tactics/tactics.gd")
+## Подключает steer.gd (ход и взгляд противника).
+const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+
+## Сетка стенда число ошибок.
+var _layout_bad := 0
+## Шаг прогона.
+var _phase := 0
 
 
+## 1000 кодов × 3 объекта: повтор арены, снабжение, арены командиров, средние по архетипу и схемы.
 func _init() -> void:
 	var bad := 0
 	var why: Dictionary = { }
@@ -96,18 +115,30 @@ func _init() -> void:
 	print("ROOMS bad=%d" % bad)
 	for key: String in why.keys():
 		print("ROOMS why %s %d" % [key, int(why[key])])
+	_layout_bad = bad
+
+
+## После _init добавляет удар в дальней комнате и выходит.
+func _process(_delta: float) -> bool:
+	if _phase != 0:
+		return true
+	_phase = 1
+	var bad := _layout_bad + _far_strike()
 	if bad != 0:
 		push_error("комнаты разошлись с таблицей")
 		quit(1)
-		return
+		return true
 	print("ROOMS_EXIT 0")
 	quit(0)
+	return true
 
 
+## Нулевые счётчики средних по архетипу.
 func _empty_pack() -> Dictionary:
 	return { "n": 0, "rooms": 0, "halls": 0, "covers": 0, "enemy": 0, "clear": 0.0 }
 
 
+## Одна боевая арена: число комнат, схема, связность, размеры, коридоры, зазоры, вход, двери противника без прямой к старту, LAYOUT_VER.
 func _row(built: Dictionary, biome: int, code: int, why: Dictionary) -> int:
 	var id := StringName(built.get("archetype", &""))
 	var spec: Dictionary = Archetypes.room_spec(id)
@@ -148,6 +179,8 @@ func _row(built: Dictionary, biome: int, code: int, why: Dictionary) -> int:
 		var length := float(ncells / maxi(1, cw)) * Config.GRID_STEP
 		if length + 0.01 < Config.CORRIDOR_LEN_M.x or length - 0.01 > Config.CORRIDOR_LEN_M.y:
 			return _fail("длина", why)
+		if _hall_bent(hall):
+			return _fail("изгиб", why)
 	if _gaps_bad(built):
 		return _fail("зазор", why)
 	if _overlap(built):
@@ -175,6 +208,7 @@ func _row(built: Dictionary, biome: int, code: int, why: Dictionary) -> int:
 	return 0
 
 
+## Арена командира: одна комната ROOM_ARENA_M, без коридора, двери с двух стен, центр без укрытий, у командира ящик BOSS_KIT_N.
 func _arena_row(built: Dictionary, kind: StringName, why: Dictionary) -> int:
 	var rooms: Array = built.get("rooms", [])
 	if rooms.size() != 1:
@@ -221,6 +255,7 @@ func _arena_row(built: Dictionary, kind: StringName, why: Dictionary) -> int:
 	return 0
 
 
+## Укрытие или опасность в keepout, либо укрытие не проходит gap_ok.
 func _gaps_bad(built: Dictionary) -> bool:
 	var keep: Dictionary = CoverStamp.keepout(built)
 	var blocked: Dictionary = { }
@@ -241,6 +276,7 @@ func _gaps_bad(built: Dictionary) -> bool:
 	return false
 
 
+## Два укрытия на одной клетке.
 func _overlap(built: Dictionary) -> bool:
 	var seen: Dictionary = { }
 	for cover: Dictionary in built.get("covers", []):
@@ -251,6 +287,7 @@ func _overlap(built: Dictionary) -> bool:
 	return false
 
 
+## Комната, чей прямоугольник содержит клетку, иначе пустой словарь.
 func _room_of_cell(built: Dictionary, cell: Vector2i) -> Dictionary:
 	for room: Dictionary in built.get("rooms", []):
 		if (
@@ -263,6 +300,32 @@ func _room_of_cell(built: Dictionary, cell: Vector2i) -> Dictionary:
 	return { }
 
 
+## Коридор не прямой: пустые клетки, ширина не CORRIDOR_WIDE_CELLS или дыры в прямоугольнике.
+func _hall_bent(hall: Dictionary) -> bool:
+	var cells: Dictionary = hall.get("cells", { })
+	if cells.is_empty():
+		return true
+	var min_x := 99
+	var max_x := -99
+	var min_z := 99
+	var max_z := -99
+	for cell: Vector2i in cells.keys():
+		min_x = mini(min_x, cell.x)
+		max_x = maxi(max_x, cell.x)
+		min_z = mini(min_z, cell.y)
+		max_z = maxi(max_z, cell.y)
+	var cw := Config.CORRIDOR_WIDE_CELLS
+	var axis := StringName(hall.get("axis", &"x"))
+	if axis == &"x":
+		if max_z - min_z + 1 != cw:
+			return true
+		return (max_x - min_x + 1) * cw != cells.size()
+	if max_x - min_x + 1 != cw:
+		return true
+	return (max_z - min_z + 1) * cw != cells.size()
+
+
+## Длина стороны совпадает с одним из допустимых метров.
 func _side_ok(meters: float, pool: Array[float]) -> bool:
 	for v: float in pool:
 		if is_equal_approx(meters, v):
@@ -270,15 +333,18 @@ func _side_ok(meters: float, pool: Array[float]) -> bool:
 	return false
 
 
+## Клетка внутри пола сразу за дверью.
 func _in(built: Dictionary, door: Dictionary) -> Vector2i:
 	return RoomGraph.door_inward(door)
 
 
+## Номер зоны клетки или −1.
 func _room_of(built: Dictionary, cell: Vector2i) -> int:
 	var zone_of: Dictionary = built.get("zone_of", { })
 	return int(zone_of.get(cell, -1))
 
 
+## Отпечаток архетипа, схемы, числа комнат и размера маски.
 func _sig(built: Dictionary) -> String:
 	return "%s|%s|%d|%d" % [
 		String(built.get("archetype", &"")),
@@ -288,6 +354,70 @@ func _sig(built: Dictionary) -> String:
 	]
 
 
+## Комната дальше ±25 м: зажим 20 м не должен мешать дойти и ударить.
+func _far_strike() -> int:
+	var mask: Dictionary = { }
+	for x: int in range(-18, -9):
+		for z: int in range(-1, 2):
+			mask[Vector2i(x, z)] = true
+	var world := Node3D.new()
+	root.add_child(world)
+	var tactics := Node.new()
+	tactics.set_script(TacticsScript)
+	world.add_child(tactics)
+	tactics.add_to_group(&"tactics")
+	tactics.set_process(false)
+	tactics.call(&"bind", { "radius": 20, "span": 20, "mask": mask, "cores": { } })
+	var player := Node3D.new()
+	world.add_child(player)
+	player.global_position = Vector3(-30.0, 0.9, 0.0)
+	tactics.call(&"set_player", player)
+	var row: Dictionary = Catalog.enemies()[&"runner"]
+	var body := CharacterBody3D.new()
+	body.set_script(row["script"])
+	body.set(&"kind", &"runner")
+	body.set(&"hp", int(row["hp"]))
+	body.set(&"speed", float(row["speed"]))
+	body.set(&"melee_damage", int(row["melee_damage"]))
+	body.set(&"melee_range", float(row["melee_range"]))
+	body.set(&"melee_cooldown", float(row["melee_cooldown"]))
+	world.add_child(body)
+	body.global_position = Vector3(-35.0, 0.9, 0.0)
+	body.set_physics_process(false)
+	tactics.call(&"register_body", body)
+	tactics.call(&"step")
+	var melee := float(row["melee_range"])
+	var hit := false
+	for _i: int in 240:
+		tactics.call(&"step")
+		var posted: Variant = tactics.call(&"goal", body)
+		var dest: Vector3 = player.global_position
+		if posted is Vector3:
+			dest = posted as Vector3
+		body.global_position = dest
+		var held: Vector3 = Steer.inside(body.global_position, Config.ENEMY_RADIUS)
+		if absf(held.x) < 25.0:
+			world.free()
+			push_error("зажим ±20 м на x=%.1f" % held.x)
+			return 1
+		body.global_position = held
+		Steer.keep_height(body, 0.9)
+		if body.global_position.distance_to(player.global_position) <= melee:
+			hit = true
+			break
+	var at := body.global_position
+	world.free()
+	print("ROOMS far_strike hit=%s x=%.1f" % [str(hit), at.x])
+	if absf(at.x) < 25.0:
+		push_error("координата срезана до |x|<25")
+		return 1
+	if not hit:
+		push_error("в комнате за ±25 м удар не прошёл")
+		return 1
+	return 0
+
+
+## Считает причину; первые три раза пишет её в журнал; возвращает 1.
 func _fail(why: String, tally: Dictionary = { }) -> int:
 	tally[why] = int(tally.get(why, 0)) + 1
 	if int(tally[why]) <= 3:

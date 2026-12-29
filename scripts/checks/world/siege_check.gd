@@ -1,18 +1,26 @@
-## Геометрия трёх помещений, двери 3/3/2, следование только из другого помещения.
-## Док: docs/GLOSSARY.md. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Геометрия трёх помещений осады, двери 3/3/2, ящики, финальная волна, следование из другого помещения.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/data/catalog.gd, scripts/world/tactics/director.gd, scripts/world/siege/siege.gd, scripts/data/modes.gd, scripts/runtime/binds.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает director.gd.
 const Director := preload("res://scripts/world/tactics/director.gd")
+## Подключает siege.gd.
 const SiegeScript := preload("res://scripts/world/siege/siege.gd")
+## Подключает modes.gd (сценарии и сложность).
 const Modes := preload("res://scripts/data/modes.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
 
+## Прогон уже запущен.
 var _ran := false
 
 
+## Один раз регистрирует клавиши, поднимает siege и гоняет все случаи.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return true
@@ -42,6 +50,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Сверяет константы осады: первая пауза, интервал, число волн, следование, потолок, эвакуация, добыча ящика.
 func _numbers() -> int:
 	if Config.SIEGE_FIRST_DELAY != 20.0:
 		return _bad("первая пауза не 20 с")
@@ -60,6 +69,7 @@ func _numbers() -> int:
 	return 0
 
 
+## Раскладка кода 7: без опасностей, 8 точек появления 3/3/2, три помещения по оси X, стены и двери, проход не уже SIEGE_PASS.
 func _layout(siege: Node) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -91,6 +101,7 @@ func _layout(siege: Node) -> int:
 	return 0
 
 
+## Коды 42, 7 и 999999 повторяют раскладку и дают разные отпечатки.
 func _codes(siege: Node) -> int:
 	var codes: Array = [42, 7, 999999]
 	var hashes: Dictionary = { }
@@ -112,6 +123,7 @@ func _codes(siege: Node) -> int:
 	return bad
 
 
+## Собирает раскладку кода, считает нарушения и отпечаток укрытий, появления и стен.
 func _build(siege: Node, code: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = code
@@ -122,6 +134,7 @@ func _build(siege: Node, code: int) -> Dictionary:
 	return pack
 
 
+## Число укрытий, появление 3/3/2 не на укрытии и в своём помещении, укрытия не в стенах.
 func _invariants(siege: Node, layout: Dictionary) -> Dictionary:
 	var bad := 0
 	var covers: Array = layout.get("covers", [])
@@ -157,6 +170,7 @@ func _invariants(siege: Node, layout: Dictionary) -> Dictionary:
 	return { "bad": bad }
 
 
+## Прямоугольник укрытия не пересекает ни одну стену раскладки.
 func _cover_clear(cover: Dictionary, walls: Array) -> bool:
 	var step := Config.GRID_STEP
 	var cx := float(cover["x"]) * step
@@ -172,6 +186,7 @@ func _cover_clear(cover: Dictionary, walls: Array) -> bool:
 	return true
 
 
+## Строка из вида и клетки укрытий, клеток появления и позиций стен.
 func _hash(layout: Dictionary) -> String:
 	var bits: PackedStringArray = PackedStringArray()
 	for row: Dictionary in layout.get("covers", []):
@@ -184,6 +199,7 @@ func _hash(layout: Dictionary) -> String:
 	return "|".join(bits)
 
 
+## Финальная группа осады: без командира, в пределах потолка вида, с ветераном, офицером, тремя боевиками, двумя таранами и тремя собаками; первая группа не пустая.
 func _waves() -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -211,6 +227,7 @@ func _waves() -> int:
 	return 0
 
 
+## Ящики после волн 4 и 8, на 16 волнах ещё после 12; после последней волны ящика нет; трети волн — склад и двор.
 func _crates() -> int:
 	var n: PackedInt32Array = SiegeScript.crate_waves(12)
 	if n.size() != 2 or n[0] != 4 or n[1] != 8:
@@ -225,6 +242,7 @@ func _crates() -> int:
 	return 0
 
 
+## Пауза следования держит тела; враг в помещении игрока не замирает, враг в другом помещении задержан; пустая арена пускает появление.
 func _follow(siege: Node) -> int:
 	siege.set(&"room", 0)
 	siege.set(&"follow_left", 4.0)
@@ -268,6 +286,7 @@ func _follow(siege: Node) -> int:
 	return 0
 
 
+## В каталоге есть офицер, в тексте осады есть «эвакуации», действие фонаря остаётся в InputMap.
 func _flags() -> int:
 	if not Catalog.enemies().has(&"officer"):
 		return _bad("нет офицера")
@@ -278,6 +297,7 @@ func _flags() -> int:
 	return 0
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _bad(why: String) -> int:
 	push_error(why)
 	return 1

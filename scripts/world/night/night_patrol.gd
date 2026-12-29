@@ -1,31 +1,41 @@
-## Точки патруля (2–3), конус патруля, гашение после обнаружения.
-## Вызывает владелец из своего тика. Ссылка на ночь — n.
-## Стенд fsm_trace: nid и кинематический шаг по метке; без метки путь игры тот же.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Патруль стрелка без ПНВ: точки, шаг, срыв после обнаружения, лампа конуса.
+## Не узел. Зовёт night.gd. Ссылка на night.gd — n. Стенд с меткой trace_id шагает иначе.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает steer.gd (ход и взгляд противника).
 const Steer := preload("res://scripts/actors/enemies/core/steer.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 
+## Тело сейчас на патруле.
 func on_patrol(n: Node, body: Node) -> bool:
 	return is_patrol(n, body)
 
 
+## Ночной шаг: патруль, срыв при шуме или взгляде, иначе поиск. Ложь — обычный ИИ.
 func tick_night(n: Node, body: CharacterBody3D, player: Node3D, pace: float) -> bool:
 	if not n.active() or n.room_lit:
 		return false
 	if is_patrol(n, body):
 		if n.searching(body) or n.sees_player(body, player):
 			break_patrol(n, body, player)
-		else:
-			walk_patrol(n, body)
-			return true
+			## Сразу бой: конус патруля гаснет, tick_lost в том же кадре уводит на wander.
+			return false
+		walk_patrol(n, body)
+		return true
+	## Уже видел — очередь с поста, не hunt на last_known, пока ночь не сбросит night_alert.
+	if flag(body, &"night_alert"):
+		return false
 	return n.tick_lost(body, player, pace)
 
 
+## Тело не видит героя и идёт к hunt_point. Ложь — ночь выключена или герой виден.
 func tick_lost(n: Node, body: CharacterBody3D, player: Node3D, pace: float) -> bool:
 	if not n.active() or n.room_lit:
 		return false
@@ -47,6 +57,7 @@ func tick_lost(n: Node, body: CharacterBody3D, player: Node3D, pace: float) -> b
 	return true
 
 
+## Ставит стрелку без ПНВ точки патруля по маске комнаты или по арене.
 func arm_patrol(n: Node, body: Node3D, rng: RandomNumberGenerator = null) -> void:
 	if not n.active() or n.room_lit or body == null:
 		return
@@ -88,6 +99,7 @@ func arm_patrol(n: Node, body: Node3D, rng: RandomNumberGenerator = null) -> voi
 	body.set_meta(&"patrol_i", 0)
 
 
+## Ведёт стрелка к текущей точке патруля и переключает следующую у цели.
 func walk_patrol(_n: Node, body: CharacterBody3D) -> void:
 	var points: Array = []
 	if body.get(&"patrol_points") is Array:
@@ -124,6 +136,7 @@ func walk_patrol(_n: Node, body: CharacterBody3D) -> void:
 	_step(body)
 
 
+## Срывает патруль: тело в тревоге и ищет последнюю точку героя.
 func break_patrol(n: Node, body: Node, player: Node3D) -> void:
 	set_flag(body, &"patrol", false)
 	set_flag(body, &"night_alert", true)
@@ -134,6 +147,7 @@ func break_patrol(n: Node, body: Node, player: Node3D) -> void:
 		n.search[id] = { "pos": player.global_position, "left": Config.SEARCH_TIME }
 
 
+## Стрелок без ПНВ с флагом patrol.
 func is_patrol(n: Node, body: Node) -> bool:
 	if body == null or n.kind(body) != &"shooter":
 		return false
@@ -142,6 +156,7 @@ func is_patrol(n: Node, body: Node) -> bool:
 	return flag(body, &"patrol")
 
 
+## Вешает конус лампы на стрелка и показывает его только на патруле в темноте.
 func patrol_light(n: Node, body: Node3D) -> void:
 	if n.kind(body) != &"shooter":
 		return
@@ -160,12 +175,14 @@ func patrol_light(n: Node, body: Node3D) -> void:
 	lamp.visible = n.active() and not n.room_lit and is_patrol(n, body)
 
 
+## Читает флаг с поля тела или из меты.
 func flag(body: Node, key: StringName) -> bool:
 	if body.get(key) == true:
 		return true
 	return body.has_meta(key) and body.get_meta(key) == true
 
 
+## Пишет флаг в мету и в поле тела, если поле есть.
 func set_flag(body: Node, key: StringName, on: bool) -> void:
 	body.set_meta(key, on)
 	if body.get(key) != null:

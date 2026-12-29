@@ -1,14 +1,19 @@
-## Этап 33: восемь стволов, слоты, старт с револьвера, подбор с пола, падение урона.
-## Док: docs/DESIGN_BIBLE.md › 5. Оружие. Проверка, в игру не входит
-## Путеводитель: docs/CODE_GUIDE.md.
+## Восемь стволов: старт, карточки, слоты, подбор, сейв, режимы штурмовой, старый id sniper.
+## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, relics.gd, harm.gd, weapon.gd.
+## Док: docs/WEAPONS.md.
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает weapon.gd (ствол в руках).
 const WeaponScript := preload("res://scripts/combat/weapons/weapon.gd")
 
 
+## Собирает ствол и гоняет старт, карточки, слоты, замену, сейв, темп и дробовик.
 func _process(_delta: float) -> bool:
 	var weapon := Node.new()
 	weapon.set_script(WeaponScript)
@@ -35,6 +40,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## После reset_slots в первом слоте револьвер, барабан и запас не пустые.
 func _start(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	if (
@@ -51,6 +57,7 @@ func _start(weapon: Node) -> int:
 	return 0
 
 
+## Карточки восьми стволов: урон, интервал, магазин, падение, голова, дробовик, гранатомёт, укрытия.
 func _cards() -> int:
 	var rows: Array[Dictionary] = [
 		{
@@ -201,6 +208,7 @@ func _cards() -> int:
 	return 0
 
 
+## Четыре слота принимают стволы; пятый при полном поясе не встаёт и не стирает штурмовую.
 func _slots(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	weapon.call(&"equip_slot", &"smg")
@@ -217,6 +225,7 @@ func _slots(weapon: Node) -> int:
 	return 0
 
 
+## Подбор с пола в свободный слот; при полном поясе спрашивает замену или отмену.
 func _swap(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	var dropped: Dictionary = weapon.call(&"take_floor_gun", &"rifle", "aaa", 10)
@@ -262,6 +271,7 @@ func _swap(weapon: Node) -> int:
 	return 0
 
 
+## Ствол id (через live_id) лежит в одном из четырёх слотов.
 func _carries(weapon: Node, id: StringName) -> bool:
 	var live := Relics.live_id(id)
 	return (
@@ -270,6 +280,7 @@ func _carries(weapon: Node, id: StringName) -> bool:
 	)
 
 
+## Индекс слота ствола id: 0–2 или 3.
 func _index(weapon: Node, id: StringName) -> int:
 	if weapon.get(&"slot_a") == id:
 		return 0
@@ -280,6 +291,7 @@ func _index(weapon: Node, id: StringName) -> int:
 	return 3
 
 
+## Старый сейв из трёх слотов читается как четыре; винтовка читается как штурмовая.
 func _old(weapon: Node) -> int:
 	weapon.call(
 		&"apply_run",
@@ -314,6 +326,7 @@ func _old(weapon: Node) -> int:
 	return 0
 
 
+## Три режима штурмовой и раскрутка пулемёта меняют shot_gap.
 func _cadence(weapon: Node) -> int:
 	weapon.call(&"reset_slots")
 	weapon.call(&"equip_slot", &"rifle")
@@ -340,6 +353,7 @@ func _cadence(weapon: Node) -> int:
 	return 0
 
 
+## Сейв sniper и sniper_rifle читается как sniper_rifle; в файл пишется sniper.
 func _legacy_sniper(weapon: Node) -> int:
 	weapon.call(
 		&"apply_run",
@@ -377,6 +391,7 @@ func _legacy_sniper(weapon: Node) -> int:
 	return 0
 
 
+## Старт дробовика — обычные патроны; находка с пола тоже обычные, не AP.
 func _shotgun_fmj(weapon: Node) -> int:
 	weapon.call(&"close_offer")
 	weapon.call(&"reset_slots")
@@ -407,6 +422,7 @@ func _shotgun_fmj(weapon: Node) -> int:
 	return 0
 
 
+## При четырёх слотах окно замены показывает четыре кнопки; accept_swap ставит ствол в слот 4.
 func _swap_four(weapon: Node) -> int:
 	weapon.call(&"close_offer")
 	weapon.call(&"reset_slots")
@@ -432,6 +448,7 @@ func _swap_four(weapon: Node) -> int:
 	return 0
 
 
+## Печатает ошибку и возвращает 1.
 func _bad(text: String) -> int:
 	push_error(text)
 	return 1

@@ -1,18 +1,27 @@
 ## Экранные переходы оболочки: открыть, перерисовать, скрипт страницы, фокус.
-## Команды операции остаются в shell.gd. Вызывает владелец. Ссылка на оболочку — s.
-## nav.gd — таблица Esc/крошек, не владелец перерисовки сцены.
+## Команды операции остаются в shell.gd (оболочка меню). nav.gd — таблица паузы и крошек.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
+## Подключает nav.gd.
 const Nav := preload("res://scripts/ui/nav.gd")
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает menu.gd.
 const MenuScreen := preload("res://scripts/ui/screens/menu.gd")
+## Подключает new_run.gd.
 const NewRunScreen := preload("res://scripts/ui/screens/new_run.gd")
+## Подключает map.gd.
 const MapScreen := preload("res://scripts/ui/screens/map.gd")
+## Подключает pause.gd.
 const PauseScreen := preload("res://scripts/ui/screens/pause.gd")
+## Подключает settings.gd.
 const SettingsScreen := preload("res://scripts/ui/screens/settings.gd")
+## Подключает codex.gd.
 const CodexScreen := preload("res://scripts/ui/screens/codex.gd")
+## Подключает records.gd.
 const RecordsScreen := preload("res://scripts/ui/screens/records.gd")
+## Подключает run_end.gd.
 const EndScreen := preload("res://scripts/ui/screens/run_end.gd")
 
 

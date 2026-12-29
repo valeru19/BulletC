@@ -1,27 +1,37 @@
-## Прыжок героя через низкое укрытие (ящик, лафет, низкая плита). Не узел: герой зовёт tick.
-## Тело остаётся на полу, дугу показывает модель. Столкновение с этим укрытием снимается на время.
-## Откат тот же, что у уклонения. Неуязвимости нет. Осада не вызывает.
-## Док: docs/IMPLEMENTED.md › Мир и состояния
+## Прыжок героя через низкое укрытие: тело остаётся на полу, дугу показывает модель.
+## Не узел. player.gd (герой) зовёт try_begin, tick и paint_hints. Столкновение с этим укрытием снимается на время. Откат тот же, что у уклонения. Неуязвимости нет. Осада прыжок не вызывает.
+## Док: docs/IMPLEMENTED.md
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает room_shape.gd.
 const RoomShape := preload("res://scripts/world/room/room_shape.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
+const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
 ## Секунды до приземления. Ноль — не прыгает.
 var left: float = 0.0
 ## Точка, откуда стартовал. Сейв в прыжке читает её.
 var origin: Vector3 = Vector3.ZERO
+## Точка приземления за укрытием.
 var _land: Vector3 = Vector3.ZERO
+## Плиты укрытия, с которыми на время снято столкновение.
 var _covers: Array[Node] = []
+## Положения сеток героя до дуги.
 var _mesh_rest: Dictionary = { }
+## Подписи «Перепрыгнуть» по идентификатору укрытия.
 var _hints: Dictionary = { }
 
 
+## Идёт прыжок: ствол, удар и уклонение ждут приземления.
 func busy() -> bool:
 	return left > 0.0
 
 
+## Позиция для сейва: в прыжке — точка старта, иначе текущая.
 func save_pos(player: Node3D) -> Vector3:
 	if busy():
 		return origin
@@ -38,6 +48,7 @@ func restore(player: CharacterBody3D) -> void:
 	left = 0.0
 
 
+## Укрытие сломали во время прыжка: снимает исключение столкновения с этой плитой.
 func on_cover_gone(player: CharacterBody3D, cover: Node) -> void:
 	if not busy():
 		return
@@ -81,6 +92,7 @@ func try_begin(player: CharacterBody3D, move: Vector3, board: Node) -> bool:
 	return true
 
 
+## Ведёт тело по прямой к точке приземления и поднимает сетки по дуге.
 func tick(player: CharacterBody3D, delta: float) -> void:
 	if not busy() or player == null:
 		return
@@ -98,6 +110,7 @@ func tick(player: CharacterBody3D, delta: float) -> void:
 	player.global_position = Vector3(_land.x, origin.y, _land.z)
 
 
+## Показывает подпись на укрытии, через которое сейчас можно прыгнуть.
 func paint_hints(player: Node3D, move: Vector3) -> void:
 	var flat := Vector3(move.x, 0.0, move.z)
 	var dir := Vector3.ZERO
@@ -113,6 +126,7 @@ func paint_hints(player: Node3D, move: Vector3) -> void:
 		_hint(body, mark, show)
 
 
+## Срывает перезарядку ствола и заряд ночи в момент старта прыжка.
 func _interrupt(player: Node) -> void:
 	var weapon := player.get_node_or_null("Weapon")
 	if weapon != null and weapon.has_method(&"abort_reload"):
@@ -122,6 +136,7 @@ func _interrupt(player: Node) -> void:
 		night.call(&"interrupt_charge")
 
 
+## Ближайшее низкое укрытие в сторону хода, через которое можно прыгнуть.
 func _pick(player: Node3D, dir: Vector3) -> Node3D:
 	var best: Node3D = null
 	var best_d := Config.LOW_COVER_REACH + 0.01
@@ -143,6 +158,7 @@ func _pick(player: Node3D, dir: Vector3) -> Node3D:
 	return best
 
 
+## Все плиты того же сборного укрытия, иначе одна выбранная плита.
 func _plates(player: Node, cover: Node) -> Array[Node]:
 	var out: Array[Node] = []
 	if not cover.has_meta(&"kit_id"):
@@ -157,6 +173,7 @@ func _plates(player: Node, cover: Node) -> Array[Node]:
 	return out
 
 
+## Точка за дальней гранью укрытия по направлению прыжка.
 func _landing(player: CharacterBody3D, plates: Array[Node], dir: Vector3) -> Vector3:
 	var mn := Vector3(INF, 0.0, INF)
 	var mx := Vector3(-INF, 0.0, -INF)
@@ -176,6 +193,7 @@ func _landing(player: CharacterBody3D, plates: Array[Node], dir: Vector3) -> Vec
 	return mid + dir * (along + Config.PLAYER_RADIUS + Config.VAULT_LAND_PAD)
 
 
+## Половина размера укрытия по полу: плита, колонна или ящик.
 func _half(cover: Node3D) -> Vector3:
 	if cover.get(&"plate_kind") != &"":
 		var size: Vector3 = cover.get(&"plate_size")
@@ -189,13 +207,12 @@ func _half(cover: Node3D) -> Vector3:
 	return Vector3(box.x * 0.5, 0.0, box.z * 0.5)
 
 
+## Точка приземления внутри маски комнаты и без чужого тела.
 func _land_free(player: CharacterBody3D, land: Vector3, plates: Array[Node]) -> bool:
-	var host: Node = player.get_tree().current_scene
 	var layout: Dictionary = { }
-	if host != null:
-		var raw: Variant = host.get(&"layout")
-		if raw is Dictionary:
-			layout = raw
+	var bag := SceneContext.current
+	if bag != null:
+		layout = bag.layout
 	var mask: Dictionary = layout.get("mask", { })
 	if not mask.is_empty():
 		var cell := RoomShape.cell_of(land)
@@ -217,6 +234,7 @@ func _land_free(player: CharacterBody3D, land: Vector3, plates: Array[Node]) -> 
 	return space.intersect_shape(probe, 1).is_empty()
 
 
+## Запоминает положения сеток героя, чтобы потом вернуть их после дуги.
 func _store_meshes(player: Node) -> void:
 	_mesh_rest.clear()
 	for child in player.get_children():
@@ -224,6 +242,7 @@ func _store_meshes(player: Node) -> void:
 			_mesh_rest[child] = (child as MeshInstance3D).position
 
 
+## Поднимает сетки героя по синусу: тело при этом остаётся на полу.
 func _arc_meshes(player: Node, t: float) -> void:
 	var lift := sin(t * PI) * Config.VAULT_ARC
 	for child: Variant in _mesh_rest.keys():
@@ -234,6 +253,7 @@ func _arc_meshes(player: Node, t: float) -> void:
 		mesh.position = rest + Vector3(0.0, lift, 0.0)
 
 
+## Возвращает сетки героя на места, которые были до прыжка.
 func _restore_meshes(player: Node) -> void:
 	for child: Variant in _mesh_rest.keys():
 		if child == null or not is_instance_valid(child):
@@ -244,6 +264,7 @@ func _restore_meshes(player: Node) -> void:
 		return
 
 
+## Создаёт или прячет подпись над укрытием.
 func _hint(cover: Node3D, mark: String, show: bool) -> void:
 	var label: Label3D = _hints.get(cover.get_instance_id(), null)
 	if not show:
@@ -263,6 +284,7 @@ func _hint(cover: Node3D, mark: String, show: bool) -> void:
 	label.visible = true
 
 
+## Осада сейчас идёт: прыжок через укрытие в этом режиме не стартует.
 func _siege_on(player: Node) -> bool:
 	var siege := player.get_tree().get_first_node_in_group(&"siege")
 	return siege != null and bool(siege.call(&"active"))

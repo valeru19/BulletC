@@ -1,18 +1,30 @@
-## Механики пяти опасностей: фазы плиты, лужа, турель, баллон, обломки, карта пути.
-## Док: docs/IMPLEMENTED.md › Арены. Проверка, в игру не входит
+## Механики опасностей: фазы плиты, лужа, турель, баллон, обломки, штраф пути.
+## Проверка, в игру не входит. Зовётся без окна. Читает scripts/data/config.gd, scripts/world/hazards/hazard.gd, scripts/world/hazards/fixture.gd, scripts/world/cover/cover.gd, scripts/fx/effects.gd, scripts/world/tactics/nav_field.gd, scripts/combat/bullet.gd.
+## Док: docs/IMPLEMENTED.md
 extends SceneTree
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает hazard.gd.
 const HazardScript := preload("res://scripts/world/hazards/hazard.gd")
+## Подключает fixture.gd.
 const FixtureScript := preload("res://scripts/world/hazards/fixture.gd")
+## Подключает cover.gd.
 const CoverScript := preload("res://scripts/world/cover/cover.gd")
+## Подключает effects.gd.
 const EffectsScript := preload("res://scripts/fx/effects.gd")
+## Подключает nav_field.gd.
 const NavField := preload("res://scripts/world/tactics/nav_field.gd")
+## Подключает bullet.gd.
 const BulletScript := preload("res://scripts/combat/bullet.gd")
 
+## Шаг прогона.
 var _phase := 0
+## Собранный мир.
 var _world: Node3D
+## Узел эффектов.
 var _fx: Node
+## Число ошибок.
 var _bad := 0
 
 
@@ -20,11 +32,13 @@ class Probe extends CharacterBody3D:
 	var taken: int = 0
 	var hp: int = 100
 
+	## Копит урон в taken и снимает hp.
 	func take_damage(amount: int, _src: String = "") -> void:
 		taken += amount
 		hp -= amount
 
 
+## Кадр 0 собирает мир и effects; кадр 1 гоняет плиту, лужу, турель, баллон с обломками и карту пути.
 func _process(_delta: float) -> bool:
 	if _phase == 0:
 		_world = Node3D.new()
@@ -51,6 +65,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Плита в покое и на искрах не бьёт; в ударе снимает HAZARD_PLATE_DAMAGE с игрока и врага; укрытие не трогает.
 func _plate() -> int:
 	var plate := _hazard(&"plate", Vector3.ZERO)
 	var player := _probe(Config.LAYER_PLAYER, true)
@@ -85,6 +100,7 @@ func _plate() -> int:
 	return 0
 
 
+## Лужа со старта не жжёт; FMJ и AP не зажигают; зажигательная пуля и take_damage зажигают; горящая снимает HAZARD_FIRE_DAMAGE; укрытие не трогает.
 func _puddle() -> int:
 	var puddle := _hazard(&"fire", Vector3.ZERO)
 	var player := _probe(Config.LAYER_PLAYER, true)
@@ -129,6 +145,7 @@ func _puddle() -> int:
 	return 0
 
 
+## Турель стартует hostile, capture даёт captured на TURRET_CAPTURE, затем off; повторный capture не перезапускает.
 func _turret() -> int:
 	var turret := StaticBody3D.new()
 	turret.set_script(FixtureScript)
@@ -158,6 +175,7 @@ func _turret() -> int:
 	return 0
 
 
+## Попадание взрывает баллон и соседний баллон в 1,5 м; обломок снимает HAZARD_DEBRIS_DAMAGE.
 func _gas_debris() -> int:
 	var a := _hazard(&"gas", Vector3.ZERO)
 	var b := _hazard(&"gas", Vector3(1.5, 0.0, 0.0))
@@ -178,6 +196,7 @@ func _gas_debris() -> int:
 	return 0
 
 
+## add_hazard_world поднимает дистанцию пути, но клетка остаётся проходимой.
 func _nav() -> int:
 	var nav := NavField.new()
 	var mask: Dictionary = { }
@@ -201,6 +220,7 @@ func _nav() -> int:
 	return 0
 
 
+## Создаёт опасность заданного вида в точке.
 func _hazard(kind: StringName, at: Vector3) -> Node:
 	var body := StaticBody3D.new()
 	body.set_script(HazardScript)
@@ -210,6 +230,7 @@ func _hazard(kind: StringName, at: Vector3) -> Node:
 	return body
 
 
+## Тело-зонд с слоем игрока или врага и группой player или enemies.
 func _probe(layer: int, as_player: bool) -> Probe:
 	var probe := Probe.new()
 	probe.collision_layer = layer
@@ -222,6 +243,7 @@ func _probe(layer: int, as_player: bool) -> Probe:
 	return probe
 
 
+## Деревянное укрытие с заданной прочностью в группе covers.
 func _cover(at: Vector3, hp: int) -> Node:
 	var cover := StaticBody3D.new()
 	cover.set_script(CoverScript)
@@ -234,6 +256,7 @@ func _cover(at: Vector3, hp: int) -> Node:
 	return cover
 
 
+## Пуля с метой incendiary и буквой патрона f или r.
 func _bullet(incendiary: bool) -> Node:
 	var body := CharacterBody3D.new()
 	body.set_script(BulletScript)
@@ -244,6 +267,7 @@ func _bullet(incendiary: bool) -> Node:
 	return body
 
 
+## Пишет причину в журнал ошибок и возвращает 1.
 func _fail(text: String) -> int:
 	push_error(text)
 	return 1
