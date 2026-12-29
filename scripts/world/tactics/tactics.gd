@@ -32,6 +32,14 @@ var _nav_rebuilds := 0
 var _hold_goal: Dictionary = {}
 ## Когда пост стрелка был записан.
 var _hold_at: Dictionary = {}
+## До какого времени тело обыскивает текущую комнату.
+var _search_until: Dictionary = {}
+## Зона, которую тело сейчас обыскивает.
+var _search_zone: Dictionary = {}
+## Текущая точка обыска или сектора.
+var _search_spot: Dictionary = {}
+## Когда комнату последний раз закончили обыскивать.
+var _zone_search_at: Dictionary = {}
 ## Зона клетки пола.
 var _zones: Dictionary = {}
 ## Клетки коридоров.
@@ -90,6 +98,10 @@ func bind(layout: Dictionary) -> void:
 	_flank.clear()
 	_hold_goal.clear()
 	_hold_at.clear()
+	_search_until.clear()
+	_search_zone.clear()
+	_search_spot.clear()
+	_zone_search_at.clear()
 	_zones = layout.get("zone_of", { }) as Dictionary
 	var radius := int(layout.get("radius", 12))
 	var span := int(layout.get("span", 0))
@@ -297,6 +309,9 @@ func unregister_body(body: Variant) -> void:
 	_fire_rad.erase(id)
 	_hold_goal.erase(id)
 	_hold_at.erase(id)
+	_search_until.erase(id)
+	_search_zone.erase(id)
+	_search_spot.erase(id)
 	_orbit_yaw.erase(id)
 	_orbit_dir.erase(id)
 	_orbit_cool.erase(id)
@@ -2710,7 +2725,7 @@ func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	return hunt
 
 
-## Патруль зоны без сигнала. Часть тел идёт к двери, остальные по постам sense.
+## Нет ready: знание по смежности ведёт коридором к игроку; иначе поиск и сектор.
 func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
 	var player := _player_node()
 	if player != null and _in_hall_or_gap(spot):
@@ -2724,17 +2739,210 @@ func _zone_patrol(body: Variant, spot: Vector3) -> Vector3:
 		if _nav != null:
 			return _nav.step_to(spot, player.global_position)
 		return player.global_position
-	## Без сигнала: к проёму графа, затем ось коридора. Не живая клетка из комнаты.
-	if zone >= 0 and player != null and not _hall_boxes.is_empty():
+	var id := Steer.nid(body)
+	## Смежность уже дала точку: транзит к игроку, не толпа на поиске.
+	if player != null and _sense.informed(id) and not _hall_boxes.is_empty():
 		var door := _door_post(body as Node, zone)
 		door.y = spot.y
 		var gap := Vector3(door.x - spot.x, 0.0, door.z - spot.z).length()
-		## Пока далеко — к проёму. У косяка — hall_goal внутрь оси, не рот.
 		if gap >= 1.35:
 			return door
 		return hall_goal(body as Node3D, player.global_position)
+	return _idle_search(body, spot, zone)
+
+
+## Контактные обыскивают комнаты; дальние ходят сектором у поста; щит у проёма сбоку.
+func _idle_search(body: Variant, spot: Vector3, zone: int) -> Vector3:
+	var kind := _kind(body)
+	if _search_contact(kind):
+		return _contact_search(body as Node, spot, zone)
+	if kind == &"shield":
+		return _shield_watch(body as Node, spot, zone)
+	## Дальние без знания не ищут чужие комнаты, но к известному игроку идут на пост по графу.
+	if (
+		kind == &"shooter"
+		or kind == &"sniper"
+		or kind == &"grenadier"
+		or kind == &"heavy"
+		or kind == &"elite"
+		or kind == &"officer"
+	):
+		var player := _player_node()
+		if player != null and not _hall_boxes.is_empty():
+			var door := _door_post(body, zone)
+			door.y = spot.y
+			if Vector3(door.x - spot.x, 0.0, door.z - spot.z).length() >= 1.35:
+				return door
+			return hall_goal(body as Node3D, player.global_position)
+		return _sector_hold(body as Node, spot, zone)
+	if kind == &"medic" or kind == &"summoner":
+		return _sector_hold(body as Node, spot, zone)
 	var post: Vector3 = _sense.next_post(Steer.nid(body), zone, spot)
-	return _open_post(post, _kind(body))
+	return _open_post(post, kind)
+
+
+## Боевик, собаки, таран, подрывник и диверсант ищут по графу.
+func _search_contact(kind: StringName) -> bool:
+	return (
+		kind == &"runner"
+		or kind == &"swarm"
+		or kind == &"charger"
+		or kind == &"sapper"
+		or kind == &"saboteur"
+	)
+
+
+## Обыск комнаты несколько секунд, затем соседняя где давно не искали, не больше SEARCH_ROOM_CAP.
+func _contact_search(body: Node, spot: Vector3, zone: int) -> Vector3:
+	var id := Steer.nid(body)
+	if zone < 0:
+		var player := _player_node()
+		if player != null:
+			return hall_goal(body as Node3D, player.global_position)
+		return spot
+	if int(_search_zone.get(id, -99)) != zone or not _search_until.has(id):
+		if _search_count(zone) >= Config.SEARCH_ROOM_CAP:
+			var nxt := _least_searched_near(zone, id)
+			if nxt != zone:
+				return _door_toward(body, zone, nxt)
+		_search_zone[id] = zone
+		var span := Config.SEARCH_ROOM_TIME_MAX - Config.SEARCH_ROOM_TIME_MIN
+		var wait := Config.SEARCH_ROOM_TIME_MIN + span * float(absi(id) % 5) / 4.0
+		_search_until[id] = _sense.clock + wait
+		_search_spot[id] = _pick_search_point(id, zone, spot)
+	if _sense.clock >= float(_search_until.get(id, 0.0)):
+		_zone_search_at[zone] = _sense.clock
+		_search_until.erase(id)
+		var nxt2 := _least_searched_near(zone, id)
+		_search_zone.erase(id)
+		if nxt2 != zone:
+			return _door_toward(body, zone, nxt2)
+		_search_zone[id] = zone
+		_search_until[id] = _sense.clock + Config.SEARCH_ROOM_TIME_MIN
+	var want: Vector3 = _search_spot.get(id, spot)
+	if spot.distance_to(want) < 0.85:
+		_search_spot[id] = _pick_search_point(id, zone, spot)
+		want = _search_spot[id]
+	want.y = spot.y
+	if _nav != null:
+		return _nav.step_to(spot, want)
+	return want
+
+
+## Стрелок и поддержка: 2–3 точки вокруг поста комнаты, чужие комнаты не ищут.
+func _sector_hold(body: Node, spot: Vector3, zone: int) -> Vector3:
+	var id := Steer.nid(body)
+	var kind := _kind(body)
+	var anchor := _open_post(_sense.next_post(id, zone, spot), kind)
+	if zone >= 0 and _zone_at(anchor) != zone:
+		anchor = spot
+	var i := absi(id) % 3
+	var yaw := float(i) * TAU / 3.0 + _sense.clock * 0.05
+	var hold := anchor + Vector3(sin(yaw), 0.0, cos(yaw)) * Config.SEARCH_SECTOR_RADIUS
+	hold = _open_post(hold, kind)
+	if in_corridor(hold) or (zone >= 0 and _zone_at(hold) != zone):
+		hold = anchor
+	hold.y = spot.y
+	return hold
+
+
+## Щит у фронта своей комнаты, сбоку от проёма, не в щели двери.
+func _shield_watch(body: Node, spot: Vector3, zone: int) -> Vector3:
+	if zone < 0:
+		return spot
+	var door := _door_post(body, zone)
+	var side := Vector3(door.z - spot.z, 0.0, spot.x - door.x)
+	if side.length_squared() < 0.04:
+		side = Vector3.RIGHT
+	else:
+		side = side.normalized()
+	var hold := door + side * 2.2
+	hold.y = spot.y
+	if in_corridor(hold) or _zone_at(hold) != zone:
+		hold = door + (spot - door).normalized() * 2.0
+		hold.y = spot.y
+	return _open_post(hold, &"shield")
+
+
+## Сколько тел сейчас ищут эту зону.
+func _search_count(zone: int) -> int:
+	var n := 0
+	for key: Variant in _search_zone.keys():
+		if int(_search_zone[key]) == zone:
+			n += 1
+	return n
+
+
+## Соседняя или своя зона, где дольше не искали. Свободнее SEARCH_ROOM_CAP.
+func _least_searched_near(zone: int, id: int) -> int:
+	var best := zone
+	var best_t := float(_zone_search_at.get(zone, 0.0))
+	var hops: Array[int] = _neighbor_zones(zone)
+	hops.append(zone)
+	for hop: int in hops:
+		if hop != zone and _search_count(hop) >= Config.SEARCH_ROOM_CAP:
+			continue
+		var t := float(_zone_search_at.get(hop, 0.0))
+		if t < best_t - 0.01 or (is_equal_approx(t, best_t) and hop != zone and (id % 2) == 0):
+			best = hop
+			best_t = t
+	return best
+
+
+## К проёму соседней зоны, затем ось коридора.
+func _door_toward(body: Node, from_z: int, to_z: int) -> Vector3:
+	var here := (body as Node3D).global_position
+	var box := _hall_ab(from_z, to_z)
+	if box.is_empty():
+		return here
+	var mouth := _mouth(box, here)
+	mouth.y = here.y
+	if Vector3(mouth.x - here.x, 0.0, mouth.z - here.z).length() >= 1.35:
+		return mouth
+	var mid := _axis_point(box, 0.5)
+	mid.y = here.y
+	return hall_goal(body as Node3D, mid)
+
+
+## Точка обыска: пол, не угол, не устье, не куча.
+func _pick_search_point(id: int, zone: int, here: Vector3) -> Vector3:
+	var bag: Array = _search_points(zone)
+	if bag.is_empty():
+		return _open_post(here, &"runner")
+	var i := absi(id + int(_sense.clock)) % bag.size()
+	var want: Vector3 = bag[i]
+	want.y = here.y
+	return want
+
+
+## Достижимые точки комнаты для обыска.
+func _search_points(zone: int) -> Array:
+	var out: Array = []
+	var raw: Array = _sense.posts.get(zone, []) as Array
+	for item: Variant in raw:
+		if not (item is Vector3):
+			continue
+		var p: Vector3 = item
+		if in_corridor(p):
+			continue
+		if zone >= 0 and _zone_at(p) != zone:
+			continue
+		if _nav != null and _nav.is_corner(p):
+			continue
+		if _near_mouth(p):
+			continue
+		out.append(p)
+	if out.size() >= 2:
+		return out
+	return raw
+
+
+## Точка слишком близко к устью коридора.
+func _near_mouth(world: Vector3) -> bool:
+	for box: Dictionary in _hall_boxes:
+		if world.distance_to(_mouth(box, world)) < 2.0:
+			return true
+	return false
 
 
 ## Стены — клетки вне пола или ядро; дверь — смена комнаты/коридора на открытой клетке.

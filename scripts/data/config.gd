@@ -2341,6 +2341,16 @@ const MEM_POST_GAP: float = 3.0
 const SIGNAL_SPEED: float = 10.0
 ## Потолок задержки сигнала: дальше 20 м всё равно не дольше этого.
 const SIGNAL_MAX_DELAY: float = 2.0
+## Сколько контактный обыскивает комнату минимум, без знания игрока.
+const SEARCH_ROOM_TIME_MIN: float = 10.0
+## Сколько контактный обыскивает комнату максимум, без знания игрока.
+const SEARCH_ROOM_TIME_MAX: float = 15.0
+## Радиус секторных точек дальних вокруг поста комнаты.
+const SEARCH_SECTOR_RADIUS: float = 3.0
+## Сколько поисковиков одновременно в одной комнате без нужды.
+const SEARCH_ROOM_CAP: int = 2
+## Пост обыска не ближе этого к двум стенам (не угол).
+const SEARCH_CORNER_PAD: float = 3.0
 ## Задержка реакции вида на звук.
 const HEAR_REACT: Dictionary = {
 	## Задержка реакции боевика на звук.

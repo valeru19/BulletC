@@ -1,4 +1,4 @@
-## Без сигнала шесть тел патрулируют: посты не ближе MEM_POST_GAP, не в углу, тела ходят.
+## Без знания шесть боевиков расходятся по комнате: не в углу, не кучей, ходят.
 ## Проверка, в игру не входит. Зовётся без окна. Читает config.gd, catalog.gd, layout.gd, room_shape.gd, room_bench.gd, tactics.gd, player.gd, steer.gd.
 ## Док: docs/ENEMIES.md.
 extends SceneTree
@@ -119,14 +119,14 @@ func _physics_process(delta: float) -> bool:
 	return true
 
 
-## Собирает арену, игрока в соседней комнате и шесть боевиков без сигнала.
+## Собирает арену, игрока в дальней комнате и шесть боевиков без знания.
 func _boot() -> void:
 	var built := {}
-	for code: int in 40:
+	for code: int in 80:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 8 * 17 + 11 + code
 		built = Layout.make_arena(rng, 0, Config.ARENA_SIZE_SMALL, 2)
-		if (built.get("rooms", []) as Array).size() >= 2:
+		if (built.get("rooms", []) as Array).size() >= 3:
 			break
 	_world = Node3D.new()
 	root.add_child(_world)
@@ -153,10 +153,22 @@ func _boot() -> void:
 	var rooms: Array = built.get("rooms", [])
 	var halls: Array = built.get("corridors", [])
 	var ia := 0
-	var ib := 1
+	var ib := mini(2, rooms.size() - 1)
 	if not halls.is_empty():
 		ia = clampi(int(halls[0].get("a", 0)), 0, rooms.size() - 1)
-		ib = clampi(int(halls[0].get("b", 1)), 0, rooms.size() - 1)
+		var mid := clampi(int(halls[0].get("b", 1)), 0, rooms.size() - 1)
+		ib = ia
+		for hall: Dictionary in halls:
+			var a := int(hall.get("a", -1))
+			var b := int(hall.get("b", -1))
+			if a != ia and a != mid and a >= 0:
+				ib = a
+				break
+			if b != ia and b != mid and b >= 0:
+				ib = b
+				break
+		if ib == ia:
+			ib = mid
 	_player = CharacterBody3D.new()
 	_player.set_script(PlayerScript)
 	_player.add_to_group(&"player")
