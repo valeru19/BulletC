@@ -1,16 +1,22 @@
-## Карточки противника и укрытий: какой скрипт тела, HP, скорость, цвет. Логики кадра нет.
-## Фабрика копирует поля на тело до add_child, чтобы _ready их уже видел. Снаружи enemies() и
-## covers().
+## Карточки противника и укрытий: какой скрипт тела, здоровье, скорость, цвет. Логики кадра нет.
+## Фабрика копирует поля на тело до входа в дерево. Снаружи enemies() и covers().
 ## Док: docs/DESIGN_BIBLE.md › 6. Враги; docs/BALANCE.md › Чем какая цель берётся
 extends Object
 
+## Числа карточек.
 const Config := preload("res://scripts/data/config.gd")
+## Общее тело ролей без своего скрипта.
 const _PROFILE := preload("res://scripts/actors/enemies/roles/enemy_profile.gd")
+## Тело особых ролей: собаки, таран, снайпер, медик, радист, диверсант.
 const _SPECIAL := preload("res://scripts/actors/enemies/roles/enemy_special.gd")
+## Тело укрытия.
 const _COVER := preload("res://scripts/world/cover/cover.gd")
+## Тело командира объекта и командира группы.
 const _BOSS := preload("res://scripts/actors/boss.gd")
 
+## Карточки противника. Ключ — вид, значение — скрипт тела и числа.
 static var _enemies: Dictionary = {
+	## Боевик: сближается и бьёт вблизи.
 	&"runner": {
 		"script": preload("res://scripts/actors/enemies/roles/enemy_runner.gd"),
 		"hp": Config.RUNNER_HP,
@@ -21,6 +27,7 @@ static var _enemies: Dictionary = {
 		"melee_range": Config.RUNNER_MELEE_RANGE,
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 	},
+	## Стрелок: держит пост и стреляет с дистанции.
 	&"shooter": {
 		"script": preload("res://scripts/actors/enemies/roles/enemy_shooter.gd"),
 		"hp": Config.SHOOTER_HP,
@@ -32,6 +39,7 @@ static var _enemies: Dictionary = {
 		"shot_damage": Config.SHOOTER_DAMAGE,
 		"retarget_interval": Config.SHOOTER_TARGET_INTERVAL,
 	},
+	## Тяжёлый штурмовик: броня, очередь, лобовой заход.
 	&"heavy": {
 		"script": _PROFILE,
 		"behavior": &"heavy",
@@ -43,6 +51,7 @@ static var _enemies: Dictionary = {
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 		"uses_pool": true,
 	},
+	## Боец со щитом: закрывает фронт, стреляет из-за щита.
 	&"shield": {
 		"script": _PROFILE,
 		"behavior": &"shield",
@@ -54,6 +63,7 @@ static var _enemies: Dictionary = {
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 		"uses_pool": true,
 	},
+	## Гранатомётчик: кидает гранату по дуге в маршрут игрока.
 	&"grenadier": {
 		"script": _PROFILE,
 		"behavior": &"grenadier",
@@ -64,6 +74,7 @@ static var _enemies: Dictionary = {
 		"melee_range": Config.RUNNER_MELEE_RANGE,
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 	},
+	## Подрывник: подходит и взрывает заряд на себе.
 	&"sapper": {
 		"script": _PROFILE,
 		"behavior": &"sapper",
@@ -74,6 +85,7 @@ static var _enemies: Dictionary = {
 		"melee_range": Config.SAPPER_BLAST_RANGE,
 		"melee_cooldown": Config.RUNNER_MELEE_COOLDOWN,
 	},
+	## Ветеран: усиленный стрелок с прибором ночного видения.
 	&"elite": {
 		"script": _PROFILE,
 		"behavior": &"elite",
@@ -87,6 +99,7 @@ static var _enemies: Dictionary = {
 		"ir_light": true,
 		"uses_pool": true,
 	},
+	## Офицер: усиливает своих рядом, сам стреляет очередями.
 	&"officer": {
 		"script": _PROFILE,
 		"behavior": &"officer",
@@ -100,6 +113,7 @@ static var _enemies: Dictionary = {
 		"ir_light": true,
 		"uses_pool": true,
 	},
+	## Служебные собаки: быстрый ближний укус, видят в темноте.
 	&"swarm": {
 		"script": _SPECIAL,
 		"behavior": &"swarm",
@@ -112,6 +126,7 @@ static var _enemies: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	## Штурмовик-таранщик: разгоняется и бьёт рывком с фланга.
 	&"charger": {
 		"script": _SPECIAL,
 		"behavior": &"charger",
@@ -122,6 +137,7 @@ static var _enemies: Dictionary = {
 		"melee_range": 1.2,
 		"melee_cooldown": 1.0,
 	},
+	## Снайпер: лазер, фиксация, дальний точный выстрел.
 	&"sniper": {
 		"script": _SPECIAL,
 		"behavior": &"sniper",
@@ -135,6 +151,7 @@ static var _enemies: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	## Санинструктор: лечит своих, сам почти не атакует.
 	&"medic": {
 		"script": _SPECIAL,
 		"behavior": &"medic",
@@ -145,6 +162,7 @@ static var _enemies: Dictionary = {
 		"melee_range": 1.0,
 		"melee_cooldown": 1.0,
 	},
+	## Радист: вызывает подкрепление через метку на полу.
 	&"summoner": {
 		"script": _SPECIAL,
 		"behavior": &"summoner",
@@ -155,6 +173,7 @@ static var _enemies: Dictionary = {
 		"melee_range": 1.0,
 		"melee_cooldown": 1.0,
 	},
+	## Сапёр-диверсант: ставит заряд на укрытие и ломает его.
 	&"saboteur": {
 		"script": _SPECIAL,
 		"behavior": &"saboteur",
@@ -165,6 +184,7 @@ static var _enemies: Dictionary = {
 		"melee_range": 1.0,
 		"melee_cooldown": 1.0,
 	},
+	## Начальник охраны: командир склада, три фазы, свита таранов и собак.
 	&"boss_0": {
 		"script": _BOSS,
 		"behavior": &"stock",
@@ -177,6 +197,7 @@ static var _enemies: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	## Командир наёмников: командир цеха, сварка, жар и свита щитов.
 	&"boss_1": {
 		"script": _BOSS,
 		"behavior": &"weld",
@@ -189,6 +210,7 @@ static var _enemies: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	## Командир спецгруппы: командир двора, луч, рывок и свита снайперов.
 	&"boss_2": {
 		"script": _BOSS,
 		"behavior": &"watch",
@@ -201,6 +223,7 @@ static var _enemies: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	## Бронированный штурмовик: командир группы склада, две фазы.
 	&"mini_0": {
 		"script": _BOSS,
 		"behavior": &"stock",
@@ -213,6 +236,7 @@ static var _enemies: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	## Инженер наёмников: командир группы цеха, две фазы.
 	&"mini_1": {
 		"script": _BOSS,
 		"behavior": &"weld",
@@ -225,6 +249,7 @@ static var _enemies: Dictionary = {
 		"nvg": true,
 		"ir_light": true,
 	},
+	## Смотритель спецгруппы: командир группы двора, две фазы.
 	&"mini_2": {
 		"script": _BOSS,
 		"behavior": &"watch",
@@ -240,11 +265,11 @@ static var _enemies: Dictionary = {
 }
 
 
-## Флаги без отдельного тела. ПНВ собак лежит в карточке swarm.
+## Флаги без отдельного тела. Прибор ночного видения собак лежит в карточке swarm.
 const NIGHT_FLAGS: Dictionary = { }
 
 
-## Карточки тел. Godot 4.8 не резолвит внешний const Dictionary, поэтому таблица за функцией.
+## Карточки тел. Godot 4.8 не берёт внешний постоянный словарь, поэтому таблица за функцией.
 static func enemies() -> Dictionary:
 	return _enemies
 
@@ -266,7 +291,9 @@ static func ir_light(kind: StringName) -> bool:
 	return bool(row.get("ir_light", false))
 
 
+## Карточки укрытий. Ключ — вид, значение — прочность, материал, точки.
 static var _covers: Dictionary = {
+	## Бетонная опора: высокая прочность, пуля не проходит.
 	&"column": {
 		"script": _COVER,
 		"is_column": true,
@@ -276,6 +303,7 @@ static var _covers: Dictionary = {
 		"explosive": false,
 		"positions": Config.COVER_COLUMN_POSITIONS,
 	},
+	## Металлический контейнер: средняя прочность, пуля не проходит.
 	&"box": {
 		"script": _COVER,
 		"is_column": false,
@@ -285,6 +313,7 @@ static var _covers: Dictionary = {
 		"explosive": false,
 		"positions": Config.COVER_BOX_POSITIONS,
 	},
+	## Деревянный ящик: низкая прочность, бронебойный патрон проходит.
 	&"wood": {
 		"script": _COVER,
 		"is_column": false,
@@ -295,6 +324,7 @@ static var _covers: Dictionary = {
 		"height": Config.LOW_COVER_HEIGHT,
 		"positions": [Vector3(4, 0, -4), Vector3(-4, 0, 4)],
 	},
+	## Топливная бочка: одно попадание, затем взрыв.
 	&"barrel": {
 		"script": _COVER,
 		"is_column": true,
@@ -305,6 +335,7 @@ static var _covers: Dictionary = {
 		"height": Config.BARREL_HEIGHT,
 		"positions": [Vector3(0, 0, 9), Vector3(9, 0, -2)],
 	},
+	## Стеллаж: крупный объект, бронебойный патрон не проходит.
 	&"rack": {
 		"script": _COVER,
 		"is_column": false,
@@ -316,6 +347,7 @@ static var _covers: Dictionary = {
 		"prop": true,
 		"positions": [],
 	},
+	## Станок: крупный объект цеха, бронебойный патрон не проходит.
 	&"machine": {
 		"script": _COVER,
 		"is_column": false,
@@ -327,6 +359,7 @@ static var _covers: Dictionary = {
 		"prop": true,
 		"positions": [],
 	},
+	## Машина: крупный объект двора, бронебойный патрон не проходит.
 	&"car": {
 		"script": _COVER,
 		"is_column": false,
@@ -341,7 +374,7 @@ static var _covers: Dictionary = {
 }
 
 
-## Карточки укрытий. Снаружи не читать _covers: тот же лимит const Dictionary.
+## Карточки укрытий. Снаружи не читать _covers: тот же лимит постоянного словаря.
 static func covers() -> Dictionary:
 	return _covers
 

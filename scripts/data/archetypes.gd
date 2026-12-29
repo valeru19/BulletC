@@ -1,65 +1,111 @@
-## Архетипы помещений: укрытия §3, опасности §2.3, верёвка.
-## Док: docs/IMPLEMENTED.md › Арены; docs/BALANCE.md
+## Архетипы помещений: форма, укрытия, опасности и верёвка.
+## Генератор комнаты читает таблицы. Осада архетипы не берёт.
+## Док: docs/IMPLEMENTED.md › Арены; docs/ARCHETYPES.md
 extends Object
 
+## Числа сетки и старых арен.
 const Config := preload("res://scripts/data/config.gd")
 
+## Доля чужого элемента объекта в помещении.
 const FOREIGN_WEIGHT: float = 0.25
+## Черновик архетипов выключен: в бой идут готовые карточки.
 const DRAFT: bool = false
 
 ## Роли и имена расстановок G3 (стартовые, калибруются).
 const ROLE_HINT: Dictionary = {
+	## Приёмная склада: роли боя этой карточки.
 	&"wh_dock": [&"firefight", &"melee"],
+	## Ряды стеллажей: роли боя этой карточки.
 	&"wh_maze": [&"melee", &"ambush"],
+	## Офис кладовщика: роли боя этой карточки.
 	&"wh_office": [&"ambush", &"rest"],
+	## Холодильная камера: роли боя этой карточки.
 	&"wh_cold": [&"firefight", &"melee"],
+	## Производственная линия: роли боя этой карточки.
 	&"sh_line": [&"firefight", &"hazard"],
+	## Технический коридор: роли боя этой карточки.
 	&"sh_hall": [&"ambush", &"melee"],
+	## Пультовая: роли боя этой карточки.
 	&"sh_booth": [&"firefight", &"ambush"],
+	## Склад инструментов: роли боя этой карточки.
 	&"sh_tools": [&"melee", &"firefight"],
+	## Погрузочная площадка: роли боя этой карточки.
 	&"yd_load": [&"firefight", &"hazard"],
+	## Территория под стоянкой: роли боя этой карточки.
 	&"yd_park": [&"ambush", &"melee"],
+	## Ограждённый участок: роли боя этой карточки.
 	&"yd_fence": [&"firefight", &"hazard"],
+	## Развалины: роли боя этой карточки.
 	&"yd_ruin": [&"ambush", &"melee"],
 }
 
+## Имена расстановок укрытий по архетипу.
 const LAYOUT_NAMES: Dictionary = {
+	## Приёмная склада: имена расстановок укрытий.
 	&"wh_dock": [&"line", &"split", &"corner", &"cross"],
+	## Ряды стеллажей: имена расстановок укрытий.
 	&"wh_maze": [&"split", &"flank", &"line", &"cross"],
+	## Офис кладовщика: имена расстановок укрытий.
 	&"wh_office": [&"corner", &"flank", &"line"],
+	## Холодильная камера: имена расстановок укрытий.
 	&"wh_cold": [&"line", &"split", &"cross", &"corner"],
+	## Производственная линия: имена расстановок укрытий.
 	&"sh_line": [&"line", &"split", &"cross", &"corner"],
+	## Технический коридор: имена расстановок укрытий.
 	&"sh_hall": [&"flank", &"line", &"split"],
+	## Пультовая: имена расстановок укрытий.
 	&"sh_booth": [&"corner", &"flank", &"split", &"line"],
+	## Склад инструментов: имена расстановок укрытий.
 	&"sh_tools": [&"split", &"cross", &"line", &"corner"],
+	## Погрузочная площадка: имена расстановок укрытий.
 	&"yd_load": [&"line", &"corner", &"split", &"cross"],
+	## Территория под стоянкой: имена расстановок укрытий.
 	&"yd_park": [&"flank", &"split", &"corner", &"line"],
+	## Ограждённый участок: имена расстановок укрытий.
 	&"yd_fence": [&"cross", &"line", &"corner", &"split"],
+	## Развалины: имена расстановок укрытий.
 	&"yd_ruin": [&"flank", &"corner", &"split", &"cross"],
 }
 
 ## Число комнат и схемы G1 (по умолчанию). Калибруется.
 const ROOM_SPEC: Dictionary = {
+	## Приёмная склада: число комнат и схемы связей.
 	&"wh_dock": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"row", &"L"] },
+	## Ряды стеллажей: число комнат и схемы связей.
 	&"wh_maze": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"grid_loops", &"L_loop"] },
+	## Офис кладовщика: число комнат и схемы связей.
 	&"wh_office": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] },
+	## Холодильная камера: число комнат и схемы связей.
 	&"wh_cold": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"U", &"center_sides"] },
+	## Производственная линия: число комнат и схемы связей.
 	&"sh_line": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"row", &"T"] },
+	## Технический коридор: число комнат и схемы связей.
 	&"sh_hall": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"row", &"Z"] },
+	## Пультовая: число комнат и схемы связей.
 	&"sh_booth": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] },
+	## Склад инструментов: число комнат и схемы связей.
 	&"sh_tools": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"cross", &"center_sides"] },
+	## Погрузочная площадка: число комнат и схемы связей.
 	&"yd_load": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"cross", &"ring"] },
+	## Территория под стоянкой: число комнат и схемы связей.
 	&"yd_park": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"U", &"ring"] },
+	## Ограждённый участок: число комнат и схемы связей.
 	&"yd_fence": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"U"] },
+	## Развалины: число комнат и схемы связей.
 	&"yd_ruin": { "rooms_min": 3, "rooms_max": 4, "schemes": [&"irregular_loops", &"ring"] },
 }
 
 ## Было в коде до G2a: клетка 2 м, малая сетка радиус 6 (пролёт ~26 м), средняя 8 (~34 м).
+## Половина стороны старой арены без маски клеток.
 const LEGACY_HALF_M: float = Config.ARENA_HALF_EXTENT
+## Пролёт малой старой сетки в метрах.
 const LEGACY_SMALL_SPAN_M: float = float(Config.ARENA_SIZE_SMALL * 2 + 1) * Config.GRID_STEP
+## Пролёт средней старой сетки в метрах.
 const LEGACY_MEDIUM_SPAN_M: float = float(Config.ARENA_SIZE_MEDIUM * 2 + 1) * Config.GRID_STEP
 
+## Карточки архетипов: форма, укрытия, опасности, цвет.
 const ROWS: Dictionary = {
+	## Приёмная склада: прямоугольник, перестрелка и ближний бой, дерево и бочки.
 	&"wh_dock": {
 		"id": &"wh_dock",
 		"title": "Приёмная",
@@ -91,6 +137,7 @@ const ROWS: Dictionary = {
 		"border": &"dock",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Ряды стеллажей: лабиринт, ближний бой и засада, дерево и стеллаж.
 	&"wh_maze": {
 		"id": &"wh_maze",
 		"title": "Ряды стеллажей",
@@ -128,6 +175,7 @@ const ROWS: Dictionary = {
 		"border": &"racks",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Офис кладовщика: форма Г, засада и передышка, деревянные ящики.
 	&"wh_office": {
 		"id": &"wh_office",
 		"title": "Офис кладовщика",
@@ -154,6 +202,7 @@ const ROWS: Dictionary = {
 		"border": &"office",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Холодильная камера: прямоугольник, перестрелка, металл и бочки.
 	&"wh_cold": {
 		"id": &"wh_cold",
 		"title": "Холодильная камера",
@@ -180,6 +229,7 @@ const ROWS: Dictionary = {
 		"border": &"cold",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Производственная линия: проход, перестрелка и опасная зона, металл и станок.
 	&"sh_line": {
 		"id": &"sh_line",
 		"title": "Производственная линия",
@@ -206,6 +256,7 @@ const ROWS: Dictionary = {
 		"border": &"line",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Технический коридор: узкий проход, засада, мало укрытий.
 	&"sh_hall": {
 		"id": &"sh_hall",
 		"title": "Технический коридор",
@@ -231,6 +282,7 @@ const ROWS: Dictionary = {
 		"border": &"hall",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Пультовая: форма Г, перестрелка и засада, турель и плита.
 	&"sh_booth": {
 		"id": &"sh_booth",
 		"title": "Пультовая",
@@ -258,6 +310,7 @@ const ROWS: Dictionary = {
 		"border": &"booth",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Склад инструментов: прямоугольник, ближний бой, стеллаж и бочки.
 	&"sh_tools": {
 		"id": &"sh_tools",
 		"title": "Склад инструментов",
@@ -289,6 +342,7 @@ const ROWS: Dictionary = {
 		"border": &"tools",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Погрузочная площадка: прямоугольник, перестрелка, контейнер и машина.
 	&"yd_load": {
 		"id": &"yd_load",
 		"title": "Погрузочная площадка",
@@ -315,6 +369,7 @@ const ROWS: Dictionary = {
 		"border": &"open",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Территория под стоянкой: прямоугольник, засада, машины как укрытия.
 	&"yd_park": {
 		"id": &"yd_park",
 		"title": "Территория под стоянкой",
@@ -340,6 +395,7 @@ const ROWS: Dictionary = {
 		"border": &"park",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Ограждённый участок: прямоугольник, перестрелка, бетон и турель.
 	&"yd_fence": {
 		"id": &"yd_fence",
 		"title": "Ограждённый участок",
@@ -371,6 +427,7 @@ const ROWS: Dictionary = {
 		"border": &"fence",
 		"foreign_weight": FOREIGN_WEIGHT,
 	},
+	## Развалины: лабиринт, засада, бетон, обломки и газовый баллон.
 	&"yd_ruin": {
 		"id": &"yd_ruin",
 		"title": "Развалины",
@@ -406,6 +463,7 @@ const ROWS: Dictionary = {
 	},
 }
 
+## Четыре архетипа каждого объекта: склад, цех, двор.
 const BY_BIOME: Array = [
 	[&"wh_dock", &"wh_maze", &"wh_office", &"wh_cold"],
 	[&"sh_line", &"sh_hall", &"sh_booth", &"sh_tools"],
@@ -414,22 +472,35 @@ const BY_BIOME: Array = [
 
 ## Особые опасности «Опасной зоны» по архетипу (стартовые, калибруются). Бочки не входят.
 const HAZARD_POOLS: Dictionary = {
+	## Приёмная: горящая жидкость и газовый баллон.
 	&"wh_dock": [&"fire", &"gas"],
+	## Ряды стеллажей: плита под напряжением и газовый баллон.
 	&"wh_maze": [&"plate", &"gas"],
+	## Офис кладовщика: плита под напряжением.
 	&"wh_office": [&"plate"],
+	## Холодильная камера: плита под напряжением и газовый баллон.
 	&"wh_cold": [&"plate", &"gas"],
+	## Производственная линия: плита под напряжением и горящая жидкость.
 	&"sh_line": [&"plate", &"fire"],
+	## Технический коридор: газовый баллон и плита под напряжением.
 	&"sh_hall": [&"gas", &"plate"],
+	## Пультовая: турель охраны и плита под напряжением.
 	&"sh_booth": [&"turret", &"plate"],
+	## Склад инструментов: горящая жидкость и газовый баллон.
 	&"sh_tools": [&"fire", &"gas"],
+	## Погрузочная площадка: горящая жидкость и газовый баллон.
 	&"yd_load": [&"fire", &"gas"],
+	## Территория под стоянкой: горящая жидкость и газовый баллон.
 	&"yd_park": [&"fire", &"gas"],
+	## Ограждённый участок: турель охраны и плита под напряжением.
 	&"yd_fence": [&"turret", &"plate"],
+	## Развалины: падающие обломки и газовый баллон.
 	&"yd_ruin": [&"debris", &"gas"],
 }
 
 ## Укрытия §3. Опасности — HAZARD_POOLS, не этот список.
 const PLANS: Dictionary = {
+	## План приёмной: дерево в центре, бочки по краю, без верёвки.
 	&"wh_dock": {
 		"cells": [
 			{ "kind": &"wood", "x": -4, "z": 0 },
@@ -443,6 +514,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План рядов стеллажей: деревянные колонны, можно спуститься по верёвке.
 	&"wh_maze": {
 		"cells": [
 			{ "kind": &"wood", "x": -4, "z": -3 },
@@ -460,6 +532,7 @@ const PLANS: Dictionary = {
 		"rope": true,
 		"turret": false,
 	},
+	## План офиса: дерево в углах, без крыши сборки.
 	&"wh_office": {
 		"cells": [
 			{ "kind": &"wood", "x": -4, "z": -4 },
@@ -472,6 +545,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План холодильника: металл по краю, бочки в центре.
 	&"wh_cold": {
 		"cells": [
 			{ "kind": &"wood", "x": -6, "z": 4 },
@@ -485,6 +559,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План линии: контейнеры вдоль прохода.
 	&"sh_line": {
 		"cells": [
 			{ "kind": &"wood", "x": -6, "z": 4 },
@@ -498,6 +573,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План технического коридора: мало контейнеров по краю.
 	&"sh_hall": {
 		"cells": [
 			{ "kind": &"wood", "x": -5, "z": -4 },
@@ -509,6 +585,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План пультовой: контейнеры в углах, турель, без крыши сборки.
 	&"sh_booth": {
 		"cells": [
 			{ "kind": &"wood", "x": -4, "z": -4 },
@@ -522,6 +599,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План склада инструментов: контейнеры в центре, бочки по краю.
 	&"sh_tools": {
 		"cells": [
 			{ "kind": &"wood", "x": -4, "z": -1 },
@@ -535,6 +613,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План погрузки: контейнеры по краю, бочки в центре.
 	&"yd_load": {
 		"cells": [
 			{ "kind": &"wood", "x": -6, "z": 4 },
@@ -548,6 +627,7 @@ const PLANS: Dictionary = {
 		"rope": true,
 		"turret": false,
 	},
+	## План стоянки: контейнеры по краю, можно спуститься по верёвке.
 	&"yd_park": {
 		"cells": [
 			{ "kind": &"wood", "x": -5, "z": 5 },
@@ -559,6 +639,7 @@ const PLANS: Dictionary = {
 		"rope": true,
 		"turret": false,
 	},
+	## План ограждения: контейнеры в углах, опоры по краю, турель.
 	&"yd_fence": {
 		"cells": [
 			{ "kind": &"wood", "x": -4, "z": -4 },
@@ -572,6 +653,7 @@ const PLANS: Dictionary = {
 		"rope": false,
 		"turret": false,
 	},
+	## План развалин: опоры и контейнеры, бочки в углах, верёвка.
 	&"yd_ruin": {
 		"cells": [
 			{ "kind": &"wood", "x": -4, "z": -3 },
@@ -634,7 +716,7 @@ static func room_spec(id: StringName) -> Dictionary:
 	return ROOM_SPEC.get(id, { "rooms_min": 3, "rooms_max": 4, "schemes": [&"L", &"T"] })
 
 
-## k тел: без множителя площади (G1). ROOM_BODIES 25/50/90 как есть.
+## Число тел: без множителя площади. ROOM_BODIES 25/50/90 как есть.
 static func body_k(_built: Dictionary) -> float:
 	return 1.0
 
@@ -765,10 +847,12 @@ static func assembled_count(total: int, rng: RandomNumberGenerator) -> int:
 	return best
 
 
+## Роли боя архетипа: перестрелка, ближний бой, засада.
 static func role_hint(id: StringName) -> Array:
 	return ROLE_HINT.get(id, [&"firefight", &"melee"])
 
 
+## Имена расстановок укрытий этого архетипа.
 static func layout_names(id: StringName) -> Array:
 	return LAYOUT_NAMES.get(id, [&"line", &"split", &"corner", &"cross"])
 
