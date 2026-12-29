@@ -400,8 +400,7 @@ func step() -> void:
 		last_parts = { "prune": prune_ms }
 		return
 	var origin := player.global_position
-	var hunt_cap := _bodies.size() if has_zones() else Config.MEM_PURSUE_CAP
-	_sense.pick_hunters(_bodies, Callable(self, &"_kind"), hunt_cap)
+	_sense.pick_hunters(_bodies, Callable(self, &"_kind"))
 	_mark_flank(origin)
 	_assign_slots(player)
 	var slots_ms := float(Time.get_ticks_usec() - mark) / 1000.0
@@ -2563,9 +2562,19 @@ func _tick_sense(delta: float) -> void:
 	var player := _player_node()
 	if player == null:
 		return
-	var rooms := has_zones()
-	if rooms:
-		_apply_zone_knowledge(player)
+	## Арена без графа: старый обмен 8 м, без смежности и волны.
+	if not has_zones():
+		for item: Variant in _bodies:
+			if not _alive_spatial(item):
+				continue
+			var body := item as Node3D
+			if not _mem_los(body, player):
+				continue
+			var id := Steer.nid(body)
+			_sense.mark_seen(id, player.global_position)
+			_sense.queue_share(id, _bodies, player.global_position, 0.0, 1.0)
+		return
+	_apply_zone_knowledge(player)
 	var any_see := false
 	for item: Variant in _bodies:
 		if not _alive_spatial(item):
@@ -2577,12 +2586,9 @@ func _tick_sense(delta: float) -> void:
 		var id := Steer.nid(body)
 		var was_seen: bool = StringName(_sense.src.get(id, &"")) == &"seen" and _sense.informed(id)
 		_sense.mark_seen(id, player.global_position)
-		if rooms:
-			if not was_seen:
-				_sense.queue_signal(id, body.global_position, _bodies, player.global_position, 0.0, 1.0)
-		else:
-			_sense.queue_share(id, _bodies, player.global_position, 0.0, 1.0)
-	if rooms and any_see:
+		if not was_seen:
+			_sense.queue_signal(id, body.global_position, _bodies, player.global_position, 0.0, 1.0)
+	if any_see:
 		_sense.refresh_known(player.global_position)
 
 
@@ -2597,10 +2603,7 @@ func _apply_zone_knowledge(player: Node) -> void:
 		if not _knows_by_zone(zbody, player):
 			continue
 		var zid := Steer.nid(zbody)
-		if StringName(_sense.src.get(zid, &"")) == &"seen":
-			_sense.mark_seen(zid, player.global_position)
-		else:
-			_sense.mark_zone(zid, player.global_position)
+		_sense.mark_zone(zid, player.global_position)
 
 
 ## Тело видит игрока. Ночью без ПНВ взгляд в память не пишется.

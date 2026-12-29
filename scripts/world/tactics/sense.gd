@@ -70,11 +70,12 @@ func informed(id: int) -> bool:
 	return float(conf.get(id, 0.0)) >= Config.MEM_CONF_MIN
 
 
-## Память есть и время реакции уже прошло. Смежность комнат — знание, не приказ идти.
+## Память есть и время реакции уже прошло. Смежность и сигнал — точка, не приказ идти.
 func ready(id: int) -> bool:
 	if not informed(id):
 		return false
-	if StringName(src.get(id, &"")) == &"zone":
+	var from := StringName(src.get(id, &""))
+	if from == &"zone" or from == &"shared":
 		return false
 	return clock + 0.0001 >= float(react.get(id, 0.0))
 
@@ -153,8 +154,14 @@ func mark_seen(id: int, place: Vector3) -> void:
 	_write(id, place, 1.0, 0.0, &"seen", 0.0)
 
 
-## Живая точка по смежности комнаты: не взгляд и не сигнал, shared не сбрасывает.
+## Живая точка по смежности. Не вызывает mark_seen: иначе ready живёт без взгляда.
 func mark_zone(id: int, place: Vector3) -> void:
+	var from := StringName(src.get(id, &""))
+	if from == &"heard" or from == &"shared":
+		pos[id] = place
+		at[id] = clock
+		conf[id] = maxf(float(conf.get(id, 0.0)), 1.0)
+		return
 	pos[id] = place
 	conf[id] = 1.0
 	spread[id] = 0.0
@@ -262,8 +269,8 @@ func queue_signal(
 		pending[oid] = true
 
 
-## Выбирает ближайших к last_known из ролей давления, танка и ломателя. cap < 0 — MEM_PURSUE_CAP.
-func pick_hunters(bodies: Array, kind_of: Callable, cap: int = -1) -> void:
+## Выбирает ближайших к last_known из ролей давления, танка и ломателя, не больше MEM_PURSUE_CAP.
+func pick_hunters(bodies: Array, kind_of: Callable) -> void:
 	hunt.clear()
 	var cand: Array = []
 	for item: Variant in bodies:
@@ -280,8 +287,7 @@ func pick_hunters(bodies: Array, kind_of: Callable, cap: int = -1) -> void:
 		var gap := body.global_position.distance_to(point(id))
 		cand.append({ "id": id, "gap": gap })
 	cand.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["gap"]) < float(b["gap"]))
-	var limit := cap if cap >= 0 else Config.MEM_PURSUE_CAP
-	for i: int in mini(limit, cand.size()):
+	for i: int in mini(Config.MEM_PURSUE_CAP, cand.size()):
 		hunt[int(cand[i]["id"])] = true
 
 
