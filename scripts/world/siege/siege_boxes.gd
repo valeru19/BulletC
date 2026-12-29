@@ -51,7 +51,7 @@ func loot_roll(s: Node) -> float:
 	return s.loot.randf()
 
 
-## Случайный индекс 0…count-1 из потока добычи осады.
+## Случайный индекс 0…count-1 (число вариантов) из потока добычи осады.
 func loot_index(s: Node, count: int) -> int:
 	if count <= 0:
 		return 0

@@ -148,7 +148,7 @@ func apply_player_light(n: Node) -> void:
 	n.flash.shadow_enabled = flash_on
 
 
-## Создаёт SpotLight, OmniLight и сетку фонаря на герое, если их нет или родитель сменился.
+## Создаёт прожектор SpotLight3D, точечный свет OmniLight3D и сетку фонаря на герое, если их нет или родитель сменился.
 func ensure_lamp(n: Node, player: Node3D) -> void:
 	if not is_instance_valid(n.spot) or n.spot.get_parent() != player:
 		if is_instance_valid(n.spot):

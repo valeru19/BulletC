@@ -162,7 +162,7 @@ static func zone_at(built: Dictionary, cell: Vector2i) -> int:
 	return int(zone_of.get(cell, -1))
 
 
-## Ставит стены из partitions. Ряд thin пропускает. Ряд window ниже полной стены.
+## Ставит стены из partitions (перегородки). Ряд thin (тонкий) пропускает. Ряд window (окно) ниже полной стены.
 static func stamp(host: Node3D, layout: Dictionary) -> void:
 	var step := Config.GRID_STEP
 	var h := Config.PARTITION_HEIGHT

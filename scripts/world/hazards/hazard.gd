@@ -8,7 +8,7 @@ const Config := preload("res://scripts/data/config.gd")
 ## Подключает run_state.gd (состояние операции).
 const RunState := preload("res://scripts/runtime/run_state.gd")
 
-## Вид ловушки: plate, fire, gas, debris.
+## Вид ловушки: plate (плита), fire (лужа), gas (баллон), debris (обломок).
 var kind: StringName = &"plate"
 ## Ловушка ещё работает. После disarm или взрыва баллона ложь.
 var armed: bool = true

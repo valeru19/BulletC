@@ -49,7 +49,7 @@ func bind(p_camera: Camera3D, p_player: Node3D) -> void:
 	player = p_player
 
 
-## Камера сверху под углом. Узел кладётся на сцену, ссылка — в ctx.camera.
+## Камера сверху под углом. Узел кладётся на сцену, ссылка — в ctx.camera (камера сцены).
 func build_camera() -> Camera3D:
 	var camera_node := Camera3D.new()
 	camera_node.current = true

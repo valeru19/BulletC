@@ -883,7 +883,7 @@ func _box_at(world: Vector3) -> Dictionary:
 	return { }
 
 
-## Коридор у точки from, иначе ближайший по сумме расстояний до from и to.
+## Коридор у точки from (откуда идём), иначе ближайший по сумме расстояний до from и to.
 func _box_between(from: Vector3, to: Vector3) -> Dictionary:
 	var hit := _box_at(from)
 	if not hit.is_empty():
