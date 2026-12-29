@@ -2337,6 +2337,10 @@ const MEM_SHARE_CONF: float = 0.2
 const MEM_PURSUE_CAP: int = 4
 ## Пауза между сменами поста при поиске.
 const MEM_POST_GAP: float = 3.0
+## Скорость волны сигнала по помещению: задержка = расстояние / скорость, потолок SIGNAL_MAX_DELAY.
+const SIGNAL_SPEED: float = 10.0
+## Потолок задержки сигнала: дальше 20 м всё равно не дольше этого.
+const SIGNAL_MAX_DELAY: float = 2.0
 ## Задержка реакции вида на звук.
 const HEAR_REACT: Dictionary = {
 	## Задержка реакции боевика на звук.

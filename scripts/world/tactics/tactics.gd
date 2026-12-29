@@ -400,7 +400,8 @@ func step() -> void:
 		last_parts = { "prune": prune_ms }
 		return
 	var origin := player.global_position
-	_sense.pick_hunters(_bodies, Callable(self, &"_kind"))
+	var hunt_cap := _bodies.size() if has_zones() else Config.MEM_PURSUE_CAP
+	_sense.pick_hunters(_bodies, Callable(self, &"_kind"), hunt_cap)
 	_mark_flank(origin)
 	_assign_slots(player)
 	var slots_ms := float(Time.get_ticks_usec() - mark) / 1000.0
@@ -518,7 +519,7 @@ func goal(body: Variant) -> Variant:
 				)
 			if not fighting:
 				return _memory_goal(body, spot, player)
-	if not _sense.ready(id) and not _mem_los(body, player):
+	if not _sense.ready(id) and not _mem_los(body, player) and not _knows_by_zone(body, player):
 		if in_corridor(spot) and player != null:
 			return hall_goal(body as Node3D, (player as Node3D).global_position)
 		return _zone_patrol(body, spot)
@@ -1165,6 +1166,90 @@ func same_room(a: Variant, b: Variant) -> bool:
 ## У раскладки есть зоны комнат.
 func has_zones() -> bool:
 	return not _zones.is_empty()
+
+
+## Комнаты, где враг знает живую точку игрока: его комната и смежные по одному коридору.
+func _intel_rooms(player: Node) -> Dictionary:
+	var out: Dictionary = {}
+	if player == null or not (player is Node3D) or not has_zones():
+		return out
+	var spot := (player as Node3D).global_position
+	var pz := _zone_at(spot)
+	var pbox := _box_at(spot)
+	if pz >= 0:
+		out[pz] = true
+		for n: int in _neighbor_zones(pz):
+			out[n] = true
+	elif not pbox.is_empty():
+		out[int(pbox.get("a", -1))] = true
+		out[int(pbox.get("b", -1))] = true
+	return out
+
+
+## Коридоры зоны знания: при игроке в зале — только этот AABB, иначе рёбра его комнаты.
+func _intel_halls(player: Node) -> Array:
+	var halls: Array = []
+	if player == null or not (player is Node3D) or not has_zones():
+		return halls
+	var spot := (player as Node3D).global_position
+	var pz := _zone_at(spot)
+	var pbox := _box_at(spot)
+	if not pbox.is_empty() and pz < 0:
+		halls.append(pbox)
+		return halls
+	for box: Dictionary in _hall_boxes:
+		if int(box.get("a", -1)) == pz or int(box.get("b", -1)) == pz:
+			halls.append(box)
+	return halls
+
+
+## Соседние зоны по одному ребру графа коридоров.
+func _neighbor_zones(z: int) -> Array[int]:
+	var out: Array[int] = []
+	if z < 0:
+		return out
+	for box: Dictionary in _hall_boxes:
+		var a := int(box.get("a", -1))
+		var b := int(box.get("b", -1))
+		var hop := -1
+		if a == z:
+			hop = b
+		elif b == z:
+			hop = a
+		if hop < 0 or out.has(hop):
+			continue
+		out.append(hop)
+	return out
+
+
+## Два AABB одного коридора.
+func _same_hall_box(a: Dictionary, b: Dictionary) -> bool:
+	if a.is_empty() or b.is_empty():
+		return false
+	return (
+		is_equal_approx(float(a.get("minx", 0.0)), float(b.get("minx", 0.0)))
+		and is_equal_approx(float(a.get("maxx", 0.0)), float(b.get("maxx", 0.0)))
+		and is_equal_approx(float(a.get("minz", 0.0)), float(b.get("minz", 0.0)))
+		and is_equal_approx(float(a.get("maxz", 0.0)), float(b.get("maxz", 0.0)))
+	)
+
+
+## Знает позицию по смежности комнат. Не взгляд и не запускает сигнал. Без графа — нет.
+func _knows_by_zone(body: Variant, player: Node) -> bool:
+	if not has_zones() or not _alive_spatial(body) or player == null:
+		return false
+	var spot := (body as Node3D).global_position
+	var rooms := _intel_rooms(player)
+	var ez := _zone_at(spot)
+	if ez >= 0:
+		return bool(rooms.get(ez, false))
+	var box := _box_at(spot)
+	if box.is_empty():
+		return false
+	for hall: Variant in _intel_halls(player):
+		if _same_hall_box(hall as Dictionary, box):
+			return true
+	return false
 
 
 ## Состояние зоны. Без контроллера — HOSTILE.
@@ -2417,6 +2502,11 @@ func heard_known(body: Variant) -> bool:
 	return _sense.informed(Steer.nid(body))
 
 
+## Знает текущую или last_known позицию: смежность, взгляд, слух или дошедший сигнал.
+func knows_player(body: Variant) -> bool:
+	return heard_known(body)
+
+
 ## Снимок памяти тела.
 func memory_of(body: Variant) -> Dictionary:
 	if not _alive_spatial(body):
@@ -2451,27 +2541,66 @@ func _mark_heard(place: Vector3, base: float) -> void:
 			continue
 		var hit: Vector2i = _hear_hits(place, body.global_position)
 		_sense.mark_heard(id, known, place.distance_to(body.global_position), hit.x, kind)
-		_sense.queue_share(
-			id, _bodies, _sense.point(id), float(_sense.spread.get(id, 0.0)), Config.MEM_HEAR_CONF
-		)
+		if has_zones():
+			_sense.queue_signal(
+				id,
+				body.global_position,
+				_bodies,
+				_sense.point(id),
+				float(_sense.spread.get(id, 0.0)),
+				Config.MEM_HEAR_CONF
+			)
+		else:
+			_sense.queue_share(
+				id, _bodies, _sense.point(id), float(_sense.spread.get(id, 0.0)), Config.MEM_HEAR_CONF
+			)
 
 
-## Гасит уверенность, дописывает передачу и отмечает тех, кто видит игрока.
+## Гасит уверенность, доставляет очередь сигнала и отмечает тех, кто видит игрока.
 func _tick_sense(delta: float) -> void:
 	_sense.tick(delta)
 	_sense.flush_share(_bodies)
 	var player := _player_node()
 	if player == null:
 		return
+	var rooms := has_zones()
+	if rooms:
+		_apply_zone_knowledge(player)
+	var any_see := false
 	for item: Variant in _bodies:
 		if not _alive_spatial(item):
 			continue
 		var body := item as Node3D
 		if not _mem_los(body, player):
 			continue
+		any_see = true
 		var id := Steer.nid(body)
+		var was_seen: bool = StringName(_sense.src.get(id, &"")) == &"seen" and _sense.informed(id)
 		_sense.mark_seen(id, player.global_position)
-		_sense.queue_share(id, _bodies, player.global_position, 0.0, 1.0)
+		if rooms:
+			if not was_seen:
+				_sense.queue_signal(id, body.global_position, _bodies, player.global_position, 0.0, 1.0)
+		else:
+			_sense.queue_share(id, _bodies, player.global_position, 0.0, 1.0)
+	if rooms and any_see:
+		_sense.refresh_known(player.global_position)
+
+
+## Пишет живую точку тем, кто в комнате игрока или в смежной. Сигнал не ставит.
+func _apply_zone_knowledge(player: Node) -> void:
+	if player == null or not has_zones():
+		return
+	for item: Variant in _bodies:
+		if not _alive_spatial(item):
+			continue
+		var zbody := item as Node3D
+		if not _knows_by_zone(zbody, player):
+			continue
+		var zid := Steer.nid(zbody)
+		if StringName(_sense.src.get(zid, &"")) == &"seen":
+			_sense.mark_seen(zid, player.global_position)
+		else:
+			_sense.mark_zone(zid, player.global_position)
 
 
 ## Тело видит игрока. Ночью без ПНВ взгляд в память не пишется.
@@ -2486,10 +2615,10 @@ func _mem_los(body: Variant, player: Node) -> bool:
 	return _sees(body, (player as Node3D).global_position)
 
 
-## Точка цели: живой игрок при взгляде, иначе last_known, иначе позиция игрока.
+## Точка цели: живой игрок при взгляде или смежности, иначе last_known, иначе позиция игрока.
 func _anchor(body: Variant, player: Node) -> Vector3:
 	var id := Steer.nid(body)
-	if _mem_los(body, player) and player != null:
+	if player != null and (_mem_los(body, player) or _knows_by_zone(body, player)):
 		return (player as Node3D).global_position
 	if _sense.ready(id):
 		return _sense.point(id)
@@ -2537,7 +2666,7 @@ func _fire_ring(body: Variant, hunt: Vector3) -> Vector3:
 ## Ход по памяти: пост, обход last_known, коридор или поле.
 func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	var id := Steer.nid(body)
-	if not _sense.ready(id) and not _mem_los(body, player):
+	if not _sense.ready(id) and not _mem_los(body, player) and not _knows_by_zone(body, player):
 		return _zone_patrol(body, spot)
 	var hunt := _anchor(body, player)
 	var kind := _kind(body)

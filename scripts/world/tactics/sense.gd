@@ -1,5 +1,5 @@
-## Слух с затуханием и last_known (последняя известная точка игрока). Тела не двигает.
-## Не узел. Держит tactics.gd (жетоны пачки). Пересечения стен считает tactics по сетке.
+## Слух, last_known и очередь сигнала по помещению. Тела не двигает.
+## Не узел. Держит tactics.gd. Волна сигнала живёт здесь, не в узле источника.
 ## Док: docs/ENEMIES.md
 extends RefCounted
 
@@ -127,6 +127,8 @@ func flush_share(bodies: Array) -> void:
 				break
 		if found == null:
 			continue
+		if bool(job.get("wave", false)) and informed(id):
+			continue
 		_write(
 			id,
 			job.get("pos") as Vector3,
@@ -147,6 +149,28 @@ func mark_seen(id: int, place: Vector3) -> void:
 		at[id] = clock
 		return
 	_write(id, place, 1.0, 0.0, &"seen", 0.0)
+
+
+## Живая точка по смежности комнаты: не взгляд и не сигнал, shared не сбрасывает.
+func mark_zone(id: int, place: Vector3) -> void:
+	pos[id] = place
+	conf[id] = 1.0
+	spread[id] = 0.0
+	at[id] = clock
+	src[id] = &"zone"
+	react[id] = clock
+
+
+## Пока кто-то видит игрока, знающие держат точную живую точку без новой волны.
+func refresh_known(place: Vector3) -> void:
+	for key: Variant in pos.keys():
+		var n := int(key)
+		if not informed(n):
+			continue
+		pos[n] = place
+		spread[n] = 0.0
+		conf[n] = 1.0
+		at[n] = clock
 
 
 ## Тело слышит событие: точка со сдвигом, уверенность слуха, пауза реакции вида.
@@ -197,8 +221,47 @@ func queue_share(from_id: int, bodies: Array, place: Vector3, spr: float, confid
 		)
 
 
-## Выбирает ближайших к last_known из ролей давления, танка и ломателя, не больше MEM_PURSUE_CAP.
-func pick_hunters(bodies: Array, kind_of: Callable) -> void:
+## Волна всем живым, кто ещё не знает: задержка по расстоянию, очередь не на источнике.
+func queue_signal(
+	from_id: int,
+	from_at: Vector3,
+	bodies: Array,
+	place: Vector3,
+	spr: float,
+	confidence: float,
+) -> void:
+	if bool(shared.get(from_id, false)):
+		return
+	shared[from_id] = true
+	var pending: Dictionary = {}
+	for row: Variant in share_q:
+		pending[int((row as Dictionary).get("id", -1))] = true
+	for item: Variant in bodies:
+		if not (item is Node3D):
+			continue
+		var other := item as Node3D
+		var oid := Steer.nid(other)
+		if oid == from_id:
+			continue
+		if informed(oid) or bool(pending.get(oid, false)):
+			continue
+		var dist := other.global_position.distance_to(from_at)
+		var delay := minf(dist / Config.SIGNAL_SPEED, Config.SIGNAL_MAX_DELAY)
+		share_q.append(
+			{
+				"id": oid,
+				"due": clock + delay,
+				"pos": place,
+				"spread": spr,
+				"conf": confidence,
+				"wave": true,
+			}
+		)
+		pending[oid] = true
+
+
+## Выбирает ближайших к last_known из ролей давления, танка и ломателя. cap < 0 — MEM_PURSUE_CAP.
+func pick_hunters(bodies: Array, kind_of: Callable, cap: int = -1) -> void:
 	hunt.clear()
 	var cand: Array = []
 	for item: Variant in bodies:
@@ -215,7 +278,8 @@ func pick_hunters(bodies: Array, kind_of: Callable) -> void:
 		var gap := body.global_position.distance_to(point(id))
 		cand.append({ "id": id, "gap": gap })
 	cand.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["gap"]) < float(b["gap"]))
-	for i: int in mini(Config.MEM_PURSUE_CAP, cand.size()):
+	var limit := cap if cap >= 0 else Config.MEM_PURSUE_CAP
+	for i: int in mini(limit, cand.size()):
 		hunt[int(cand[i]["id"])] = true
 
 
