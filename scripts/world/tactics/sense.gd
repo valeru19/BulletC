@@ -70,9 +70,11 @@ func informed(id: int) -> bool:
 	return float(conf.get(id, 0.0)) >= Config.MEM_CONF_MIN
 
 
-## Память есть и время реакции уже прошло.
+## Память есть и время реакции уже прошло. Смежность комнат — знание, не приказ идти.
 func ready(id: int) -> bool:
 	if not informed(id):
+		return false
+	if StringName(src.get(id, &"")) == &"zone":
 		return false
 	return clock + 0.0001 >= float(react.get(id, 0.0))
 

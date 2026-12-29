@@ -519,7 +519,7 @@ func goal(body: Variant) -> Variant:
 				)
 			if not fighting:
 				return _memory_goal(body, spot, player)
-	if not _sense.ready(id) and not _mem_los(body, player) and not _knows_by_zone(body, player):
+	if not _sense.ready(id) and not _mem_los(body, player):
 		if in_corridor(spot) and player != null:
 			return hall_goal(body as Node3D, (player as Node3D).global_position)
 		return _zone_patrol(body, spot)
@@ -2615,10 +2615,10 @@ func _mem_los(body: Variant, player: Node) -> bool:
 	return _sees(body, (player as Node3D).global_position)
 
 
-## Точка цели: живой игрок при взгляде или смежности, иначе last_known, иначе позиция игрока.
+## Точка цели: живой игрок при взгляде, иначе last_known, иначе позиция игрока.
 func _anchor(body: Variant, player: Node) -> Vector3:
 	var id := Steer.nid(body)
-	if player != null and (_mem_los(body, player) or _knows_by_zone(body, player)):
+	if _mem_los(body, player) and player != null:
 		return (player as Node3D).global_position
 	if _sense.ready(id):
 		return _sense.point(id)
@@ -2666,7 +2666,7 @@ func _fire_ring(body: Variant, hunt: Vector3) -> Vector3:
 ## Ход по памяти: пост, обход last_known, коридор или поле.
 func _memory_goal(body: Variant, spot: Vector3, player: Node) -> Vector3:
 	var id := Steer.nid(body)
-	if not _sense.ready(id) and not _mem_los(body, player) and not _knows_by_zone(body, player):
+	if not _sense.ready(id) and not _mem_los(body, player):
 		return _zone_patrol(body, spot)
 	var hunt := _anchor(body, player)
 	var kind := _kind(body)
