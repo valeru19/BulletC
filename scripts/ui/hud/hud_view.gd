@@ -1,373 +1,528 @@
-## Сборка панелей интерфейса боя: статус, ствол, жизнь, подсказки.
+## Сборка панелей боя один раз: статус, ствол, жизнь, подсказки, прицел.
+## hud.gd (цифры каждый кадр) наследует этот файл. Виджеты — в ui/widgets/.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends CanvasLayer
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает biomes.gd (карточки объектов).
 const Biomes := preload("res://scripts/data/biomes.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
+## Подключает hold_ring.gd.
 const HoldRing = preload("res://scripts/ui/widgets/hold_ring.gd")
+## Подключает crosshair.gd.
 const Crosshair = preload("res://scripts/ui/widgets/crosshair.gd")
+## Подключает plate_bar.gd.
 const PlateBar = preload("res://scripts/ui/widgets/plate_bar.gd")
+## Подключает hp_bar.gd.
 const HpBar = preload("res://scripts/ui/widgets/hp_bar.gd")
+## Подключает gun_mark.gd.
 const GunMark = preload("res://scripts/ui/widgets/gun_mark.gd")
+## Подключает hud_weapon_view.gd.
 const HudWeaponView := preload("res://scripts/ui/hud/hud_weapon_view.gd")
+## Подключает hud_vitals_view.gd.
 const HudVitalsView := preload("res://scripts/ui/hud/hud_vitals_view.gd")
+## Подключает hud_hint_view.gd.
 const HudHintView := preload("res://scripts/ui/hud/hud_hint_view.gd")
+## Подключает hud_edge_arrows.gd.
 const HudEdgeArrows := preload("res://scripts/ui/hud/hud_edge_arrows.gd")
+## Подключает hud_dead_roots.gd.
 const HudDeadRoots := preload("res://scripts/ui/hud/hud_dead_roots.gd")
 
+## Имя ствола в руках.
 var _weapon_name: Label
+## Крупные цифры патронов.
 var _ammo: Label
+## Клетки обоймы.
 var _cells: GridContainer
+## Ключ последней отрисовки клеток, чтобы не пересобирать без нужды.
 var _cell_key: String = ""
+## Дуга удержания перезарядки у курсора.
 var _ring: HoldRing
+## Прицел у курсора.
 var _cross: Crosshair
+## Старое имя подписи режима стрельбы. Сейчас указывает на _mode_label.
 var _holster: Label
+## Старое имя подсказки. Сейчас указывает на _hint_chip.
 var _hint: Label
+## Старое имя левой панели. Сейчас указывает на _status_label.
 var _info: Label
+## Полоска перезарядки.
 var _bar: ProgressBar
+## Место всплывающих чисел патронов.
 var _popup_host: Control
+## Старый корень паузы, скрыт.
 var _pause_root: Control
+## Старый корень конца, скрыт.
 var _end_root: Control
+## Заголовок старого конца.
 var _end_title: Label
+## Строка старого конца.
 var _end_line: Label
+## Живые всплывающие числа патронов.
 var _popups: Array[Dictionary] = []
+## Красная виньетка урона.
 var _vignette: ColorRect
+## Слой хроматической вспышки.
 var _chroma: ColorRect
+## Материал хроматической вспышки.
 var _chroma_mat: ShaderMaterial
+## Остаток хроматической вспышки.
 var _chroma_left: float = 0.0
+## Старая подпись события. Сейчас баннеры рисует _banner_box.
 var _event: Label
+## Полоска командира.
 var _boss_bar: ProgressBar
+## Подпись командира.
 var _boss_label: Label
+## Стрелки края экрана.
 var _arrows: Array[Label] = []
+## Тактика: метки снайпера, гранатомётчика, командира.
 var _tactics: Node
+## Ствол героя.
 var _weapon: Node
+## Герой.
 var _player: Node
+## Выпуск групп.
 var _waves: Node
+## Ход операции.
 var _flow: Node
+## Шина событий.
 var _bus: Node
+## Масштаб интерфейса из настроек.
 var _user_scale: float = 1.0
+## Прозрачность панелей из настроек.
 var _panel_alpha: float = 0.62
+## Режим подсказок: auto, on, off.
 var _hint_mode: String = "auto"
+## Последний размер, под который ставили панели.
 var _placed: Vector2 = Vector2.ZERO
+## Панель верхних баннеров.
 var _banner_host: Panel
+## Столбец текстов баннеров.
 var _banner_box: VBoxContainer
+## Левая панель статуса.
 var _status_panel: Panel
+## Панель ствола.
 var _weapon_panel: Panel
+## Панель жизни.
 var _vitals_panel: Panel
+## Панель подсказок.
 var _hints_panel: Panel
+## Короткая строка подсказок.
 var _hint_chip: Label
+## Полный список подсказок.
 var _hint_body: VBoxContainer
+## Кнопка «Скрыть».
 var _hint_close: Button
+## Размер шрифта подсказок.
 var _hint_px: int = 14
+## Текст левой панели.
 var _status_label: Label
+## Полоска здоровья.
 var _hp_bar: HpBar
+## Полоска брони.
 var _armor_bar: PlateBar
+## Набор старта: аптечки, первитин.
 var _loadout: Node
+## Подпись здоровья.
 var _hp_label: Label
+## Подпись брони.
 var _armor_label: Label
+## Подпись аптечек.
 var _kit_label: Label
+## Полоска рывка.
 var _dodge: ProgressBar
+## Заливка полоски рывка.
 var _dodge_fill: StyleBoxFlat
+## Полоска отката удара.
 var _melee_bar: ProgressBar
+## Подпись гранат.
 var _grenade_label: Label
+## Подпись Средств.
 var _scrap_label: Label
+## Подпись батареи фонаря.
 var _battery_label: Label
+## Полоска батареи фонаря.
 var _battery_bar: ProgressBar
+## Старая подпись обоймы. Сейчас цифры пишет _ammo.
 var _mag_label: Label
+## Подпись вида патрона.
 var _type_label: Label
+## Подпись спецпатронов.
 var _special_label: Label
+## Подпись режима штурмовой.
 var _mode_label: Label
+## Заголовок выбора патрона.
 var _ammo_title: Label
+## Подсказка выбора патрона и перезарядки.
 var _wheel_label: Label
+## Кнопки видов патрона.
 var _ammo_picks: Array[Button] = []
+## Ряд четырёх слотов.
 var _slot_row: HBoxContainer
+## Силуэт ствола в руках.
 var _gun_mark: GunMark
+## Живые баннеры.
 var _banners: Array[Dictionary] = []
+## Подписи баннеров на экране.
 var _banner_nodes: Array[Label] = []
+## Последнее помещение, для которого показали настроение биома.
 var _seen_room: int = -999
+## Остаток вспышки полоски здоровья.
 var _hp_flash: float = 0.0
+## Панели ещё не собраны или требуют перерисовки.
 var _dirty: bool = true
+## Размер окна последней раскладки.
 var _view_size: Vector2 = Vector2.ZERO
+## Размер шрифта панелей.
 var _font_px: int = 18
+## Размер крупных цифр патронов.
 var _ammo_px: int = 32
+## Найденный командир.
 var _boss: Node
+## Пауза повторного поиска командира.
 var _boss_scan: float = 0.0
+## Фаза мигания.
 var _pulse: float = 0.0
+## Текущая прозрачность панели ствола.
 var _fade: float = 1.0
+## Сводка чисел прошлого кадра: без изменений подписи не переписывают.
 var _signature: String = ""
+## Принудительное число помещений для превью. −1 — брать у хода операции.
 var _rooms_lock: int = -1
+## Заливка полоски перезарядки.
 var _bar_fill: StyleBoxFlat
+## Сборка панели ствола.
 var _weapon_view := HudWeaponView.new()
+## Сборка панели жизни.
 var _vitals_view := HudVitalsView.new()
+## Сборка панели подсказок.
 var _hint_view := HudHintView.new()
+## Стрелки края.
 var _edge_mod := HudEdgeArrows.new()
+## Старые корни паузы и конца.
 var _dead_roots := HudDeadRoots.new()
 
 
-## Собирает панели боя один раз: статус, ствол, жизнь, подсказки, прицел.
-## Публичные имена для модулей (линтер считает `_` приватным).
-## Хранение остаётся в `_поле`.
+## Публичные имена для модулей панелей: линтер считает поля с `_` закрытыми. Хранение остаётся в `_поле`.
 var ammo: Label:
 	get:
 		return _ammo
 	set(value):
 		_ammo = value
+## Кнопки выбора патрона на панели.
 var ammo_picks: Array[Button]:
 	get:
 		return _ammo_picks
 	set(value):
 		_ammo_picks = value
+## Заголовок выбора патрона.
 var ammo_title: Label:
 	get:
 		return _ammo_title
 	set(value):
 		_ammo_title = value
+## Полоса брони героя.
 var armor_bar: PlateBar:
 	get:
 		return _armor_bar
 	set(value):
 		_armor_bar = value
+## Стрелки края экрана.
 var arrows: Array[Label]:
 	get:
 		return _arrows
 	set(value):
 		_arrows = value
+## Столбец баннеров.
 var banner_box: VBoxContainer:
 	get:
 		return _banner_box
 	set(value):
 		_banner_box = value
+## Рамка баннеров.
 var banner_host: Panel:
 	get:
 		return _banner_host
 	set(value):
 		_banner_host = value
+## Подписи баннеров.
 var banner_nodes: Array[Label]:
 	get:
 		return _banner_nodes
 	set(value):
 		_banner_nodes = value
+## Очередь баннеров.
 var banners: Array[Dictionary]:
 	get:
 		return _banners
 	set(value):
 		_banners = value
+## Общая полоса панели.
 var bar: ProgressBar:
 	get:
 		return _bar
 	set(value):
 		_bar = value
+## Заливка общей полосы.
 var bar_fill: StyleBoxFlat:
 	get:
 		return _bar_fill
 	set(value):
 		_bar_fill = value
+## Полоса батареи фонаря.
 var battery_bar: ProgressBar:
 	get:
 		return _battery_bar
 	set(value):
 		_battery_bar = value
+## Подпись батареи фонаря.
 var battery_label: Label:
 	get:
 		return _battery_label
 	set(value):
 		_battery_label = value
+## Тело командира на панели.
 var boss: Node:
 	get:
 		return _boss
 	set(value):
 		_boss = value
+## Полоса здоровья командира.
 var boss_bar: ProgressBar:
 	get:
 		return _boss_bar
 	set(value):
 		_boss_bar = value
+## Подпись командира.
 var boss_label: Label:
 	get:
 		return _boss_label
 	set(value):
 		_boss_label = value
+## Таймер поиска командира для панели.
 var boss_scan: float:
 	get:
 		return _boss_scan
 	set(value):
 		_boss_scan = value
+## Ключ текущей клетки карты.
 var cell_key: String:
 	get:
 		return _cell_key
 	set(value):
 		_cell_key = value
+## Сетка клеток карты на панели.
 var cells: GridContainer:
 	get:
 		return _cells
 	set(value):
 		_cells = value
+## Класс ствола для силуэта.
 func class_of(id: StringName) -> String:
 	return _class_of(id)
+## Вертикальный столбец внутри панели.
 func column(panel: Control) -> VBoxContainer:
 	return _column(panel)
+## Полоса отката уклонения.
 var dodge: ProgressBar:
 	get:
 		return _dodge
 	set(value):
 		_dodge = value
+## Заливка полосы уклонения.
 var dodge_fill: StyleBoxFlat:
 	get:
 		return _dodge_fill
 	set(value):
 		_dodge_fill = value
+## Строка итога операции.
 var end_line: Label:
 	get:
 		return _end_line
 	set(value):
 		_end_line = value
+## Заголовок итога операции.
 var end_title: Label:
 	get:
 		return _end_title
 	set(value):
 		_end_title = value
+## Прозрачность панели.
 var fade: float:
 	get:
 		return _fade
 	set(value):
 		_fade = value
+## Плоский стиль панели.
 func flat(border: Color, alpha: float = Config.UI_PANEL_ALPHA) -> StyleBoxFlat:
 	return _flat(border, alpha)
+## Текущий размер шрифта панели.
 var font_px: int:
 	get:
 		return _font_px
 	set(value):
 		_font_px = value
+## Подпись числа гранат.
 var grenade_label: Label:
 	get:
 		return _grenade_label
 	set(value):
 		_grenade_label = value
+## Силуэт ствола на панели.
 var gun_mark: GunMark:
 	get:
 		return _gun_mark
 	set(value):
 		_gun_mark = value
+## Строка подсказки.
 var hint: Label:
 	get:
 		return _hint
 	set(value):
 		_hint = value
+## Тело панели подсказок.
 var hint_body: VBoxContainer:
 	get:
 		return _hint_body
 	set(value):
 		_hint_body = value
+## Короткая метка подсказки.
 var hint_chip: Label:
 	get:
 		return _hint_chip
 	set(value):
 		_hint_chip = value
+## Кнопка закрытия подсказки.
 var hint_close: Button:
 	get:
 		return _hint_close
 	set(value):
 		_hint_close = value
+## Размер шрифта подсказки.
 var hint_px: int:
 	get:
 		return _hint_px
 	set(value):
 		_hint_px = value
+## Подпись ствола в кобуре.
 var holster: Label:
 	get:
 		return _holster
 	set(value):
 		_holster = value
+## Полоса здоровья героя.
 var hp_bar: HpBar:
 	get:
 		return _hp_bar
 	set(value):
 		_hp_bar = value
+## Подпись здоровья.
 var hp_label: Label:
 	get:
 		return _hp_label
 	set(value):
 		_hp_label = value
+## Подпись брони.
 var armor_label: Label:
 	get:
 		return _armor_label
 	set(value):
 		_armor_label = value
+## Подпись аптечек.
 var kit_label: Label:
 	get:
 		return _kit_label
 	set(value):
 		_kit_label = value
+## Подпись панели.
 func make_label(font_size: int) -> Label:
 	return _make_label(font_size)
+## Полоса отката удара вблизи.
 var melee_bar: ProgressBar:
 	get:
 		return _melee_bar
 	set(value):
 		_melee_bar = value
+## Подпись режима огня.
 var mode_label: Label:
 	get:
 		return _mode_label
 	set(value):
 		_mode_label = value
+## Четыре слота: силуэт и патроны.
 func paint_slots(weapon: Node, active: int) -> void:
 	_paint_slots(weapon, active)
+## Ставит контрол в прямоугольник.
 func place(control: Control, rect: Rect2) -> void:
 	_place(control, rect)
+## Герой, чьи числа показывает панель.
 var player: Node:
 	get:
 		return _player
 	set(value):
 		_player = value
+## Подпись Средств.
 var scrap_label: Label:
 	get:
 		return _scrap_label
 	set(value):
 		_scrap_label = value
+## Слепок чисел панели, чтобы не перерисовывать зря.
 var signature: String:
 	get:
 		return _signature
 	set(value):
 		_signature = value
+## Ряд слотов стволов.
 var slot_row: HBoxContainer:
 	get:
 		return _slot_row
 	set(value):
 		_slot_row = value
+## Подпись спецпатронов.
 var special_label: Label:
 	get:
 		return _special_label
 	set(value):
 		_special_label = value
+## Цифры одной ширины.
 func tabular(label: Label) -> void:
 	_tabular(label)
+## Тактика помещения для панели.
 var tactics: Node:
 	get:
 		return _tactics
 	set(value):
 		_tactics = value
+## Подпись типа патрона.
 var type_label: Label:
 	get:
 		return _type_label
 	set(value):
 		_type_label = value
+## Ствол в руках, чьи числа показывает панель.
 var weapon: Node:
 	get:
 		return _weapon
 	set(value):
 		_weapon = value
+## Имя ствола на панели.
 var weapon_name: Label:
 	get:
 		return _weapon_name
 	set(value):
 		_weapon_name = value
+## Рамка панели ствола.
 var weapon_panel: Panel:
 	get:
 		return _weapon_panel
 	set(value):
 		_weapon_panel = value
+## Подпись колеса патрона.
 var wheel_label: Label:
 	get:
 		return _wheel_label
@@ -858,7 +1013,7 @@ func _apply_fonts() -> void:
 		_ammo.add_theme_font_size_override(&"font_size", _ammo_px)
 
 
-## Цифры одной ширины, чтобы обойма не прыгал.
+## Цифры одной ширины, чтобы обойма не прыгала.
 func _tabular(label: Label) -> void:
 	var variation := FontVariation.new()
 	variation.base_font = ThemeDB.fallback_font

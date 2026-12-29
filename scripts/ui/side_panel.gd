@@ -1,17 +1,24 @@
-## Список выбора справа у тумбы и снабженца. Не пауза и не экран меню.
-## Награда сгорает после выбора; снабженец остаётся, пока герой рядом. После клика кнопку не
-## удаляет сразу (сигнал Godot).
+## Список выбора у тумбы и снабженца. Не пауза и не экран меню.
+## Создаёт main.gd. Ряды даёт room_fill.gd. После клика кнопку не удаляет внутри сигнала.
 ## Док: docs/IMPLEMENTED.md › Прокачка
 extends CanvasLayer
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Узел тумбы или снабженца, чьи ряды сейчас показаны.
 var source: Node = null
+## Заголовок списка.
 var _title: Label
+## Столбец кнопок рядов.
 var _list: VBoxContainer
+## Текущие ряды выбора.
 var _rows: Array = []
+## Панель списка.
 var _panel: PanelContainer
+## Подключает hud_view.gd.
 const HudView := preload("res://scripts/ui/hud/hud_view.gd")
 
 
@@ -150,7 +157,7 @@ func layout_view(view: Vector2) -> void:
 	_panel.size = rect.size
 
 
-## Прямоугольник панели ящика без пересечения HUD.
+## Прямоугольник панели ящика без пересечения панелей боя.
 static func place_rect(view: Vector2, hud: Dictionary, size: Vector2) -> Rect2:
 	var pad := 16.0
 	var weapon: Rect2 = hud["weapon"]
@@ -176,7 +183,7 @@ static func place_rect(view: Vector2, hud: Dictionary, size: Vector2) -> Rect2:
 	return Rect2(pad, pad, size.x, size.y)
 
 
-## Счётчик FPS в правом верхнем углу.
+## Прямоугольник счётчика кадров в правом верхнем углу.
 static func fps_rect(view: Vector2) -> Rect2:
 	return Rect2(view.x - 112.0, 24.0, 88.0, 28.0)
 

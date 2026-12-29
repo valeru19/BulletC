@@ -1,8 +1,9 @@
 ## Верхние баннеры событий помещения.
-## Вызывает владелец из своего тика. Ссылка на HUD — аргумент v.
+## Вызывает hud.gd из своего кадра. Ссылка на панели боя — аргумент v.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 

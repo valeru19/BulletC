@@ -1,8 +1,9 @@
 ## Батарея фонаря и полоса командира.
-## Вызывает владелец из своего тика. Ссылка на HUD — аргумент v.
+## Вызывает hud.gd из своего кадра. Ссылка на панели боя — аргумент v.
 ## Док: docs/IMPLEMENTED.md › Оружие
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
 

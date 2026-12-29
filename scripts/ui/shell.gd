@@ -1,130 +1,181 @@
-## Оболочка меню. Рисует экран и помнит Esc. Бой и flow не меняет.
-## Экраны лежат в scripts/ui/screens. Тексты — text_ru.gd.
+## Оболочка меню: рисует один текущий экран поверх боя. Бой и ход операции не считает.
+## Экраны — scripts/ui/screens/. Переходы — ui_pages.gd. Пауза и крошки — nav.gd. Создаёт main.gd.
 ## Док: docs/IMPLEMENTED.md › Навигация; docs/CODE_GUIDE.md
 extends CanvasLayer
 
-## Тонкий маршрутизатор меню. Экраны лежат в scripts/ui/screens.
-## Esc: из паузы продолжить, с подтверждения назад, в меню на главный список.
-
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает nav.gd.
 const Nav := preload("res://scripts/ui/nav.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает modes.gd (сценарии и сложность).
 const Modes := preload("res://scripts/data/modes.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
+## Подключает user_files.gd.
 const UserFiles := preload("res://scripts/runtime/user_files.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
+## Подключает binds.gd.
 const Binds := preload("res://scripts/runtime/binds.gd")
+## Подключает ui_pages.gd.
 const UiPages := preload("res://scripts/ui/ui_pages.gd")
 
+## Текущая страница оболочки.
 var page: StringName = &"menu"
+## Шаг новой операции: 0 или 1.
 var step: int = 0
+## Вкладка настроек.
 var settings_tab: int = 0
+## Вкладка досье.
 var codex_tab: int = 0
+## Выбранная запись досье.
 var codex_page: int = 0
+## Текущие настройки видео, звука и интерфейса.
 var settings: Dictionary = { }
+## Выбранный сценарий новой операции.
 var mode: StringName = &"operation"
+## Второй ствол выбранного старта.
 var start_gun: StringName = &"revolver"
+## Выбранная сложность.
 var difficulty: StringName = &"normal"
+## Код операции, который ввёл игрок.
 var seed_text: String = ""
+## Номер выбранной карточки старта.
 var kit_index: int = 0
 
+## Карточка старта, которую применить после загрузки сцены. −1 — нет.
 static var pending_kit: int = -1
 
+## Корень слоя оболочки.
 var _root: Control
+## Затемнение фона.
 var _backdrop: Control
+## Полупрозрачная заливка поверх фона.
 var _dim: ColorRect
+## Коробка крошки.
 var _crumb_box: Control
+## Крошка над экраном.
 var _crumb: Label
+## Место текущего экрана.
 var _stage: Control
+## Коробка подсказок внизу.
 var _hint_box: Control
+## Строка подсказок внизу.
 var _hints: Label
+## Счётчик кадров.
 var _fps: Control
+## Число кадров в секунду.
 var _fps_num: Label
+## Накопитель обновления счётчика кадров.
 var _fps_acc: float = 0.25
+## Размер окна для раскладки.
 var _view := Vector2(1280, 720)
+## Раскладку задали снаружи: окно само не пересчитывать.
 var _lock_view := false
+## Перерисовка уже отложена.
 var _queued := false
+## Страница, которую собрать без сверки с состоянием flow.
 var _force: StringName = &""
+## Затемнение при смене страницы.
 var _fade: Tween
+## Последний скопированный код операции.
 var last_copied: String = ""
+## Сколько ещё показывать «Скопировано».
 var _copy_left: float = 0.0
+## Переходы страниц (ui_pages.gd).
 var _pages := UiPages.new()
 
 
-## --- Жизненный цикл ---
-## Оболочка меню: слой поверх боя, живёт на паузе, группа shell.
-## Публичные имена для модулей (линтер считает `_` приватным).
-## Хранение остаётся в `_поле`.
+## Публичные имена для ui_pages.gd: линтер считает поля с `_` закрытыми. Хранение остаётся в `_поле`.
 var backdrop: Control:
 	get:
 		return _backdrop
 	set(value):
 		_backdrop = value
+## Щелчок кнопки оболочки.
 func click() -> void:
 	_click()
+## Копирует сценарий, сложность и ствол из хода операции.
 func copy_rules(flow: Node) -> void:
 	_copy_rules(flow)
+## Подпись крошки над экраном.
 var crumb: Label:
 	get:
 		return _crumb
 	set(value):
 		_crumb = value
+## Рамка крошки над экраном.
 var crumb_box: Control:
 	get:
 		return _crumb_box
 	set(value):
 		_crumb_box = value
+## Затемнение под окном меню.
 var dim: ColorRect:
 	get:
 		return _dim
 	set(value):
 		_dim = value
+## Анимация появления экрана.
 var fade: Tween:
 	get:
 		return _fade
 	set(value):
 		_fade = value
+## Принудительная страница оболочки.
 var force: StringName:
 	get:
 		return _force
 	set(value):
 		_force = value
+## Рамка панели подсказок.
 var hint_box: Control:
 	get:
 		return _hint_box
 	set(value):
 		_hint_box = value
+## Текст панели подсказок.
 var hints: Label:
 	get:
 		return _hints
 	set(value):
 		_hints = value
+## Применяет выбранный старт после загрузки сцены.
 func pick_kit(index: int) -> void:
 	_pick_kit(index)
+## Раскладывает крошку, экран и подсказки.
 func place() -> void:
 	_place()
+## Отложенный переход страницы.
 var queued:
 	get:
 		return _queued
 	set(value):
 		_queued = value
+## Корневой контрол оболочки.
 var root: Control:
 	get:
 		return _root
 	set(value):
 		_root = value
+## Сцена текущей страницы.
 var stage: Control:
 	get:
 		return _stage
 	set(value):
 		_stage = value
+## Текущий экран оболочки.
 var view:
 	get:
 		return _view
 	set(value):
 		_view = value
 
+## Собирает слой оболочки, читает настройки, рисует текущую страницу.
 func _ready() -> void:
 	add_to_group(&"shell")
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -206,7 +257,7 @@ func _process(delta: float) -> void:
 		_rebuild()
 
 
-## Esc разбирает apply_esc.
+## Действие pause разбирает apply_esc.
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"pause") or event.is_echo():
 		return
@@ -344,7 +395,7 @@ func to_menu() -> void:
 		flow.call(&"request_menu")
 
 
-## Копирует код операции. На экран пишет «Скопировано» на 1,5 с.
+## Копирует код операции. На экран пишет «Скопировано», пока не истечёт запас времени.
 func copy_seed() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow == null:
@@ -402,8 +453,7 @@ func _find_copy_flash(node: Node) -> Label:
 	return null
 
 
-## --- Esc, пауза, настройки ---
-## Из настроек: в паузу продолжает бой, из меню — на список.
+## Из настроек: в паузу возвращает список паузы, из меню — главный список.
 func back_from_settings() -> void:
 	_click()
 	push_settings()
@@ -440,18 +490,18 @@ func reset_settings_tab() -> void:
 	refresh()
 
 
-## Пишет видео и звук через flow, масштаб и жестокость — рядом.
+## Пишет видео и звук через flow.gd, масштаб и жестокость — рядом.
 func push_settings() -> void:
 	_push_settings()
 
 
-## Режим подсказок, который HUD просит запомнить.
+## Режим подсказок, который панели боя просят запомнить.
 func note_hints(mode_name: String) -> void:
 	settings["hints"] = mode_name
 	_write_extra()
 
 
-## Esc: из паузы — бой, из сдачи — список паузы, из меню — главный список.
+## Пауза: из списка паузы — бой, из сдачи — список паузы, из меню — главный список.
 func apply_esc() -> StringName:
 	_force = &""
 	var flow := get_tree().get_first_node_in_group(&"flow")
@@ -549,8 +599,7 @@ func _place() -> void:
 	_place_fps()
 
 
-## --- FPS и подпись копирования ---
-## Счётчик FPS в правом верхнем углу. Не входит в раскладку страниц.
+## Счётчик кадров в правом верхнем углу. Не входит в раскладку страниц.
 func _make_fps() -> Control:
 	var box := PanelContainer.new()
 	box.visible = false
@@ -675,7 +724,7 @@ func _write_extra() -> void:
 	cfg.save(UserFiles.file("settings.cfg"))
 
 
-## Копирует выбранные правила в пакет flow.
+## Копирует выбранные правила из хода операции в поля оболочки.
 func _copy_rules(flow: Node) -> void:
 	mode = Modes.migrate(StringName(String(flow.get(&"mode"))))
 	difficulty = StringName(String(flow.get(&"difficulty")))

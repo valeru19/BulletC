@@ -1,14 +1,20 @@
-## Интерфейс, который считается даже на паузе. Показывает ствол в руках, его патроны и второй ствол.
-## Esc ставит дерево на паузу. Этот слой остаётся живым, чтобы поймать повторный Esc.
+## Цифры панелей боя каждый кадр, даже на паузе: ствол, патроны, жизнь, подсказки.
+## Наследует hud_view.gd (сборка панелей). Паузу ловит shell.gd, этот слой ввод паузы не берёт.
 ## Док: docs/IMPLEMENTED.md › Оружие; docs/IMPLEMENTED.md › Навигация
 extends "res://scripts/ui/hud/hud_view.gd"
 
+## Подключает hud_banners.gd.
 const HudBanners := preload("res://scripts/ui/hud/hud_banners.gd")
+## Подключает hud_ammo.gd.
 const HudAmmo := preload("res://scripts/ui/hud/hud_ammo.gd")
+## Подключает hud_status.gd.
 const HudStatus := preload("res://scripts/ui/hud/hud_status.gd")
 
+## Верхние баннеры событий помещения.
 var _banner_mod := HudBanners.new()
+## Панель ствола, клетки обоймы, выбор патрона.
 var _ammo_mod := HudAmmo.new()
+## Батарея фонаря и полоса командира.
 var _status_mod := HudStatus.new()
 
 
@@ -34,7 +40,7 @@ func show_end(_victory: bool) -> void:
 
 ## Клики по панели ствола не должны стрелять.
 func _unhandled_input(_event: InputEvent) -> void:
-	# Паузу ловит оболочка меню, иначе Esc открывает два слоя.
+	# Паузу ловит оболочка меню, иначе действие pause открывает два слоя.
 	return
 
 
@@ -107,7 +113,7 @@ func show_event(text: String) -> void:
 	_banner_mod.show_event(self, text)
 
 
-## Клавиша H прячет или показывает подсказки и помнит это.
+## Действие hints прячет или показывает подсказки и помнит это.
 func toggle_hints() -> void:
 	_hint_mode = "off" if _hint_mode == "on" else "on"
 	_persist_hints()
@@ -481,7 +487,7 @@ func _paint_status(
 	)
 
 
-## Подпись первитина, чтобы HUD перерисовывал отход каждую секунду.
+## Подпись первитина, чтобы панели боя перерисовывали отход каждую секунду.
 func _stim_sign() -> String:
 	var board := get_tree().get_first_node_in_group(&"loadout")
 	if board == null or not board.has_method(&"stim_label"):

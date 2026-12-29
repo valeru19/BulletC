@@ -1,11 +1,16 @@
-## Экран итога операции (атрибут shell): выполнена / провалена, счёт B1, код операции.
+## Экран итога операции: выполнена или провалена, счёт, код операции.
+## Атрибут shell.gd (оболочка меню). Счёт считает flow_store.compute_score. Бой не считает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
+## Оболочка меню, которая открыла этот экран.
 var _host: Node
 
 
@@ -181,7 +186,7 @@ func _gun() -> String:
 	return Relics.gun_name(StringName(weapon.call(&"active_gun")))
 
 
-## Текст после копирования, пока не истекло 1,5 с.
+## Текст после копирования, пока оболочка держит подпись.
 func _flash_text() -> String:
 	if bool(_host.call(&"copy_flash_on")):
 		return "Скопировано"

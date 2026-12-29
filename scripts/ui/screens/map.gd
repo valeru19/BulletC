@@ -1,16 +1,22 @@
-## Карта объекта слева направо и выбор стартового набора.
+## Карта объекта: помещения слева направо, здоровье и Средства, возврат в текущее помещение.
+## Атрибут shell.gd (оболочка меню). Вход в помещение зовёт flow.travel. Бой не считает.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает layout.gd.
 const Layout := preload("res://scripts/world/room/layout.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает biomes.gd (карточки объектов).
 const Biomes := preload("res://scripts/data/biomes.gd")
 
+## Оболочка меню, которая открыла этот экран.
 var _host: Node
 
 
-## Рисует карту объекта или выбор набора, если операция ещё не начата.
+## Рисует карту текущего объекта.
 func open(host: Node) -> void:
 	_host = host
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -94,14 +100,14 @@ func _vitals() -> String:
 	return "Здоровье: %d. Средства: %d\n%s" % [hp, scrap, loadout]
 
 
-## С карты обратно в зачищенную помещение.
+## С карты обратно в текущее помещение.
 func _back_room() -> void:
 	var flow := get_tree().get_first_node_in_group(&"flow")
 	if flow != null:
 		flow.call(&"back_to_cleared")
 
 
-## Комнаты текущего объекта.
+## Помещения текущего объекта.
 static func _nodes(flow: Node) -> Array:
 	var raw: Variant = flow.get(&"run_map")
 	if typeof(raw) != TYPE_DICTIONARY:
@@ -117,9 +123,13 @@ static func _nodes(flow: Node) -> Array:
 
 ## Граф помещений объекта: слои слева направо и линии между ними.
 class Graph extends Control:
+	## Оболочка меню.
 	var host: Node
+	## Ход операции.
 	var _flow: Node
+	## Подпись помещения под курсором.
 	var _tip: Label
+	## Кнопки помещений.
 	var _buttons: Array[Button] = []
 
 
@@ -170,7 +180,7 @@ class Graph extends Control:
 		resized.connect(_place)
 
 
-	## Вход в выбранную помещение.
+	## Вход в выбранное помещение.
 	func _travel(index: int) -> void:
 		if _flow == null or not bool(_flow.call(&"can_travel", index)):
 			return
@@ -319,7 +329,7 @@ class Graph extends Control:
 				return "Помещение"
 
 
-	## Рисует линии графа или иконку помещения.
+	## Рисует линии между помещениями.
 	func _draw() -> void:
 		if _flow == null or _buttons.is_empty():
 			return
@@ -341,7 +351,7 @@ class Graph extends Control:
 				)
 
 
-	## Подсветка наведения.
+	## Пульсирует кнопки помещений, в которые можно войти.
 	func _process(_delta: float) -> void:
 		if _flow == null:
 			return
@@ -354,8 +364,9 @@ class Graph extends Control:
 				button.modulate.a = pulse
 
 
-## Иконка типа помещения на карте.
+## Иконка типа помещения на карте. Сейчас граф её не создаёт.
 class Icon extends Control:
+	## Тип помещения для рисунка иконки.
 	var kind: String = "combat"
 
 
@@ -365,7 +376,7 @@ class Icon extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-	## Рисует линии графа или иконку помещения.
+	## Рисует иконку типа помещения.
 	func _draw() -> void:
 		match kind:
 			"boss", "miniboss":

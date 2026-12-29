@@ -1,12 +1,18 @@
-## Экран досье (атрибут shell): вкладки Противник / Оружие / Снаряжение. Бой не меняет.
+## Экран досье: вкладки противник, оружие, снаряжение. Бой не меняет.
+## Атрибут shell.gd (оболочка меню). Список слева, описание справа.
 ## Док: docs/IMPLEMENTED.md › Навигация
 extends Control
 
+## Подключает ui_theme.gd.
 const UiTheme := preload("res://scripts/ui/ui_theme.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает catalog.gd (карточки противника и укрытий).
 const Catalog := preload("res://scripts/data/catalog.gd")
+## Подключает text_ru.gd (строки экрана).
 const Text := preload("res://scripts/data/text_ru.gd")
 
+## Оболочка меню, которая открыла этот экран.
 var _host: Node
 
 
