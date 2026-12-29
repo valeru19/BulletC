@@ -95,6 +95,7 @@ static func strike(
 		var weak := _int(body, &"plate_front") <= 0 and _int(body, &"plate_side") <= 0
 		dealt = boss_cap(dealt, maxi(1, _int(body, &"_max_hp")), weak)
 	var cap := _int(body, &"_max_hp")
+	# Первое попадание по целому охраняемому телу не убивает сразу: остаётся 1 здоровья.
 	if _guarded(body) and cap > 0 and hp == cap and dealt >= hp:
 		dealt = hp - 1
 	body.set(&"hp", hp - dealt)

@@ -212,6 +212,7 @@ func _resolve_hit(hit: KinematicCollision3D) -> bool:
 		return false
 	if _is_layer(body, Config.LAYER_COVER):
 		return _hit_cover(body)
+	# Бронебойная пуля игрока рикошетит от стены, пока не исчерпан лимит.
 	if from_player and is_ap and not is_pellet and _ricochets < _ricochet_limit() and not _spent:
 		_bounce(hit.get_normal())
 		_ricochet_fx(hit.get_position())
@@ -255,11 +256,13 @@ func _damage_once(body: Object) -> void:
 	else:
 		target.call("take_damage", damage)
 	var after: int = int(target.get("hp"))
+	# Обычный патрон отбрасывает живое тело; зажигательный поджигает, если цель ещё жива.
 	if from_player and letter == "r" and target.has_method(&"apply_raw_hit") and after > 0:
 		target.call("apply_raw_hit", global_position)
 	if from_player and letter == "f" and is_instance_valid(target) and int(target.get(&"hp")) > 0:
 		Harm.ignite(target)
 	_feel_hit(target, before, after, head, body_tone)
+	# После лимита пробитий бронебойная пуля гаснет.
 	if from_player and is_ap and _hit_ids.size() >= _pierce_limit():
 		_spend()
 	if after == before:
@@ -455,6 +458,7 @@ func _hit_cover(body: Object) -> bool:
 			_surface(cover, false)
 		_except(body)
 		return true
+	# Если укрытие не пробито, бронебойная пуля отскакивает от него.
 	if is_ap and not is_pellet and _ricochets < _ricochet_limit():
 		var away: Vector3 = global_position - cover.global_position
 		away.y = 0.0
@@ -678,6 +682,7 @@ func _body_tone(target: Node) -> StringName:
 		return &"shield"
 	var front: Variant = target.get("plate_front")
 	var side: Variant = target.get("plate_side")
+	# Живые пластины спереди или сбоку считаются бронёй для звука попадания.
 	if (front is int and int(front) > 0) or (side is int and int(side) > 0):
 		return &"armor"
 	if target.has_meta(&"affix_plate"):

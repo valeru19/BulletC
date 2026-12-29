@@ -522,7 +522,7 @@ func take_floor_gun(
 		return { "full": true }
 	return { }
 
-## Пробует взять ствол. taken — ствол в поясе. wait — слоты заняты. declined — отказ. no — ствол не берём.
+## Пробует взять ствол. Ответ taken — ствол в поясе. wait — слоты заняты. declined — отказ. no — ствол не берём.
 func try_take_gun(
 	id: StringName,
 	rounds: String,

@@ -104,6 +104,7 @@ func read_blob(w: Node, blob: String) -> void:
 		var id: StringName = StringName(bits[0])
 		var ap: int = 0
 		var fire: int = 0
+		# Старый сейв: после запаса идут числа бронебойных и зажигательных.
 		if bits.size() >= 5 and digits(bits[3]) and digits(bits[4]):
 			ap = int(bits[3])
 			fire = int(bits[4])
@@ -118,6 +119,7 @@ func read_blob(w: Node, blob: String) -> void:
 		if bits.size() >= 8:
 			for item: StringName in Attach.parse_field(bits[7]):
 				packed_atts.append(String(item))
+		# Самый старый сейв: только обойма и запас, без букв патрона.
 		if bits.size() == 3 and digits(bits[2]) and digits(bits[1]):
 			w.guns[id] = {
 				"rounds": "a".repeat(maxi(0, int(bits[1]))),
@@ -130,6 +132,7 @@ func read_blob(w: Node, blob: String) -> void:
 			}
 			continue
 		var letters: String = letters_only(bits[2])
+		# Промежуточный сейв: запас числом, без строки букв обоймы.
 		if letters.is_empty() and bits[2] != "." and digits(bits[1]) and digits(bits[2]):
 			w.guns[id] = {
 				"rounds": "a".repeat(maxi(0, int(bits[1]))),
