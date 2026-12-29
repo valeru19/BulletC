@@ -2366,7 +2366,8 @@ func _mem_los(body: Variant, player: Node) -> bool:
 	var night := _night()
 	var night_on := night != null and bool(night.call(&"active"))
 	if night_on and not Catalog.nvg(_kind(body)):
-		return false
+		## Ночью не дневной луч: только конус/близко/вспышка. Иначе goal() шлёт на угол арены.
+		return bool(night.call(&"sees_player", body, player))
 	return _sees(body, (player as Node3D).global_position)
 
 
