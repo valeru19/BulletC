@@ -1,40 +1,63 @@
-## Звук без файлов .wav: выстрел, попадание, щелчок UI — короткие волны в памяти. В headless молчит.
-## Выстрел берёт готовый буфер shot_synth (ближний микрофон), не собирает шум заново.
-## Перезарядка, удар, взрыв и выстрел врага — буферы sound_fx, тоже из кэша.
-## Выход из боя — hush_game (глушит игровые звуки). Выход из окна — shutdown. Громкость из настроек.
+## Процедурный звук без файлов волн: выстрел, попадание, щелчок оболочки. Без окна молчит.
+## Выстрел берёт буфер shot_synth.gd. Перезарядка, удар, взрыв и выстрел врага — sound_fx.gd. Узел создаёт main.gd.
 ## Док: docs/IMPLEMENTED.md › Эффекты
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает shot_synth.gd.
 const ShotSynth := preload("res://scripts/fx/shot_synth.gd")
+## Подключает sound_fx.gd.
 const SoundFx := preload("res://scripts/fx/sound_fx.gd")
 
+## Общая громкость из настроек.
 var master: float = 0.8
+## Громкость боевых звуков.
 var sfx: float = 0.7
+## Громкость щелчков оболочки.
 var ui_gain: float = 0.6
 
+## Проигрыватель боевых звуков.
 var _sfx: AudioStreamPlayer
+## Проигрыватель щелчков оболочки.
 var _ui: AudioStreamPlayer
+## Проигрыватель фонового гула. Сейчас гул не запускают.
 var _bed: AudioStreamPlayer
+## Очередь боевых семплов текущего кадра.
 var _sfx_queue: PackedVector2Array = PackedVector2Array()
+## Очередь щелчков оболочки текущего кадра.
 var _ui_queue: PackedVector2Array = PackedVector2Array()
+## Смещение записи в очереди боевых звуков.
 var _sfx_at: int = 0
+## Смещение записи в очереди щелчков.
 var _ui_at: int = 0
+## Пауза между шагами героя.
 var _step_left: float = 0.0
+## Фон боя когда-то включали. Сейчас не читается при запуске гула.
 var _bed_fighting: bool = false
+## Фоновый гул уже запускали.
 var _bed_started: bool = false
+## Синтез выстрела героя (shot_synth.gd).
 var _synth: RefCounted
+## Синтез прочих боевых звуков (sound_fx.gd).
 var _fx: RefCounted
+## Номер выстрела в текущей серии штурмовой.
 var _rifle_i: int = 0
+## Время последнего выстрела штурмовой.
 var _rifle_at: float = -10.0
+## Ствол текущей перезарядки.
 var _reload_gun: StringName = &"rifle"
+## Долгая перезарядка: полный цикл.
 var _reload_long: bool = false
+## Перезарядка ещё звучит.
 var _reload_live: bool = false
+## Середина долгой перезарядки уже сыграла.
 var _reload_mid: bool = false
+## Частота дискретизации процедурных семплов.
 const RATE: int = 22050
 
 
-## Готовит игроки выстрела, удара и интерфейса. Буферы стволов собирает один раз.
+## Готовит проигрыватели выстрела, удара и оболочки. Буферы стволов собирает один раз.
 func _ready() -> void:
 	add_to_group(&"sound")
 	tree_exiting.connect(_silence)
@@ -147,7 +170,7 @@ func shot_at(
 	_mix(_stereo(_pitch(buf, wobble), master * sfx))
 
 
-## Буфер выстрела без проигрывания. Для sound_check.
+## Буфер выстрела без проигрывания. Для sound_check.gd.
 func preview_shot(
 	gun: StringName,
 	ammo: StringName,
@@ -163,7 +186,7 @@ func preview_shot(
 	return _synth.call(&"render", gun, ammo, mode, index, suppressed, wall, distance)
 
 
-## Буква патрона в патроннике. У гранатомёта обычный фугас звучит как HE.
+## Буква патрона в патроннике. У гранатомёта обычный фугас звучит как he.
 func _ammo_of(gun: StringName) -> StringName:
 	var weapon := get_tree().get_first_node_in_group(&"weapon") if get_tree() != null else null
 	var letter := "r"
@@ -417,7 +440,7 @@ func explode() -> void:
 	explode_at(_listener(), &"grenade")
 
 
-## Взрыв в точке. BLAST и explode_tuned дают один и тот же вид, если источник один.
+## Взрыв в точке. explode и explode_tuned дают один и тот же вид, если источник один.
 func explode_at(place: Vector3, source: StringName) -> void:
 	var kind := source
 	if kind != &"he" and kind != &"shrap" and kind != &"barrel" and kind != &"gas":
@@ -438,7 +461,7 @@ func beam_at(place: Vector3) -> void:
 	_play_fx(&"shot", &"beam", &"", place, false, Config.SOUND_FX_ENEMY_GAIN * 0.85)
 
 
-## Буфер боевого звука без проигрывания. Для sound_fx_check.
+## Буфер боевого звука без проигрывания. Для sound_fx_check.gd.
 func preview_fx(
 	kind: StringName,
 	material: StringName = &"",
@@ -450,7 +473,7 @@ func preview_fx(
 	return _fx.call(&"render", kind, material, source, wall, distance)
 
 
-## Сколько раз sound_fx собирал шум. Повтор события число не растит.
+## Сколько раз sound_fx.gd собирал шум. Повтор события число не растит.
 func fx_builds() -> int:
 	_ensure_fx()
 	return int(_fx.call(&"builds"))
@@ -580,8 +603,7 @@ func _flush(player: AudioStreamPlayer, data: PackedVector2Array) -> void:
 	player.play()
 
 
-## Атмосферный гул помещения. Раздел K.
-## Петля синуса 52/74 Гц слышна как дрель — не запускать, пока нет нормального ресурса.
+## Глушит фоновый гул помещения. Петлю синуса не запускают: она звучит как дрель, пока нет отдельного ресурса.
 func _stop_bed() -> void:
 	if _bed == null or not is_instance_valid(_bed):
 		return
@@ -613,7 +635,7 @@ func _wav(data: PackedVector2Array, looped: bool) -> AudioStreamWAV:
 ## Создаёт проигрыватель.
 func _make_player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
-	# ВАЖНО: SAMPLE даёт warning «driver doesn't support sample playback» на AMD/WASAPI.
+	# Режим SAMPLE даёт предупреждение, что драйвер не поддерживает воспроизведение семпла, на AMD и WASAPI.
 	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	player.max_polyphony = 12
 	player.volume_db = 0.0

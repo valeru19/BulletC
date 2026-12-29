@@ -1,25 +1,31 @@
-## Процедурные звуки боя кроме выстрела игрока: перезарядка, щелчок пустой обоймы,
-## удар по материалу, рикошет, взрыв, выстрел врага и короткий гул луча.
-## Не играет сам и не трогает урон. Буферы собирает один раз по ключу (вид, материал, источник).
-## Вложение: sound.gd (узел звука) берёт готовый буфер, крутит громкость и стену.
+## Процедурные звуки боя кроме выстрела героя: перезарядка, щелчок пустой обоймы, удар, рикошет, взрыв, выстрел врага, гул луча.
+## Не играет сам и не трогает урон. sound.gd (узел звука) берёт готовый буфер и ставит громкость и стену.
 ## Док: docs/WEAPONS.md › Звук боя
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Стволы, для которых собирают звук перезарядки.
 const GUNS: Array[StringName] = [
 	&"revolver", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper_rifle", &"machine_gun", &"launcher",
 ]
+## Материалы удара, для которых собирают тембр.
 const HITS: Array[StringName] = [
 	&"flesh", &"head", &"armor", &"shield", &"wood", &"metal", &"concrete", &"gas", &"block",
 ]
+## Источники взрыва, для которых собирают тембр.
 const BLASTS: Array[StringName] = [&"grenade", &"he", &"shrap", &"barrel", &"gas"]
+## Роли противника и луч командира, для которых собирают выстрел.
 const FOES: Array[StringName] = [
 	&"shooter", &"sniper", &"grenadier", &"heavy", &"elite", &"officer", &"medic", &"beam",
 ]
 
+## Готовые буферы по ключу вид|материал|источник.
 var _cache: Dictionary = { }
+## Кэш уже собран: повторный warm ничего не считает.
 var _ready: bool = false
+## Сколько раз собирали новый шум.
 var _builds: int = 0
 
 
@@ -600,7 +606,7 @@ func _limit(out: PackedFloat32Array, peak: float) -> void:
 		out[i] *= scale
 
 
-## Энергия около частоты, без полного FFT.
+## Энергия около частоты, без полного разложения спектра.
 func _band(buf: PackedFloat32Array, hz: float) -> float:
 	var step := TAU * hz / float(Config.SOUND_RATE)
 	var re := 0.0

@@ -1,32 +1,46 @@
-## Слушает шину сцены. Одна общая вспышка у дула и одна гильза на выстрел.
-## Искры и обломки — сетки из пула со своей скоростью, без твёрдых тел.
-## Этап 26, 1.3: кровь/расчленение (blood/gore) — тот же пул, но без таймера жизни,
-## живут до вытеснения самым новым следом при переполнении лимита (см. fx.gd).
+## Эффекты удара: вспышка дула, гильза, искры, кровь, обломки. Урон считает сам при взрыве, на ИИ не влияет.
+## Узел создаёт main.gd. Короткие картинки — fx.gd. Кровь и куски живут в пуле до вытеснения новым следом.
 ## Док: docs/DESIGN_BIBLE.md › 9. Кровь; docs/IMPLEMENTED.md › Эффекты
 extends Node
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
+## Подключает relics.gd (карточки стволов).
 const Relics := preload("res://scripts/data/relics.gd")
+## Подключает fx.gd.
 const FxScript := preload("res://scripts/fx/fx.gd")
+## Подключает pool.gd.
 const PoolScript := preload("res://scripts/combat/pool.gd")
+## Подключает harm.gd (расчёт урона).
 const Harm := preload("res://scripts/combat/harm.gd")
+## Подключает scene_context.gd (ссылки текущей сцены).
 const SceneContext := preload("res://scripts/runtime/scene_context.gd")
 
+## Качество эффектов: сколько искр держать.
 var _quality: int = 1
+## Сколько искр создали с запуска.
 var _spark_spawns: int = 0
+## Пул искр и коротких вспышек.
 var _fx_pool: Node
+## Пул гильз.
 var _casing_pool: Node
+## Пул обломков.
 var _debris_pool: Node
+## Пул следов на полу и стене.
 var _decal_pool: Node
+## Пул луж крови.
 var _blood_pool: Node
+## Пул кусков расчленения.
 var _gore_pool: Node
+## Общий свет вспышки дула.
 var _muzzle: OmniLight3D
+## Сколько ещё гореть вспышке дула.
 var _muzzle_time: float = 0.0
-## Счётчик, не bool: цепная детонация бочек вызывает explode() изнутри explode()
-## (через cover.gd), вложенный вызов не должен сбросить флаг раньше внешнего.
+## Глубина вложенного взрыва: цепь бочек зовёт explode изнутри explode через cover.gd.
 var _blast_depth: int = 0
 ## Последний взрыв отбросил цели сверх BLAST_RAY_CAP.
 var blast_ray_capped: bool = false
+## Сфера запроса тел во взрыве.
 var _blast_sphere: SphereShape3D
 
 
@@ -73,8 +87,7 @@ func _process(delta: float) -> void:
 	)
 
 
-## Взрыв с заданным радиусом и уроном. Самоурон — 40 без множителей.
-## Взрыв
+## Взрыв с заданным радиусом и уроном. Самоурон героя берёт self_damage гранатомёта.
 func explode_tuned(
 	place: Vector3,
 	source: Node,
@@ -86,7 +99,7 @@ func explode_tuned(
 	_detonate(place, source, damage, radius, self_hit, cover_damage, radius, false, true)
 
 
-## Обычный взрыв: вражеская граната, бочка, гаджет. player_override < 0 — урон вражеского взрыва.
+## Обычный взрыв: вражеская граната, бочка. Если player_override меньше нуля — урон вражеского взрыва герою.
 func explode(place: Vector3, source: Node, scale: float = 1.0, player_override: int = -1) -> void:
 	var radius := Config.BLAST_RADIUS * scale
 	var player_hit := player_override if player_override >= 0 else Config.BLAST_PLAYER_DAMAGE
@@ -113,6 +126,7 @@ func _is_player_noise(source: Node) -> bool:
 	return source.has_meta(&"from_player") and bool(source.get_meta(&"from_player"))
 
 
+## Сообщает ночи о взрыве. Если взрыв героя — ещё и тактике.
 func _hear_blast(place: Vector3, from_player: bool = false) -> void:
 	var night := get_tree().get_first_node_in_group(&"night")
 	if night != null:
@@ -143,8 +157,7 @@ func _make_fx(pool: Node) -> Node:
 	return fx
 
 
-## Вспышка дула на выстреле.
-## Выстрел и попадания
+## Вспышка дула, гильза, тряска камеры и звук выстрела.
 func _on_shot(is_ap: bool, place: Vector3, direction: Vector3) -> void:
 	var color: Color = Config.BULLET_COLOR if is_ap else Config.RAW_BULLET_COLOR
 	_muzzle.global_position = place
@@ -223,8 +236,7 @@ func _on_kill(kind: StringName, place: Vector3, _by_ap: bool) -> void:
 		if weapon.has_meta(&"scoring_gun"):
 			gun = StringName(weapon.get_meta(&"scoring_gun"))
 		stop = float(Relics.feel(gun).get("stop", 0.04))
-	## Этап 26, 1.3: расчленение — дробовик в упор и взрыв гранаты. Дистанцию дробовика
-	## отдельно не меряем (сам дробовик эффективен только вблизи) — упрощение, допущение.
+	# Расчленение: убийство дробовиком или смерть во время взрыва. Дистанцию дробовика отдельно не меряют.
 	if gun == &"shotgun" or _blast_depth > 0:
 		_burst(_gore_pool, &"gore", place, Config.BLOOD_COLOR, 3, 0.0)
 	var label := String(kind)
@@ -277,7 +289,7 @@ func _speak(method: StringName, arg: Variant = null) -> void:
 		sound.call(method, arg)
 
 
-## Звук взрыва в точке детонации. Один источник — один тембр, BLAST и tuned не делят звук.
+## Звук взрыва в точке детонации. Один источник — один тембр: explode и explode_tuned не делят звук.
 func _speak_blast(place: Vector3, source: Node) -> void:
 	var sound := get_tree().get_first_node_in_group(&"sound")
 	if sound == null:
@@ -388,8 +400,7 @@ func _pool_live(pool: Node) -> int:
 	return 0
 
 
-## Искра попадания.
-## Искры и кровь
+## Искра попадания по материалу.
 func impact(place: Vector3, kind: StringName) -> void:
 	var color := Color(0.72, 0.7, 0.64)
 	match kind:
@@ -657,6 +668,7 @@ func _near(body: Node3D, place: Vector3, radius: float) -> bool:
 	return body.global_position.distance_to(place) <= radius
 
 
+## Камера сцены из контекста. Пусто, если сцены нет.
 func _rig() -> Variant:
 	if SceneContext.current == null:
 		return null

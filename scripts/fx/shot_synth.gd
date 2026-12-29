@@ -1,17 +1,21 @@
 ## Процедурный выстрел ближнего микрофона: щелчок, толчок корпуса, резонанс ствола, эхо стен.
-## Не играет сам и не трогает пули. Буферы 8 стволов × 5 патронов собирает один раз.
-## Вложение: sound.gd (узел звука) кэширует и крутит pitch/громкость.
+## Не играет сам и не трогает пули. Буферы стволов и патронов собирает один раз в кэш.
 ## Док: docs/WEAPONS.md › Звук выстрела
 extends RefCounted
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Стволы, для которых собирают буфер выстрела.
 const GUNS: Array[StringName] = [
 	&"revolver", &"smg", &"rifle", &"shotgun", &"dmr", &"sniper_rifle", &"machine_gun", &"launcher",
 ]
+## Виды патрона, для которых собирают буфер выстрела.
 const AMMO: Array[StringName] = [&"fmj", &"ap", &"fire", &"he", &"shrap"]
 
+## Готовые буферы по ключу ствол|патрон.
 var _cache: Dictionary = { }
+## Кэш уже собран: повторный warm ничего не считает.
 var _ready: bool = false
 
 
@@ -25,7 +29,7 @@ func warm() -> void:
 	_ready = true
 
 
-## Базовый буфер ствола и патрона. Нет в таблице — штурмовая FMJ.
+## Базовый буфер ствола и патрона. Нет в таблице — штурмовая с обычным патроном.
 func base(gun: StringName, ammo: StringName) -> PackedFloat32Array:
 	warm()
 	var id := gun
@@ -126,7 +130,7 @@ func _build(gun: StringName, ammo: StringName) -> PackedFloat32Array:
 	return out
 
 
-## Короткий пик атаки 0,01–0,03 с.
+## Короткий пик атаки в начале буфера.
 func _add_attack(out: PackedFloat32Array, rng: RandomNumberGenerator) -> void:
 	var n := mini(out.size(), int(Config.SOUND_ATTACK_S * float(Config.SOUND_RATE)))
 	for i: int in n:
@@ -147,7 +151,7 @@ func _add_init(out: PackedFloat32Array, rng: RandomNumberGenerator, seconds: flo
 		out[i] += filtered * env * env * 0.70
 
 
-## Низкий толчок корпуса 60–120 Гц.
+## Низкий толчок корпуса.
 func _add_thump(out: PackedFloat32Array, hz: float, seconds: float, gain: float) -> void:
 	var n := mini(out.size(), maxi(4, int(seconds * float(Config.SOUND_RATE))))
 	var step := TAU * hz / float(Config.SOUND_RATE)
@@ -158,7 +162,7 @@ func _add_thump(out: PackedFloat32Array, hz: float, seconds: float, gain: float)
 		phase += step
 
 
-## Металлический резонанс ствола 1–3 кГц.
+## Металлический резонанс ствола.
 func _add_res(out: PackedFloat32Array, hz: float, seconds: float, gain: float) -> void:
 	var n := mini(out.size(), maxi(4, int(seconds * float(Config.SOUND_RATE))))
 	var step := TAU * hz / float(Config.SOUND_RATE)
@@ -169,7 +173,7 @@ func _add_res(out: PackedFloat32Array, hz: float, seconds: float, gain: float) -
 		phase += step
 
 
-## Эхо стен: повтор с задержкой 0,1–0,2 с.
+## Эхо стен: повтор с задержкой SOUND_ECHO_S.
 func _add_echo(out: PackedFloat32Array, gain: float) -> void:
 	var delay := int(Config.SOUND_ECHO_S * float(Config.SOUND_RATE))
 	if delay <= 0 or delay >= out.size():
@@ -179,7 +183,7 @@ func _add_echo(out: PackedFloat32Array, gain: float) -> void:
 		out[i] += out[i - delay] * gain * fade
 
 
-## Хвост зажигательного / HE / шрапнели.
+## Хвост зажигательного, фугаса или шрапнели.
 func _add_tail(
 	out: PackedFloat32Array,
 	rng: RandomNumberGenerator,
@@ -291,7 +295,7 @@ func _limit(out: PackedFloat32Array, peak: float) -> void:
 		out[i] *= scale
 
 
-## Энергия около частоты, без полного FFT.
+## Энергия около частоты, без полного разложения спектра.
 func _band(buf: PackedFloat32Array, hz: float) -> float:
 	var step := TAU * hz / float(Config.SOUND_RATE)
 	var re := 0.0

@@ -1,15 +1,22 @@
-## Одна картинка эффекта (искра, кровь, кусок). Часть effects.gd, не самостоятельная система.
+## Одна картинка эффекта: искра, кровь, кусок, гильза, след. Часть effects.gd, не узел сцены сам по себе.
 ## Летит и возвращается в пул. Кровь не гаснет по таймеру — вытесняется новым следом.
 ## Док: docs/DESIGN_BIBLE.md › 9. Кровь
 extends Node3D
 
+## Подключает config.gd (числа игры).
 const Config := preload("res://scripts/data/config.gd")
 
+## Пул, в который вернуть тело после срока жизни.
 var pool: Node = null
+## Сколько ещё жить искре, гильзе или обломку.
 var _life: float = 0.0
+## Вид картинки: spark, blood, gore, casing, chunk, chip, decal.
 var _kind: StringName = &"spark"
+## Скорость полёта искры, куска или гильзы.
 var _velocity: Vector3 = Vector3.ZERO
+## Кусок уже лёг на пол.
 var _settled: bool = false
+## Сетка картинки.
 var _mesh: MeshInstance3D
 
 
@@ -60,6 +67,7 @@ func launch(kind: StringName, place: Vector3, color: Color, impulse: Vector3, li
 	_mesh.position = Vector3.ZERO
 
 
+## Ставит плоский диск для лужи крови.
 func _ensure_disc() -> void:
 	if _mesh.mesh is CylinderMesh:
 		return
@@ -70,6 +78,7 @@ func _ensure_disc() -> void:
 	_mesh.mesh = disc
 
 
+## Ставит сферу для искры, куска, гильзы и следа.
 func _ensure_ball() -> void:
 	if _mesh.mesh is SphereMesh:
 		return
